@@ -28,7 +28,7 @@ public class Counters {
 
   static final Updater<CounterChanges, Counter> CHANGES = apply(CounterChanges.class)
     .to(Counter.class)
-    .except(CounterChanges::version);
+    .ignoring(CounterChanges::version);
 
   @Inject
   EntityManager entityManager;

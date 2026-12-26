@@ -17,12 +17,12 @@ public interface OrderMappers {
     .to(OrderLine.class)
     .matching(OrderLine::getId)
     .setOnce(OrderLine::getUnitPrice)
-    .using(Catalog::price);
+    .fromService(Catalog::price);
 
   Mapper<PlaceOrder, Order> NEW_ORDER = map(PlaceOrder.class)
     .to(Order.class)
     .set(Order::getNumber)
-    .using(Numbers::next)
+    .fromService(Numbers::next)
     .each(Order::getLines, ORDER_LINE);
 
   Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class)

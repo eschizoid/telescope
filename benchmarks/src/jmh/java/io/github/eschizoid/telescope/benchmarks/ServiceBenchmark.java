@@ -11,15 +11,16 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * A property filled by {@code using(Bean::method)}, a method of a bean the mapper is bound to,
- * against the same property filled by {@code from(Static::method)}, a static method taking the
+ * A property filled by {@code fromService(Bean::method)}, a method of a bean the mapper is bound
+ * to, against the same property filled by {@code from(Static::method)}, a static method taking the
  * source, on both paths. A bound bean should cost what the static method costs, in time and in
  * allocation: {@code with} binds the bean once, and a call hands it to the method it calls.
  *
  * <p>The {@code _generated} rows run the classes telescope-codegen writes for {@link SrvMappers},
- * the served one bound with {@code with(namer)}, and the {@code _runtime} rows the same chains on
- * the runtime path. {@code served_handwritten} builds the target with the getters and the bean's
- * call written out; no change to telescope moves it, so it is the control a run is read against.
+ * the served one bound with {@code with(namer)}, and the {@code _runtime} rows the same
+ * chains on the runtime path. {@code served_handwritten} builds the target with the getters and the
+ * bean's call written out; no change to telescope moves it, so it is the control a run is read
+ * against.
  *
  * <pre>{@code
  * ./gradlew :benchmarks:jmh -Pjmh.includes=ServiceBenchmark -Pjmh.profilers=gc

@@ -24,7 +24,7 @@ public final class GeneratedMappers {
     .to(OrderLine.class)
     .matching(OrderLine::getId)
     .setOnce(OrderLine::getUnitPrice)
-    .using(Prober::price);
+    .fromService(Prober::price);
 
   public static final Updater<OrderChanges, Order> PROBED_ORDER = apply(OrderChanges.class)
     .to(Order.class)

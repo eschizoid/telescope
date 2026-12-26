@@ -52,9 +52,9 @@ import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 
 /**
- * What a lambda of a {@code mapAll} chain reads of its source, worked out by following each value
- * that flows from its parameter. A value stands for one place or several, as a conditional, an
- * {@code orElse} or a {@code switch} gives one of two, and a read counts at each of them. A
+ * What a lambda of a {@code mapStrict} chain reads of its source, worked out by following each
+ * value that flows from its parameter. A value stands for one place or several, as a conditional,
+ * an {@code orElse} or a {@code switch} gives one of two, and a read counts at each of them. A
  * property called on a value reads it through; a value the lambda hands on, compares with something
  * other than null, tests in a predicate, sorts by or turns into text is read; a comparison with
  * null reads nothing; and {@code Objects.requireNonNull}, a cast, parentheses, a pattern and the
@@ -361,7 +361,7 @@ final class LambdaReads {
     new TreeScanner<Void, Void>() {
       @Override
       public Void visitIdentifier(final IdentifierTree identifier, final Void unused) {
-        use(bound.get(identifier.getName().toString()), "a lambda uses it in a way mapAll does not follow");
+        use(bound.get(identifier.getName().toString()), "a lambda uses it in a way mapStrict does not follow");
         return null;
       }
     }
@@ -722,7 +722,7 @@ final class LambdaReads {
       final var method =
         trees.getElement(TreePath.getPath(unit, reference)) instanceof ExecutableElement executable ? executable : null;
       if (method == null) {
-        use(element, "a lambda hands it to a function mapAll does not follow");
+        use(element, "a lambda hands it to a function mapStrict does not follow");
         return null;
       }
       final var methodName = method.getSimpleName().toString();
@@ -747,8 +747,8 @@ final class LambdaReads {
       use(element, called(method, methodName) + " takes it whole");
       return null;
     }
-    use(eval(function), "a lambda hands it to a function mapAll does not follow");
-    use(element, "a lambda hands it to a function mapAll does not follow");
+    use(eval(function), "a lambda hands it to a function mapStrict does not follow");
+    use(element, "a lambda hands it to a function mapStrict does not follow");
     return null;
   }
 

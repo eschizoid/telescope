@@ -102,7 +102,7 @@ tasks.named("check") {
 tasks.jacocoTestReport {
     // The cross-path tests compile generated bridges and run them through core: the edit mapper a
     // generated bridge's field holds, the runtime mapper each one is compared against, and the
-    // runtime check of a mapAll chain, whose decisions live in the shared pairing spec. A report
+    // runtime check of a mapStrict chain, whose decisions live in the shared pairing spec. A report
     // covers only the classes it lists, so those core and internal classes are listed here too,
     // and the lines these tests execute count toward them beside the :core and :internal reports'.
     val core = project(":core")

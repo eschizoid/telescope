@@ -14,9 +14,9 @@
  *       io.github.eschizoid.telescope.annotations.BeanFocus} on JavaBean-style POJOs; emits the
  *       same {@code <Bean>Path<R>} navigator shape with getter/setter-backed accessors.
  *   <li>{@link io.github.eschizoid.telescope.codegen.BridgeProcessor} — compiles every {@code
- *       static final} field holding a {@code map(A.class).to(B.class)} or {@code mapAll} chain, or
- *       an {@code apply(Sent.class).to(Held.class)} updater, into a class beside the field's own,
- *       named after the field, with the provider that registers it.
+ *       static final} field holding a {@code map(A.class).to(B.class)} or {@code mapStrict} chain,
+ *       or an {@code apply(Sent.class).to(Held.class)} updater, into a class beside the field's
+ *       own, named after the field, with the provider that registers it.
  * </ul>
  *
  * <p>Processors are registered via {@code META-INF/services/javax.annotation.processing.Processor}

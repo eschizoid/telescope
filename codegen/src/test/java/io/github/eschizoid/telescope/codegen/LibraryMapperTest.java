@@ -286,8 +286,8 @@ class LibraryMapperTest {
 
       public interface Lib {
         Mapper<Item, ItemView> ITEM = map(Item.class).to(ItemView.class);
-        Mapper<Item, ItemView> PRICED = map(Item.class).to(ItemView.class).set(ItemView::label).using(Prices::label);
-        Mapper<Item, ItemView> SECRET = map(Item.class).to(ItemView.class).set(ItemView::label).using(Secrets::label);
+        Mapper<Item, ItemView> PRICED = map(Item.class).to(ItemView.class).set(ItemView::label).fromService(Prices::label);
+        Mapper<Item, ItemView> SECRET = map(Item.class).to(ItemView.class).set(ItemView::label).fromService(Secrets::label);
         Mapper<Order, ItemView> FIRST = map(Order.class)
           .to(ItemView.class)
           .set(ItemView::sku).from(Order::number)
@@ -299,10 +299,10 @@ class LibraryMapperTest {
         Updater<ItemChange, MutableItem> ITEM_CHANGE_PRICED = apply(ItemChange.class)
           .to(MutableItem.class)
           .matching(MutableItem::getSku)
-          .set(MutableItem::getPrice).using(Prices::priceOf);
+          .set(MutableItem::getPrice).fromService(Prices::priceOf);
         Updater<ItemChange, MutableItem> ITEM_ONCE = apply(ItemChange.class)
           .to(MutableItem.class)
-          .setOnce(MutableItem::getPrice).using(Prices::priceOf);
+          .setOnce(MutableItem::getPrice).fromService(Prices::priceOf);
       }
       """
     )

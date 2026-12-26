@@ -171,10 +171,10 @@ class TraceTest {
           Mapper<Child, ChildView> CHILD = map(Child.class).to(ChildView.class);
           Mapper<BuiltSrc, Built> BUILT = map(BuiltSrc.class).to(Built.class).set(Built::getB).from(BuiltSrc::b, Integer::parseInt);
           Mapper<Customer, Customer> SELF = map(Customer.class).to(Customer.class);
-          Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).using(Catalog::price);
+          Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).fromService(Catalog::price);
           Mapper<Row, Name> NAME = map(Row.class).to(Name.class);
           Mapper<Row, Person> PERSON = map(Row.class).to(Person.class).set(Person::name).from(NAME);
-          Mapper<Row, Person> PERSON2 = mapAll(Row.class).to(Person.class).set(Person::name).from(r -> new Name(r.first(), r.last())).except(Row::secretNote);
+          Mapper<Row, Person> PERSON2 = mapStrict(Row.class).to(Person.class).set(Person::name).from(r -> new Name(r.first(), r.last())).ignoring(Row::secretNote);
           Mapper<Order, Receipt> FMT = map(Order.class).to(Receipt.class)
               .set(Receipt::customerName).from(Order::customer, Customer::name, Formats::up)
               .set(Receipt::day).from(Order::placedOn, Formats.DAY::parse, LocalDate::from)
@@ -188,7 +188,7 @@ class TraceTest {
           Updater<OrderChanges, OOrder> ORDER_CHANGES = apply(OrderChanges.class).to(OOrder.class)
               .each(OOrder::getItems, ITEM_CHANGE)
               .protect(OOrder::getMargin)
-              .except(OrderChanges::ref);
+              .ignoring(OrderChanges::ref);
         }
     """;
 
@@ -500,6 +500,6 @@ class TraceTest {
     final var run = compiled(processed).run().getMethod("unbound");
     final var thrown = assertThrows(InvocationTargetException.class, () -> run.invoke(null));
     assertTrue(thrown.getCause() instanceof IllegalStateException, thrown.getCause()::toString);
-    assertTrue(thrown.getCause().getMessage().contains("using(Catalog::price)"), thrown.getCause()::getMessage);
+    assertTrue(thrown.getCause().getMessage().contains("fromService(Catalog::price)"), thrown.getCause()::getMessage);
   }
 }

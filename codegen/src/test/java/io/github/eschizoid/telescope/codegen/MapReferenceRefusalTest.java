@@ -240,7 +240,7 @@ class MapReferenceRefusalTest {
           SentLine.ord  sent
 
           Write  take ord out of SentLine
-          or     .except(SentLine::ord)    in Mappers.LINE""",
+          or     .ignoring(SentLine::ord)  in Mappers.LINE""",
       refused(
         "Updater<SentLine, Line> LINE = apply(SentLine.class).to(Line.class).matching(Line::getId);\n" +
           "  Updater<Sent, Ord> M = apply(Sent.class).to(Ord.class).each(Ord::getLines, LINE);",
@@ -251,7 +251,7 @@ class MapReferenceRefusalTest {
       "accepted",
       refused(
         "Updater<SentLine, Line> LINE = apply(SentLine.class).to(Line.class).matching(Line::getId)" +
-          ".except(SentLine::ord);\n" +
+          ".ignoring(SentLine::ord);\n" +
           "  Updater<Sent, Ord> M = apply(Sent.class).to(Ord.class).each(Ord::getLines, LINE);",
         sent
       )

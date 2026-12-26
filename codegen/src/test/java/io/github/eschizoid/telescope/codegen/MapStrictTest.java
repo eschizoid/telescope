@@ -12,18 +12,18 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@code mapAll(...)}, on both paths: every property of the source, and of every class it reaches
- * through what the words read, is read by a word or named in an {@code except}, so a property the
- * source gains stops the build where the mapper is compiled with the processor, and its first use
- * where it is not.
+ * {@code mapStrict(...)}, on both paths: every property of the source, and of every class it
+ * reaches through what the words read, is read by a word or named in an {@code ignoring}, so a
+ * property the source gains stops the build where the mapper is compiled with the processor, and
+ * its first use where it is not.
  */
-class MapAllTest {
+class MapStrictTest {
 
   private static final String HEAD = """
     package all;
 
     import static io.github.eschizoid.telescope.Telescope.map;
-    import static io.github.eschizoid.telescope.Telescope.mapAll;
+    import static io.github.eschizoid.telescope.Telescope.mapStrict;
 
     import io.github.eschizoid.telescope.conversion.Mapper;
     import java.math.BigDecimal;
@@ -104,12 +104,12 @@ class MapAllTest {
     """;
 
   private static final String BANK = """
-      Mapper<StatementLine, JournalEntry> ENTRY = mapAll(StatementLine.class).to(JournalEntry.class)
+      Mapper<StatementLine, JournalEntry> ENTRY = mapStrict(StatementLine.class).to(JournalEntry.class)
         .set(JournalEntry::entryId).from(StatementLine::bankRef)
         .set(JournalEntry::debit).from(StatementLine::amount, BigDecimal::negate)
         .set(JournalEntry::account).from(StatementLine::iban, Books::account)
         .set(JournalEntry::source).to("BANK")
-        .except(StatementLine::valueDate);
+        .ignoring(StatementLine::valueDate);
     """;
 
   private static final String BANK_LINE =
@@ -117,7 +117,7 @@ class MapAllTest {
 
   @Test
   @DisplayName(
-    "a bank line gaining a property stops the mapper on both paths, until a word reads it or except names it"
+    "a bank line gaining a property stops the mapper on both paths, until a word reads it or ignoring names it"
   )
   void bankLineGainsAProperty() {
     ranAlike(
@@ -126,11 +126,11 @@ class MapAllTest {
     );
     refusedAlike(
       said(BANK_MODEL, BANK, "ENTRY", BANK_LINE, "String purposeCode"),
-      "Job.ENTRY does not use purposeCode: mapAll uses everything of StatementLine\n" +
+      "Job.ENTRY does not use purposeCode: mapStrict uses everything of StatementLine\n" +
         "\n" +
         "    StatementLine.purposeCode  not used\n" +
         "\n" +
-        "    Write  .except(StatementLine::purposeCode)  not used, on purpose"
+        "    Write  .ignoring(StatementLine::purposeCode)  not used, on purpose"
     );
     ranAlike(
       said(
@@ -161,12 +161,12 @@ class MapAllTest {
       Mapper<Status, EventStatus> STATUS = map(Status.class).to(EventStatus.class)
         .set(EventStatus.TENTATIVE).from(Status.BOOKED);
 
-      Mapper<Appointment, CalendarEvent> EVENT = mapAll(Appointment.class).to(CalendarEvent.class)
+      Mapper<Appointment, CalendarEvent> EVENT = mapStrict(Appointment.class).to(CalendarEvent.class)
         .set(CalendarEvent::uid).from(Appointment::id)
         .set(CalendarEvent::title).from(Appointment::patient, Patient::name)
         .set(CalendarEvent::location).from(Appointment::room, Texts::door)
         .set(CalendarEvent::status).from(Appointment::status, STATUS)
-        .except(Patient::mrn);
+        .ignoring(Patient::mrn);
     """;
 
   private static final String CLINIC_VISIT =
@@ -181,11 +181,11 @@ class MapAllTest {
     ranAlike(said(CLINIC_MODEL, CLINIC, "EVENT", CLINIC_VISIT, null), EVENT_SEEN);
     refusedAlike(
       said(CLINIC_MODEL, CLINIC, "EVENT", CLINIC_VISIT, "String notes"),
-      "Job.EVENT does not use notes: mapAll uses everything of Appointment\n" +
+      "Job.EVENT does not use notes: mapStrict uses everything of Appointment\n" +
         "\n" +
         "    Appointment.notes  not used\n" +
         "\n" +
-        "    Write  .except(Appointment::notes)  not used, on purpose"
+        "    Write  .ignoring(Appointment::notes)  not used, on purpose"
     );
     refusedAlike(
       said(
@@ -195,15 +195,15 @@ class MapAllTest {
         CLINIC_VISIT.replace("/*P*/", ", null"),
         null
       ),
-      "Job.EVENT does not use phone: mapAll uses everything of Appointment\n" +
+      "Job.EVENT does not use phone: mapStrict uses everything of Appointment\n" +
         "\n" +
         "    Appointment.patient.phone  not used\n" +
         "\n" +
-        "    Write  .except(Patient::phone)  not used, on purpose"
+        "    Write  .ignoring(Patient::phone)  not used, on purpose"
     );
   }
 
-  /** The processor's notes about {@code mapAll} for the clinic's classes and {@code mappers}. */
+  /** The processor's notes about {@code mapStrict} for the clinic's classes and {@code mappers}. */
   private static List<String> notes(final String mappers) {
     final var compiled = ProcessorHarness.compileFully(
       List.of(new BridgeProcessor()),
@@ -214,7 +214,7 @@ class MapAllTest {
     assertTrue(compiled.success(), compiled::errorMessages);
     final var notes = new ArrayList<String>();
     for (final var d : compiled.diagnostics()) {
-      if (d.getKind() == Diagnostic.Kind.NOTE && d.getMessage(Locale.ROOT).contains("mapAll")) {
+      if (d.getKind() == Diagnostic.Kind.NOTE && d.getMessage(Locale.ROOT).contains("mapStrict")) {
         notes.add(d.getMessage(Locale.ROOT));
       }
     }
@@ -222,7 +222,7 @@ class MapAllTest {
   }
 
   private static final String ROOM_NOTE =
-    "Job.EVENT: mapAll counts Appointment.room as read, every property below it included, since Texts.door takes it whole";
+    "Job.EVENT: mapStrict counts Appointment.room as read, every property below it included, since Texts.door takes it whole";
 
   @Test
   @DisplayName("the processor notes a property a static method takes whole, which counts every property below it read")
@@ -242,8 +242,8 @@ class MapAllTest {
       List.of(),
       notes(
         CLINIC.replace("from(Appointment::room, Texts::door)", "from(a -> a.room().building())").replace(
-          "except(Patient::mrn)",
-          "except(Patient::mrn, Room::floor)"
+          "ignoring(Patient::mrn)",
+          "ignoring(Patient::mrn, Room::floor)"
         )
       )
     );
@@ -260,12 +260,12 @@ class MapAllTest {
     """;
 
   private static final String EXPORT = """
-      Mapper<Customer, ExportRow> EXPORT = mapAll(Customer.class).to(ExportRow.class)
+      Mapper<Customer, ExportRow> EXPORT = mapStrict(Customer.class).to(ExportRow.class)
         .set(ExportRow::first).from(Customer::name, PersonName::first)
         .set(ExportRow::email).from(Customer::contact, Contact::email)
         .set(ExportRow::city).from(Customer::contact, Contact::address, Address::city)
         .set(ExportRow::zip).from(Customer::contact, Contact::address, Address::zip)
-        .except(PersonName::last, Customer::tier);
+        .ignoring(PersonName::last, Customer::tier);
     """;
 
   private static final String CUSTOMER =
@@ -281,11 +281,11 @@ class MapAllTest {
     );
     refusedAlike(
       said(EXPORT_MODEL, EXPORT, "EXPORT", CUSTOMER, "String phone"),
-      "Job.EXPORT does not use phone: mapAll uses everything of Customer\n" +
+      "Job.EXPORT does not use phone: mapStrict uses everything of Customer\n" +
         "\n" +
         "    Customer.phone  not used\n" +
         "\n" +
-        "    Write  .except(Customer::phone)  not used, on purpose"
+        "    Write  .ignoring(Customer::phone)  not used, on purpose"
     );
     refusedAlike(
       said(
@@ -295,11 +295,11 @@ class MapAllTest {
         CUSTOMER.replace("/*A*/", ", null"),
         null
       ),
-      "Job.EXPORT does not use country: mapAll uses everything of Customer\n" +
+      "Job.EXPORT does not use country: mapStrict uses everything of Customer\n" +
         "\n" +
         "    Customer.contact.address.country  not used\n" +
         "\n" +
-        "    Write  .except(Address::country)  not used, on purpose"
+        "    Write  .ignoring(Address::country)  not used, on purpose"
     );
   }
 
@@ -318,7 +318,7 @@ class MapAllTest {
 
       Mapper<CustomerRow, Address> ADDRESS = map(CustomerRow.class).to(Address.class);
 
-      Mapper<CustomerRow, Customer> IMPORT = mapAll(CustomerRow.class).to(Customer.class)
+      Mapper<CustomerRow, Customer> IMPORT = mapStrict(CustomerRow.class).to(Customer.class)
         .set(Customer::number).from(CustomerRow::customerNo)
         .set(Customer::name).from(NAME)
         .set(Customer::address).from(ADDRESS);
@@ -335,11 +335,11 @@ class MapAllTest {
     );
     refusedAlike(
       said(IMPORT_MODEL, IMPORT, "IMPORT", ROW, "String phone"),
-      "Job.IMPORT does not use phone: mapAll uses everything of CustomerRow\n" +
+      "Job.IMPORT does not use phone: mapStrict uses everything of CustomerRow\n" +
         "\n" +
         "    CustomerRow.phone  not used\n" +
         "\n" +
-        "    Write  .except(CustomerRow::phone)  not used, on purpose"
+        "    Write  .ignoring(CustomerRow::phone)  not used, on purpose"
     );
   }
 
@@ -351,9 +351,9 @@ class MapAllTest {
     """;
 
   private static final String EVENTS = """
-      Mapper<PaymentFailed, FailedPayload> FAILED = mapAll(PaymentFailed.class).to(FailedPayload.class)
+      Mapper<PaymentFailed, FailedPayload> FAILED = mapStrict(PaymentFailed.class).to(FailedPayload.class)
         .set(FailedPayload::retry).from(PaymentFailed::attempt, Retries::retry)
-        .except(PaymentFailed::orderId, PaymentFailed::at);
+        .ignoring(PaymentFailed::orderId, PaymentFailed::at);
     """;
 
   private static final String FAILURE = "new PaymentFailed(\"O1\", Instant.EPOCH, 1/*G*/)";
@@ -364,11 +364,11 @@ class MapAllTest {
     ranAlike(said(EVENTS_MODEL, EVENTS, "FAILED", FAILURE, null), "FailedPayload[retry=true]");
     refusedAlike(
       said(EVENTS_MODEL, EVENTS, "FAILED", FAILURE, "String gateway"),
-      "Job.FAILED does not use gateway: mapAll uses everything of PaymentFailed\n" +
+      "Job.FAILED does not use gateway: mapStrict uses everything of PaymentFailed\n" +
         "\n" +
         "    PaymentFailed.gateway  not used\n" +
         "\n" +
-        "    Write  .except(PaymentFailed::gateway)  not used, on purpose"
+        "    Write  .ignoring(PaymentFailed::gateway)  not used, on purpose"
     );
   }
 
@@ -380,21 +380,21 @@ class MapAllTest {
         EVENTS_MODEL +
           "final class Whole { static boolean retry(final PaymentFailed f) { return f.attempt() < 3; } }\n",
         """
-          Mapper<PaymentFailed, FailedPayload> FAILED = mapAll(PaymentFailed.class).to(FailedPayload.class)
+          Mapper<PaymentFailed, FailedPayload> FAILED = mapStrict(PaymentFailed.class).to(FailedPayload.class)
             .set(FailedPayload::retry).from(Whole::retry)
-            .except(PaymentFailed::orderId, PaymentFailed::at);
+            .ignoring(PaymentFailed::orderId, PaymentFailed::at);
         """,
         "FAILED",
         FAILURE,
         null
       ),
-      "Job.FAILED does not use attempt: mapAll uses everything of PaymentFailed\n" +
+      "Job.FAILED does not use attempt: mapStrict uses everything of PaymentFailed\n" +
         "\n" +
         "    PaymentFailed.attempt  not used\n" +
         "\n" +
-        "    Write  .except(PaymentFailed::attempt)  not used, on purpose\n" +
+        "    Write  .ignoring(PaymentFailed::attempt)  not used, on purpose\n" +
         "\n" +
-        "    Whole.retry is handed the whole PaymentFailed, so telescope cannot see what it reads: read those properties in words or name them in except"
+        "    Whole.retry is handed the whole PaymentFailed, so telescope cannot see what it reads: read those properties in words or name them in ignoring"
     );
   }
 
@@ -410,20 +410,20 @@ class MapAllTest {
       record Entry(String id, Card patient) {}
       """;
     final var refusal =
-      "Job.ENTRY does not use mrn: mapAll uses everything of Visit\n" +
+      "Job.ENTRY does not use mrn: mapStrict uses everything of Visit\n" +
       "\n" +
       "    Visit.patient.mrn  not used\n" +
       "\n" +
-      "    Write  .except(Patient::mrn)  not used, on purpose";
+      "    Write  .ignoring(Patient::mrn)  not used, on purpose";
     final var visit = "new Visit(\"V1\", new Patient(\"Ada\", \"MRN9\"))";
     refusedAlike(
-      said(model, "  Mapper<Visit, Entry> ENTRY = mapAll(Visit.class).to(Entry.class);\n", "ENTRY", visit, null),
+      said(model, "  Mapper<Visit, Entry> ENTRY = mapStrict(Visit.class).to(Entry.class);\n", "ENTRY", visit, null),
       refusal
     );
     ranAlike(
       said(
         model,
-        "  Mapper<Visit, Entry> ENTRY = mapAll(Visit.class).to(Entry.class).except(Patient::mrn);\n",
+        "  Mapper<Visit, Entry> ENTRY = mapStrict(Visit.class).to(Entry.class).ignoring(Patient::mrn);\n",
         "ENTRY",
         visit,
         null
@@ -436,12 +436,12 @@ class MapAllTest {
   @DisplayName("the processor sees what a lambda reads; the runtime path, which cannot, checks no property and runs")
   void lambdaReads() {
     final var mappers = """
-        Mapper<Appointment, CalendarEvent> EVENT = mapAll(Appointment.class).to(CalendarEvent.class)
+        Mapper<Appointment, CalendarEvent> EVENT = mapStrict(Appointment.class).to(CalendarEvent.class)
           .set(CalendarEvent::uid).from(Appointment::id)
           .set(CalendarEvent::title).from(a -> a.patient().name() + " (" + a.room().building() + ")")
           .set(CalendarEvent::location).from(a -> Texts.door(a.room()))
           .set(CalendarEvent::status).from(Appointment::status, STATUS)
-          .except(Patient::mrn);
+          .ignoring(Patient::mrn);
       """;
     final var clinic = CLINIC.substring(0, CLINIC.indexOf("Mapper<Appointment")) + mappers;
     final var seen = "CalendarEvent[uid=A-1, title=Ada (East), location=East, floor 2, status=TENTATIVE]";
@@ -454,44 +454,44 @@ class MapAllTest {
       null
     );
     assertEquals(
-      "error: Job.EVENT does not use phone: mapAll uses everything of Appointment\n" +
+      "error: Job.EVENT does not use phone: mapStrict uses everything of Appointment\n" +
         "\n" +
         "    Appointment.patient.phone  not used\n" +
         "\n" +
-        "    Write  .except(Patient::phone)  not used, on purpose",
+        "    Write  .ignoring(Patient::phone)  not used, on purpose",
       gained.generated()
     );
     assertEquals(seen, gained.runtime());
   }
 
   @Test
-  @DisplayName("an except naming what it may not is refused alike on both paths")
-  void exceptRefusals() {
+  @DisplayName("an ignoring naming what it may not is refused alike on both paths")
+  void ignoringRefusals() {
     final var cells = List.of(
       List.of(
-        BANK.replace("mapAll(", "map("),
-        "Job.ENTRY cannot use except: it is a word of mapAll(...)\n" +
+        BANK.replace("mapStrict(", "map("),
+        "Job.ENTRY cannot use ignoring: it is a word of mapStrict(...)\n" +
           "\n" +
-          "    Write  mapAll(...) in place of map(...)\n" +
-          "    or     take the except out"
+          "    Write  mapStrict(...) in place of map(...)\n" +
+          "    or     take the ignoring out"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, StatementLine::bankRef"),
         "Job.ENTRY cannot leave out StatementLine::bankRef: set(JournalEntry::entryId) reads it\n" +
           "\n" +
-          "    Write  take StatementLine::bankRef out of except\n" +
+          "    Write  take StatementLine::bankRef out of ignoring\n" +
           "    or     take it out of set(JournalEntry::entryId)"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::bookingDate"),
         "Job.ENTRY cannot leave out StatementLine::bookingDate: its pair of one name reads it\n" +
           "\n" +
-          "    Write  take StatementLine::bookingDate out of except\n" +
+          "    Write  take StatementLine::bookingDate out of ignoring\n" +
           "    or     take it out of its pair of one name"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, StatementLine::valueDate"),
-        "Job.ENTRY cannot leave out StatementLine::valueDate twice: except names it twice\n" +
+        "Job.ENTRY cannot leave out StatementLine::valueDate twice: ignoring names it twice\n" +
           "\n" +
           "    Write  one of the two"
       ),
@@ -499,13 +499,13 @@ class MapAllTest {
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, Books::toString"),
         "Job.ENTRY cannot leave out Books::toString: it is no property of Books\n" +
           "\n" +
-          "    Write  .except(Books::…)  a record component or a getter"
+          "    Write  .ignoring(Books::…)  a record component or a getter"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, Unused::note"),
         "Job.ENTRY cannot leave out Unused::note: StatementLine does not reach Unused\n" +
           "\n" +
-          "    Write  .except(StatementLine::…)  a property of StatementLine or of a class it holds"
+          "    Write  .ignoring(StatementLine::…)  a property of StatementLine or of a class it holds"
       )
     );
     for (final var cell : cells) refusedAlike(said(BANK_MODEL, cell.get(0), "ENTRY", BANK_LINE, null), cell.get(1));

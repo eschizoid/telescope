@@ -305,13 +305,13 @@ class SideBySideTest {
 
   @Test
   @DisplayName(
-    "a field nobody reads: MapStruct's toReceipt stops at the order's, RECEIPT only as a mapAll; ITEM and ORDER stop" +
+    "a field nobody reads: MapStruct's toReceipt stops at the order's, RECEIPT only as a mapStrict; ITEM and ORDER stop" +
       " at the cart item's and the checkout's, MapStruct's do not"
   )
   void aFieldNobodyReads() throws IOException {
     assertThat(readme().replaceAll("\\s+", " ")).contains(
       "They differ in what they say about a field nobody reads: MapStruct's `toReceipt` stops when the order gains one," +
-        " telescope's `RECEIPT` only as a `mapAll`; telescope's `ITEM` and `ORDER` stop when the cart item or the" +
+        " telescope's `RECEIPT` only as a `mapStrict`; telescope's `ITEM` and `ORDER` stop when the cart item or the" +
         " checkout gains one, MapStruct's do not, because a whole parameter used as `source` counts as read; a call" +
         " written in an `expression` gets that check back." +
         " Telescope checks with `telescope-codegen` on the annotation processor path."
@@ -332,7 +332,7 @@ class SideBySideTest {
           replaceOnce(
             mappers,
             "Mapper<Order, Receipt> RECEIPT = map(Order.class)",
-            "Mapper<Order, Receipt> RECEIPT = mapAll(Order.class)"
+            "Mapper<Order, Receipt> RECEIPT = mapStrict(Order.class)"
           )
         ),
         List.of()

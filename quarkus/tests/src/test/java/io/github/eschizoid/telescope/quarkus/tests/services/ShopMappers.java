@@ -12,12 +12,12 @@ public final class ShopMappers {
   public static final Mapper<LineChanges, Line> LINE = map(LineChanges.class)
     .to(Line.class)
     .set(Line::getPrice)
-    .using(Catalog::price);
+    .fromService(Catalog::price);
 
   public static final Mapper<Line, LineView> VIEW = map(Line.class)
     .to(LineView.class)
     .set(LineView::label)
-    .using(Labels::label);
+    .fromService(Labels::label);
 
   /** The providers the processor generates for these mappers, which an application registers. */
   public static final String[] PROVIDERS = {

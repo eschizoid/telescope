@@ -12,7 +12,7 @@ public record S(Ad billing, Ad shipping, boolean f) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> (a.f() ? a.billing() : a.shipping()).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> (a.f() ? a.billing() : a.shipping()).city()); }
 //CASE T2
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -27,7 +27,7 @@ public record S(Ad billing, Ad shipping) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> (a.billing() != null ? a.billing() : a.shipping()).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> (a.billing() != null ? a.billing() : a.shipping()).city()); }
 //CASE T3
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -42,7 +42,7 @@ public record S(Ad billing, Ad shipping) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Objects.requireNonNullElse(a.billing(), a.shipping()).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Objects.requireNonNullElse(a.billing(), a.shipping()).city()); }
 //CASE T4
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -57,7 +57,7 @@ public record S(Ad billing, Ad shipping) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Optional.ofNullable(a.billing()).orElse(a.shipping()).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Optional.ofNullable(a.billing()).orElse(a.shipping()).city()); }
 //CASE T5
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -72,7 +72,7 @@ public record S(Ad billing, Ad shipping) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Optional.ofNullable(a.billing()).orElseGet(() -> a.shipping()).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Optional.ofNullable(a.billing()).orElseGet(() -> a.shipping()).city()); }
 //CASE T6
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -87,7 +87,7 @@ public record S(Optional<Ad> billing, Optional<Ad> shipping) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.billing().or(() -> a.shipping()).map(Ad::city).orElse(null)); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.billing().or(() -> a.shipping()).map(Ad::city).orElse(null)); }
 //CASE T6b
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -102,7 +102,7 @@ public record S(Optional<Ad> billing, Optional<Ad> shipping) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.billing().or(a::shipping).map(Ad::city).orElse(null)); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.billing().or(a::shipping).map(Ad::city).orElse(null)); }
 //CASE T5b
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -117,7 +117,7 @@ public record S(Ad billing, Ad shipping) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Optional.ofNullable(a.billing()).orElseGet(a::shipping).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Optional.ofNullable(a.billing()).orElseGet(a::shipping).city()); }
 //CASE T7
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -132,7 +132,7 @@ public record S(Map<String,Ad> m, Ad def) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().getOrDefault("k", a.def()).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.m().getOrDefault("k", a.def()).city()); }
 //CASE T8
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -147,7 +147,7 @@ public record S(Ad billing, Ad shipping, String k) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> (switch (a.k()) { case "b" -> a.billing(); default -> a.shipping(); }).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> (switch (a.k()) { case "b" -> a.billing(); default -> a.shipping(); }).city()); }
 //CASE T9
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -162,7 +162,7 @@ public record S(Ad billing, Ad shipping) {}
 //FILE m/T.java
 public record T(List<String> v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Stream.of(a.billing(), a.shipping()).map(Ad::city).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Stream.of(a.billing(), a.shipping()).map(Ad::city).toList()); }
 //CASE T10
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -177,7 +177,7 @@ public record S(List<Ad> xs, List<Ad> ys) {}
 //FILE m/T.java
 public record T(List<String> v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Stream.concat(a.xs().stream(), a.ys().stream()).map(Ad::city).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Stream.concat(a.xs().stream(), a.ys().stream()).map(Ad::city).toList()); }
 //CASE T11
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -192,7 +192,7 @@ public record S(Ad billing, Ad shipping, boolean f) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Optional.ofNullable(a.f() ? a.billing() : a.shipping()).map(x -> x.city()).orElse("")); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Optional.ofNullable(a.f() ? a.billing() : a.shipping()).map(x -> x.city()).orElse("")); }
 //CASE T12
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -207,7 +207,7 @@ public record S(Ad billing, Ad shipping) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Objects.requireNonNullElseGet(a.billing(), () -> a.shipping()).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Objects.requireNonNullElseGet(a.billing(), () -> a.shipping()).city()); }
 //CASE U21
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -222,7 +222,7 @@ public record S(Object p) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> ((Ad) a.p()).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> ((Ad) a.p()).city()); }
 //CASE U22
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -237,7 +237,7 @@ public record S(Object p) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.p() instanceof Ad x ? x.city() : null); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.p() instanceof Ad x ? x.city() : null); }
 //CASE U23
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -252,7 +252,7 @@ public record S(List<Object> p) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> ((Ad) a.p().get(0)).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> ((Ad) a.p().get(0)).city()); }
 //CASE X1
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -271,7 +271,7 @@ public record K1(String id, String city) {}
 //FILE m/V1.java
 public record V1(String id, String secret) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().keySet().stream().map(k -> k.id()).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.m().keySet().stream().map(k -> k.id()).toList()); }
 //CASE X2
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -290,7 +290,7 @@ public record K1(String id, String city) {}
 //FILE m/V1.java
 public record V1(String id, String secret) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().map(x -> x.getKey().id() + x.getValue().secret()).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().map(x -> x.getKey().id() + x.getValue().secret()).toList()); }
 //CASE X3
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -311,7 +311,7 @@ public record Card(String id, String note) implements Pay {}
 //FILE m/Cash.java
 public record Cash(String id, String note) implements Pay {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> switch (a.p()) { case Card c -> c.id() + c.note(); case Cash c -> c.id(); }); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> switch (a.p()) { case Card c -> c.id() + c.note(); case Cash c -> c.id(); }); }
 //CASE X4
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -332,7 +332,7 @@ public record Card(String id, String note) implements Pay {}
 //FILE m/Cash.java
 public record Cash(String id, String note) implements Pay {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.p() instanceof Card c ? c.id() + c.note() : ""); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.p() instanceof Card c ? c.id() + c.note() : ""); }
 //CASE X5
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -353,7 +353,7 @@ public record Card(String id, String note) implements Pay {}
 //FILE m/Cash.java
 public record Cash(String id, String note) implements Pay {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> switch (a.p()) { case Card(var i, var n) -> i + n; case Cash(var i, var n) -> i; }); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> switch (a.p()) { case Card(var i, var n) -> i + n; case Cash(var i, var n) -> i; }); }
 //CASE X6
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -374,7 +374,7 @@ public record Card(String id, String note) implements Pay {}
 //FILE m/Cash.java
 public record Cash(String id, String note) implements Pay {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> switch (a.p()) { case Card c -> c.id(); case Cash c -> "x"; }); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> switch (a.p()) { case Card c -> c.id(); case Cash c -> "x"; }); }
 //CASE X7
 //FILE m/Pay.java
 public sealed interface Pay permits Card, Cash {}
@@ -385,7 +385,7 @@ public record Cash(String id, String note) implements Pay {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M { Mapper<Pay,T> R = mapAll(Pay.class).to(T.class).set(T::v).from(p -> switch (p) { case Card c -> c.id() + c.note(); case Cash c -> c.id(); }); }
+public interface M { Mapper<Pay,T> R = mapStrict(Pay.class).to(T.class).set(T::v).from(p -> switch (p) { case Card c -> c.id() + c.note(); case Cash c -> c.id(); }); }
 //CASE X8
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -406,7 +406,7 @@ public class B1 extends B0 { public String getExtra(){return "";} }
 //FILE m/B2.java
 public class B2 extends B0 { public String getExtra(){return "";} }
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.b() instanceof B1 x ? x.getExtra() + x.getId() + x.getNote() : ""); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.b() instanceof B1 x ? x.getExtra() + x.getId() + x.getNote() : ""); }
 //CASE Z1
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -421,7 +421,7 @@ public record S(Ad billing, Ad shipping, List<Ad> ads) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Optional.of(a.billing()).map(x -> x.city()).get() + a.ads().stream().sorted((x, y) -> x.secret().compareTo(y.secret())).map(z -> z.city()).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Optional.of(a.billing()).map(x -> x.city()).get() + a.ads().stream().sorted((x, y) -> x.secret().compareTo(y.secret())).map(z -> z.city()).toList()); }
 //CASE Z2
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -436,7 +436,7 @@ public record S(Ad billing, Ad shipping, List<Ad> ads) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Optional.of(a.billing()).map(x -> x.city()).get() + a.ads().stream().max(Comparator.comparing(x -> x.secret())).map(z -> z.city()).get()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Optional.of(a.billing()).map(x -> x.city()).get() + a.ads().stream().max(Comparator.comparing(x -> x.secret())).map(z -> z.city()).get()); }
 //CASE Z3
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -451,7 +451,7 @@ public record S(Ad billing, Ad shipping) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.shipping().city() + Optional.of(a.billing()).map(x -> x.city()).get() + Stream.of("q").map(x -> x.length()).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.shipping().city() + Optional.of(a.billing()).map(x -> x.city()).get() + Stream.of("q").map(x -> x.length()).toList()); }
 //CASE Y1
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -468,7 +468,7 @@ public record T(List<String> v) {}
 //FILE m/Ln.java
 public record Ln(String sku, boolean active) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().filter(x -> x.active()).map(x -> x.sku()).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().filter(x -> x.active()).map(x -> x.sku()).toList()); }
 //CASE Y2
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -485,7 +485,7 @@ public record T(List<String> v) {}
 //FILE m/Ln.java
 public record Ln(String sku, boolean active) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().filter(Ln::active).map(Ln::sku).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().filter(Ln::active).map(Ln::sku).toList()); }
 //CASE Y3
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -502,7 +502,7 @@ public record T(List<String> v) {}
 //FILE m/Ln.java
 public record Ln(String sku, int pos) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().sorted(Comparator.comparing(Ln::pos)).map(Ln::sku).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().sorted(Comparator.comparing(Ln::pos)).map(Ln::sku).toList()); }
 //CASE Y4
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -519,7 +519,7 @@ public record T(String v) {}
 //FILE m/Ln.java
 public record Ln(String sku, boolean active) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().allMatch(Ln::active) + a.ls().get(0).sku()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().allMatch(Ln::active) + a.ls().get(0).sku()); }
 //CASE Y5
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -536,7 +536,7 @@ public record T(Map<String,Integer> v) {}
 //FILE m/Ln.java
 public record Ln(String sku, int pos) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().collect(Collectors.toMap(Ln::sku, Ln::pos))); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().collect(Collectors.toMap(Ln::sku, Ln::pos))); }
 //CASE Y6
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -553,7 +553,7 @@ public record T(Map<String,Long> v) {}
 //FILE m/Ln.java
 public record Ln(String sku, int pos) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().collect(Collectors.groupingBy(Ln::sku, Collectors.counting()))); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().collect(Collectors.groupingBy(Ln::sku, Collectors.counting()))); }
 //CASE Y7
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -572,7 +572,7 @@ public record Ln(String sku, int pos) {}
 //FILE m/Od.java
 public record Od(List<Ln> ls) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.os().stream().flatMap(x -> x.ls().stream()).map(Ln::sku).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.os().stream().flatMap(x -> x.ls().stream()).map(Ln::sku).toList()); }
 //CASE Y8
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -587,7 +587,7 @@ public record S(List<List<Ad>> ls) {}
 //FILE m/T.java
 public record T(List<String> v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().flatMap(List::stream).map(Ad::city).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().flatMap(List::stream).map(Ad::city).toList()); }
 //CASE Y9
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -602,7 +602,7 @@ public record S(List<Optional<Ad>> ls) {}
 //FILE m/T.java
 public record T(List<String> v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().flatMap(Optional::stream).map(Ad::city).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().flatMap(Optional::stream).map(Ad::city).toList()); }
 //CASE Y10
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -617,7 +617,7 @@ public record S(List<Ad> ads) {}
 //FILE m/T.java
 public record T(List<String> v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ads().stream().filter(Objects::nonNull).map(Ad::city).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ads().stream().filter(Objects::nonNull).map(Ad::city).toList()); }
 //CASE Y11
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -632,7 +632,7 @@ public record S(List<Ad> ads) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ads().stream().map(Ad::city).filter(x -> !x.isBlank()).collect(Collectors.joining(","))); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ads().stream().map(Ad::city).filter(x -> !x.isBlank()).collect(Collectors.joining(","))); }
 //CASE Y12
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -649,7 +649,7 @@ public record T(BigDecimal v) {}
 //FILE m/Ln.java
 public record Ln(BigDecimal pos) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().map(Ln::pos).reduce(BigDecimal.ZERO, BigDecimal::add)); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().map(Ln::pos).reduce(BigDecimal.ZERO, BigDecimal::add)); }
 //CASE Y13
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -666,7 +666,7 @@ public record T(BigDecimal v) {}
 //FILE m/Ln.java
 public record Ln(BigDecimal pos, int qty) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().map(x -> x.pos().multiply(BigDecimal.valueOf(x.qty()))).reduce(BigDecimal.ZERO, BigDecimal::add)); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().map(x -> x.pos().multiply(BigDecimal.valueOf(x.qty()))).reduce(BigDecimal.ZERO, BigDecimal::add)); }
 //CASE H1
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -685,7 +685,7 @@ public record Home(String city, String secret) implements HasCity {}
 //FILE m/Work.java
 public record Work(String city, String hidden) implements HasCity {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> (a.f() ? a.home() : a.work()).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> (a.f() ? a.home() : a.work()).city()); }
 //CASE H2
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -704,7 +704,7 @@ public record Home(String city, String secret) implements HasCity {}
 //FILE m/Work.java
 public record Work(String city, String hidden) implements HasCity {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Optional.<HasCity>ofNullable(a.home()).orElse(a.work()).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Optional.<HasCity>ofNullable(a.home()).orElse(a.work()).city()); }
 //CASE H3
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -723,7 +723,7 @@ public record Home(String city, String secret) implements HasCity {}
 //FILE m/Work.java
 public record Work(String city, String hidden) implements HasCity {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Optional.<HasCity>ofNullable(a.home()).orElseGet(() -> a.work()).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Optional.<HasCity>ofNullable(a.home()).orElseGet(() -> a.work()).city()); }
 //CASE H4
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -742,7 +742,7 @@ public record Home(String city, String secret) implements HasCity {}
 //FILE m/Work.java
 public record Work(String city, String hidden) implements HasCity {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Objects.<HasCity>requireNonNullElse(a.home(), a.work()).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Objects.<HasCity>requireNonNullElse(a.home(), a.work()).city()); }
 //CASE H5
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -761,7 +761,7 @@ public record Home(String city, String secret) implements HasCity {}
 //FILE m/Work.java
 public record Work(String city, String hidden) implements HasCity {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> (switch (a.f() ? 1 : 0) { case 1 -> a.home(); default -> a.work(); }).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> (switch (a.f() ? 1 : 0) { case 1 -> a.home(); default -> a.work(); }).city()); }
 //CASE H6
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -780,7 +780,7 @@ public record Home(String city, String secret) implements HasCity {}
 //FILE m/Work.java
 public record Work(String city, String hidden) implements HasCity {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.f() ? a.home().city() : a.work().city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.f() ? a.home().city() : a.work().city()); }
 //CASE P1
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -801,7 +801,7 @@ public record Card(BigDecimal amount, String reference, String last4) implements
 //FILE m/Cash.java
 public record Cash(BigDecimal amount, String reference) implements Pay {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> switch (a.p()) { case Card c -> "card " + c.last4() + " " + c.reference() + c.amount(); case Cash c -> "cash " + c.amount(); }); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> switch (a.p()) { case Card c -> "card " + c.last4() + " " + c.reference() + c.amount(); case Cash c -> "cash " + c.amount(); }); }
 //CASE P2
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -822,7 +822,7 @@ public record Card(BigDecimal amount, String reference, String last4) implements
 //FILE m/Cash.java
 public record Cash(BigDecimal amount, String reference) implements Pay {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ps().stream().map(p -> switch (p) { case Card c -> c.last4() + c.reference() + c.amount(); case Cash c -> "" + c.amount(); }).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ps().stream().map(p -> switch (p) { case Card c -> c.last4() + c.reference() + c.amount(); case Cash c -> "" + c.amount(); }).toList()); }
 //CASE K1
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -841,7 +841,7 @@ public record K1(String id) {}
 //FILE m/V1.java
 public record V1(String id, int qty) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().map(x -> x.getKey().id() + x.getValue().qty()).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().map(x -> x.getKey().id() + x.getValue().qty()).toList()); }
 //CASE F1
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -858,7 +858,7 @@ public record T(String v) {}
 //FILE m/Ln.java
 public record Ln(String sku, boolean active) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().anyMatch(l -> l.active()) ? a.ls().get(0).sku() : ""); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().anyMatch(l -> l.active()) ? a.ls().get(0).sku() : ""); }
 //CASE F2
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -875,7 +875,7 @@ public record T(String v) {}
 //FILE m/Ln.java
 public record Ln(String sku, boolean active) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ls().filter(Ln::active).map(Ln::sku).orElse("")); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ls().filter(Ln::active).map(Ln::sku).orElse("")); }
 //CASE F3
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -892,7 +892,7 @@ public record T(List<String> v) {}
 //FILE m/Ln.java
 public record Ln(String sku, boolean active) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().filter(l -> !l.active()).map(Ln::sku).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ls().stream().filter(l -> !l.active()).map(Ln::sku).toList()); }
 //CASE F4
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -907,7 +907,7 @@ public record S(Object p, String x) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.x()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.x()); }
 //CASE C1
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -928,7 +928,7 @@ public record Tx(String id, Money amount) {}
 //FILE m/Sku.java
 public record Sku(String code) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().max(Comparator.comparing(Tx::amount)).map(Tx::id).orElse(null)); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().max(Comparator.comparing(Tx::amount)).map(Tx::id).orElse(null)); }
 //CASE C1b
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -949,7 +949,7 @@ public record Tx(String id, Money amount) {}
 //FILE m/Sku.java
 public record Sku(String code) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().sorted((x, y) -> x.amount().compareTo(y.amount())).map(Tx::id).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().sorted((x, y) -> x.amount().compareTo(y.amount())).map(Tx::id).toList()); }
 //CASE C2
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -970,7 +970,7 @@ public record Work(String city, String hidden) implements HasCity {}
 //FILE m/Trip.java
 public record Trip(String city, String third) implements HasCity {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> F.get(() -> a.home())); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> F.get(() -> a.home())); }
 //CASE C3
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -991,7 +991,7 @@ public record Tx(String id, Money amount) {}
 //FILE m/Sku.java
 public record Sku(String code) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().get(a.key())); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.m().get(a.key())); }
 //CASE C4
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1012,7 +1012,7 @@ public record Work(String city, String hidden) implements HasCity {}
 //FILE m/Trip.java
 public record Trip(String city, String third) implements HasCity {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.homes().contains(a.main()) + ""); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.homes().contains(a.main()) + ""); }
 //CASE C5
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1033,7 +1033,7 @@ public record Tx(String id, Money amount) {}
 //FILE m/Sku.java
 public record Sku(String code) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().sorted(Map.Entry.comparingByValue()).map(Map.Entry::getKey).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().sorted(Map.Entry.comparingByValue()).map(Map.Entry::getKey).toList()); }
 //CASE C6
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1054,7 +1054,7 @@ public record Tx(String id, Money amount) {}
 //FILE m/Sku.java
 public record Sku(String code) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().sorted(Map.Entry.comparingByValue(Comparator.comparing(Money::value))).map(Map.Entry::getKey).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().sorted(Map.Entry.comparingByValue(Comparator.comparing(Money::value))).map(Map.Entry::getKey).toList()); }
 //CASE C7
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1075,7 +1075,7 @@ public record Tx(String id, Money amount) {}
 //FILE m/Sku.java
 public record Sku(String code) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().max(Comparator.comparing(x -> x.getValue().value())).map(x -> x.getKey()).get()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().max(Comparator.comparing(x -> x.getValue().value())).map(x -> x.getKey()).get()); }
 //CASE C8
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1096,7 +1096,7 @@ public record Tx(String id, Money amount) {}
 //FILE m/Sku.java
 public record Sku(String code) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().sorted(Map.Entry.comparingByKey()).map(x -> x.getKey() + x.getValue().value()).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().sorted(Map.Entry.comparingByKey()).map(x -> x.getKey() + x.getValue().value()).toList()); }
 //CASE C9
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1117,7 +1117,7 @@ public record Tx(String id, Money amount) {}
 //FILE m/Sku.java
 public record Sku(String code) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().map(Tx::amount).max(Comparator.naturalOrder()).map(Money::value).map(BigDecimal::toString).get()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().map(Tx::amount).max(Comparator.naturalOrder()).map(Money::value).map(BigDecimal::toString).get()); }
 //CASE C10
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1138,7 +1138,7 @@ public record Tx(String id, Money amount) {}
 //FILE m/Sku.java
 public record Sku(String code) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().sorted(Comparator.comparing(Tx::id).thenComparing(Tx::amount).reversed()).map(Tx::id).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().sorted(Comparator.comparing(Tx::id).thenComparing(Tx::amount).reversed()).map(Tx::id).toList()); }
 //CASE C11
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1159,7 +1159,7 @@ public record Tx(String id, Money amount) {}
 //FILE m/Sku.java
 public record Sku(String code) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().map(Tx::amount).distinct().count() + a.txs().get(0).id()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().map(Tx::amount).distinct().count() + a.txs().get(0).id()); }
 //CASE D1
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1178,7 +1178,7 @@ public record Money(BigDecimal value, String currency) implements Comparable<Mon
 //FILE m/Tx.java
 public record Tx(String id, Money amount) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().sorted(Comparator.comparing(Tx::amount)).map(t -> t.id() + t.amount().value()).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().sorted(Comparator.comparing(Tx::amount)).map(t -> t.id() + t.amount().value()).toList()); }
 //CASE D1nosort
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1197,7 +1197,7 @@ public record Money(BigDecimal value, String currency) implements Comparable<Mon
 //FILE m/Tx.java
 public record Tx(String id, Money amount) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().map(t -> t.id() + t.amount().value()).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().map(t -> t.id() + t.amount().value()).toList()); }
 //CASE D2
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1216,7 +1216,7 @@ public record Money(BigDecimal value, String currency) implements Comparable<Mon
 //FILE m/Tx.java
 public record Tx(String id, Money amount) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().filter(t -> t.amount().compareTo(a.limit()) > 0).map(t -> t.id() + t.amount().value()).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().filter(t -> t.amount().compareTo(a.limit()) > 0).map(t -> t.id() + t.amount().value()).toList()); }
 //CASE D3
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1235,7 +1235,7 @@ public record Money(BigDecimal value, String currency) implements Comparable<Mon
 //FILE m/Tx.java
 public record Tx(String id, Money amount) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().filter(t -> t.amount().equals(null)).map(t -> t.id()).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().filter(t -> t.amount().equals(null)).map(t -> t.id()).toList()); }
 //CASE D4
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1254,7 +1254,7 @@ public record Money(BigDecimal value, String currency) implements Comparable<Mon
 //FILE m/Tx.java
 public record Tx(String id, Money amount) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.txs().contains(a.main()) ? a.main().id() : ""); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.txs().contains(a.main()) ? a.main().id() : ""); }
 //CASE D5
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1273,7 +1273,7 @@ public record Money(BigDecimal value, String currency) implements Comparable<Mon
 //FILE m/Tx.java
 public record Tx(String id, Money amount) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.main().id() + a.m().get(a.main().amount())); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.main().id() + a.m().get(a.main().amount())); }
 //CASE D6
 //FILE m/Ad.java
 public record Ad(String city, String secret) implements HasCity { public Ad self(){return this;} }
@@ -1292,4 +1292,4 @@ public record Money(BigDecimal value, String currency) implements Comparable<Mon
 //FILE m/Tx.java
 public record Tx(String id, Money amount) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().sorted(Comparator.comparing(Tx::amount, Comparator.reverseOrder())).map(Tx::id).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.txs().stream().sorted(Comparator.comparing(Tx::amount, Comparator.reverseOrder())).map(Tx::id).toList()); }

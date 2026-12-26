@@ -141,7 +141,10 @@ class RefusalCauseChainTest {
     }
   }
 
-  static final Updater<Want, Held> HELD = apply(Want.class).to(Held.class).set(Held::getPrice).using(Stock::price);
+  static final Updater<Want, Held> HELD = apply(Want.class)
+    .to(Held.class)
+    .set(Held::getPrice)
+    .fromService(Stock::price);
 
   static final Updater<Basket, Holding> HOLDING = apply(Basket.class).to(Holding.class).each(Holding::getLines, HELD);
 

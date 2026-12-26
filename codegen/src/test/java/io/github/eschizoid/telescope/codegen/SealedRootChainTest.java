@@ -23,7 +23,7 @@ class SealedRootChainTest {
     package sroot;
 
     import static io.github.eschizoid.telescope.Telescope.map;
-    import static io.github.eschizoid.telescope.Telescope.mapAll;
+    import static io.github.eschizoid.telescope.Telescope.mapStrict;
 
     import io.github.eschizoid.telescope.conversion.Mapper;
     import io.github.eschizoid.telescope.conversion.RefusedValueException;
@@ -287,11 +287,11 @@ class SealedRootChainTest {
   }
 
   @Test
-  @DisplayName("mapAll over a sealed root refuses a case property nothing reads, on both paths")
+  @DisplayName("mapStrict over a sealed root refuses a case property nothing reads, on both paths")
   void readsEverything() {
     final var answer = both(
       model(
-        "  static final Mapper<Payment, PaymentView> VIEW = mapAll(Payment.class).to(PaymentView.class);",
+        "  static final Mapper<Payment, PaymentView> VIEW = mapStrict(Payment.class).to(PaymentView.class);",
         "public sealed interface Payment permits Card {}",
         "public record Card(String number, String holder, String note) implements Payment {}",
         "public sealed interface PaymentView permits CardView {}",
@@ -502,14 +502,14 @@ class SealedRootChainTest {
   }
 
   @Test
-  @DisplayName("a case a mapAll maps whose only word is except converts by name, on both paths, the same thing")
-  void caseMappedWithExceptAlone() {
+  @DisplayName("a case a mapStrict maps whose only word is ignoring converts by name, on both paths, the same thing")
+  void caseMappedWithIgnoringAlone() {
     assertEquals(
       "CardView:CardView[number=4242, holder=ann] | CashView:CashView[amount=3] | null | " +
         "CardView:CardView[number=4242, holder=ann]",
       both(
         model(
-          "  static final Mapper<Card, CardView> CARD = mapAll(Card.class).to(CardView.class).except(Card::note);\n" +
+          "  static final Mapper<Card, CardView> CARD = mapStrict(Card.class).to(CardView.class).ignoring(Card::note);\n" +
             MAPPER,
           "public sealed interface Payment permits Card, Cash {}",
           "public record Card(String number, String holder, String note) implements Payment {}",

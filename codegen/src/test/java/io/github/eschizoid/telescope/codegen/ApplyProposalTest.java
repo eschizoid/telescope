@@ -130,13 +130,13 @@ class ApplyProposalTest {
         "    N      has no c\n" +
         "\n" +
         "    Write  String c          in N, with its setter\n" +
-        "    or     .except(NE::c)    read in your service\n" +
+        "    or     .ignoring(NE::c)  read in your service\n" +
         "    or     take c out of NE"
     );
     works(
       program(
         HELD + "  public record NE(String a, String c) {}\n  public record S(String name, NE n) {}\n",
-        "apply(C.S.class).to(C.H.class).except(C.NE::c)",
+        "apply(C.S.class).to(C.H.class).ignoring(C.NE::c)",
         "new H()",
         "new S(\"new\", new NE(\"x\", \"y\"))"
       ),

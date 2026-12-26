@@ -8,11 +8,11 @@ import java.util.regex.Pattern;
  * The words of the older form a refusal of a chain must not hold: the rows of {@code
  * Telescope.mapper} and {@code mapperForward} by name, {@code Mapping.}, {@code @Bridge}, and the
  * words "row" and "strategy". A chain says the same with {@code map}, {@code set}, {@code from},
- * {@code to}, {@code orElse}, {@code each} and {@code using}, and builds each class the one way it
- * can, so a remedy in those older words names something its reader cannot write. Nor does it hold
- * the older form's voice, {@code Deep map}, {@code component 'x'} or {@code field 'x'}, nor a first
- * line that is the mapper and a colon: a chain's refusal is led by the mapper and what it cannot
- * do.
+ * {@code to}, {@code orElse}, {@code each} and {@code fromService}, and builds each class the one
+ * way it can, so a remedy in those older words names something its reader cannot write. Nor does it
+ * hold the older form's voice, {@code Deep map}, {@code component 'x'} or {@code field 'x'}, nor a
+ * first line that is the mapper and a colon: a chain's refusal is led by the mapper and what it
+ * cannot do.
  */
 final class ChainRefusalWords {
 

@@ -66,16 +66,16 @@ import java.util.function.Supplier;
  * a property or method of that value ({@code String::trim}), a static method taking it ({@code
  * Money::show}) or a method of a constant ({@code DAY::format}). A step given null is not called:
  * the word gives null. {@code set(target).from(step, MAPPER)} converts the value through a mapper
- * the chain names. {@code set(target).using(...)} fills it from a method of a bean, taking the
- * source or nothing, bound as a service is. {@code set(target).to(value)} fills it with a value
+ * the chain names. {@code set(target).fromService(...)} fills it from a method of a bean, taking
+ * the source or nothing, bound as a service is. {@code set(target).to(value)} fills it with a value
  * fixed when the mapper is declared. {@code each(target, mapper)} converts each element of a target
  * collection from the source collection of its name through {@code mapper}.
  *
  * <p>{@code orElse(value)} or {@code orElse(Notes::blank)}, last on a {@code from} or {@code
- * using}, fills the property whenever that word gives null; a supplier runs only then. A condition
- * is a method that gives null where it does not hold, then {@code orElse}. {@code orElse} fills
- * nulls alone: an enum constant nothing maps, or a case of a sealed interface nothing takes, is
- * still refused.
+ * fromService}, fills the property whenever that word gives null; a supplier runs only then. A
+ * condition is a method that gives null where it does not hold, then {@code orElse}. {@code orElse}
+ * fills nulls alone: an enum constant nothing maps, or a case of a sealed interface nothing takes,
+ * is still refused.
  *
  * <p>Between two enums, constants of one name map themselves, and {@code set(TARGET).from(SOURCE,
  * ...)} sends each source constant it lists to that target constant instead:
@@ -173,7 +173,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
 
   /**
    * A target property a {@code set} names, waiting for what fills it. It is no mapper: a {@code
-   * set} without {@code from}, {@code using} or {@code to} does not compile where a mapper is
+   * set} without {@code from}, {@code fromService} or {@code to} does not compile where a mapper is
    * expected.
    *
    * @param <A> the source
@@ -312,7 +312,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
      * @param <S> the bean's class
      * @return the chain, which takes an {@code orElse} next
      */
-    public <S> Sourced<A, B, X> using(final Mapping.WithService<S, ? super A, ? extends X> method) {
+    public <S> Sourced<A, B, X> fromService(final Mapping.WithService<S, ? super A, ? extends X> method) {
       return chain.sourced(new ChainWord.Using(target, Objects.requireNonNull(method, "method"), false, null));
     }
 
@@ -325,7 +325,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
      * @return the chain, which takes an {@code orElse} next
      */
     @SuppressWarnings("overloads")
-    public <S> Sourced<A, B, X> using(final Mapping.FromService<S, ? extends X> method) {
+    public <S> Sourced<A, B, X> fromService(final Mapping.FromService<S, ? extends X> method) {
       return chain.sourced(new ChainWord.Using(target, Objects.requireNonNull(method, "method"), true, null));
     }
 
@@ -343,8 +343,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /**
-   * A chain whose last word is a {@code from} or a {@code using}, which takes one {@code orElse}.
-   * It is a mapper already, and every word of a chain follows it.
+   * A chain whose last word is a {@code from} or a {@code fromService}, which takes one {@code
+   * orElse}. It is a mapper already, and every word of a chain follows it.
    *
    * @param <A> the source
    * @param <B> the target
@@ -392,7 +392,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
             through.mapper(),
             given
           );
-          default -> throw new IllegalStateException("orElse follows a from or a using");
+          default -> throw new IllegalStateException("orElse follows a from or a fromService");
         }
       );
       return new MapChain<>(
@@ -464,8 +464,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   private volatile BridgeFn<?, ?> generatedFn;
 
   /**
-   * Whether the chain insists every source property is read, as {@code mapAll} does, and what its
-   * {@code except} words name as not read on purpose.
+   * Whether the chain insists every source property is read, as {@code mapStrict} does, and what
+   * its {@code ignoring} words name as not read on purpose.
    */
   private record Reading(boolean all, List<Accessor<?, ?>> excepted) {}
 
@@ -498,7 +498,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return new MapChain<>(source, target, caller, List.copyOf(more), reading, new Holder<>());
   }
 
-  /** This chain with {@code properties} named in its {@code except}. */
+  /** This chain with {@code properties} named in its {@code ignoring}. */
   private MapChain<A, B> excepting(final Accessor<?, ?>... properties) {
     final var excepted = new ArrayList<>(reading.excepted());
     for (final var property : properties) excepted.add(Objects.requireNonNull(property, "property"));
@@ -514,24 +514,24 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
 
   /**
    * Says that a property of the source, or of a class it reaches, is sent and not read on purpose,
-   * as {@code except(Signup::captchaToken)}: a {@code mapAll} mapper then does not ask a word to
-   * read it.
+   * as {@code ignoring(Signup::captchaToken)}: a {@code mapStrict} mapper then does not ask a word
+   * to read it.
    *
    * @param property the property, as a method reference of its class
    * @param <O> its class
    * @return the chain
    */
-  public <O> MapChain<A, B> except(final Accessor<O, ?> property) {
+  public <O> MapChain<A, B> ignoring(final Accessor<O, ?> property) {
     return excepting(property);
   }
 
-  /** As {@link #except(Accessor)}, for two properties, of any classes the source reaches. */
-  public <O, P> MapChain<A, B> except(final Accessor<O, ?> first, final Accessor<P, ?> second) {
+  /** As {@link #ignoring(Accessor)}, for two properties, of any classes the source reaches. */
+  public <O, P> MapChain<A, B> ignoring(final Accessor<O, ?> first, final Accessor<P, ?> second) {
     return excepting(first, second);
   }
 
-  /** As {@link #except(Accessor)}, for three properties. */
-  public <O, P, Q> MapChain<A, B> except(
+  /** As {@link #ignoring(Accessor)}, for three properties. */
+  public <O, P, Q> MapChain<A, B> ignoring(
     final Accessor<O, ?> first,
     final Accessor<P, ?> second,
     final Accessor<Q, ?> third
@@ -539,8 +539,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return excepting(first, second, third);
   }
 
-  /** As {@link #except(Accessor)}, for four properties. */
-  public <O, P, Q, U> MapChain<A, B> except(
+  /** As {@link #ignoring(Accessor)}, for four properties. */
+  public <O, P, Q, U> MapChain<A, B> ignoring(
     final Accessor<O, ?> first,
     final Accessor<P, ?> second,
     final Accessor<Q, ?> third,
@@ -549,8 +549,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return excepting(first, second, third, fourth);
   }
 
-  /** As {@link #except(Accessor)}, for five properties. */
-  public <O, P, Q, U, V> MapChain<A, B> except(
+  /** As {@link #ignoring(Accessor)}, for five properties. */
+  public <O, P, Q, U, V> MapChain<A, B> ignoring(
     final Accessor<O, ?> first,
     final Accessor<P, ?> second,
     final Accessor<Q, ?> third,
@@ -560,8 +560,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return excepting(first, second, third, fourth, fifth);
   }
 
-  /** As {@link #except(Accessor)}, for six properties; more take another {@code except}. */
-  public <O, P, Q, U, V, W> MapChain<A, B> except(
+  /** As {@link #ignoring(Accessor)}, for six properties; more take another {@code ignoring}. */
+  public <O, P, Q, U, V, W> MapChain<A, B> ignoring(
     final Accessor<O, ?> first,
     final Accessor<P, ?> second,
     final Accessor<Q, ?> third,
@@ -580,8 +580,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /**
-   * Names the target property {@code target} fills, waiting for {@code from}, {@code using} or
-   * {@code to}.
+   * Names the target property {@code target} fills, waiting for {@code from}, {@code fromService}
+   * or {@code to}.
    *
    * @param target the target property, as a method reference
    * @param <X> its type
@@ -884,12 +884,12 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return words;
   }
 
-  /** Whether the chain is a {@code mapAll}, which insists every source property is read. */
+  /** Whether the chain is a {@code mapStrict}, which insists every source property is read. */
   boolean readsAll() {
     return reading.all();
   }
 
-  /** What the chain's {@code except} words name. */
+  /** What the chain's {@code ignoring} words name. */
   List<Accessor<?, ?>> excepted() {
     return reading.excepted();
   }
@@ -1020,11 +1020,11 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   private static final ReadsAll<Type> READS = new ReadsAll<>(PROPS);
 
   /**
-   * Refuses, for a {@code mapAll} chain, an {@code except} naming what it may not and a place of
-   * the source that no word reads and no {@code except} names, and logs what it counts read without
-   * seeing it; and refuses an {@code except} on a plain {@code map}. {@code byName} is what its
-   * pairs of one name read. A lambda's reads the runtime path cannot see: where a word is one, it
-   * checks only what {@code except} names, and says so, once.
+   * Refuses, for a {@code mapStrict} chain, an {@code ignoring} naming what it may not and a place
+   * of the source that no word reads and no {@code ignoring} names, and logs what it counts read
+   * without seeing it; and refuses an {@code ignoring} on a plain {@code map}. {@code byName} is
+   * what its pairs of one name read. A lambda's reads the runtime path cannot see: where a word is
+   * one, it checks only what {@code ignoring} names, and says so, once.
    */
   private void refuseUnread(final String name, final ReadsAll.Reads<Type> byName) {
     if (!reading.all()) {
@@ -1043,7 +1043,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     if (lambdas[0]) RuntimePaths.lambdaReadsUnseen(caller, source, name);
   }
 
-  /** What the chain's {@code except} words name, as {@link ReadsAll} takes them. */
+  /** What the chain's {@code ignoring} words name, as {@link ReadsAll} takes them. */
   List<ExceptRules.Named<Type>> exceptNamed() {
     final var named = new ArrayList<ExceptRules.Named<Type>>();
     for (final var accessor : reading.excepted()) {
@@ -1365,7 +1365,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       filled.add(written);
       kinds.add(
         switch (word) {
-          case ChainWord.Using __ -> "using";
+          case ChainWord.Using __ -> "fromService";
           case ChainWord.Fixed __ -> "to";
           case ChainWord.EachOf __ -> "each";
           default -> "from";
@@ -1882,8 +1882,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /**
-   * The row a {@code using} stands for: the method of the bean, and {@code fallback}, what fills
-   * the property where the method gives null, where there is one.
+   * The row a {@code fromService} stands for: the method of the bean, and {@code fallback}, what
+   * fills the property where the method gives null, where there is one.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static Mapping<?, ?> using(final ChainWord.Using using, final String place, final Supplier<?> fallback) {
@@ -1894,13 +1894,13 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return switch (row) {
       case ComputeFromSource c when c.function() instanceof Served.Value value -> new ComputeFromSource(
         c.targetTelescope(),
-        (fallback == null ? value.using() : value.using().orElse(fallback)).at(place)
+        (fallback == null ? value.fromService() : value.fromService().orElse(fallback)).at(place)
       );
       case Compute c when c.supplier() instanceof Served.Supply supply -> new Compute(
         c.targetTelescope(),
-        (fallback == null ? supply.using() : supply.using().orElse(fallback)).at(place)
+        (fallback == null ? supply.fromService() : supply.fromService().orElse(fallback)).at(place)
       );
-      default -> throw new IllegalStateException("a using word stands for a call on a service");
+      default -> throw new IllegalStateException("a fromService word stands for a call on a service");
     };
   }
 
@@ -1993,9 +1993,9 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       throw new IllegalStateException(
         ChainWording.lambdaGiven(
           name,
-          using ? "using" : "from",
+          using ? "fromService" : "from",
           written,
-          "set(" + written + ")." + (using ? "using(" : "from(") + shown + ")"
+          "set(" + written + ")." + (using ? "fromService(" : "from(") + shown + ")"
         )
       );
     }

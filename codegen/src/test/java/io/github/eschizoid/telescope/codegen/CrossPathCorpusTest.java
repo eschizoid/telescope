@@ -13906,11 +13906,11 @@ class CrossPathCorpusTest {
   /** The shop's four chains, as the owner writes them. */
   private static final String CHAIN_SHOP_MAPPERS = """
     Mapper<$CartItem, $Item> ITEM = map($CartItem.class).to($Item.class)
-      .set($Item::getPrice).using($Catalog::price);
+      .set($Item::getPrice).fromService($Catalog::price);
     Mapper<$Checkout, $Order> ORDER = map($Checkout.class).to($Order.class)
       .each($Order::getItems, ITEM)
-      .set($Order::getMargin).using($Pricing::margin)
-      .set($Order::getPlacedAt).using(java.time.Clock::instant);
+      .set($Order::getMargin).fromService($Pricing::margin)
+      .set($Order::getPlacedAt).fromService(java.time.Clock::instant);
     Mapper<$Order, $Receipt> RECEIPT = map($Order.class).to($Receipt.class)
       .set($Receipt::customerName).from($Order::getCustomer, $Customer::name)
       .set($Receipt::total).from($Order::total);
@@ -13939,7 +13939,7 @@ class CrossPathCorpusTest {
       .set($Slip::customerName).from($Ticket::customer, $Customer::name, String::strip).orElse("walk-in")
       .set($Slip::level).from($Ticket::level, LEVEL).orElse($LevelView.NONE)
       .set($Slip::shop).to("Main street")
-      .set($Slip::fee).using($Fees::fee).orElse(new java.math.BigDecimal("0.50"))
+      .set($Slip::fee).fromService($Fees::fee).orElse(new java.math.BigDecimal("0.50"))
       .set($Slip::size).from($Ticket::code, String::length);
     """;
 
@@ -14223,7 +14223,7 @@ class CrossPathCorpusTest {
         failures.add(column + ": converted with no service bound");
       } catch (final IllegalStateException refused) {
         final var owed = (
-          "$Mappers.SLIP needs a bound $Fees for set($Slip::fee).using($Fees::fee), and none is bound. Inject the" +
+          "$Mappers.SLIP needs a bound $Fees for set($Slip::fee).fromService($Fees::fee), and none is bound. Inject the" +
           " Mapper<$Ticket, $Slip> bean, or bind one with $Mappers.SLIP.with(#Fees)."
         ).replace("$", column).replace("#", Character.toLowerCase(column.charAt(0)) + column.substring(1));
         if (!refused.getMessage().equals(owed)) failures.add(column + ": refused with " + refused.getMessage());
@@ -14567,7 +14567,7 @@ class CrossPathCorpusTest {
       "Mapper<$Item, $Item> OTHER = map($Item.class).to($Item.class);\n" +
         "Mapper<$Checkout, $Order> EACH = map($Checkout.class).to($Order.class)\n" +
         "  .each($Order::getItems, OTHER)\n" +
-        "  .set($Order::getMargin).using($Pricing::margin).set($Order::getPlacedAt).using(java.time.Clock::instant);\n"
+        "  .set($Order::getMargin).fromService($Pricing::margin).set($Order::getPlacedAt).fromService(java.time.Clock::instant);\n"
     );
     mistakes.put(
       "LAMBDA",

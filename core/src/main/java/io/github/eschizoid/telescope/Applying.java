@@ -212,9 +212,9 @@ final class Applying implements ApplyCode<Object, Object> {
               refusals.add(
                 ChainWording.lambdaGiven(
                   name,
-                  "except",
+                  "ignoring",
                   sent.getSimpleName(),
-                  "except(" + sent.getSimpleName() + "::...)"
+                  "ignoring(" + sent.getSimpleName() + "::...)"
                 )
               );
               continue;
@@ -406,7 +406,7 @@ final class Applying implements ApplyCode<Object, Object> {
               own.add(
                 new ServiceNeeds.Need(
                   service.service(),
-                  (once ? "setOnce(" : "set(") + written + ").using(" + service.name() + ")",
+                  (once ? "setOnce(" : "set(") + written + ").fromService(" + service.name() + ")",
                   null,
                   held.getSimpleName() + "." + property + ": computed by " + service.name()
                 )
@@ -506,9 +506,9 @@ final class Applying implements ApplyCode<Object, Object> {
       final var using = word instanceof ChainWord.Using;
       return ChainWording.lambdaGiven(
         name,
-        using ? "using" : "from",
+        using ? "fromService" : "from",
         written,
-        "set(" + written + ")." + (using ? "using(…)" : "from(Sent::…, …)")
+        "set(" + written + ")." + (using ? "fromService(…)" : "from(Sent::…, …)")
       );
     }
     final var given = orElseOf(word);
@@ -560,7 +560,7 @@ final class Applying implements ApplyCode<Object, Object> {
     };
   }
 
-  /** The properties of what {@code mapper} is sent that its {@code except} names. */
+  /** The properties of what {@code mapper} is sent that its {@code ignoring} names. */
   private static Set<String> excepted(final Updater<?, ?> mapper) {
     final var names = new HashSet<String>();
     if (!(mapper instanceof ApplyChain<?, ?> chain)) return names;
@@ -1433,9 +1433,9 @@ final class Applying implements ApplyCode<Object, Object> {
    * The write of a word. Each reads a first value, {@code first} of what was sent, or the bean's
    * answer, or the value given, then makes {@code then} of it. A word reading a property of what
    * was sent ({@code sent}) writes on an update only where that property gives a value and so does
-   * the rest; a {@code using} and a {@code to} write on every change. An update never writes a
-   * null, whoever gives it: the held value stays, and an {@code orElse} gives the value written. A
-   * replace and a new element refuse a null for a primitive they must write, which another new
+   * the rest; a {@code fromService} and a {@code to} write on every change. An update never writes
+   * a null, whoever gives it: the held value stays, and an {@code orElse} gives the value written.
+   * A replace and a new element refuse a null for a primitive they must write, which another new
    * object leaves at its default, and a word writing the key a {@code matching} names, or after
    * {@code setOnce}, writes a new object alone.
    */

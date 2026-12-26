@@ -220,16 +220,16 @@ class ApplyProblemsTest {
             .set(Order::getNote)
             .from(OrderChanges::note, Checks::note)
             .set(Order::getStamp)
-            .using(Stamps::stamp);
+            .fromService(Stamps::stamp);
 
           Updater<OrderChanges, Order> FAILING = apply(OrderChanges.class)
             .to(Order.class)
             .each(Order::getLines, LINE)
             .each(Order::getPets, PET)
             .set(Order::getLabel)
-            .using(Faults::refuse)
+            .fromService(Faults::refuse)
             .set(Order::getStamp)
-            .using(Faults::boom);
+            .fromService(Faults::boom);
         }
         """
       ),

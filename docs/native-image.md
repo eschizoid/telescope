@@ -42,7 +42,7 @@ native-image is what we verify. Each step prints `PASS` / `FAIL` and the process
 | Rack update                                             | a generated updater matching a slot by its id, over beans only the processor's metadata registers                         |
 | Explain and trace                                       | the same tables from the generated code and from a runtime chain                                                          |
 | Unregistered crate                                      | a runtime chain over a bean registered nowhere, refused by name in the image                                              |
-| Shelf restock                                           | a generated mapper and updater bound to their service with `with(...)`                                                    |
+| Shelf restock                                           | a generated mapper and updater bound to their service with `with(...)`                                            |
 
 `Records` / `Beans` live in `:internal`, JPMS-sealed to `:core`, so the verifier cannot call them directly. It reaches
 the identical LMF call sites through the public `Telescope.of(...).field(...).read()` /
@@ -207,10 +207,10 @@ does not check the order, so a real image's order is not verified. It matters on
 
 ## Words that call a service
 
-A chain's `using(Catalog::price)` word needs nothing beyond what a `from` word needs. The generated code takes the
+A chain's `fromService(Catalog::price)` word needs nothing beyond what a `from` word needs. The generated code takes the
 service as a parameter and calls it directly, and its provider records the service classes as class literals, so a chain
-running the generated code decodes nothing for the word and binds through `with(...)` or a container bean. The runtime
-path reads which class a service function takes from the function's `SerializedLambda`, as it reads every word's
+running the generated code decodes nothing for the word and binds through `with(...)` or a container bean. The
+runtime path reads which class a service function takes from the function's `SerializedLambda`, as it reads every word's
 accessors, so a chain built at run time inside an image needs the capturing class registered for lambda serialization.
 On Quarkus the extension creates each field's bean when the application starts, looking up each service bean by type
 through ArC, and keeps those service beans from removal; the native demo, which has no container, binds its mappers with

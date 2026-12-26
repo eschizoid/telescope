@@ -22,11 +22,11 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Whatever shape a {@code mapAll} reads its source in, a property any class it reaches gains is
+ * Whatever shape a {@code mapStrict} reads its source in, a property any class it reaches gains is
  * never passed over in silence: for each case, each class reachable from the source gains a
  * property in turn, and each time the build refuses the mapper or notes why it cannot see.
  */
-class MapAllGainsTest {
+class MapStrictGainsTest {
 
   private static final String HEADER = """
     import static io.github.eschizoid.telescope.Telescope.*;
@@ -74,7 +74,7 @@ class MapAllGainsTest {
         sources.toArray(JavaFileObject[]::new)
       );
       // The gained property is said: a refusal names it, or a refusal or a note names the class
-      // gaining it, or a place, or an except, whose value holds that class.
+      // gaining it, or a place, or an ignoring, whose value holds that class.
       final var said = compiled
         .diagnostics()
         .stream()
@@ -83,7 +83,7 @@ class MapAllGainsTest {
           message ->
             (message.startsWith("ERROR") && message.contains("zz")) ||
             ((message.startsWith("ERROR") ||
-                (message.startsWith("NOTE") && (message.contains("mapAll") || message.contains("telescope")))) &&
+                (message.startsWith("NOTE") && (message.contains("mapStrict") || message.contains("telescope")))) &&
               (message.contains(gaining) || holds(files, message, gaining)))
         )
         .toList();
@@ -128,12 +128,12 @@ class MapAllGainsTest {
 
   static Stream<Arguments> comparisons() {
     return Stream.of(
-      Arguments.of("C1", "NOTE", "mapAll counts S.txs.amount read, since a lambda only compares it"),
-      Arguments.of("C1b", "NOTE", "mapAll counts S.txs.amount read, since a lambda only compares it"),
-      Arguments.of("C3", "NOTE", "mapAll counts S.key read, since a lambda only compares it"),
-      Arguments.of("C4", "NOTE", "mapAll counts S.main read, since a lambda only compares it"),
-      Arguments.of("C5", "NOTE", "mapAll counts S.m read, since a lambda only compares it"),
-      Arguments.of("C10", "NOTE", "mapAll counts S.txs.amount read, since a lambda only compares it"),
+      Arguments.of("C1", "NOTE", "mapStrict counts S.txs.amount read, since a lambda only compares it"),
+      Arguments.of("C1b", "NOTE", "mapStrict counts S.txs.amount read, since a lambda only compares it"),
+      Arguments.of("C3", "NOTE", "mapStrict counts S.key read, since a lambda only compares it"),
+      Arguments.of("C4", "NOTE", "mapStrict counts S.main read, since a lambda only compares it"),
+      Arguments.of("C5", "NOTE", "mapStrict counts S.m read, since a lambda only compares it"),
+      Arguments.of("C10", "NOTE", "mapStrict counts S.txs.amount read, since a lambda only compares it"),
       Arguments.of("C2", "NOTE", "since F.get takes it whole"),
       Arguments.of("D1", "ERROR", "S.txs.amount.currency  not used"),
       Arguments.of("D1nosort", "ERROR", "S.txs.amount.currency  not used"),
@@ -172,7 +172,7 @@ class MapAllGainsTest {
       .filter(
         d ->
           d.getKind() == Diagnostic.Kind.ERROR ||
-          (d.getKind() == Diagnostic.Kind.NOTE && d.getMessage(Locale.ROOT).contains("mapAll"))
+          (d.getKind() == Diagnostic.Kind.NOTE && d.getMessage(Locale.ROOT).contains("mapStrict"))
       )
       .toList();
     assertTrue(said.isEmpty(), () -> id + ": " + said);
@@ -194,8 +194,8 @@ class MapAllGainsTest {
   private static final Pattern READER = Pattern.compile("\\b([A-Z]\\w*)::(\\w+)");
 
   /**
-   * Whether {@code message} names a place, as {@code S.main.amount}, or a property in an except, as
-   * {@code Tx::amount}, whose value holds {@code gaining} or reaches it.
+   * Whether {@code message} names a place, as {@code S.main.amount}, or a property in an ignoring,
+   * as {@code Tx::amount}, whose value holds {@code gaining} or reaches it.
    */
   private static boolean holds(final Map<String, String> files, final String message, final String gaining) {
     final var places = new ArrayList<List<String>>();
@@ -310,7 +310,7 @@ class MapAllGainsTest {
   }
 
   private static String read() {
-    try (final var in = MapAllGainsTest.class.getResourceAsStream("/mapall/gains.txt")) {
+    try (final var in = MapStrictGainsTest.class.getResourceAsStream("/mapstrict/gains.txt")) {
       assertTrue(in != null, "the gains file is on the test class path");
       return new String(in.readAllBytes(), StandardCharsets.UTF_8);
     } catch (final IOException e) {

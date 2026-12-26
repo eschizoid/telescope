@@ -461,8 +461,9 @@ final class RuntimePaths {
   }
 
   /**
-   * Logs, once, a note of what a {@code mapAll} chain of {@code source} counts read without seeing
-   * the read; a chain no class was initialising when it was built is noted once by its source.
+   * Logs, once, a note of what a {@code mapStrict} chain of {@code source} counts read without
+   * seeing the read; a chain no class was initialising when it was built is noted once by its
+   * source.
    */
   static void mapAllNote(final Class<?> caller, final Class<?> source, final String note) {
     if (!WARNED.get(caller == null ? source : caller).add(note)) return;
@@ -470,8 +471,8 @@ final class RuntimePaths {
   }
 
   /**
-   * Warns, once, that the {@code mapAll} chain {@code name}, run without telescope-codegen, cannot
-   * check what its lambdas read, and checks only the rest.
+   * Warns, once, that the {@code mapStrict} chain {@code name}, run without telescope-codegen,
+   * cannot check what its lambdas read, and checks only the rest.
    */
   static void lambdaReadsUnseen(final Class<?> caller, final Class<?> source, final String name) {
     // A chain built in a method has no initialising class; it is warned of once by its source.

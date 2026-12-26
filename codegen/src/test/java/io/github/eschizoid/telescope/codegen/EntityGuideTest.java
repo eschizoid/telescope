@@ -73,7 +73,7 @@ class EntityGuideTest {
     import io.github.eschizoid.telescope.conversion.Updater;
     public interface OrderMappers {
       Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class).to(Order.class)
-          .except(OrderChanges::version)
+          .ignoring(OrderChanges::version)
           .protect(Order::getInternalNotes);
       Mapper<Order, OrderDto> DTO = map(Order.class).to(OrderDto.class)
           .set(OrderDto::customerName).from(Order::getCustomer, Customer::name);
@@ -133,7 +133,7 @@ class EntityGuideTest {
       guide.contains("@RestController\n@RequestMapping(\"/orders\")\n@Transactional\n@RequiredArgsConstructor\nclass"),
       "guide's Spring controller holds no transaction"
     );
-    for (final var line : List.of(".except(OrderChanges::version)", ".protect(Order::getInternalNotes);")) {
+    for (final var line : List.of(".ignoring(OrderChanges::version)", ".protect(Order::getInternalNotes);")) {
       assertTrue(guide.contains(line), () -> "guide no longer shows: " + line);
     }
     final var sources = ORDER_MODEL.toArray(JavaFileObject[]::new);
@@ -620,17 +620,17 @@ class EntityGuideTest {
     import io.github.eschizoid.telescope.conversion.Updater;
     public interface OrderMappers {
       Mapper<LineRequest, OrderLine> NEW_LINE = map(LineRequest.class).to(OrderLine.class)
-          .set(OrderLine::getUnitPrice).using(Catalog::price);
+          .set(OrderLine::getUnitPrice).fromService(Catalog::price);
       Mapper<PlaceOrder, Order> PLACE = map(PlaceOrder.class).to(Order.class)
           .set(Order::getInternalNotes).to(null)
           .each(Order::getLines, NEW_LINE);
       Updater<LineChanges, OrderLine> LINE = apply(LineChanges.class).to(OrderLine.class)
           .matching(OrderLine::getId)
           .setOnce(OrderLine::getSku).from(LineChanges::sku)
-          .setOnce(OrderLine::getUnitPrice).using(Catalog::price);
+          .setOnce(OrderLine::getUnitPrice).fromService(Catalog::price);
       Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class).to(Order.class)
           .each(Order::getLines, LINE)
-          .except(OrderChanges::version)
+          .ignoring(OrderChanges::version)
           .protect(Order::getInternalNotes);
       Mapper<Order, OrderDto> DTO = map(Order.class).to(OrderDto.class)
           .set(OrderDto::customerName).from(Order::getCustomer, Customer::getName);

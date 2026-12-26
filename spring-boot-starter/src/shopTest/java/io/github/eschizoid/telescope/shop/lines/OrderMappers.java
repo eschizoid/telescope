@@ -12,7 +12,7 @@ interface OrderMappers {
     .setOnce(OrderLine::getSku)
     .from(LineEdit::sku)
     .setOnce(OrderLine::getUnitPrice)
-    .using(Catalog::price);
+    .fromService(Catalog::price);
 
   Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class)
     .to(Order.class)

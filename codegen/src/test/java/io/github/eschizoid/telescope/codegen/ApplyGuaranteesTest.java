@@ -15,9 +15,9 @@ import org.junit.jupiter.api.Test;
  * What a mapper of {@code apply(...).to(...)} guarantees about the object it is handed and the
  * mapper itself, on both paths: a held subclass is written through its own setters, a removed
  * element keeps a pointer nothing declares a back-reference, a refusal names where its value was
- * sent, {@code with} refuses by name, {@code explain()} says what the updater runs and calls, and
- * an {@code each} naming an updater not set yet, a sealed held class and a word writing a version
- * are refused alike.
+ * sent, {@code with} refuses by name, {@code explain()} says what the updater runs and
+ * calls, and an {@code each} naming an updater not set yet, a sealed held class and a word writing
+ * a version are refused alike.
  */
 class ApplyGuaranteesTest {
 
@@ -236,7 +236,7 @@ class ApplyGuaranteesTest {
           run(() -> Mappers.PRICED.with()),
           run(() -> Mappers.PRICED.with(new Catalog())),
           run(() -> Mappers.PRICED.update(new Held(), new Sent(null, List.of(new LineSent(null, 1)), null, null))),
-          Mappers.PRICED.needs().toString()
+          Mappers.PRICED.services().toString()
         );
       }
 
@@ -292,7 +292,7 @@ class ApplyGuaranteesTest {
         .to(Line.class)
         .matching(Line::getId)
         .setOnce(Line::getPrice)
-        .using(Catalog::price);
+        .fromService(Catalog::price);
 
       Updater<LineSent, Line> BY_KEY = apply(LineSent.class).to(Line.class).protect(Line::getPrice);
 
@@ -302,8 +302,8 @@ class ApplyGuaranteesTest {
         .each(Held::getTags, LINE)
         .each(Held::getByKey, BY_KEY)
         .set(Held::getName)
-        .using(Clock::now)
-        .except(Sent::name);
+        .fromService(Clock::now)
+        .ignoring(Sent::name);
     }
     """;
 
@@ -361,7 +361,7 @@ class ApplyGuaranteesTest {
         public final class Use {
           public static String run() {
             try {
-              return Mappers.M.needs().toString();
+              return Mappers.M.services().toString();
             } catch (RuntimeException e) {
               return e.getMessage();
             }
@@ -402,7 +402,9 @@ class ApplyGuaranteesTest {
   }
 
   @Test
-  @DisplayName("with(...) refuses a null, a value nothing calls, two values for one service and a service not given")
+  @DisplayName(
+    "with(...) refuses a null, a value nothing calls, two values for one service and a service not given"
+  )
   void withRefusesByName() {
     assertEquals(
       """
@@ -412,11 +414,11 @@ class ApplyGuaranteesTest {
         Hand it what it calls: a Clock and a Catalog
       IllegalArgumentException: Mappers.PRICED.with(...) was handed two values for its Catalog, a Catalog and a \
       Catalog.
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).using(Clock::now) \
+      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).fromService(Clock::now) \
       calls.
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).using(Clock::now) \
+      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).fromService(Clock::now) \
       calls.
-      IllegalStateException: Mappers.PRICED needs a bound Clock for set(Held::getName).using(Clock::now), and none is \
+      IllegalStateException: Mappers.PRICED needs a bound Clock for set(Held::getName).fromService(Clock::now), and none is \
       bound. Inject the Updater<Sent, Held> bean, or bind one with Mappers.PRICED.with(clock).
       [class g.Model$Clock, class g.Model$Catalog]""",
       both("withRefusals")
@@ -446,8 +448,8 @@ class ApplyGuaranteesTest {
     final var generated = ApplyColumns.run(columns.generated, "g.Model", "explained");
     final var parts = runtime.split("\n--\n");
     assertTrue(parts[0].startsWith("Mappers.PRICED changes a Held with a Sent\n"), runtime);
-    assertTrue(parts[0].contains("Clock.now, asked for each Sent; no Clock handed over yet\n"), runtime);
-    assertTrue(parts[1].contains("Clock.now, asked for each Sent\n"), runtime);
+    assertTrue(parts[0].contains("the Clock service's now, asked for each Sent; no Clock handed over yet\n"), runtime);
+    assertTrue(parts[1].contains("the Clock service's now, asked for each Sent\n"), runtime);
     assertEquals(parts[0].replace("; no Clock handed over yet", ""), parts[1]);
     assertEquals(
       runtime.replace("at run time: telescope-codegen did not compile g.Mappers", "generated code"),
@@ -647,13 +649,13 @@ class ApplyGuaranteesTest {
   }
 
   @Test
-  @DisplayName("a version sent and not named in except is refused, saying to leave it to the service")
-  void aSentVersionIsExcepted() {
+  @DisplayName("a version sent and not named in ignoring is refused, saying to leave it to the service")
+  void aSentVersionIsIgnored() {
     assertEquals(
       """
       Mappers.M cannot leave CupSent.version unread: the persistence provider writes Cup.version
 
-          Write  .except(CupSent::version)  compared with Cup.version in your service""",
+          Write  .ignoring(CupSent::version)  compared with Cup.version in your service""",
       refused(
         "Updater<CupSent, Cup> M = apply(CupSent.class).to(Cup.class);",
         CUP,
@@ -663,7 +665,7 @@ class ApplyGuaranteesTest {
     assertEquals(
       "[]",
       refused(
-        "Updater<CupSent, Cup> M = apply(CupSent.class).to(Cup.class).except(CupSent::version);",
+        "Updater<CupSent, Cup> M = apply(CupSent.class).to(Cup.class).ignoring(CupSent::version);",
         CUP,
         "public record CupSent(String name, Long version) {}"
       )

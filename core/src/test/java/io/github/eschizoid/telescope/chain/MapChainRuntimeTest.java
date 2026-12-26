@@ -54,7 +54,7 @@ class MapChainRuntimeTest {
   }
 
   @Test
-  @DisplayName("each, using a bean taking the source and using a bean taking nothing fill an order")
+  @DisplayName("each, fromService with a bean taking the source and with a bean taking nothing fill an order")
   void ordersAreFilled() {
     final var mapper = ShopMappers.ORDER.with(new Catalog(), new Pricing(), Clock.fixed(NOW, ZoneOffset.UTC));
     final var order = mapper.map(
@@ -79,7 +79,7 @@ class MapChainRuntimeTest {
   @Test
   @DisplayName("a chain whose words use beans is refused while unbound, naming its services")
   void unboundIsRefused() {
-    assertEquals(List.of(Pricing.class, Clock.class, Catalog.class), ShopMappers.ORDER.needs());
+    assertEquals(List.of(Pricing.class, Clock.class, Catalog.class), ShopMappers.ORDER.services());
     assertThrows(IllegalStateException.class, () -> ShopMappers.ORDER.map(checkout()));
   }
 

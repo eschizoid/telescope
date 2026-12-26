@@ -25,7 +25,7 @@ import java.util.Objects;
  * <pre>{@code
  * Updater<LineEdit, OrderLine> ORDER_LINE = apply(LineEdit.class).to(OrderLine.class)
  *     .matching(OrderLine::getId)
- *     .set(OrderLine::getUnitPrice).using(Catalog::price);
+ *     .set(OrderLine::getUnitPrice).fromService(Catalog::price);
  *
  * Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class).to(Order.class)
  *     .each(Order::getLines, ORDER_LINE)
@@ -36,9 +36,9 @@ import java.util.Objects;
  * }</pre>
  *
  * <p>Properties of one name are written with no word, at every depth. {@code set}, {@code from},
- * {@code using}, {@code to}, {@code orElse} and {@code each} are the words of {@link
+ * {@code fromService}, {@code to}, {@code orElse} and {@code each} are the words of {@link
  * Telescope#map(Class)}, with the same meaning. {@code protect} names properties of the object
- * changed that no change writes, and {@code except} properties sent and not read here on purpose.
+ * changed that no change writes, and {@code ignoring} properties sent and not read here on purpose.
  * {@code matching} names the key a held element of a collection is matched by, compared with the
  * sent property of its name, or with the one {@code from} names after it.
  *
@@ -48,7 +48,7 @@ import java.util.Objects;
  * and no change writes them.
  *
  * <p>{@link #update} writes only what was sent, at every depth: a null was not sent, and a {@code
- * using} or {@code to} is no value sent, so an update leaves its property as it is. {@link
+ * fromService} or {@code to} is no value sent, so an update leaves its property as it is. {@link
  * #replace} writes everything: a null writes null, and a collection sent is the collection. {@code
  * each} of {@code map} builds a new object whole. Every refusal is made before the first write.
  *
@@ -185,7 +185,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
      *
      * <pre>{@code
      * Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)
-     *     .setOnce(Settings::getSince).using(Clock::instant);
+     *     .setOnce(Settings::getSince).fromService(Clock::instant);
      *
      * .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)
      * }</pre>
@@ -212,7 +212,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
      * sent, gives, as {@code Catalog::price}: on every change after {@code set}, and only into an
      * object a change makes after {@code setOnce}.
      */
-    public <S> Sourced<P, E, X> using(final Mapping.WithService<S, ? super P, ? extends X> method) {
+    public <S> Sourced<P, E, X> fromService(final Mapping.WithService<S, ? super P, ? extends X> method) {
       return chain.sourced(held(new ChainWord.Using(target, Objects.requireNonNull(method, "method"), false, null)));
     }
 
@@ -222,7 +222,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
      * a change makes after {@code setOnce}.
      */
     @SuppressWarnings("overloads")
-    public <S> Sourced<P, E, X> using(final Mapping.FromService<S, ? extends X> method) {
+    public <S> Sourced<P, E, X> fromService(final Mapping.FromService<S, ? extends X> method) {
       return chain.sourced(held(new ChainWord.Using(target, Objects.requireNonNull(method, "method"), true, null)));
     }
 
@@ -239,7 +239,8 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
   }
 
   /**
-   * A chain whose last word is a {@code from} or a {@code using}, which takes one {@code orElse}.
+   * A chain whose last word is a {@code from} or a {@code fromService}, which takes one {@code
+   * orElse}.
    *
    * @param <P> what a change sends
    * @param <E> what it changes
@@ -284,7 +285,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
           updating.updater(),
           given
         );
-        default -> throw new IllegalStateException("orElse follows a from or a using");
+        default -> throw new IllegalStateException("orElse follows a from or a fromService");
       };
       words.add(once ? new ChainWord.Once(defaulted) : defaulted);
       return new ApplyChain<>(super.sent, super.held, super.caller, List.copyOf(words), null, new Holder<>());
@@ -391,13 +392,13 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
   }
 
   /**
-   * Names the held property {@code target}, waiting for {@code from}, {@code using} or {@code to},
-   * which writes it on every change, {@code update} and {@code replace} alike. Its pair is {@link
-   * #setOnce}, which writes only an object a change makes:
+   * Names the held property {@code target}, waiting for {@code from}, {@code fromService} or {@code
+   * to}, which writes it on every change, {@code update} and {@code replace} alike. Its pair is
+   * {@link #setOnce}, which writes only an object a change makes:
    *
    * <pre>{@code
-   * .set(Order::getUpdatedAt).using(Clock::instant)         // written on every change
-   * .setOnce(OrderLine::getUnitPrice).using(Catalog::price) // priced once, when the line is made
+   * .set(Order::getUpdatedAt).fromService(Clock::instant)         // written on every change
+   * .setOnce(OrderLine::getUnitPrice).fromService(Catalog::price) // priced once, when the line is made
    * }</pre>
    *
    * @param target the held property, as a method reference
@@ -417,8 +418,8 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
    * {@code replace}. Its pair is {@link #set}, which writes on every change:
    *
    * <pre>{@code
-   * .setOnce(OrderLine::getUnitPrice).using(Catalog::price) // priced once, when the line is made
-   * .set(Order::getUpdatedAt).using(Clock::instant)         // written on every change
+   * .setOnce(OrderLine::getUnitPrice).fromService(Catalog::price) // priced once, when the line is made
+   * .set(Order::getUpdatedAt).fromService(Clock::instant)         // written on every change
    * }</pre>
    *
    * <p>An updater with no {@code matching} makes an object only where another updater names it, for
@@ -510,12 +511,12 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
    * the sent class does not reach, one named twice and one the mapper reads are refused.
    *
    * @param properties the sent properties, as method references of one class; name another class's
-   *     in another {@code except}
+   *     in another {@code ignoring}
    * @param <X> the class whose properties they are
    * @return the chain
    */
   @SafeVarargs
-  public final <X> ApplyChain<P, E> except(final Accessor<X, ?>... properties) {
+  public final <X> ApplyChain<P, E> ignoring(final Accessor<X, ?>... properties) {
     final var all = new ArrayList<Accessor<?, ?>>(properties.length);
     for (final var property : properties) all.add(Objects.requireNonNull(property, "property"));
     return and(new ChainWord.Except(List.copyOf(all)));

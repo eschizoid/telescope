@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Which properties of a {@code mapAll(...)} mapper's source no word reads, decided once for the
+ * Which properties of a {@code mapStrict(...)} mapper's source no word reads, decided once for the
  * runtime path and the processor. A property is counted by its place, the path of properties from
  * the source to it, so a property read under one property says nothing of the same property under
  * another. A place is read where a word reads it: a step reading it as a property, a lambda calling
@@ -18,7 +18,7 @@ import java.util.Set;
  * it. What a word hands on whole counts as read with every place below it; where a place is read
  * through, each of its properties is asked about in turn, through the elements of a collection, an
  * array, the values of a map and an {@code Optional}, and through every case of a sealed interface.
- * An {@code except} names a property of a class, and so every place that class is reached.
+ * An {@code ignoring} names a property of a class, and so every place that class is reached.
  *
  * @param <T> the world's type handle
  */
@@ -145,7 +145,9 @@ public final class ReadsAll<T> {
     }
   }
 
-  /** What a {@code mapAll} check found: the refusal, or null, and the notes to print beside it. */
+  /**
+   * What a {@code mapStrict} check found: the refusal, or null, and the notes to print beside it.
+   */
   public record Verdict(String refusal, List<String> notes) {
     /**
      * This verdict, for a mapper of {@code source} into {@code target}, with the note that a class
@@ -167,11 +169,11 @@ public final class ReadsAll<T> {
   }
 
   /**
-   * The verdict on the {@code mapAll} mapper {@code field}, whose source is {@code source} and
-   * whose words and pairs read {@code reads}, with its {@code except} naming {@code excepted}: an
-   * {@code except} naming what it may not is refused first, in {@link ExceptRules}' words; then,
+   * The verdict on the {@code mapStrict} mapper {@code field}, whose source is {@code source} and
+   * whose words and pairs read {@code reads}, with its {@code ignoring} naming {@code excepted}: an
+   * {@code ignoring} naming what it may not is refused first, in {@link ExceptRules}' words; then,
    * where {@code unread}, a place of the source read by no word, below a place read through, and
-   * named in no {@code except}.
+   * named in no {@code ignoring}.
    */
   public Verdict check(
     final String field,
@@ -212,7 +214,7 @@ public final class ReadsAll<T> {
    * The places of {@code source} its words and pairs, reading {@code reads}, leave unread, each as
    * {@code check} names it, as {@code Order.internalNote}, in the order it names them: with {@code
    * excepted} empty, every place read by no word, below a place read through; otherwise only those
-   * of the places an {@code except} names that no word reads.
+   * of the places an {@code ignoring} names that no word reads.
    */
   public List<String> unread(final T source, final Reads<T> reads, final List<ExceptRules.Named<T>> excepted) {
     final var walk = new Walk(reads, excepted);
@@ -227,8 +229,8 @@ public final class ReadsAll<T> {
   /** One walk of the source's places. */
   private final class Walk {
 
-    // Whether the walk lists the places an except names that no word reads, rather than the
-    // places no word reads and no except names.
+    // Whether the walk lists the places an ignoring names that no word reads, rather than the
+    // places no word reads and no ignoring names.
     private boolean listExcepted;
 
     private final Map<String, Kind> marks = new HashMap<>();
@@ -357,7 +359,7 @@ public final class ReadsAll<T> {
         final var onlyKeysBelow = kind == Kind.THROUGH && !valuesBelow(at) && (also == null || !valuesBelow(also));
         if (comparedHere && (kind == null || onlyKeysBelow)) {
           // Only compared: the property is read, and what its value holds is noted once, unless
-          // except names every property of it.
+          // ignoring names every property of it.
           count[1]++;
           readBy.putIfAbsent(
             id,
@@ -394,7 +396,7 @@ public final class ReadsAll<T> {
             new String[] { listedAs, props.simpleName(raw) + "::" + property.reader() }
           );
           // A place whose read is not seen, as a lambda's on the runtime path, still holds the
-          // places an except names below it, which are known without seeing any read.
+          // places an ignoring names below it, which are known without seeing any read.
           if (listExcepted && !exceptedHere) {
             for (final var each : held) {
               if (path.contains(props.typeName(props.rawType(each)))) continue;
@@ -468,7 +470,7 @@ public final class ReadsAll<T> {
     }
 
     /**
-     * Whether an {@code except} names {@code property} of {@code owner} or of a class it extends.
+     * Whether an {@code ignoring} names {@code property} of {@code owner} or of a class it extends.
      */
     private boolean excepts(final T owner, final String property) {
       for (final var each : excepted) {
@@ -579,7 +581,8 @@ public final class ReadsAll<T> {
   }
 
   /**
-   * The holders of one element whose element a mapAll asks about, besides maps and their entries.
+   * The holders of one element whose element a mapStrict asks about, besides maps and their
+   * entries.
    */
   private static final List<PropertySystem.WellKnown> HOLDERS = List.of(
     PropertySystem.WellKnown.COLLECTION,
@@ -595,7 +598,9 @@ public final class ReadsAll<T> {
     return listed.isEmpty() && props.isInterfaceType(type) ? props.interfaceReaders(type) : listed;
   }
 
-  /** Whether {@code type} is a class of the JDK, whose properties a mapAll does not ask about. */
+  /**
+   * Whether {@code type} is a class of the JDK, whose properties a mapStrict does not ask about.
+   */
   private boolean jdk(final T type) {
     final var name = props.packageName(type);
     return (
@@ -694,7 +699,8 @@ public final class ReadsAll<T> {
    * which: a record component, or a getter {@code getX()} or {@code isX()}; else null.
    */
   public String propertyRead(final T owner, final String method) {
-    // A class of the JDK has no properties a mapAll asks about: its methods are understood or not.
+    // A class of the JDK has no properties a mapStrict asks about: its methods are understood or
+    // not.
     if (jdk(props.rawType(owner))) return null;
     for (final var property : propertiesOf(props.rawType(owner))) {
       if (method.equals(property.reader()) || method.equals(property.name())) return property.name();

@@ -2,6 +2,9 @@
 
 **Status:** Accepted · **Date:** 2026-12-23 · **Amended:** 2026-12-24, 2026-12-25
 
+> **Note (2026-12-26, words renamed).** `mapAll` is now `mapStrict`, `using` is `fromService`, `except` is `ignoring` and
+> `needs()` is `services()`. The text below keeps the words it was written with.
+
 ## Context
 
 A forward mapper is declared today as a `@Bridge` field initialised by

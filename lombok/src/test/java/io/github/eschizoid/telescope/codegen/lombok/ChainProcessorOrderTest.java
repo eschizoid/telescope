@@ -64,7 +64,7 @@ class ChainProcessorOrderTest {
     import io.github.eschizoid.telescope.conversion.Mapper;
 
     interface OrderMappers {
-      Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).using(Catalog::price);
+      Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).fromService(Catalog::price);
       Mapper<Checkout, Order> ORDER = map(Checkout.class).to(Order.class).each(Order::getItems, ITEM);
       Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
         .set(Receipt::getCustomerName).from(Order::getCustomer, Customer::getName)

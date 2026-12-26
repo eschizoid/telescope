@@ -22,7 +22,7 @@ class MappingHowToTest {
     package howto;
 
     import static io.github.eschizoid.telescope.Telescope.map;
-    import static io.github.eschizoid.telescope.Telescope.mapAll;
+    import static io.github.eschizoid.telescope.Telescope.mapStrict;
 
     import io.github.eschizoid.telescope.conversion.Mapper;
     import java.time.LocalDate;
@@ -79,13 +79,13 @@ class MappingHowToTest {
           Mapper<CustomerRow, Contact> CONTACT = map(CustomerRow.class).to(Contact.class)
             .set(Contact::phone).from(r -> r.mobile() != null ? r.mobile() : r.home());
 
-          Mapper<CustomerRow, Customer> CUSTOMER = mapAll(CustomerRow.class).to(Customer.class)
+          Mapper<CustomerRow, Customer> CUSTOMER = mapStrict(CustomerRow.class).to(Customer.class)
             .set(Customer::name).from(NAME)
             .set(Customer::greeting).from(r -> "Dear " + r.firstName() + " " + r.lastName())
             .set(Customer::contact).from(CONTACT)
             .set(Customer::tags).from(r -> r.tags().stream().sorted().toList())
             .set(Customer::address).from(ADDRESS)
-            .except(CustomerRow::note);
+            .ignoring(CustomerRow::note);
 
           Mapper<Customer, ExportRow> EXPORT = map(Customer.class).to(ExportRow.class)
             .set(ExportRow::fullName).from(Customer::name, Texts::full)
@@ -141,7 +141,7 @@ class MappingHowToTest {
         """
         public interface Cards {
           Mapper<Member, Badge> BADGE = map(Member.class).to(Badge.class)
-            .set(Badge::title).using(Titles::of);
+            .set(Badge::title).fromService(Titles::of);
 
           Mapper<Member, Card> CARD = map(Member.class).to(Card.class)
             .set(Card::badge).from(BADGE);

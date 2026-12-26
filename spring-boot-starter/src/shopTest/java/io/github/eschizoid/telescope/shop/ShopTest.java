@@ -144,7 +144,7 @@ class ShopTest {
     assertThatThrownBy(builder::run)
       .rootCause()
       .hasMessage(
-        "The mapper OrderMappers.ORDER needs a bean of Pricing, for set(Order::getMargin).using(Pricing::margin)," +
+        "The mapper OrderMappers.ORDER needs a bean of Pricing, for set(Order::getMargin).fromService(Pricing::margin)," +
           " and the application declares none. Declare a bean of " +
           Pricing.class.getName() +
           "."

@@ -8,7 +8,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * The shop's mappers in a test with no Spring: each is handed the beans it asks with {@code with}.
+ * The shop's mappers in a test with no Spring: each is handed the beans it asks with {@code
+ * with}.
  */
 class WithoutSpringTest {
 

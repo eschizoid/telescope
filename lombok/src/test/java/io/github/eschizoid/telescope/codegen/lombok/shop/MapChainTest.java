@@ -129,7 +129,7 @@ class MapChainTest {
       OrderMappers.RECEIPT.map(order(new Customer("Ada", "a@x"), new PayPal("a@x")))
     );
     assertEquals(
-      "OrderMappers.RECEIPT needs a bound TaxService for set(Receipt::tax).using(TaxService::taxFor), and none is" +
+      "OrderMappers.RECEIPT needs a bound TaxService for set(Receipt::tax).fromService(TaxService::taxFor), and none is" +
         " bound. Inject the Mapper<Order, Receipt> bean, or bind one with OrderMappers.RECEIPT.with(taxService).",
       refused.getMessage()
     );

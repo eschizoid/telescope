@@ -10,7 +10,7 @@ import io.github.eschizoid.telescope.conversion.Mapper;
  * module.
  */
 public interface PricingMappers {
-  Mapper<Price, PriceTag> TAG = map(Price.class).to(PriceTag.class).set(PriceTag::text).using(Currency::format);
+  Mapper<Price, PriceTag> TAG = map(Price.class).to(PriceTag.class).set(PriceTag::text).fromService(Currency::format);
 
   Mapper<Sku, SkuLabel> LABEL = map(Sku.class).to(SkuLabel.class);
 }

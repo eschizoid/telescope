@@ -13,8 +13,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Binding the services of an {@code apply} chain on the runtime path: {@code with(...)} refuses
- * each value it cannot place by name, and a mapper calling no service refuses any value.
+ * Binding the services of an {@code apply} chain on the runtime path: {@code with(...)}
+ * refuses each value it cannot place by name, and a mapper calling no service refuses any value.
  */
 class ApplyChainServicesTest {
 
@@ -71,9 +71,9 @@ class ApplyChainServicesTest {
     Updater<Sent, Held> PRICED = apply(Sent.class)
       .to(Held.class)
       .set(Held::getPrice)
-      .using(Catalog::price)
+      .fromService(Catalog::price)
       .set(Held::getStamp)
-      .using(Stamps::next);
+      .fromService(Stamps::next);
 
     Updater<Sent, Held> PLAIN = apply(Sent.class).to(Held.class).protect(Held::getPrice, Held::getStamp);
 
@@ -106,7 +106,7 @@ class ApplyChainServicesTest {
         "IllegalArgumentException: Mappers.PRICED.with(...) was handed two values for its Catalog, a Catalog and a" +
           " Catalog.",
         "IllegalArgumentException: Mappers.PRICED.with(...) was handed no Stamps, which" +
-          " set(Held::getStamp).using(Stamps::next) calls."
+          " set(Held::getStamp).fromService(Stamps::next) calls."
       ),
       String.join(
         "\n",
@@ -121,10 +121,10 @@ class ApplyChainServicesTest {
   @Test
   @DisplayName("an unbound updater is refused before anything is written; a bound copy writes through its services")
   void boundCopyWrites() {
-    assertEquals(List.of(Catalog.class, Stamps.class), Mappers.PRICED.needs());
+    assertEquals(List.of(Catalog.class, Stamps.class), Mappers.PRICED.services());
     final var held = new Held();
     assertEquals(
-      "IllegalStateException: Mappers.PRICED needs a bound Catalog for set(Held::getPrice).using(Catalog::price)," +
+      "IllegalStateException: Mappers.PRICED needs a bound Catalog for set(Held::getPrice).fromService(Catalog::price)," +
         " and none is bound. Inject the Updater<Sent, Held> bean, or bind one with Mappers.PRICED.with(catalog).",
       refusal("Mappers.PRICED", () -> Mappers.PRICED.update(held, new Sent("tea")))
     );

@@ -25,7 +25,7 @@ class ChainServiceMissingRefusedTest {
     )
     .assertException(
       refusedWith(
-        "The mapper ChainMappers.CRATE needs a bean of Pricer, for set(Crate::getPrice).using(Pricer::price), and" +
+        "The mapper ChainMappers.CRATE needs a bean of Pricer, for set(Crate::getPrice).fromService(Pricer::price), and" +
           " the application declares none. Declare a bean of" +
           " io.github.eschizoid.telescope.quarkus.tests.chains.Pricer, or, if the application declares one that" +
           " Quarkus removed as unused, mark it @Unremovable."

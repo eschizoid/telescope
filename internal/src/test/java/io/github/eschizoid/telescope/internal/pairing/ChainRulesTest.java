@@ -202,7 +202,12 @@ class ChainRulesTest {
         "    .set(Gift::note).to(…)\n" +
         "\n" +
         "    Write  one of the two",
-      RULES.filledTwice("Mappers.X", Gift.class, List.of("note", "number", "note"), List.of("from", "using", "to"))
+      RULES.filledTwice(
+        "Mappers.X",
+        Gift.class,
+        List.of("note", "number", "note"),
+        List.of("from", "fromService", "to")
+      )
     );
     assertEquals(
       "Mappers.X fills number twice\n" +

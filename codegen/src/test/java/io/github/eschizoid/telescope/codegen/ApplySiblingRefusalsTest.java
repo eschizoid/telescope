@@ -93,8 +93,8 @@ class ApplySiblingRefusalsTest {
             .set(Settings::getZone)
             .from(SettingsChanges::zone, Zones::zone)
             .set(Settings::getPlan)
-            .using(Plans::plan)
-            .except(SettingsChanges::plan);
+            .fromService(Plans::plan)
+            .ignoring(SettingsChanges::plan);
         }
         """
       ),

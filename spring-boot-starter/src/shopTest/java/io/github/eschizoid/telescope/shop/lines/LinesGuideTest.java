@@ -71,7 +71,10 @@ class LinesGuideTest {
   @Test
   @DisplayName("an empty list of lines removes nothing on update")
   void anEmptyEachRemovesNothing() {
-    final var updated = OrderMappers.ORDER_CHANGES.with(new Catalog()).update(anOrder(), new OrderChanges(List.of()));
+    final var updated = OrderMappers.ORDER_CHANGES.with(new Catalog()).update(
+      anOrder(),
+      new OrderChanges(List.of())
+    );
     assertThat(picture(updated)).isEqualTo(picture(anOrder()));
   }
 

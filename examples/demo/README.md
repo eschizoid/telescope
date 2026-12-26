@@ -78,21 +78,21 @@ request meets them.
 ### 1. REST ↔ service: wire DTOs, and the bodies mapped on the way in and out
 
 **The public API hides the cost price, the card token and the warehouse's notes.** The entity holds all three, and the
-DTO has no field for any of them. Every mapper whose result a client reads is a `mapAll`, which reads every property of
-the entity or names it in `except`, so the day the entity gains a property, or the DTO gains a field named after one
-that stays behind, the build stops until someone says whether the client may see it. The customer's name is read through
-the order's customer, the total is computed, and the tracking number is shown only once the order has shipped, which
-[the service hop](#2-service-domain-rules-computed-values-and-an-invoice) explains:
+DTO has no field for any of them. Every mapper whose result a client reads is a `mapStrict`, which reads every property
+of the entity or names it in `ignoring`, so the day the entity gains a property, or the DTO gains a field named after
+one that stays behind, the build stops until someone says whether the client may see it. The customer's name is read
+through the order's customer, the total is computed, and the tracking number is shown only once the order has shipped,
+which [the service hop](#2-service-domain-rules-computed-values-and-an-invoice) explains:
 
 <!-- prettier-ignore -->
 ```java
-public static final Mapper<Order, OrderDto> DTO = mapAll(Order.class).to(OrderDto.class)
+public static final Mapper<Order, OrderDto> DTO = mapStrict(Order.class).to(OrderDto.class)
   .set(OrderDto::customerName).from(Order::getCustomer, Customer::getName)
   .set(OrderDto::total).from(Pricing::total)
   .set(OrderDto::shipping).from(order -> OrderRules.shipped(order) ? new ShippingDto(order.getTrackingNumber()) : null)
   .set(OrderDto::payment).from(Order::getPayment, OrderMappers::payment)
   .each(OrderDto::lines, LINE)
-  .except(Order::getInternalNotes, Order::getId, Customer::getId, Customer::getEmail);
+  .ignoring(Order::getInternalNotes, Order::getId, Customer::getId, Customer::getEmail);
 ```
 
 Each line maps through `LINE`, and the payment through one mapper per case of the sealed `Payment`, which a `switch`
@@ -100,13 +100,13 @@ hands each case to:
 
 <!-- prettier-ignore -->
 ```java
-public static final Mapper<OrderLine, OrderLineDto> LINE = mapAll(OrderLine.class).to(OrderLineDto.class)
-  .except(OrderLine::getCostPrice, OrderLine::getOrder);
+public static final Mapper<OrderLine, OrderLineDto> LINE = mapStrict(OrderLine.class).to(OrderLineDto.class)
+  .ignoring(OrderLine::getCostPrice, OrderLine::getOrder);
 
-public static final Mapper<Card, CardDto> CARD = mapAll(Card.class).to(CardDto.class)
-  .except(Card::token);
+public static final Mapper<Card, CardDto> CARD = mapStrict(Card.class).to(CardDto.class)
+  .ignoring(Card::token);
 
-public static final Mapper<BankTransfer, BankTransferDto> BANK = mapAll(BankTransfer.class).to(BankTransferDto.class)
+public static final Mapper<BankTransfer, BankTransferDto> BANK = mapStrict(BankTransfer.class).to(BankTransferDto.class)
   .set(BankTransferDto::accountEnding).from(BankTransfer::iban, Masks::lastFour);
 
 public static PaymentDto payment(final Payment payment) {
@@ -146,14 +146,14 @@ app's format; and it shows tags as labels, so they are a set. The v2 response is
 
 <!-- prettier-ignore -->
 ```java
-public static final Mapper<Order, OrderV2Dto> V2 = mapAll(Order.class).to(OrderV2Dto.class)
+public static final Mapper<Order, OrderV2Dto> V2 = mapStrict(Order.class).to(OrderV2Dto.class)
   .set(OrderV2Dto::buyer).from(Order::getCustomer, Customer::getName)
   .set(OrderV2Dto::coupon).from(Order::getDiscountCode).orElse("NONE")
   .set(OrderV2Dto::placedOn).from(Order::getPlacedOn, DAY::format)
   .set(OrderV2Dto::total).from(Pricing::totalText)
   .each(OrderV2Dto::lines, V2_LINE)
-  .except(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Customer::getEmail)
-  .except(Order::getDelivery, Order::isGiftWrap, Order::getPayment, Order::getTrackingNumber);
+  .ignoring(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Customer::getEmail)
+  .ignoring(Order::getDelivery, Order::isGiftWrap, Order::getPayment, Order::getTrackingNumber);
 ```
 
 `DAY` is a `DateTimeFormatter` of `dd.MM.yyyy` held in `OrderMappers`. Each line goes through `V2_LINE`, which writes
@@ -195,8 +195,8 @@ public RestResponse<OrderV2Dto> place(final PlaceOrderV2 request)
 
 **Support signs customers up and looks them up as cards.** A `Customer` is an entity, and the support tool works with a
 `CustomerCard`: an id, a name and an email. On Spring, the handlers take and return the card, and map it through two
-mappers, one each way, `map(CustomerCard.class).to(Customer.class)` and `mapAll(Customer.class).to(CustomerCard.class)`,
-with no word, since every property has the same name on both sides:
+mappers, one each way, `map(CustomerCard.class).to(Customer.class)` and
+`mapStrict(Customer.class).to(CustomerCard.class)`, with no word, since every property has the same name on both sides:
 
 ```java
 @GetMapping("/orders/{number}/customer")
@@ -276,7 +276,7 @@ gathers the three into a [`Billing`](domain/src/main/java/io/github/eschizoid/te
 
 <!-- prettier-ignore -->
 ```java
-public static final Mapper<Billing, InvoiceDto> INVOICE = mapAll(Billing.class).to(InvoiceDto.class)
+public static final Mapper<Billing, InvoiceDto> INVOICE = mapStrict(Billing.class).to(InvoiceDto.class)
   .set(InvoiceDto::number).from(Billing::order, Order::getNumber)
   .set(InvoiceDto::issuedOn).from(Billing::order, Order::getPlacedOn)
   .set(InvoiceDto::billTo).from(Billing::order, Order::getCustomer, Customer::getName)
@@ -286,25 +286,25 @@ public static final Mapper<Billing, InvoiceDto> INVOICE = mapAll(Billing.class).
   .set(InvoiceDto::subtotal).from(Billing::totals, Totals::subtotal)
   .set(InvoiceDto::discount).from(Billing::totals, Totals::discount)
   .set(InvoiceDto::total).from(Billing::totals, Totals::total)
-  .except(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Order::getStatus)
-  .except(Order::getDelivery, Order::isGiftWrap, Order::getDiscountCode, Order::getTags, Order::getLines)
-  .except(Order::getPayment, Order::getTrackingNumber);
+  .ignoring(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Order::getStatus)
+  .ignoring(Order::getDelivery, Order::isGiftWrap, Order::getDiscountCode, Order::getTags, Order::getLines)
+  .ignoring(Order::getPayment, Order::getTrackingNumber);
 ```
 
 ### 3. Service ↔ entity: JPA, collection identity and the bidirectional association
 
 **Each line points back at its order, and only `addLine` sets that pointer.** `Order` has no setter for its lines. The
 mapper fills them one element at a time through `addLine`, the method `Order` declares to take an `OrderLine`, with no
-word naming it. Each new line goes through `NEW_LINE`, whose `using` words price it from the `Catalog` bean on the way
-in, so a client never sends a price. The line's generated `@Id` and its `order` back-reference, which `mappedBy` names,
-need no word, and what only the service knows is left empty on purpose:
+word naming it. Each new line goes through `NEW_LINE`, whose `fromService` words price it from the `Catalog` bean on the
+way in, so a client never sends a price. The line's generated `@Id` and its `order` back-reference, which `mappedBy`
+names, need no word, and what only the service knows is left empty on purpose:
 
 <!-- prettier-ignore -->
 ```java
 public static final Mapper<NewLine, OrderLine> NEW_LINE = map(NewLine.class).to(OrderLine.class)
-  .set(OrderLine::getName).using(Catalog::name)
-  .set(OrderLine::getUnitPrice).using(Catalog::price)
-  .set(OrderLine::getCostPrice).using(Catalog::cost);
+  .set(OrderLine::getName).fromService(Catalog::name)
+  .set(OrderLine::getUnitPrice).fromService(Catalog::price)
+  .set(OrderLine::getCostPrice).fromService(Catalog::cost);
 
 public static final Mapper<PlaceOrder, Order> PLACE = map(PlaceOrder.class).to(Order.class)
   .set(Order::getNumber).to(null) // the service fills these
@@ -335,13 +335,13 @@ already holds, so it gets its foreign key; a line not sent stays.
 public static final Updater<LineChanges, OrderLine> LINE_CHANGES = apply(LineChanges.class).to(OrderLine.class)
   .matching(OrderLine::getId)
   .setOnce(OrderLine::getSku).from(LineChanges::sku)
-  .setOnce(OrderLine::getName).using(Catalog::name)
-  .setOnce(OrderLine::getUnitPrice).using(Catalog::price)
-  .setOnce(OrderLine::getCostPrice).using(Catalog::cost);
+  .setOnce(OrderLine::getName).fromService(Catalog::name)
+  .setOnce(OrderLine::getUnitPrice).fromService(Catalog::price)
+  .setOnce(OrderLine::getCostPrice).fromService(Catalog::cost);
 
 public static final Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class).to(Order.class)
   .each(Order::getLines, LINE_CHANGES)
-  .except(OrderChanges::version) // the service compares it
+  .ignoring(OrderChanges::version) // the service compares it
   .protect(Order::getStatus, Order::getInternalNotes);
 ```
 
@@ -394,20 +394,20 @@ mapper throws the same words the first time it is used.
 
 ## Where each feature is tested
 
-| Feature                                                           | Test                                                                    |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `from` with steps and with a lambda, `each`, `to(null)`, `mapAll` | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| `orElse`, a formatter constant, built-in conversions              | `OrderDeskTest`, both apps' `OrderApiTest`                              |
-| a renamed list through a method, sealed cases through a `switch`  | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| an invoice from the one object the desk gathers                   | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| `update` through the entity's adders                              | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| the order lifecycle and its 409s                                  | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| `@FromMap`, `trace()` in the import's 400                         | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| `telescope-jackson`'s `JsonBinder` reading the partner's JSON     | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| a card mapper reading a lazy `Customer` proxy                     | the Spring app's `OrderApiTest` and `CustomerProxyTest`                 |
-| `telescope-jpa` leaving the dashboard's unloaded tags unloaded    | the Spring app's `DashboardTest` and `DashboardWithoutTelescopeJpaTest` |
-| `explain()`                                                       | `OrderDeskTest`, `OrderRun`                                             |
-| an injected mapper field bean, its line mapper cleaning each SKU  | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| a Spring handler mapping through a field's bean, both ways        | the Spring app's `OrderApiTest`                                         |
-| a Quarkus resource mapping through a field's bean, both ways      | the Quarkus app's `OrderApiTest`, and `OrderApiIT` on a native build    |
-| the runtime path over Hibernate's collections and a value cycle   | the Spring app's `HibernateSubstrateTest`                               |
+| Feature                                                              | Test                                                                    |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `from` with steps and with a lambda, `each`, `to(null)`, `mapStrict` | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| `orElse`, a formatter constant, built-in conversions                 | `OrderDeskTest`, both apps' `OrderApiTest`                              |
+| a renamed list through a method, sealed cases through a `switch`     | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| an invoice from the one object the desk gathers                      | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| `update` through the entity's adders                                 | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| the order lifecycle and its 409s                                     | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| `@FromMap`, `trace()` in the import's 400                            | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| `telescope-jackson`'s `JsonBinder` reading the partner's JSON        | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| a card mapper reading a lazy `Customer` proxy                        | the Spring app's `OrderApiTest` and `CustomerProxyTest`                 |
+| `telescope-jpa` leaving the dashboard's unloaded tags unloaded       | the Spring app's `DashboardTest` and `DashboardWithoutTelescopeJpaTest` |
+| `explain()`                                                          | `OrderDeskTest`, `OrderRun`                                             |
+| an injected mapper field bean, its line mapper cleaning each SKU     | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| a Spring handler mapping through a field's bean, both ways           | the Spring app's `OrderApiTest`                                         |
+| a Quarkus resource mapping through a field's bean, both ways         | the Quarkus app's `OrderApiTest`, and `OrderApiIT` on a native build    |
+| the runtime path over Hibernate's collections and a value cycle      | the Spring app's `HibernateSubstrateTest`                               |

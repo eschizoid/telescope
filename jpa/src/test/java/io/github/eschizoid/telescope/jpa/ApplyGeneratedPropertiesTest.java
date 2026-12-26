@@ -45,7 +45,7 @@ class ApplyGeneratedPropertiesTest {
       .to(OrderLine.class)
       .matching(OrderLine::getId)
       .setOnce(OrderLine::getUnitPrice)
-      .using(Prober::price);
+      .fromService(Prober::price);
 
     static final Updater<OrderChanges, Order> PROBED_ORDER = apply(OrderChanges.class)
       .to(Order.class)

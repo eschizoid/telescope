@@ -160,12 +160,12 @@ class MapChainProcessorTest {
     public interface OrderMappers {
 
       Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class)
-          .set(Item::getPrice).using(Catalog::price);
+          .set(Item::getPrice).fromService(Catalog::price);
 
       Mapper<Checkout, Order> ORDER = map(Checkout.class).to(Order.class)
           .each(Order::getItems, ITEM)
-          .set(Order::getMargin).using(Pricing::margin)
-          .set(Order::getPlacedAt).using(Clock::instant);
+          .set(Order::getMargin).fromService(Pricing::margin)
+          .set(Order::getPlacedAt).fromService(Clock::instant);
 
       Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
           .set(Receipt::customerName).from(Order::getCustomer, Customer::name)
@@ -254,7 +254,7 @@ class MapChainProcessorTest {
   }
 
   @Test
-  @DisplayName("a set with neither from nor using is no mapper, so the field does not compile")
+  @DisplayName("a set with neither from nor fromService is no mapper, so the field does not compile")
   void setAloneDoesNotCompile() {
     final var compiled = compile(
       """
@@ -290,7 +290,7 @@ class MapChainProcessorTest {
     assertTrue(
       warnings.contains(
         "OrderMappers.PICK_LIST: the processor cannot read this mapper, since beforeForward(...) is not a word of a" +
-          " map(...).to(...) mapper, which takes set, from, using, to, orElse and each, so no code is generated for" +
+          " map(...).to(...) mapper, which takes set, from, fromService, to, orElse and each, so no code is generated for" +
           " it and it works out each conversion as it runs, which is slower"
       ),
       () -> String.join("\n", warnings)
@@ -434,7 +434,7 @@ class MapChainProcessorTest {
         import io.github.eschizoid.telescope.conversion.RefusedValueException;
         import java.util.List;
         public interface Mappers {
-          Mapper<Line, LineView> LINE = map(Line.class).to(LineView.class).set(LineView::price).using(Prices::price);
+          Mapper<Line, LineView> LINE = map(Line.class).to(LineView.class).set(LineView::price).fromService(Prices::price);
           Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
               .each(Receipt::lines, LINE)
               .set(Receipt::gift).from(Order::gift, LINE);

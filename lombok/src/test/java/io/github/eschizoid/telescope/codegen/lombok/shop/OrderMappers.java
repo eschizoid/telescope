@@ -14,15 +14,15 @@ import java.time.format.DateTimeFormatter;
 interface OrderMappers {
   DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneOffset.UTC);
 
-  Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).using(Catalog::price);
+  Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).fromService(Catalog::price);
 
   Mapper<Checkout, Order> ORDER = map(Checkout.class)
     .to(Order.class)
     .each(Order::getItems, ITEM)
     .set(Order::getMargin)
-    .using(Pricing::margin)
+    .fromService(Pricing::margin)
     .set(Order::getPlacedAt)
-    .using(Clock::instant)
+    .fromService(Clock::instant)
     .set(Order::getStatus)
     .from(Checkout::status);
 
@@ -52,7 +52,7 @@ interface OrderMappers {
     .from(Order::getNote, String::trim)
     .orElse(Notes::blank)
     .set(Receipt::tax)
-    .using(TaxService::taxFor)
+    .fromService(TaxService::taxFor)
     .orElse(BigDecimal.ZERO)
     .set(Receipt::shop)
     .to("Main street")
