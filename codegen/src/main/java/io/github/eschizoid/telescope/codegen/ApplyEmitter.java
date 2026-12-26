@@ -306,7 +306,7 @@ final class ApplyEmitter {
       warn(
         field,
         read.label() +
-          ": no code is generated for this mapper, since " +
+          ": no code is generated for this updater, since " +
           read.runtime() +
           ", so it works out each change as it runs, which is slower"
       );
@@ -383,7 +383,7 @@ final class ApplyEmitter {
         warn(
           field,
           read.label() +
-            ": no code is generated for this mapper, since " +
+            ": no code is generated for this updater, since " +
             label(word.element()) +
             ", which it names, has none, so it works out each change as it runs, which is slower"
         );

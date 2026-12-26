@@ -179,8 +179,8 @@ public final class ServiceNeeds {
   }
 
   /**
-   * Refuses a call on {@code mapper} while it is not bound and needs a service, naming the first
-   * row that calls one.
+   * Refuses a call on {@code mapper} while it was handed no services and needs one, naming the
+   * first row that calls one and offering a {@code with} of every service it needs.
    *
    * @throws IllegalStateException when the mapper is not bound
    */
@@ -193,6 +193,7 @@ public final class ServiceNeeds {
       PairingMessages.serviceUnbound(
         name.apply(mapper),
         type,
+        classes().stream().map(PairingMessages::className).toList(),
         PairingMessages.className(first.service()),
         first.row(),
         first.in()

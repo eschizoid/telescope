@@ -74,11 +74,10 @@ gains. An anonymizer that hands partners a customer without what is private read
 `record PartnerCustomer(String number, String name, Country country)`, with
 `mapStrict(Customer.class).to(PartnerCustomer.class).set(PartnerCustomer::name).to("***").ignoring(Customer::name, Customer::email, Customer::birthDate)`;
 `name` is named in `ignoring` too, since `"***"` fills it and no word reads it. When `Customer` gains `phone`, the build
-stops:
-`CustomerMappers.PARTNER: mapStrict reads every property of Customer and of what it reaches, and no word reads Customer.phone`.
-Mapped into itself, `mapStrict(Customer.class).to(Customer.class)` copies every property by name, and the build notes
-once that it cannot notice one `Customer` gains. A value of one class handed across whole, as a `Money` or an `Address`
-both sides hold, is ordinary and gets no note.
+stops: `CustomerMappers.PARTNER does not use phone: mapStrict(...) uses everything of Customer`. Mapped into itself,
+`mapStrict(Customer.class).to(Customer.class)` copies every property by name, and the build notes once that it cannot
+notice one `Customer` gains. A value of one class handed across whole, as a `Money` or an `Address` both sides hold, is
+ordinary and gets no note.
 
 `from(NAME)` hands the whole source to another mapper, which makes the nested object; the generated code calls `NAME`'s
 own, and the beans `NAME` asks come along.

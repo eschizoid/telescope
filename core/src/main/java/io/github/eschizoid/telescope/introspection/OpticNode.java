@@ -167,14 +167,14 @@ public sealed interface OpticNode {
    * A row of the mapper that calls {@code service}: {@code line} says what it does, as {@code
    * OrderLine.unitPrice: computed by Catalog.price(LineDto)}, and {@code bound} whether the mapper
    * is bound to a service. {@link #toString()} is the line {@code explain()} prints for it, as in
-   * {@code OrderLine.unitPrice: computed by Catalog.price(LineDto), Catalog bound}. It says bound,
-   * not injected, since a mapper cannot tell a container's value from a test's.
+   * {@code OrderLine.unitPrice: computed by Catalog.price(LineDto), Catalog handed over}. It says
+   * handed over, not injected, since a mapper cannot tell a container's value from a test's.
    */
   record ServiceCall(String line, Class<?> service, boolean bound) implements Row {
     @Override
     public String toString() {
       final var name = service.getSimpleName();
-      return line + ", " + (bound ? name + " bound" : "no " + name + " bound");
+      return line + ", " + (bound ? name + " handed over" : "no " + name + " handed over");
     }
   }
 

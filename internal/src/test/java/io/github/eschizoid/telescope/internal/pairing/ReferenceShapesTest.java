@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -147,16 +148,20 @@ class ReferenceShapesTest {
       PairingMessages.referenceSentWithoutIdentifier(NAMES, "ProductRef", "id")
     );
     assertEquals(
-      "Mappers.LINE references Product, which the bound EntityManager's persistence unit does not manage. Bind the" +
-        " EntityManager of the unit that manages Product.",
+      "Mappers.LINE references Product, which the persistence unit of the EntityManager handed over does not manage." +
+        " Hand over the EntityManager of the unit that manages Product.",
       PairingMessages.referenceUnmanaged("Mappers.LINE", "Product", "EntityManager")
     );
     assertEquals(
-      "Mappers.LINE needs a bound EntityManager for OrderLine.product, a reference to Product by id, and none is" +
-        " bound. Inject the Updater<LineDto, OrderLine> bean, or bind one with Mappers.LINE.with(entityManager).",
+      "Mappers.LINE cannot run: it was handed no EntityManager, which OrderLine.product, a reference to Product by" +
+        " id, calls\n" +
+        "\n" +
+        "    Write  Mappers.LINE.with(entityManager)             for code no container runs\n" +
+        "    or     inject the Updater<LineDto, OrderLine> bean  the container hands it over",
       PairingMessages.serviceUnbound(
         "Mappers.LINE",
         "Updater<LineDto, OrderLine>",
+        List.of("EntityManager"),
         "EntityManager",
         ReferenceShapes.row(NAMES, "id"),
         null

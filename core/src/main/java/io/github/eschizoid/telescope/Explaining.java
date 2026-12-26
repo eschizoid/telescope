@@ -1209,7 +1209,28 @@ final class Explaining {
     final String given,
     final boolean bound
   ) {
-    return worded(word, target, source, caller, chain, given, bound).reading(source);
+    final var comes = worded(word, target, source, caller, chain, given, bound).reading(source);
+    final var named = switch (word) {
+      case ChainWord.EachOf each -> each.mapper().services();
+      case ChainWord.EachEdit each -> each.mapper().services();
+      case ChainWord.Through through -> through.mapper() == null ? List.<Class<?>>of() : through.mapper().services();
+      case ChainWord.Updating updating -> updating.updater().services();
+      default -> List.<Class<?>>of();
+    };
+    return bound || named.isEmpty() || comes.note() != null ? comes : comes.noted(unhanded(named));
+  }
+
+  /**
+   * The note of a mapper not yet handed {@code services}, the classes a mapper it names calls:
+   * {@code ; no Catalog handed over yet}, each named, the last after {@code or}.
+   */
+  static String unhanded(final List<Class<?>> services) {
+    final var names = services.stream().map(Class::getSimpleName).toList();
+    final var listed =
+      names.size() == 1
+        ? names.getFirst()
+        : String.join(", ", names.subList(0, names.size() - 1)) + " or " + names.getLast();
+    return "; no " + listed + " handed over yet";
   }
 
   /** {@link #comes}, its reads starting from no class yet. */

@@ -186,7 +186,7 @@ final class ServiceThreading {
   private static String unbound(final Need need) {
     return (
       (need.row() == null ? need.in() : need.row() + (need.in() == null ? "" : " in " + need.in())) +
-      " calls a service, and none is bound. Inject the field's mapper bean, or bind it with with(...)."
+      " calls a service, and none was handed over. Inject the field's mapper bean, or hand one over with with(...)."
     );
   }
 
