@@ -402,7 +402,7 @@ class TraceTest {
         FIELD     VALUE  COMES FROM
       ✓ sku       "PEN"  CartItem.sku
       ✓ quantity  1      CartItem.quantity
-      ✓ price     1      Catalog.price"""
+      ✓ price     1      the Catalog service's price"""
     ),
     Map.entry(
       "PERSON",
