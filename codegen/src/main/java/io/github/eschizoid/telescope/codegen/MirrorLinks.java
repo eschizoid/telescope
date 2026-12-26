@@ -173,6 +173,22 @@ final class MirrorLinks {
         name,
         element.getSimpleName().toString()
       );
+      // Where telescope-jpa is not in the compilation, no declaration is answered, and nothing
+      // points an element made for the collection at its owner but the owner's adder.
+      final var unanswered = CollectionLinks.ledByProperty(
+        CollectionLinks.mappedByUnanswered(
+          elements.getTypeElement(JPA_POLICY) == null ? mappedBy : null,
+          false,
+          converted,
+          chosen.adder() != null,
+          mappedBy != null && fills(sent, mappedBy),
+          owner.getSimpleName().toString(),
+          name,
+          element.getSimpleName().toString()
+        ),
+        owner.getSimpleName().toString(),
+        name
+      );
       found.put(
         name,
         new Link(
@@ -184,7 +200,7 @@ final class MirrorLinks {
           chosen.remover(),
           signature(owner, chosen.adder()),
           signature(owner, chosen.remover()),
-          chosen.refusal() != null ? chosen.refusal() : unset,
+          chosen.refusal() != null ? chosen.refusal() : unset != null ? unset : unanswered,
           chosen.warnings(),
           chosen.unused(),
           decided,
@@ -729,6 +745,14 @@ final class MirrorLinks {
    */
   String backReference(final TypeElement owner, final String property) {
     return elements.getTypeElement(JPA_POLICY) == null ? null : mappedBy(owner, property);
+  }
+
+  /**
+   * The element's property {@code @OneToMany(mappedBy)} names on collection {@code property} of
+   * {@code owner}, whether or not telescope-jpa answers it, or null.
+   */
+  String declaredMappedBy(final TypeElement owner, final String property) {
+    return mappedBy(owner, property);
   }
 
   /**

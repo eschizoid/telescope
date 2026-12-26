@@ -2749,6 +2749,22 @@ public final class DeepMap {
           element.getSimpleName()
         );
         if (unset != null) throw new IllegalArgumentException(unset);
+        // Where no policy answers the back-reference the declaration names, nothing points an
+        // element made for the collection at its owner but the owner's adder.
+        final var declared = mappedBy != null || !converted ? null : ContainerCopy.declaredMappedBy(owner, name);
+        final var unanswered = CollectionLinks.mappedByUnanswered(
+          declared,
+          false,
+          converted,
+          members.adder() != null,
+          declared != null && Arrays.asList(Reflective.of(sent).names(sent)).contains(declared),
+          owner.getSimpleName(),
+          name,
+          element.getSimpleName()
+        );
+        if (unanswered != null) throw new IllegalArgumentException(
+          CollectionLinks.ledByProperty(unanswered, owner.getSimpleName(), name)
+        );
         // Writing the back-reference needs its setter alone; a getter only tells, on removal,
         // whether an element still points at this owner.
         final var backRead =

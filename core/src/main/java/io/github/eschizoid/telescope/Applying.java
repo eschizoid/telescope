@@ -158,6 +158,11 @@ final class Applying implements ApplyCode<Object, Object> {
     public boolean remover(final Type owner, final String collection) {
       return Beans.collectionMembers((Class<?>) PROPS.erasure(owner), collection).remover() != null;
     }
+
+    @Override
+    public String declaredMappedBy(final Type owner, final String collection) {
+      return ContainerCopy.declaredMappedBy((Class<?>) PROPS.erasure(owner), collection);
+    }
   };
 
   private static final ApplyRules<Type> RULES = new ApplyRules<>(PROPS, FACTS);

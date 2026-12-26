@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
  * The back-reference {@code @OneToMany(mappedBy)} names, on both paths: written through the
  * element's setter where it has one, else left to the owner's adder and remover, which set and
  * clear it themselves, and refused by name where nothing can. Without telescope-jpa no declaration
- * names a back-reference, so the adder and remover alone tie an element to its owner and nothing is
- * refused; the build runs these tests both ways.
+ * names a back-reference, so the adder and remover alone tie an element to its owner, and an owner
+ * with no adder is refused, naming the module; the build runs these tests both ways.
  */
 class ApplyBackReferenceTest {
 
@@ -125,8 +125,6 @@ class ApplyBackReferenceTest {
       public record BoxIn(List<PartIn> parts) {}
       public record ItemEdit(Long id, String code) {}
       public record CrateEdit(Set<ItemEdit> items) {}
-      public record BookIn(String title) {}
-      public record ShelfIn(List<BookIn> books) {}
 
       static final Updater<PartEdit, Part> PART = apply(PartEdit.class).to(Part.class).matching(Part::getId);
       static final Updater<BoxEdit, Box> BOX = apply(BoxEdit.class).to(Box.class).each(Box::getParts, PART);
@@ -134,8 +132,6 @@ class ApplyBackReferenceTest {
       static final Mapper<BoxIn, Box> NEW_BOX = map(BoxIn.class).to(Box.class).each(Box::getParts, NEW_PART);
       static final Updater<ItemEdit, Item> ITEM = apply(ItemEdit.class).to(Item.class).matching(Item::getId);
       static final Updater<CrateEdit, Crate> CRATE = apply(CrateEdit.class).to(Crate.class).each(Crate::getItems, ITEM);
-      static final Mapper<BookIn, Book> NEW_BOOK = map(BookIn.class).to(Book.class);
-      static final Mapper<ShelfIn, Shelf> NEW_SHELF = map(ShelfIn.class).to(Shelf.class).each(Shelf::getBooks, NEW_BOOK);
 
       private static String shown(final Box box) {
         final var out = new StringBuilder();
@@ -178,11 +174,6 @@ class ApplyBackReferenceTest {
       private static String codes(final Crate crate) {
         return crate.getItems().stream().map(i -> i.getCode() + (i.getCrate() == crate ? "" : "!")).sorted().toList().toString();
       }
-
-      public static String setterAlone() {
-        final var shelf = NEW_SHELF.map(new ShelfIn(List.of(new BookIn("odyssey"))));
-        return shelf.getBooks().get(0).getTitle() + (shelf.getBooks().get(0).owner() == shelf ? " on shelf" : " on none");
-      }
     }
     """;
 
@@ -192,8 +183,6 @@ class ApplyBackReferenceTest {
       source("Part", PART),
       source("Crate", CRATE),
       source("Item", ITEM),
-      source("Shelf", SHELF),
-      source("Book", BOOK),
       source("Model", MODEL),
     };
   }
@@ -224,45 +213,14 @@ class ApplyBackReferenceTest {
     assertEquals("[b, c, x], c at crate | [d], c untied, x untied", both("renamed"));
   }
 
-  @Test
-  @DisplayName("a mapper writes a back-reference through its setter, with no getter beside it")
-  void setterAlone() {
-    assertEquals(JPA ? "odyssey on shelf" : "odyssey on none", both("setterAlone"));
-  }
-
-  @Test
-  @DisplayName("an updater whose back-reference nothing can set is refused by name, on both paths")
-  void updaterRefused() {
-    assertEquals(
-      JPA
-        ? """
-          Mappers.M cannot point an element at its owner: Part.box, which Box.parts names, has no setter
-
-              Write  setBox(Box) to Part
-              or     addPart(Part) and removePart(Part) to Box"""
-        : "[]",
-      ApplyGuaranteesTest.refused(
-        "Updater<PartEdit, Part> PART = apply(PartEdit.class).to(Part.class).matching(Part::getId);\n" +
-          "  Updater<BoxEdit, Box> M = apply(BoxEdit.class).to(Box.class).each(Box::getParts, PART);",
-        "import jakarta.persistence.*;\n\n" +
-          BOX.replace(
-            "  public void addPart(Part part) { parts.add(part); part.box = this; }\n" +
-              "  public void removePart(Part part) { parts.remove(part); part.box = null; }\n",
-            "  public void setParts(List<Part> v) { parts = v; }\n"
-          ),
-        "import jakarta.persistence.*;\n\n" + PART,
-        "public record PartEdit(Long id, String name) {}",
-        "public record BoxEdit(List<PartEdit> parts) {}"
-      )
-    );
-  }
-
-  @Test
-  @DisplayName("a mapper whose back-reference nothing can set is refused by name, on both paths")
-  void mapperRefused() {
+  /**
+   * What a shelf mapped from one book makes of the book's owner, or the refusal, on the runtime
+   * path and in the processor's errors, the book declared as {@code book}.
+   */
+  private static List<Object> shelf(final String book) {
     final var sources = new JavaFileObject[] {
       source("Shelf", SHELF),
-      source("Book", BOOK.replace("  public void setShelf(Shelf v) { shelf = v; }\n", "")),
+      source("Book", book),
       source("BookIn", "public record BookIn(String title) {}\n"),
       source("ShelfIn", "public record ShelfIn(List<BookIn> books) {}\n"),
       source(
@@ -301,11 +259,73 @@ class ApplyBackReferenceTest {
     final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
     final var errors = new ArrayList<String>();
     for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));
+    final var generated = processed.success()
+      ? ApplyColumns.run(ApplyColumns.loader(processed), "bref.Use", "run")
+      : null;
+    return List.of(atRuntime, errors, String.valueOf(generated));
+  }
+
+  /** The refusal of a shelf whose books point back at it where telescope-jpa is absent. */
+  private static final String UNANSWERED = """
+    ShelfMappers.NEW_SHELF cannot fill Shelf.books: @OneToMany(mappedBy = "shelf") says each Book points back, and \
+    nothing here sets Book.shelf
+
+        Write  io.github.eschizoid:telescope-jpa  on the class path
+        or     addBook(Book) to Shelf             that sets Book.shelf""";
+
+  @Test
+  @DisplayName(
+    "a mapper writes a back-reference through its setter, with no getter beside it, and is refused without telescope-jpa"
+  )
+  void setterAlone() {
+    assertEquals(
+      JPA ? List.of("on shelf", List.of(), "on shelf") : List.of(UNANSWERED, List.of(UNANSWERED), "null"),
+      shelf(BOOK)
+    );
+  }
+
+  @Test
+  @DisplayName("an updater whose back-reference nothing can set is refused by name, on both paths")
+  void updaterRefused() {
+    assertEquals(
+      JPA
+        ? """
+          Mappers.M cannot point an element at its owner: Part.box, which Box.parts names, has no setter
+
+              Write  setBox(Box) to Part
+              or     addPart(Part) and removePart(Part) to Box"""
+        : """
+          Mappers.M cannot fill Box.parts: @OneToMany(mappedBy = "box") says each Part points back, and nothing here \
+          sets Part.box
+
+              Write  io.github.eschizoid:telescope-jpa  on the class path
+              or     addPart(Part) to Box               that sets Part.box""",
+      ApplyGuaranteesTest.refused(
+        "Updater<PartEdit, Part> PART = apply(PartEdit.class).to(Part.class).matching(Part::getId);\n" +
+          "  Updater<BoxEdit, Box> M = apply(BoxEdit.class).to(Box.class).each(Box::getParts, PART);",
+        "import jakarta.persistence.*;\n\n" +
+          BOX.replace(
+            "  public void addPart(Part part) { parts.add(part); part.box = this; }\n" +
+              "  public void removePart(Part part) { parts.remove(part); part.box = null; }\n",
+            "  public void setParts(List<Part> v) { parts = v; }\n"
+          ),
+        "import jakarta.persistence.*;\n\n" + PART,
+        "public record PartEdit(Long id, String name) {}",
+        "public record BoxEdit(List<PartEdit> parts) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a mapper whose back-reference nothing can set is refused by name, on both paths")
+  void mapperRefused() {
     final var refusal = """
       Shelf.books: Book.shelf, the back-reference Shelf.books names, has no setter, and Shelf has no adder to point \
       an element at its owner
         Add setShelf(Shelf) to Book, or addBook(Book) to Shelf""";
-    assertEquals(JPA ? refusal : "on none", atRuntime, "the runtime path");
-    assertEquals(JPA ? List.of(refusal) : List.of(), errors, "the processor refuses in the runtime path's words");
+    assertEquals(
+      JPA ? List.of(refusal, List.of(refusal), "null") : List.of(UNANSWERED, List.of(UNANSWERED), "null"),
+      shelf(BOOK.replace("  public void setShelf(Shelf v) { shelf = v; }\n", ""))
+    );
   }
 }
