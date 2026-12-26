@@ -31,6 +31,7 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
@@ -442,12 +443,53 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
   }
 
   /**
+   * The static no-argument {@code builder()} {@code type} declares that generated code in {@code
+   * from} can call: a public one, or, where {@code from} is the package {@code type} is declared
+   * in, one that is not private. A null {@code from} asks for a public one alone.
+   */
+  protected ExecutableElement staticBuilderMethod(final TypeElement type, final PackageElement from) {
+    final var builder = staticBuilderMethod(type);
+    if (builder != null || from == null) return builder;
+    for (final var m : ElementFilter.methodsIn(type.getEnclosedElements())) {
+      if (
+        m.getModifiers().contains(Modifier.STATIC) &&
+        m.getParameters().isEmpty() &&
+        m.getSimpleName().contentEquals("builder") &&
+        callableFrom(m, from)
+      ) {
+        return m;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Whether generated code in {@code from} can call {@code member}: it is public, or not private
+   * and declared in {@code from}. A null {@code from} counts a public member alone.
+   */
+  protected boolean callableFrom(final Element member, final PackageElement from) {
+    if (member.getModifiers().contains(Modifier.PUBLIC)) return true;
+    if (from == null || member.getModifiers().contains(Modifier.PRIVATE)) return false;
+    return processingEnv.getElementUtils().getPackageOf(member).equals(from);
+  }
+
+  /**
    * The builder type a usable static {@code builder()} on {@code type} returns, or {@code null}.
    * Usable means the builder has a public no-arg {@code build()}, which is what the runtime writer
    * asks of a builder before it takes one.
    */
   protected TypeElement usableBuilderType(final TypeElement type) {
-    final var builder = staticBuilderMethod(type);
+    return usableBuilderType(type, null);
+  }
+
+  /**
+   * The builder type a static {@code builder()} on {@code type} returns that generated code in
+   * {@code from} can call, as {@link #usableBuilderType(TypeElement)} asks of a public one; where
+   * {@code from} is the package {@code type} is declared in, a {@code builder()} only that package
+   * calls counts too. A null {@code from} counts a public one alone.
+   */
+  protected TypeElement usableBuilderType(final TypeElement type, final PackageElement from) {
+    final var builder = staticBuilderMethod(type, from);
     if (builder == null || builder.getReturnType().getKind() != TypeKind.DECLARED) return null;
     final var builderType = (TypeElement) ((DeclaredType) builder.getReturnType()).asElement();
     return hasBuildMethod(builderType) ? builderType : null;
@@ -466,8 +508,66 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
     final Function<String, TypeMirror> propertyType,
     final boolean hasSetters
   ) {
-    final var builderType = usableBuilderType(type);
-    final var hasConstructor = nameMatchedConstructor(type, properties) != null;
+    return strategyFrom(type, properties, propertyType, hasSetters, null);
+  }
+
+  /**
+   * The strategy an unhinted rebuild of {@code type} takes from generated code in {@code from}, as
+   * {@link #autoBeanStrategy(TypeElement, List, Function, boolean)} decides it; where that finds
+   * none, a {@code builder()} or a constructor taking the properties that only {@code from}, the
+   * package of {@code type}, calls is taken in the same order, as the runtime writer takes them. A
+   * null {@code from} counts public ones alone.
+   */
+  Optional<BeanWriteStrategy> autoBeanStrategy(
+    final TypeElement type,
+    final List<String> properties,
+    final Function<String, TypeMirror> propertyType,
+    final boolean hasSetters,
+    final PackageElement from
+  ) {
+    final var open = strategyFrom(type, properties, propertyType, hasSetters, null);
+    if (from == null) return open;
+    // The runtime writer offers setters only to a class with a setter, so a class with none falls
+    // to what only its package calls, as a class with no public way in does.
+    if (open.isPresent() && (open.get() != BeanWriteStrategy.SETTERS || hasAnySetter(type))) return open;
+    final var inPackage = strategyFrom(type, properties, propertyType, hasSetters, from).filter(
+      strategy -> strategy != BeanWriteStrategy.SETTERS
+    );
+    return inPackage.isPresent() ? inPackage : open;
+  }
+
+  /**
+   * Whether {@code type} has a public instance method of one parameter named as a setter, for any
+   * property or none, which is what the runtime writer asks before it offers setters.
+   */
+  protected boolean hasAnySetter(final TypeElement type) {
+    for (final var method : ElementFilter.methodsIn(processingEnv.getElementUtils().getAllMembers(type))) {
+      if (
+        method.getModifiers().contains(Modifier.PUBLIC) &&
+        !method.getModifiers().contains(Modifier.STATIC) &&
+        method.getParameters().size() == 1 &&
+        PropertyNames.afterSet(method.getSimpleName().toString()) != null
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The strategy {@link BeanWriteStrategy#auto} decides for {@code type}, counting the {@code
+   * builder()} and the constructor taking the properties that generated code in {@code from} can
+   * call, or public ones alone where {@code from} is null.
+   */
+  private Optional<BeanWriteStrategy> strategyFrom(
+    final TypeElement type,
+    final List<String> properties,
+    final Function<String, TypeMirror> propertyType,
+    final boolean hasSetters,
+    final PackageElement from
+  ) {
+    final var builderType = usableBuilderType(type, from);
+    final var hasConstructor = nameMatchedConstructor(type, properties, from) != null;
     return BeanWriteStrategy.auto(
       new BeanWriteStrategy.Shape() {
         @Override
@@ -573,13 +673,36 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
    * compilation unit.
    */
   protected static ExecutableElement nameMatchedConstructor(final TypeElement type, final List<String> properties) {
+    final var found = soleConstructorTaking(type, properties);
+    return found == null || !found.getModifiers().contains(Modifier.PUBLIC) ? null : found;
+  }
+
+  /**
+   * The constructor an unhinted rebuild from generated code in {@code from} calls, as {@link
+   * #nameMatchedConstructor(TypeElement, List)} finds it, where it need only be one {@code from}
+   * can call. A null {@code from} asks for a public one alone.
+   */
+  protected ExecutableElement nameMatchedConstructor(
+    final TypeElement type,
+    final List<String> properties,
+    final PackageElement from
+  ) {
+    final var found = soleConstructorTaking(type, properties);
+    return found == null || !callableFrom(found, from) ? null : found;
+  }
+
+  /**
+   * The only constructor {@code type} declares with one parameter per property, with every
+   * parameter named after a property, whatever its access; or {@code null}.
+   */
+  private static ExecutableElement soleConstructorTaking(final TypeElement type, final List<String> properties) {
     ExecutableElement found = null;
     for (final var ctor : ElementFilter.constructorsIn(type.getEnclosedElements())) {
       if (ctor.getParameters().size() != properties.size()) continue;
       if (found != null) return null;
       found = ctor;
     }
-    if (found == null || !found.getModifiers().contains(Modifier.PUBLIC)) return null;
+    if (found == null) return null;
     for (final var parameter : found.getParameters()) {
       if (!properties.contains(parameter.getSimpleName().toString())) return null;
     }

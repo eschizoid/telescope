@@ -3112,7 +3112,7 @@ class CrossPathCorpusTest {
       "package-private name-matched constructor",
       "AUTO",
       "public class %1$sTgt {\n  %1$sTgt(final String name) { this.name = name; }\n" + FINAL_NAME + "}\n",
-      REFUSED + "has no constructor taking its fields a rebuild can call"
+      "built x"
     ),
     new Construction(
       "package-private static builder()",
@@ -3122,7 +3122,7 @@ class CrossPathCorpusTest {
         FINAL_NAME +
         TGT_BUILDER +
         "}\n",
-      REFUSED + "has no builder() a rebuild can call"
+      "built x"
     ),
     new Construction(
       "package-private static builder(), builder asked for",
@@ -3132,7 +3132,7 @@ class CrossPathCorpusTest {
         FINAL_NAME +
         TGT_BUILDER +
         "}\n",
-      REFUSED + "requires a static builder()"
+      "built x"
     ),
     new Construction(
       "public static builder() returning a package-private builder",
@@ -3189,7 +3189,9 @@ class CrossPathCorpusTest {
         ),
         source(prefix + "Tgt", head + construction.target().formatted(prefix)),
       };
-      final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
+      // The runtime writer reads a constructor's parameter names from a class compiled with them,
+      // as the processor reads them from the source.
+      final var plain = ProcessorHarness.compileFully(List.of(), List.of("-parameters"), sources);
       assertTrue(
         plain.success(),
         () -> construction.name() + " should compile without the processor: " + plain.errorMessages()

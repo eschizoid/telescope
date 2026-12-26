@@ -13245,10 +13245,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     Kind kind,
     ExecutableElement constructor,
     TypeElement builderType,
-    Map<String, ExecutableElement> adders
+    Map<String, ExecutableElement> adders,
+    PackageElement from
   ) {
     private Rebuild(final Kind kind, final ExecutableElement constructor, final TypeElement builderType) {
-      this(kind, constructor, builderType, Map.of());
+      this(kind, constructor, builderType, Map.of(), null);
+    }
+
+    /** A rebuild of no strategy, decided for generated code in {@code from}. */
+    private static Rebuild none(final PackageElement from) {
+      return new Rebuild(Kind.NONE, null, null, Map.of(), from);
     }
 
     /**
@@ -13256,7 +13262,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
      * setters rebuild; any other rebuild takes each collection whole.
      */
     Rebuild withAdders(final Map<String, ExecutableElement> chosen) {
-      return kind != Kind.SETTERS || chosen.isEmpty() ? this : new Rebuild(kind, constructor, builderType, chosen);
+      return kind != Kind.SETTERS || chosen.isEmpty()
+        ? this
+        : new Rebuild(kind, constructor, builderType, chosen, from);
     }
 
     private enum Kind {
@@ -13293,9 +13301,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (to.getKind() == ElementKind.RECORD) return new Rebuild(Rebuild.Kind.RECORD, null, null);
     final var auto = "AUTO".equals(writeStrategy);
     final var names = toFields.stream().map(Field::name).toList();
-    final var constructor = auto ? nameMatchedConstructor(to, names) : namedConstructor(to, toFields, bridgePackage);
+    // With no public way in, the generated class calls a builder() or a constructor taking the
+    // fields that only the class's own package calls, where it stands in that package.
+    final var from = bridgePackage;
+    final var constructor = auto
+      ? nameMatchedConstructor(to, names, from)
+      : namedConstructor(to, toFields, bridgePackage);
     final var hasNoArgConstructor = hasNoArgConstructorFrom(to, bridgePackage);
-    final var builder = staticBuilderMethod(to);
+    final var builder = staticBuilderMethod(to, from);
     final var builderType =
       builder != null && builder.getReturnType().getKind() == TypeKind.DECLARED
         ? (TypeElement) ((DeclaredType) builder.getReturnType()).asElement()
@@ -13308,10 +13321,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         to,
         names,
         name -> toFields.get(names.indexOf(name)).type(),
-        hasNoArgConstructor
+        hasNoArgConstructor,
+        from
       ).orElse(null);
     };
-    if (strategy == null) return new Rebuild(Rebuild.Kind.NONE, null, null);
+    if (strategy == null) return Rebuild.none(from);
     return switch (strategy) {
       case BUILDER -> new Rebuild(Rebuild.Kind.BUILDER, null, builderType);
       case CONSTRUCTOR -> new Rebuild(Rebuild.Kind.CONSTRUCTOR, constructor, null);
@@ -13778,34 +13792,38 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           );
           return null;
         }
+        // What only another package than the generated class's calls is refused for that, not for
+        // lacking a way in, judged from the package the rebuild was decided for.
+        final var from =
+          rebuild.from() != null ? rebuild.from() : processingEnv.getElementUtils().getPackageOf(annotationSite);
         // A no-argument constructor that is neither public nor private is one a chain's generated
-        // class, in another package, cannot call: the class is refused for that, not for lacking a
-        // way in.
+        // class, in another package, cannot call.
         final var unreachable =
           chainLane() &&
           (writeStrategy == null || "AUTO".equals(writeStrategy)) &&
           ElementFilter.constructorsIn(to.getEnclosedElements())
             .stream()
-            .anyMatch(
-              c ->
-                c.getParameters().isEmpty() &&
-                !c.getModifiers().contains(Modifier.PUBLIC) &&
-                !c.getModifiers().contains(Modifier.PRIVATE)
-            );
-        // A builder() or a constructor taking every field that is neither public nor private is one
-        // the runtime path cannot call either, which both refuse in the same words.
+            .anyMatch(c -> c.getParameters().isEmpty() && hidden(c) && !callableFrom(c, from));
+        // A builder() or a constructor taking every field that is neither public nor private, in
+        // another package than the generated class's, is one it cannot call.
         final var auto = writeStrategy == null || "AUTO".equals(writeStrategy);
         final var hiddenBuilder =
           auto &&
           ElementFilter.methodsIn(to.getEnclosedElements())
             .stream()
-            .anyMatch(m -> m.getSimpleName().contentEquals("builder") && m.getParameters().isEmpty() && hidden(m));
+            .anyMatch(
+              m ->
+                m.getSimpleName().contentEquals("builder") &&
+                m.getParameters().isEmpty() &&
+                hidden(m) &&
+                !callableFrom(m, from)
+            );
         final var hiddenFieldsConstructor =
           auto &&
           !toFields.isEmpty() &&
           ElementFilter.constructorsIn(to.getEnclosedElements())
             .stream()
-            .anyMatch(c -> c.getParameters().size() == toFields.size() && hidden(c));
+            .anyMatch(c -> c.getParameters().size() == toFields.size() && hidden(c) && !callableFrom(c, from));
         error(
           annotationSite,
           unreachable

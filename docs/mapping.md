@@ -130,6 +130,10 @@ would call with a value of the getter's type: one taking it as it is or widened,
 a variable-arity one, the most specific of them. Setters none of which takes the value, or several of which take it
 equally, stop the build and are named. A setter taking a primitive behind a boxed getter refuses a null.
 
+A class with no public way in is built through a constructor or a `builder()` only its own package calls when the mapper
+is declared in that package. Without the processor the mapper calls one from any package: generated Java can only call
+what Java can, and the runtime path may reach further.
+
 The pick list needs no words at all. Its items are the order's items, and each `Picked` takes the item's `sku` and
 `quantity`:
 
