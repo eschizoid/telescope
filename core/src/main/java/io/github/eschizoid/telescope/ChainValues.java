@@ -44,6 +44,33 @@ public final class ChainValues {
   }
 
   /**
+   * The conversion of the source container {@code read}, of {@code gives}, into the target property
+   * {@code written}, of {@code holds}, each element through {@code mapper}, as the runtime path
+   * converts an {@code each} or a {@code from(step, MAPPER)} giving several. The generated code
+   * converts through this a source container a second word converts again through another mapper,
+   * so both containers are built alike on both paths. It gives null for null.
+   *
+   * @param gives the source container's full type
+   * @param holds the target property's full type
+   * @param read the source property
+   * @param written the target property
+   * @param mapper the mapper converting one element
+   * @return the conversion
+   */
+  public static Function<Object, Object> elements(
+    final Type gives,
+    final Type holds,
+    final String read,
+    final String written,
+    final Mapper<?, ?> mapper
+  ) {
+    return CONVERTERS.computeIfAbsent(List.of(gives, holds, read, written, mapper), __ -> {
+      final var converts = DeepMap.eachConverter(mapper, gives, holds, read, written);
+      return value -> value == null ? null : converts.apply(value);
+    });
+  }
+
+  /**
    * The refusal of a null that would have to be written into {@code property}, a primitive of type
    * {@code type}, thrown: the generated code writes it where a null would otherwise take the
    * primitive's default, so a value that converts pays only the test of a local. {@code field}

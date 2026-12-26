@@ -125,18 +125,19 @@ final class LawsGenerator {
         }
       } else if (kind < 70) {
         final var pair = pair(1);
-        // A renamed object, list of objects or Optional is refused on both paths: only scalars and
-        // their containers are renamed.
-        final var sourceName = !holdsObject(pair[1]) && chance(20) ? name + "Src" : name;
+        // A renamed object, list of objects or Optional with no mapper is refused on both paths:
+        // only scalars and their containers are renamed by name. A list of objects is renamed now
+        // and then with a mapper named after its step, the each of its name renamed.
+        final var renamedEach = pair[1] instanceof ListOf l && l.element() instanceof Obj && chance(25);
+        final var sourceName = (!holdsObject(pair[1]) && chance(20)) || renamedEach ? name + "Src" : name;
         addSource(sProps, "S", sourceName, pair[0], pair[1]);
         tProps.add(new Prop(name, pair[1]));
         // A mapper of the pair is declared only where a word names it: the processor refuses a
-        // chain
-        // that leaves unnamed another chain of a pair it converts.
-        if (chance(50) && (pair[1] instanceof Obj || sourceName.equals(name))) {
+        // chain that leaves unnamed another chain of a pair it converts.
+        if (renamedEach || (chance(50) && (pair[1] instanceof Obj || sourceName.equals(name)))) {
           final var inner = innerOf(pair, inners);
           if (inner != null && pair[1] instanceof Obj) words.add(new Named(name, sourceName, inner));
-          else if (inner != null) words.add(new Each(name, inner));
+          else if (inner != null) words.add(new Each(name, sourceName, inner));
         }
         if (!sourceName.equals(name) && words.stream().noneMatch(w -> w.target().equals(name))) {
           words.add(new Rename(name, sourceName, null));
@@ -454,15 +455,17 @@ final class LawsGenerator {
       final var name = pool.remove(random.nextInt(pool.size()));
       var props = heldProp(name);
       var sentName = name;
-      // Any pair but the one an each writes may be renamed: a renamed property changes as its
-      // namesake would, nested objects, lists, sets and maps included.
+      // Any pair may be renamed: a renamed property changes as its namesake would, nested objects,
+      // lists, sets and maps included, and the lines an each writes are then written by the
+      // updater named after their step, the each of their name renamed.
       if (self && name.equals("lines")) continue;
       final var renamable =
         !self &&
-        (props[0].ty() instanceof Scalar
-          ? LawsModel.boxed(props[0].ty()).equals(LawsModel.boxed(props[1].ty()))
-          : !name.equals("lines"));
-      if (renamable && chance(35)) {
+        (!(props[0].ty() instanceof Scalar) || LawsModel.boxed(props[0].ty()).equals(LawsModel.boxed(props[1].ty())));
+      if (renamable && name.equals("lines") && chance(35)) {
+        sentName = name + "Sent";
+        renames.put(name, sentName);
+      } else if (renamable && !name.equals("lines") && chance(35)) {
         sentName = name + "Sent";
         renames.put(name, sentName);
         // A from(...) takes only a value the held property can hold, so a renamed object or

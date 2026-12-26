@@ -120,7 +120,8 @@ final class LawsInterpreter {
       // A lambda is handed the whole source and calls what it calls, a null included.
       case Lambda l -> src.get(l.a()) + "+" + src.get(l.b());
       case Named n -> convert(m, src.get(n.source()), s.prop(n.source()).ty(), target, converting);
-      case Each e -> convert(m, src.get(e.target()), s.prop(e.target()).ty(), target, converting);
+      // A renamed each converts the source property it names as the each of its name would.
+      case Each e -> convert(m, src.get(e.source()), s.prop(e.source()).ty(), target, converting);
     };
   }
 

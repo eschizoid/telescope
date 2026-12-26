@@ -342,3 +342,30 @@ A container's elements, and any value, go across unconverted only where both sid
 is the same type only as the same wildcard: `?` is `? extends Object`, while `? super String` is neither `?` nor
 `? super Integer`, and no conversion takes one wildcard to another. Such a pair is refused on both paths, naming both
 types; a step converts it. `ChainContainerShapesTest` holds it.
+
+## Note, 2026-12-25: a mapper named after a step converts each element
+
+A mapper named after a step converts what the step gives, or each element where it gives several.
+`set(PlaceOrder::lines).from(PlaceOrderV2::items, LINE)`, with `LINE` a mapper of one element, is
+`each(PlaceOrder::lines, LINE)` whose source property has another name, for a list, a set, a collection, a map's values
+and an `Optional`. Inside it is one: `ChainRules.convertsElements` decides, on both paths, that a step giving a
+container whose mapper does not take it whole converts each element, and the word then takes the checks and the
+conversion of an `each`, the source property named, and takes an `orElse` as any `from` does. `each(T::xs, M)` stays the
+short form for one name.
+
+Typing. The word is one signature, `from(Accessor<A, ?> step, Mapper<?, ?> mapper)`, as `each` takes a
+`Mapper<?, ? extends E>`. Overloads for a collection, a map and an `Optional` would have to differ in the step's
+functional interface, since overloads differing only in an `Accessor`'s type arguments erase to one method; javac then
+counts a method reference to an overloaded getter, as `getAddr` beside `getAddr(String)`, as fitting several of them and
+calls the word ambiguous, where one signature binds it. What the types no longer say, both paths say by name when the
+chain is built: a mapper taking neither what the step gives nor its elements, or making a class the property does not
+hold (`ChainRules.wholeRefusal` and `eachRefusal`). A `Mapper<Object, ...>` takes a list whole, as it always did. The
+rule reads the declared types of both properties, the accessor's generic return and the property's, and the classes the
+mapper names: the two containers are of one kind, or a list and a set; two maps have one key type; an element is of a
+class, not a wildcard or a type variable; and a generic class the mapper makes vouches for no type argument, except
+between two generic classes whose arguments are the same, as the pairing spec decides any such pair.
+
+A source collection may fill several targets, each through a mapper of its own, by `from` or by an `each` beside it, in
+either order, as any source property may. The generated mapper converts the first through its own loop and each further
+one through `ChainValues.elements`, the conversion the runtime path builds for an `each`, so the containers are built,
+and refused values named, alike on both paths.

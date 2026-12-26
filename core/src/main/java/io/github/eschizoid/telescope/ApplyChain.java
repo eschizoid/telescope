@@ -163,9 +163,9 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
 
     /**
      * Writes the property with what {@code mapper} makes of the sent property {@code step} reads;
-     * null where {@code step} gives null.
+     * null where {@code step} gives null. The types are checked when the updater is built.
      */
-    public <M> Sourced<P, E, X> from(final Accessor<P, M> step, final Mapper<? super M, ? extends X> mapper) {
+    public Sourced<P, E, X> from(final Accessor<P, ?> step, final Mapper<?, ?> mapper) {
       return chain.sourced(
         held(
           new ChainWord.Through(
@@ -179,8 +179,9 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     }
 
     /**
-     * Changes the nested object the property holds through {@code updater}, from what {@code step}
-     * reads, or makes it complete through {@code updater} where none is held:
+     * Changes what the property holds through {@code updater}, from what {@code step} reads: an
+     * updater named after a step changes what the step gives, or each element where it gives
+     * several. A nested object held is changed by it, or made complete by it where none is held:
      *
      * <pre>{@code
      * Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)
@@ -190,10 +191,14 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
      * }</pre>
      *
      * <p>Where {@code step} gives null, an update writes nothing and a replace clears the property;
-     * otherwise the held object takes the updater's {@code update} or {@code replace}. The updater
-     * has no {@code matching}: a nested object is found by its place, never by a key.
+     * otherwise the held object takes the updater's {@code update} or {@code replace}, and the
+     * updater has no {@code matching}: a nested object is found by its place, never by a key. Where
+     * {@code step} gives a collection or a map of objects, as {@code from(OrderChanges::items,
+     * ORDER_LINE)}, it is {@code each} under another name: an update changes each held element a
+     * sent key matches, adds each sent element with no key and keeps the held elements not sent; a
+     * replace also removes them. The types are checked when the updater is built.
      */
-    public <M> Sourced<P, E, X> from(final Accessor<P, M> step, final Updater<? super M, X> updater) {
+    public Sourced<P, E, X> from(final Accessor<P, ?> step, final Updater<?, ?> updater) {
       return chain.sourced(held(new ChainWord.Updating(target, Objects.requireNonNull(step, "step"), updater, null)));
     }
 

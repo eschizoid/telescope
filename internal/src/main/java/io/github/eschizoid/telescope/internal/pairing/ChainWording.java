@@ -740,9 +740,190 @@ public final class ChainWording {
     final String verb,
     final String element
   ) {
+    return eachMisfit(field, "each", owner, property, type, verb, element);
+  }
+
+  /**
+   * {@code word} converting each element of {@code read}, of {@code gives}, into {@code written},
+   * of {@code holds}, where the two containers are of kinds neither makes of the other, or, where
+   * {@code kinds} holds, two maps of different keys.
+   */
+  public static String eachShapes(
+    final String field,
+    final String word,
+    final String read,
+    final String gives,
+    final String written,
+    final String holds,
+    final boolean kinds
+  ) {
     return (
       field +
-      ": each converts " +
+      ": " +
+      word +
+      " converts each element of " +
+      read +
+      ", " +
+      gives +
+      ", into " +
+      written +
+      ", " +
+      holds +
+      (kinds ? ", and the two maps have keys of different types" : ", and the one container is not made of the other") +
+      "\n  Give both sides " +
+      (kinds ? "one key type" : "containers of one kind, or a list and a set")
+    );
+  }
+
+  /**
+   * {@code word} converting each element of {@code read}, of {@code gives}, into {@code written},
+   * of {@code holds}, where an element is a wildcard or a type variable, of no class a mapper takes
+   * or makes.
+   */
+  public static String eachUnnamed(
+    final String field,
+    final String word,
+    final String read,
+    final String gives,
+    final String written,
+    final String holds
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " converts each element of " +
+      read +
+      ", " +
+      gives +
+      ", into " +
+      written +
+      ", " +
+      holds +
+      ", and an element of no class of its own is not what a mapper of one class takes or makes" +
+      "\n  Give the elements of both a class"
+    );
+  }
+
+  /**
+   * {@code word} filling {@code place}, of {@code holds}, through a mapper of {@code taken} to
+   * {@code made}, a class that gives the held class other type arguments, as {@code madeAs}.
+   */
+  public static String otherArguments(
+    final String field,
+    final String word,
+    final String place,
+    final String holds,
+    final String taken,
+    final String made,
+    final String madeAs
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " fills " +
+      place +
+      ", " +
+      holds +
+      ", through a mapper of " +
+      taken +
+      " to " +
+      made +
+      ", which is a " +
+      madeAs +
+      "\n  Name a mapper that makes " +
+      holds
+    );
+  }
+
+  /**
+   * {@code word} converting a value of {@code gives} into {@code place}, of {@code holds}, through
+   * a mapper of {@code taken} to {@code made}, whose classes do not say the type arguments {@code
+   * holds} gives; {@code step} is the word calling the mapper's {@code map} in a lambda, or null
+   * where the two sides' arguments differ.
+   */
+  public static String unvouched(
+    final String field,
+    final String word,
+    final String place,
+    final String gives,
+    final String holds,
+    final String taken,
+    final String made,
+    final String step
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " converts " +
+      gives +
+      " into " +
+      place +
+      ", " +
+      holds +
+      ", through a mapper of " +
+      taken +
+      " to " +
+      made +
+      ", whose classes do not say the type arguments of " +
+      holds +
+      (step == null
+        ? "\n  Give both sides the same type arguments, or name a mapper of a class that is not generic"
+        : "\n  Call it in a lambda, whose result Java checks against the property: " + step)
+    );
+  }
+
+  /**
+   * A {@code from(step, MAPPER)} whose property {@code property} of {@code owner}, of type {@code
+   * type}, is not what the mapper {@code verb}s ({@code takes} or {@code makes}): {@code element}.
+   */
+  public static String throughMisfit(
+    final String field,
+    final String owner,
+    final String property,
+    final String type,
+    final String verb,
+    final String element
+  ) {
+    return (
+      field +
+      ": from converts " +
+      owner +
+      "." +
+      property +
+      ", " +
+      type +
+      ", through a mapper that " +
+      verb +
+      " " +
+      element +
+      "\n  Name a mapper that " +
+      verb +
+      " " +
+      type
+    );
+  }
+
+  /**
+   * As {@link #eachMisfit(String, String, String, String, String, String)}, for the word {@code
+   * word} converting each element, {@code each} or {@code from}.
+   */
+  public static String eachMisfit(
+    final String field,
+    final String word,
+    final String owner,
+    final String property,
+    final String type,
+    final String verb,
+    final String element
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " converts " +
       owner +
       "." +
       property +

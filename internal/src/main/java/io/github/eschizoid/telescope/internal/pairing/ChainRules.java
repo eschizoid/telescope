@@ -1721,6 +1721,26 @@ public final class ChainRules<T> {
         ? lost + ", and add it as a step: " + open + ", " + method + ")"
         : lost + ".\n  " + wholeSource(word, source, held, property);
     }
+    // A container of objects read alone converts each element through a mapper named after its
+    // step, as each does for the source property of its name.
+    final var givenView = steps == 1 ? rules.containerViewOf(given) : null;
+    final var heldView = givenView == null ? null : rules.containerViewOf(held);
+    if (
+      heldView != null &&
+      givenView.elementType() != null &&
+      heldView.elementType() != null &&
+      buildable(heldView.elementType())
+    ) {
+      return (
+        "Convert each element through a mapper of " +
+        shown(givenView.elementType()) +
+        " to " +
+        shown(heldView.elementType()) +
+        ": " +
+        open +
+        ", MAPPER)"
+      );
+    }
     if (buildable(held)) {
       return steps == 1
         ? "Convert it through a mapper of " + givenName + " to " + heldName + ": " + open + ", MAPPER)"
@@ -1930,33 +1950,287 @@ public final class ChainRules<T> {
     final T mapperSource,
     final T mapperTarget
   ) {
-    final var read = propertyOf(source, property);
-    if (read == null) return ChainWording.eachUnread(
+    return eachRefusal(field, "each", source, target, property, property, mapperSource, mapperTarget);
+  }
+
+  /**
+   * The refusal of {@code word}, {@code each} or {@code from}, filling the container property
+   * {@code written} of {@code target} from the source property {@code read}, each element through a
+   * mapper of {@code mapperSource} into {@code mapperTarget}, or null: the source has no such
+   * property, or either side is not a container whose elements the mapper converts.
+   */
+  public String eachRefusal(
+    final String field,
+    final String word,
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final T mapperSource,
+    final T mapperTarget
+  ) {
+    final var sent = propertyOf(source, read);
+    if (sent == null) return ChainWording.eachUnread(field, props.simpleName(source), props.simpleName(target), read);
+    final var sourceView = rules.containerViewOf(sent.member());
+    if (sourceView == null || !fits(bounded(sourceView.elementType()), mapperSource)) return ChainWording.eachMisfit(
       field,
+      word,
       props.simpleName(source),
-      props.simpleName(target),
-      property
-    );
-    final var sourceView = rules.containerViewOf(read.member());
-    if (sourceView == null || !fits(sourceView.elementType(), mapperSource)) return ChainWording.eachMisfit(
-      field,
-      props.simpleName(source),
-      property,
-      shown(read.declared()),
+      read,
+      shown(sent.declared()),
       "takes",
       props.simpleName(mapperSource)
     );
-    final var written = propertyOf(target, property);
-    final var targetView = written == null ? null : rules.containerViewOf(written.member());
+    final var filled = propertyOf(target, written);
+    final var targetView = filled == null ? null : rules.containerViewOf(filled.member());
     if (targetView == null || !fits(mapperTarget, targetView.elementType())) return ChainWording.eachMisfit(
       field,
+      word,
       props.simpleName(target),
-      property,
-      written == null ? "missing" : shown(written.declared()),
+      written,
+      filled == null ? "missing" : shown(filled.declared()),
       "makes",
       props.simpleName(mapperTarget)
     );
-    return null;
+    // The two containers are of one kind, or of two a list and a set make of each other.
+    final var from = rules.settledAgainst(sourceView, targetView);
+    final var into = rules.settledAgainst(targetView, sourceView);
+    final var kinds = from.kind() == into.kind() || (listOrSet(from.kind()) && listOrSet(into.kind()));
+    final var keys =
+      !kinds || from.kind() != ContainerView.Kind.MAP_VALUES || props.sameType(from.keyType(), into.keyType());
+    if (!kinds || !keys) return ChainWording.eachShapes(
+      field,
+      word,
+      props.simpleName(source) + "." + read,
+      shown(sent.declared()),
+      props.simpleName(target) + "." + written,
+      shown(filled.declared()),
+      kinds
+    );
+    // An element of no class of its own, a type variable or a wildcard the target gives, is not
+    // what
+    // a mapper of one class takes or makes; a source wildcard's elements are of its upper bound.
+    if (
+      unnamed(bounded(sourceView.elementType())) || unnamed(targetView.elementType())
+    ) return ChainWording.eachUnnamed(
+      field,
+      word,
+      props.simpleName(source) + "." + read,
+      shown(sent.declared()),
+      props.simpleName(target) + "." + written,
+      shown(filled.declared())
+    );
+    return unvouched(
+      field,
+      word,
+      props.simpleName(target) + "." + written,
+      bounded(sourceView.elementType()),
+      targetView.elementType(),
+      mapperSource,
+      mapperTarget,
+      null
+    );
+  }
+
+  /** {@code type}, or the upper bound of a wildcard extending a class, which its values are of. */
+  private T bounded(final T type) {
+    if (type == null || !props.isWildcard(type)) return type;
+    final var bound = props.upperBound(type);
+    return bound == null ? type : bound;
+  }
+
+  private static boolean listOrSet(final ContainerView.Kind kind) {
+    return kind == ContainerView.Kind.LIST || kind == ContainerView.Kind.SET;
+  }
+
+  /** Whether {@code type} is a wildcard or a type variable, a type of no class of its own. */
+  private boolean unnamed(final T type) {
+    return type != null && (props.isWildcard(type) || props.isTypeVariable(type));
+  }
+
+  /**
+   * The refusal of a mapper of {@code mapperSource} into {@code mapperTarget} converting a value of
+   * {@code gives} into {@code place}, of {@code holds}, where the classes it names cannot vouch for
+   * the type arguments {@code holds} gives, or null. A mapper names classes, so a generic class it
+   * makes says nothing of its arguments; between two generic classes it converts as their pair
+   * does, passing each argument across, which holds where both sides give the same ones, as the
+   * pairing spec decides for any two generic classes.
+   */
+  private String unvouched(
+    final String field,
+    final String word,
+    final String place,
+    final T gives,
+    final T holds,
+    final T mapperSource,
+    final T mapperTarget,
+    final String step
+  ) {
+    final var made = props.erasure(mapperTarget);
+    if (!namesArguments(holds)) return null;
+    final var taken = props.erasure(mapperSource);
+    // A class fixing the held class's arguments through its supertypes says them: they agree with
+    // the property's, or what the mapper makes is another value.
+    final var fixed = props.declaredArgumentsAs(made, props.erasure(holds));
+    if (!fixed.isEmpty() && fixed.stream().noneMatch(props::mentionsTypeVariable)) {
+      if (agree(fixed, props.typeArguments(holds))) return null;
+      final var shownFixed = new ArrayList<String>(fixed.size());
+      for (final var argument : fixed) shownFixed.add(shown(argument));
+      return ChainWording.otherArguments(
+        field,
+        word,
+        place,
+        shown(holds),
+        props.simpleName(taken),
+        props.simpleName(made),
+        props.simpleName(props.erasure(holds)) + "<" + String.join(", ", shownFixed) + ">"
+      );
+    }
+    if (props.typeParameters(made).isEmpty()) return null;
+    if (
+      !props.typeParameters(taken).isEmpty() &&
+      namesArguments(gives) &&
+      rules.containerViewOf(gives) == null &&
+      rules.containerViewOf(holds) == null &&
+      !(rules.decidePair(gives, holds, place, true) instanceof PairDecision.Incompatible<T>)
+    ) {
+      return null;
+    }
+    // A mapper of a class that is not generic, making a generic one, is called in a lambda, whose
+    // result Java checks against the property; between two generic classes the arguments differ.
+    return ChainWording.unvouched(
+      field,
+      word,
+      place,
+      shown(gives),
+      shown(holds),
+      props.simpleName(taken),
+      props.simpleName(made),
+      props.typeParameters(taken).isEmpty() || rules.containerViewOf(gives) != null ? step : null
+    );
+  }
+
+  /**
+   * Whether the arguments {@code fixed} a class gives agree with {@code held}, the arguments a
+   * property declares: the same type, or within a wildcard's bounds.
+   */
+  private boolean agree(final List<T> fixed, final List<T> held) {
+    if (fixed.size() != held.size()) return false;
+    for (var i = 0; i < fixed.size(); i++) {
+      final var argument = held.get(i);
+      if (props.isWildcard(argument)) {
+        final var upper = props.upperBound(argument);
+        final var lower = props.lowerBound(argument);
+        if (upper != null && !props.isAssignable(props.erasure(fixed.get(i)), props.erasure(upper))) return false;
+        if (lower != null && !props.isAssignable(props.erasure(lower), props.erasure(fixed.get(i)))) return false;
+        continue;
+      }
+      if (!props.sameType(fixed.get(i), argument)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Whether {@code type} gives a type argument that says something: a type, or a wildcard bounded
+   * by a class other than {@code Object}, above or below.
+   */
+  private boolean namesArguments(final T type) {
+    if (type == null) return false;
+    for (final var argument : props.typeArguments(type)) {
+      if (!props.isWildcard(argument) || props.lowerBound(argument) != null) return true;
+      final var upper = props.upperBound(argument);
+      if (upper != null && !props.typeName(props.erasure(upper)).equals("java.lang.Object")) return true;
+    }
+    return false;
+  }
+
+  /**
+   * The refusal of a {@code from(step, MAPPER)} filling property {@code written} of {@code target}
+   * with what a mapper of {@code mapperSource} into {@code mapperTarget} makes of the whole source
+   * property {@code read}, or null: the mapper takes neither what the step gives nor, where it
+   * gives several, its elements, or makes a class the property does not hold. Where the step gives
+   * several and the mapper takes an element, the word converts each, and {@link #eachRefusal}
+   * decides it.
+   */
+  public String wholeRefusal(
+    final String field,
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final T mapperSource,
+    final T mapperTarget
+  ) {
+    return wholeRefusal(field, source, target, read, written, mapperSource, mapperTarget, null);
+  }
+
+  /**
+   * As {@link #wholeRefusal(String, Object, Object, String, String, Object, Object)}, {@code
+   * mapper} the mapper as a word names it, as {@code OrderMappers.LINES}, or null where it has no
+   * name: a refusal of a mapper whose class does not say the type arguments the property holds then
+   * proposes calling its {@code map} in a lambda, whose result Java checks.
+   */
+  public String wholeRefusal(
+    final String field,
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final T mapperSource,
+    final T mapperTarget,
+    final String mapper
+  ) {
+    final var sent = propertyOf(source, read);
+    if (sent == null || mapperSource == null || mapperTarget == null) return null;
+    if (!fits(props.boxed(sent.member()), props.boxed(mapperSource))) return ChainWording.throughMisfit(
+      field,
+      props.simpleName(source),
+      read,
+      shown(sent.declared()),
+      "takes",
+      props.simpleName(mapperSource)
+    );
+    final var filled = propertyOf(target, written);
+    if (filled == null) return null;
+    if (fits(props.boxed(mapperTarget), props.boxed(filled.member()))) return unvouched(
+      field,
+      "from",
+      props.simpleName(target) + "." + written,
+      sent.member(),
+      filled.member(),
+      mapperSource,
+      mapperTarget,
+      mapper == null
+        ? null
+        : "set(" +
+          props.simpleName(target) +
+          "::" +
+          ChainWording.accessor(written, props.isRecordType(target), false) +
+          ").from(s -> " +
+          mapper +
+          ".map(s." +
+          ChainWording.accessor(read, props.isRecordType(source), false) +
+          "()))"
+    );
+    return ChainWording.throughMisfit(
+      field,
+      props.simpleName(target),
+      written,
+      shown(filled.declared()),
+      "makes",
+      props.simpleName(mapperTarget)
+    );
+  }
+
+  /**
+   * Whether a mapper of {@code mapperSource} named after a step giving {@code read} converts each
+   * element the step gives, rather than what it gives: {@code read} is a list, a set, a map or an
+   * {@code Optional}, and the mapper does not take it whole.
+   */
+  public boolean convertsElements(final T read, final T mapperSource) {
+    if (read == null || mapperSource == null || fits(read, mapperSource)) return false;
+    final var view = rules.containerViewOf(read);
+    return view != null && view.elementType() != null;
   }
 
   /**
@@ -2031,18 +2305,39 @@ public final class ChainRules<T> {
     final T mapperSource,
     final T mapperTarget
   ) {
-    final var read = propertyOf(source, property);
-    final var written = propertyOf(target, property);
-    if (read == null || written == null) return false;
-    final var sourceView = rules.containerViewOf(read.member());
-    final var targetView = rules.containerViewOf(written.member());
+    return elementsArePair(source, target, property, property, mapperSource, mapperTarget);
+  }
+
+  /**
+   * Whether the elements of the source container {@code read} and the target container {@code
+   * written} are exactly the classes {@code mapperSource} and {@code mapperTarget}, so that the
+   * pair of elements is the pair the mapper a word names declares.
+   */
+  public boolean elementsArePair(
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final T mapperSource,
+    final T mapperTarget
+  ) {
+    final var sent = propertyOf(source, read);
+    final var filled = propertyOf(target, written);
+    if (sent == null || filled == null) return false;
+    final var sourceView = rules.containerViewOf(sent.member());
+    final var targetView = rules.containerViewOf(filled.member());
     return (
       sourceView != null &&
       targetView != null &&
       sourceView.elementType() != null &&
       targetView.elementType() != null &&
-      props.sameType(props.erasure(sourceView.elementType()), props.erasure(mapperSource)) &&
-      props.sameType(props.erasure(targetView.elementType()), props.erasure(mapperTarget))
+      props.sameType(props.erasure(bounded(sourceView.elementType())), props.erasure(mapperSource)) &&
+      props.sameType(props.erasure(targetView.elementType()), props.erasure(mapperTarget)) &&
+      // Elements given type arguments are converted through the mapper the word names, which
+      // holds what its classes say, not as a pair below the chain, which would check their
+      // arguments.
+      props.typeArguments(bounded(sourceView.elementType())).isEmpty() &&
+      props.typeArguments(targetView.elementType()).isEmpty()
     );
   }
 
