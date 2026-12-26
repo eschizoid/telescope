@@ -58,7 +58,7 @@ public final class NativeImage {
       " for reflection, in a META-INF/native-image reflect-config.json holding [{\"name\": \"" +
       name +
       "\", \"allDeclaredConstructors\": true, \"allDeclaredMethods\": true, \"allDeclaredFields\": true}]." +
-      " telescope-codegen writes this for every class the chains and updaters it compiles reach."
+      " telescope-codegen writes this for every class the chains and updaters it compiles open or name."
     );
   }
 }

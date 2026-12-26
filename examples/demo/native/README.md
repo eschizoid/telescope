@@ -68,7 +68,7 @@ and
 [`serialization-config.json`](src/main/resources/META-INF/native-image/io.github.eschizoid/telescope-demo-native/serialization-config.json):
 
 - the records and beans those chains read and build that no compiled chain opens, the builder class included;
-- a class whose method one of those chains' steps names and no compiled chain names, by its name alone;
+- a class whose method one of those chains' steps names and no compiled chain names;
 - in `serialization-config.json`, `OrderRun`, which writes those chains' method references, and the generated
   navigators.
 

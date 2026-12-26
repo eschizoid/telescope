@@ -112,9 +112,9 @@ codegen navigators are the `SerializedLambda`-free alternatives that need no suc
   option, or build clean before a native build.
 - **A chain the processor does not compile — the application registers what the processor would.** A chain built in a
   method body, or in a class compiled without the processor, runs on the runtime path. What its conversion opens needs
-  an entry with its constructors, methods and fields, as above; a class whose method a step names needs the class alone;
-  and the class whose code wrote the chain's method references needs registering for lambda serialization. A record or
-  bean that a conversion opens and that shows no member in an image is refused, naming it:
+  an entry with its constructors, methods and fields, as above; so does a class whose method a step names, whose members
+  the runtime path reads; and the class whose code wrote the chain's method references needs registering for lambda
+  serialization. A record or bean that a conversion opens and that shows no member in an image is refused, naming it:
   `Cannot read com.example.Line in a native image: ... Register com.example.Line for reflection`, never read as a class
   with no properties.
 - **Build-time init — `telescope-core`'s own `native-image.properties`.** The `@Bridge` / `@FromMap` codegen constants

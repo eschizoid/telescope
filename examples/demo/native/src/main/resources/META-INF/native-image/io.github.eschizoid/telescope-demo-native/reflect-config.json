@@ -60,6 +60,9 @@
     "allDeclaredFields": true
   },
   {
-    "name": "io.github.eschizoid.telescope.demo.api.ItemsV2"
+    "name": "io.github.eschizoid.telescope.demo.api.ItemsV2",
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allDeclaredFields": true
   }
 ]
