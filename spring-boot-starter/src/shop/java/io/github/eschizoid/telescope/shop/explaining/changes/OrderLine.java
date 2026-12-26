@@ -1,7 +1,6 @@
 package io.github.eschizoid.telescope.shop.explaining.changes;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 
 /** A line of an order as the shop stores it. */
 public class OrderLine {
@@ -11,7 +10,6 @@ public class OrderLine {
   private Integer quantity;
   private BigDecimal unitPrice;
   private BigDecimal discount;
-  private Instant createdAt;
 
   public Long getId() {
     return id;
@@ -51,13 +49,5 @@ public class OrderLine {
 
   public void setDiscount(final BigDecimal discount) {
     this.discount = discount;
-  }
-
-  public Instant getCreatedAt() {
-    return createdAt;
-  }
-
-  public void setCreatedAt(final Instant createdAt) {
-    this.createdAt = createdAt;
   }
 }

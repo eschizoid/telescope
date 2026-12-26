@@ -350,8 +350,9 @@ final class LawsMachine {
 
   /**
    * What {@code object} holds at {@code path}, as {@code lines[0].sku}: each property by its
-   * accessor, each position of a list or a map by its index or key, an {@code Optional} by its
-   * value; {@link #UNREAD} for a place in a set, or one it cannot reach.
+   * accessor, each position of a list or a map by its index or key, an {@code Optional} stepped
+   * through by its value, and held as it is at the end; {@link #UNREAD} for a place in a set, or
+   * one it cannot reach.
    */
   private static Object at(final Object object, final String path) {
     Object at = object;
@@ -384,7 +385,7 @@ final class LawsMachine {
       at = property(at, part);
       if (at == UNREAD) return UNREAD;
     }
-    return at instanceof Optional<?> optional ? optional.orElse(null) : at;
+    return at;
   }
 
   /** The property {@code name} of {@code owner}, by its accessor, or {@link #UNREAD}. */

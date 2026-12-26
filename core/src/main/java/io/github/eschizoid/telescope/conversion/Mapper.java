@@ -360,7 +360,19 @@ public class Mapper<A, B> implements Function<A, B> {
     final var words = chain != null ? chain.get() : this;
     final var tracer = explain().tracer();
     final var pair = sourceClass.getSimpleName() + " → " + targetClass.getSimpleName();
-    if (tracer == null || words.checker == null) return Traced.ofResult(pair, () -> map(input));
+    if (tracer == null || words.checker == null) {
+      // A mapper of the older factories says, property by property, what its report names.
+      final B made;
+      try {
+        made = map(input);
+      } catch (final RuntimeException failure) {
+        return Traced.ofResult(pair, () -> {
+          throw failure;
+        });
+      }
+      final var text = MappingTraces.of(input, made, explainTrail).toString();
+      return Traced.of(text, text);
+    }
     words.requireBound();
     return tracer.apply(Checks.record(words.checking(), input));
   }

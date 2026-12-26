@@ -614,7 +614,9 @@ final class Explaining {
     final var plan = chain.plan();
     final var pairs = new HashSet<String>();
     pairs.add(plan.rules().held() + ">" + plan.rules().sent());
-    final var lines = planLines(plan.rules(), plan, chain, context, pairs, back);
+    // An updater asked on its own still says which owner's collection sets its back-reference.
+    final var owned = back != null ? back : ownedBy((Class<?>) PROPS.erasure(plan.rules().held()));
+    final var lines = planLines(plan.rules(), plan, chain, context, pairs, owned);
     final var excepted = new ArrayList<String>();
     for (final var word : chain.words()) {
       if (!(word instanceof ChainWord.Except except)) continue;
@@ -639,6 +641,28 @@ final class Explaining {
       );
     }
     return lines;
+  }
+
+  /**
+   * The back-reference of {@code held}: a property holding an entity whose collection of {@code
+   * held} names it in its {@code mappedBy}, set by that collection; null where there is none, or
+   * more than one.
+   */
+  private static Back ownedBy(final Class<?> held) {
+    Back found = null;
+    for (final var property : PROPS.properties(held)) {
+      if (!(PROPS.rawType(property.member()) instanceof Class<?> owner) || owner.isPrimitive()) continue;
+      if (owner.getName().startsWith("java.")) continue;
+      for (final var collection : PROPS.properties(owner)) {
+        if (!(collection.member() instanceof ParameterizedType listed)) continue;
+        final var arguments = listed.getActualTypeArguments();
+        if (arguments.length != 1 || PROPS.rawType(arguments[0]) != held) continue;
+        if (!property.name().equals(Applying.FACTS.mappedBy(owner, collection.name()))) continue;
+        if (found != null) return null;
+        found = new Back(owner, collection.name(), property.name());
+      }
+    }
+    return found;
   }
 
   /**
@@ -753,7 +777,7 @@ final class Explaining {
         name,
         referText(held, refer, context.bound),
         List.of(),
-        Comes.of(Kind.REFERENCE, List.of(name))
+        referred(held, refer, context.bound).reading(sent)
       );
       case ApplyRules.Worded<Type> worded -> {
         final var word = plan.words().get(worded.word());
@@ -780,6 +804,28 @@ final class Explaining {
       case ApplyRules.Each<Type> each -> eachLine(name, plan.words().get(each.word()), held, sent, chain, context);
       case ApplyRules.EachValue<Type> each -> eachLine(name, plan.words().get(each.word()), held, sent, chain, context);
     };
+  }
+
+  /**
+   * Where a reference {@code refer} writes into a property of {@code held} comes from: the sent
+   * property, the entity, its identifier, and the service the reference is made through, with
+   * whether it is bound.
+   */
+  private static Comes referred(final Class<?> held, final ApplyRules.Refer<Type> refer, final boolean bound) {
+    final var resolver = ContainerCopy.reference(held, refer.property()).resolver().getSimpleName();
+    return new Comes(
+      Kind.REFERENCE,
+      refer.carried() == null ? List.of(refer.sent()) : List.of(refer.sent(), refer.carried()),
+      List.of(),
+      PROPS.simpleName(refer.reference().entity()),
+      null,
+      resolver,
+      refer.reference().identifier(),
+      null,
+      bound ? null : "; no " + resolver + " handed over yet",
+      false,
+      null
+    );
   }
 
   /**

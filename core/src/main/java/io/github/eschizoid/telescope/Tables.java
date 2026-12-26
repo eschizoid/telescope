@@ -126,8 +126,8 @@ final class Tables {
         : comes.reads().isEmpty() && about.changes()
           ? "at every change"
           : "for each " + comes.source()) +
-      note(comes) +
-      orElse(comes);
+      orElse(comes) +
+      note(comes);
       case FIXED -> "always " + (comes.value() != null ? comes.value() : "a fixed text");
       case LEFT_EMPTY -> "nothing, left empty on purpose";
       case MAPPED -> (comes.reads().isEmpty() ? "the whole " + comes.source() : place(comes)) +
@@ -138,7 +138,15 @@ final class Tables {
       ", each one by " +
       comes.mapper() +
       (about.changes() ? "; " + field + " not sent stay on update" : "");
-      case REFERENCE -> place(comes) + ", as a reference to the entity it names";
+      case REFERENCE -> place(comes) +
+      ", as " +
+      article(comes.value()) +
+      " by its " +
+      comes.mapper() +
+      ", made by " +
+      comes.bean() +
+      " with no query" +
+      note(comes);
       case MATCHING -> "finds the element: " +
       place(comes) +
       "; " +
@@ -307,9 +315,16 @@ final class Tables {
 
   // ---------------------------------------------------------------- words
 
-  /** {@code name} after {@code a} or {@code an}, as its first letter is said. */
+  /**
+   * {@code name} after {@code a} or {@code an}, as its first letter is said: by the letter's name
+   * where the name is one letter, or its second letter is a capital or a digit, as {@code an S} or
+   * {@code an XML}; as the start of a word otherwise, as {@code an Order}.
+   */
   static String article(final String name) {
-    return ("AEIO".indexOf(Character.toUpperCase(name.charAt(0))) >= 0 ? "an " : "a ") + name;
+    final var first = Character.toUpperCase(name.charAt(0));
+    final var spelled =
+      name.length() == 1 || Character.isUpperCase(name.charAt(1)) || Character.isDigit(name.charAt(1));
+    return ((spelled ? "AEFHILMNORSX" : "AEIO").indexOf(first) >= 0 ? "an " : "a ") + name;
   }
 
   /** {@code names} joined as a sentence joins them: {@code a, b and c}. */

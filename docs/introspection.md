@@ -39,8 +39,8 @@ Mappers.RECEIPT makes a Receipt from an Order
   RUNS AS       generated code
 ```
 
-- **One row for each field of the result,** in the order the result declares them, saying in words where its value
-  comes from. Nothing is quoted from the mapper's code.
+- **One row for each field of the result,** in the order the result declares them, saying in words where its value comes
+  from. Nothing is quoted from the mapper's code.
 - **A mapper a row names is named and not opened:** ask it. What maps by name, a nested object, a list of objects, a
   sealed interface, is opened below its row, two spaces further in, at every depth, since nobody wrote those rows.
 - **`NOT USED` is what is certainly not used.** A field a method handed the whole source may use, as a bean's, goes on
@@ -70,14 +70,14 @@ Mappers.RECEIPT could not make a Receipt: placedOn (not a date)
 ```
 
 `✓` is a field filled, `✗` one that failed, `–` one left empty. `print()` colours each mark and its value or reason
-green, red or yellow, unless the environment variable `NO_COLOR` is set; `toString()` is the same text without colour.
-A trace goes on after a field that fails, as `check` does, and throws for neither a refused value nor a failing step; it
+green, red or yellow, unless the environment variable `NO_COLOR` is set; `toString()` is the same text without colour. A
+trace goes on after a field that fails, as `check` does, and throws for neither a refused value nor a failing step; it
 opens every element, and says where a null came from, which is the usual answer to "why is this field empty". A text
 longer than 60 characters, a list longer than 10 elements and an object deeper than 5 levels are cut, with a count of
 what was left out.
 
-**A trace prints values, and nothing else in telescope does.** So `trace` is only ever something you call, in a test
-or a debugger, with a value you chose: no log level turns it on, and it keeps nothing after the call. In production the
+**A trace prints values, and nothing else in telescope does.** So `trace` is only ever something you call, in a test or
+a debugger, with a value you chose: no log level turns it on, and it keeps nothing after the call. In production the
 error names the mapper and the field.
 
 ## An updater
@@ -101,15 +101,14 @@ Changes.ORDER_CHANGES changes an Order with an OrderChanges
 ```text
 Changes.ORDER_LINE changes an OrderLine with a LineEdit
 
-  FIELD        CHANGED BY
-  id           finds the element: LineEdit.id; a LineEdit without one makes a new one
-  sku          LineEdit.sku, for a new one only; another value for a held one is refused
-  quantity     LineEdit.quantity, if sent
-  unitPrice    Prices.price, asked for a new one only; no Prices handed over yet
-  discount     nothing, protected
+  FIELD      CHANGED BY
+  id         finds the element: LineEdit.id; a LineEdit without one makes a new one
+  sku        LineEdit.sku, for a new one only; another value for a held one is refused
+  quantity   LineEdit.quantity, if sent
+  unitPrice  Prices.price, asked for a new one only; no Prices handed over yet
+  discount   nothing, protected
 
-  NOT CHANGED  OrderLine.createdAt
-  RUNS AS      generated code
+  RUNS AS    generated code
 ```
 
 `NOT CHANGED` is what no change sends: the list to read when you review what a client may touch. An updater has no
@@ -122,5 +121,5 @@ assertThat(Mappers.RECEIPT.explain().generated()).isTrue(); // the processor com
 assertThat(Mappers.RECEIPT.explain().unread()).containsExactly("internalNote"); // or write mapAll, and the build asks
 ```
 
-Those two and `toString()` are all a report has. Keep the text in a file beside the mapper and compare it in a test,
-and a change to what a mapper does shows up in review as a change to that file.
+Those two and `toString()` are all a report has. Keep the text in a file beside the mapper and compare it in a test, and
+a change to what a mapper does shows up in review as a change to that file.

@@ -50,10 +50,14 @@ class ReferenceFieldBeanTest {
     assertThat(items.needs()).containsExactly(EntityManager.class);
     assertThat(items.explain().toString()).isEqualTo(
       """
-      ItemMappers.ITEMS  ItemChanges → Item  generated code, io.github.eschizoid.telescope.quarkus.tests.references.ItemMappers_ITEMS
-        count          by name
-        shelf          by name, a reference to Shelf by id through EntityManager, EntityManager bound
-        never written  id"""
+      ItemMappers.ITEMS changes an Item with an ItemChanges
+
+        FIELD        CHANGED BY
+        count        ItemChanges.count, if sent
+        shelf        ItemChanges.shelf, as a Shelf by its id, made by EntityManager with no query
+
+        NOT CHANGED  Item.id
+        RUNS AS      generated code"""
     );
     final var ids = QuarkusTransaction.requiringNew().call(() -> {
       final var top = new Shelf("top");
