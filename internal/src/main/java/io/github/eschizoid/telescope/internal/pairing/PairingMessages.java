@@ -823,15 +823,7 @@ public final class PairingMessages {
 
   /** Duplicate override row claiming an already-claimed target field. */
   public static String duplicateTargetRow(final String source, final String target, final String tgtField) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": two steps write the target field '" +
-      tgtField +
-      "'."
-    );
+    return ("Deep map " + source + " → " + target + ": two steps write the target field '" + tgtField + "'.");
   }
 
   /**
@@ -1827,12 +1819,7 @@ public final class PairingMessages {
 
   /** A {@code cases} row naming a class no sealed interface permits, so it pairs nothing. */
   public static String notACase(final String row, final String className) {
-    return (
-      row +
-      ": " +
-      className +
-      " is not a permitted subclass of a sealed interface."
-    );
+    return (row + ": " + className + " is not a permitted subclass of a sealed interface.");
   }
 
   /**

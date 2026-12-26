@@ -1496,7 +1496,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var abstractSide = parsed.constants() != null ? null : firstAbstractSide(parsed.target(), parsed.target());
     if (abstractSide != null) {
-      errorAt(trees, field, call, ChainWording.cannotMake(fieldLabel, abstractSide.getSimpleName().toString(), "abstract"));
+      errorAt(
+        trees,
+        field,
+        call,
+        ChainWording.cannotMake(fieldLabel, abstractSide.getSimpleName().toString(), "abstract")
+      );
       return;
     }
     final var pair = new TypePair(
@@ -1819,7 +1824,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     return carriesLombokTrigger(subSource) || carriesLombokTrigger(subTarget);
   }
 
-  /** {@code s} as the body of a Java string literal: backslashes, quotes and line breaks escaped. */
+  /**
+   * {@code s} as the body of a Java string literal: backslashes, quotes and line breaks escaped.
+   */
   private static String escapeJavaString(final String s) {
     final var b = new StringBuilder(s.length() + 8);
     for (int i = 0; i < s.length(); i++) {
@@ -3501,9 +3508,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String fieldName,
     final String reason
   ) {
-    return (
-      "field '" + fieldName + "': " + reason
-    );
+    return ("field '" + fieldName + "': " + reason);
   }
 
   /**
@@ -4176,10 +4181,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var argumentsRefusal = parameterizedRefusal(srcElement, tgtElement, fieldName);
     if (argumentsRefusal != null) {
-      error(
-        parentSource,
-        argumentsRefusal
-      );
+      error(parentSource, argumentsRefusal);
       return null;
     }
     if (
@@ -10158,10 +10160,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         if (!same && namesOwnVariable(source, sourceDeclared, target, asDeclared)) {
           final var decision = rules.decidePair(sourceDeclared, targetDeclared, sf.name());
           if (decision instanceof PairDecision.Incompatible<TypeMirror> refused) {
-            error(
-              source,
-              refused.message()
-            );
+            error(source, refused.message());
             return null;
           }
         }
@@ -10186,10 +10185,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           // value is copied across or shared, the type the runtime decides it from.
           final var intoTarget = rules.fixedFit(sourceDeclared, sf.type(), tf.type(), sf.name());
           if (intoTarget instanceof FixedFit.Refused<TypeMirror> forward) {
-            error(
-              source,
-              forward.message()
-            );
+            error(source, forward.message());
             return null;
           }
           if (intoTarget instanceof FixedFit.Check<TypeMirror> check) {

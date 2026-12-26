@@ -222,6 +222,7 @@ field. [Changing an entity](changing-an-entity.md) walks through the whole resou
 | `mapper.asTelescope()`                                             | none: map first, then use a path of the result                                     |
 | `mapper.services()`, `mapper.with(catalog)`                        | the same                                                                           |
 | `mapper.explain()`, `mapper.trace(input)`                          | the same calls, returning `Explanation` and `Traced`                               |
+| `case OpticNode.Bridge b` over the nodes of a path                 | nothing: no path records it, so delete the case                                    |
 | the generated `OrderToOrderDtoBridge`                              | `OrderMappers_DTO`, named after the class and the field                            |
 | `Telescope.lens(getter, setter)`                                   | `Telescope.of(A.class).field(getter, setter)`                                      |
 | `Telescope.iso(there, back)`                                       | `Telescope.of(A.class).as(there, back)`                                            |

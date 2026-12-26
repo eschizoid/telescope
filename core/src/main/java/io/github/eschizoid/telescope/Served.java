@@ -268,7 +268,6 @@ abstract sealed class Served implements Serializable {
     }
   }
 
-
   final String rowName() {
     return row;
   }
