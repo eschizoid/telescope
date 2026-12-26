@@ -146,7 +146,8 @@ class ChainColumnEdgesTest {
     "a nested pair two chains of one class share, one naming a mapper and one saying nothing, in both orders"
   )
   void aSharedNestedPairInOneClass() throws ReflectiveOperationException {
-    // Both paths refuse the chain that says nothing, since another chain of its class maps the pair:
+    // Both paths refuse the chain that says nothing, since another chain of its class maps the
+    // pair:
     // the processor when it compiles the class, the runtime path when the chain is first used.
     final var owed = List.of(
       "refused: M.QUIET cannot choose how to fill ad: M.UP also maps Ad to AdD, and QUIET does not name it",
