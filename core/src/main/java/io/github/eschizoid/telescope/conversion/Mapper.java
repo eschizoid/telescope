@@ -2,7 +2,6 @@ package io.github.eschizoid.telescope.conversion;
 
 import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.internal.optics.Getter;
-import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.introspection.OpticReport;
@@ -382,7 +381,16 @@ public class Mapper<A, B> implements Function<A, B> {
   public B map(final A a) {
     requireBound();
     if (a == null) return null;
-    return forward.get(a);
+    // A chain's copy handed its services words a refused value as the chain does.
+    if (services == null || explained == null) return forward.get(a);
+    ValueRefused.entered();
+    try {
+      return forward.get(a);
+    } catch (final IllegalArgumentException refused) {
+      throw refusedValue(refused, services.nameOf(this));
+    } finally {
+      ValueRefused.left();
+    }
   }
 
   /**
@@ -394,41 +402,9 @@ public class Mapper<A, B> implements Function<A, B> {
    * one names the place from its own source.
    */
   protected final RuntimeException refusedValue(final IllegalArgumentException refused, final String mapper) {
-    final String place;
-    final String reason;
-    if (refused instanceof ValueRefused value) {
-      place = value.path();
-      reason = value.reason();
-    } else {
-      final var message = refused.getMessage();
-      final var text =
-        message == null || !message.contains(CheckWording.clientSent()) ? null : CheckWording.textRefused(message);
-      if (text == null) return refused;
-      place = text.field();
-      final var constants = enumOf(refused.getCause());
-      reason = constants == null ? text.reason() : CheckWording.reason(constants);
-    }
-    final var made = ValueRefused.couldNotMake(mapper, targetClass.getSimpleName(), place, reason, refused.getCause());
-    made.setStackTrace(refused.getStackTrace());
-    return made;
-  }
-
-  /**
-   * The enum {@code cause} names, what {@code Enum.valueOf} throws for a name it lacks, as {@code
-   * No enum constant shop.Status.SHIPPED}; null for any other cause or a class not found.
-   */
-  private Class<?> enumOf(final Throwable cause) {
-    final var prefix = "No enum constant ";
-    if (!(cause instanceof IllegalArgumentException) || cause.getMessage() == null) return null;
-    final var message = cause.getMessage();
-    if (!message.startsWith(prefix) || message.lastIndexOf('.') <= prefix.length()) return null;
-    final var name = message.substring(prefix.length(), message.lastIndexOf('.'));
-    try {
-      final var found = Class.forName(name, false, targetClass.getClassLoader());
-      return found.isEnum() ? found : null;
-    } catch (final ClassNotFoundException | LinkageError __) {
-      return null;
-    }
+    if (ValueRefused.nested()) return refused;
+    final var made = ValueRefused.worded(refused, mapper, targetClass);
+    return made == null ? refused : made;
   }
 
   /**

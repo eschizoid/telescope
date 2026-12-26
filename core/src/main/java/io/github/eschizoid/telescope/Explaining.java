@@ -1247,12 +1247,28 @@ final class Explaining {
         if (each.named() instanceof Updater<?, ?> updater) both.addAll(updater.services());
         yield List.copyOf(both);
       }
-      case ChainWord.EachEdit each -> each.mapper().services();
+      case ChainWord.EachEdit each -> called(each.mapper());
       case ChainWord.Through through -> through.mapper() == null ? List.<Class<?>>of() : through.mapper().services();
       case ChainWord.Updating updating -> updating.updater().services();
       default -> List.<Class<?>>of();
     };
     return bound || named.isEmpty() || comes.note() != null ? comes : comes.noted(unhanded(named));
+  }
+
+  /**
+   * The classes of the services {@code updater} calls: those it lists, and those its own words ask,
+   * each once.
+   */
+  private static List<Class<?>> called(final Updater<?, ?> updater) {
+    if (updater == null) return List.of();
+    final var called = new LinkedHashSet<Class<?>>(updater.services());
+    if (updater instanceof ApplyChain<?, ?> chain) {
+      for (final var word : chain.words()) {
+        final var asked = word instanceof ChainWord.Once once ? once.word() : word;
+        if (asked instanceof ChainWord.Using using) called.add(LambdaIntrospection.serviceOf(using.method()).service());
+      }
+    }
+    return List.copyOf(called);
   }
 
   /**

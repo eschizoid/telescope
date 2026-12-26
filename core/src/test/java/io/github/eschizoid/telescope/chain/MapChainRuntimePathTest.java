@@ -137,7 +137,7 @@ class MapChainRuntimePathTest {
         "The mapper io.github.eschizoid.telescope.chain.MapChainRuntimePathTest$Warned.PICK_LIST (Order →" +
           " PickList) has no generated code, so it works out each conversion as it runs, which is slower:" +
           " telescope-codegen compiled io.github.eschizoid.telescope.chain.MapChainRuntimePathTest$Warned and" +
-          " generated no code for this mapper, since" +
+          " generated no code for it, since" +
           " io.github.eschizoid.telescope.chain.MapChainRuntimePathTest.Warned is a nested class. The compiler's" +
           " message on the field says what to write."
       ),

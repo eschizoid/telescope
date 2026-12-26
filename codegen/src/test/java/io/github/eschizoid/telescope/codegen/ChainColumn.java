@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope.codegen;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Modifier;
@@ -340,7 +341,7 @@ final class ChainColumn {
    * or, once, before what the chain cannot do, {@code OrderMappers.RECEIPT cannot fill}.
    */
   private static final String LEAD =
-    "(?:(?:[A-Za-z_$][\\w$]*\\.[A-Za-z_$][\\w$]*|(?:map|apply)\\([\\w$.]+\\.class\\)\\.to\\([\\w$.]+\\.class\\))(?:: | (?=(?:cannot|fills|does not) )))+";
+    "(?:(?:[A-Za-z_$][\\w$]*\\.[A-Za-z_$][\\w$]*|(?:map|apply)\\([\\w$.]+\\.class\\)\\.to\\([\\w$.]+\\.class\\))(?:: | (?=(?:cannot|fills|does not|could not) )))+";
 
   private static final Pattern FIELD_LED = Pattern.compile("^" + LEAD);
 
@@ -555,7 +556,24 @@ final class ChainColumn {
       for (final var method : bridge.getMethods()) {
         if (!method.getName().equals("forward") || !Modifier.isStatic(method.getModifiers())) continue;
         if (method.getParameterCount() != 1) continue;
-        final var value = attempt(() -> method.invoke(null, input), cell, prefix);
+        final var label = said.holder().substring(said.holder().lastIndexOf('.') + 1) + "." + said.field();
+        final var value = attempt(
+          () -> {
+            try {
+              return method.invoke(null, input);
+            } catch (final InvocationTargetException thrown) {
+              // A refused value is worded by the chain's map, which the generated code runs
+              // under.
+              if (thrown.getCause() instanceof IllegalArgumentException refused) {
+                final var worded = ValueRefused.worded(refused, label, method.getReturnType());
+                if (worded != null) throw new InvocationTargetException(worded);
+              }
+              throw thrown;
+            }
+          },
+          cell,
+          prefix
+        );
         return generatedWarnings.isEmpty() ? value : value + " (generated code warns: " + generatedWarnings + ")";
       }
       return REFUSED + "no static forward on " + bridge.getName();

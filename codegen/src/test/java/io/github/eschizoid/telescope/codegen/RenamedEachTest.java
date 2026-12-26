@@ -586,11 +586,11 @@ class RenamedEachTest {
   }
 
   @Test
-  @DisplayName("an update through an updater with no matching is refused naming the word as written")
+  @DisplayName("an update through an updater with no matching is refused naming the collection it writes")
   void anUnkeyedUpdaterIsRefusedNamingTheWordWritten() {
     final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "unkeyed");
     assertEquals(runtime, ApplyColumns.run(columns.generated, "re.Probe", "unkeyed"));
-    assertTrue(runtime.contains("set(Cart::getLines).from(NewC::items, M.UNKEYED)"), runtime);
+    assertTrue(runtime.contains("cannot update Cart.lines: M.UNKEYED has no matching(...)"), runtime);
   }
 
   @Test

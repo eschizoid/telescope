@@ -93,6 +93,73 @@ public final class ValueRefused extends IllegalArgumentException {
   }
 
   /**
+   * {@code refused}, a value telescope's own conversions refuse, as the chain {@code mapper} making
+   * a {@code made} refuses it on either path: in {@code check}'s words with its place, led by the
+   * mapper and what it could not make; null for anything else, as what a step of the developer's
+   * own throws, which is thrown as it is.
+   */
+  public static ValueRefused worded(final IllegalArgumentException refused, final String mapper, final Class<?> made) {
+    final String place;
+    final String reason;
+    if (refused instanceof ValueRefused value) {
+      place = value.path();
+      reason = value.reason();
+    } else {
+      final var message = refused.getMessage();
+      final var text =
+        message == null || !message.contains(CheckWording.clientSent()) ? null : CheckWording.textRefused(message);
+      if (text == null) return null;
+      place = text.field();
+      final var constants = enumOf(refused.getCause(), made.getClassLoader());
+      reason = constants == null ? text.reason() : CheckWording.reason(constants);
+    }
+    final var worded = couldNotMake(mapper, made.getSimpleName(), place, reason, refused.getCause());
+    worded.setStackTrace(refused.getStackTrace());
+    return worded;
+  }
+
+  /**
+   * The enum {@code cause} names, what {@code Enum.valueOf} throws for a name it lacks, as {@code
+   * No enum constant shop.Status.SHIPPED}, found through {@code loader}; null for any other cause
+   * or a class not found.
+   */
+  private static Class<?> enumOf(final Throwable cause, final ClassLoader loader) {
+    final var prefix = "No enum constant ";
+    if (!(cause instanceof IllegalArgumentException) || cause.getMessage() == null) return null;
+    final var message = cause.getMessage();
+    if (!message.startsWith(prefix) || message.lastIndexOf('.') <= prefix.length()) return null;
+    final var name = message.substring(prefix.length(), message.lastIndexOf('.'));
+    try {
+      final var found = Class.forName(name, false, loader);
+      return found.isEnum() ? found : null;
+    } catch (final ClassNotFoundException | LinkageError __) {
+      return null;
+    }
+  }
+
+  /** How many chains' {@code map} calls run on this thread, one inside another. */
+  private static final ThreadLocal<int[]> MAPPING = ThreadLocal.withInitial(() -> new int[1]);
+
+  /** A chain's {@code map} starts on this thread. */
+  public static void entered() {
+    MAPPING.get()[0]++;
+  }
+
+  /** A chain's {@code map} on this thread ends. */
+  public static void left() {
+    MAPPING.get()[0]--;
+  }
+
+  /**
+   * Whether the {@code map} running on this thread was called by another chain's: the chain a value
+   * is mapped through then leaves the refusal of a value to the one it was called by, which names
+   * the place from its own source, as the generated code of the two does.
+   */
+  public static boolean nested() {
+    return MAPPING.get()[0] > 1;
+  }
+
+  /**
    * The refusal a chain's mapper {@code mapper}, making a {@code made}, gives for the value at
    * {@code place} refused for {@code reason}, in {@link CheckWording#couldNotMake}'s words, which a
    * chain converting through it names again from its own source, the levels around adding where it
