@@ -3982,7 +3982,10 @@ final class FieldRows {
             )
           : types.isSameType(types.erasure(s.type()), types.erasure(mapperSource)) &&
             types.isSameType(types.erasure(t.type()), types.erasure(mapperTarget)) &&
-            // Values given type arguments are converted through the mapper's own class.
+            // Values given type arguments, or typed by a type variable, are converted
+            // through the
+            // mapper's own class, which takes the variable's bound.
+            !(s.type() instanceof TypeVariable) &&
             !(s.type() instanceof DeclaredType given && !given.getTypeArguments().isEmpty()) &&
             !(t.type() instanceof DeclaredType held && !held.getTypeArguments().isEmpty()));
       if (again) {

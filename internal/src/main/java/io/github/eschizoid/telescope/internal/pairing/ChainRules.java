@@ -2358,6 +2358,15 @@ public final class ChainRules<T> {
     );
     final var filled = propertyOf(target, written);
     if (filled == null) return null;
+    // A property the target types by a type variable may be given a narrower class by whoever
+    // names the target's type arguments, so no class the mapper makes is known to fit it.
+    if (props.isTypeVariable(filled.declared())) return ChainWording.variableTarget(
+      field,
+      props.simpleName(target),
+      written,
+      shown(filled.declared()),
+      props.simpleName(mapperTarget)
+    );
     if (fits(props.boxed(mapperTarget), props.boxed(filled.member()))) return unvouched(
       field,
       "from",

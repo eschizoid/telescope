@@ -1319,6 +1319,37 @@ public final class ChainWording {
   }
 
   /**
+   * A {@code from(step, MAPPER)} filling property {@code property} of {@code owner}, which the
+   * owner types by its type variable {@code variable}: whoever names the owner's type arguments may
+   * make it narrower than {@code made}, the class the mapper makes.
+   */
+  public static String variableTarget(
+    final String field,
+    final String owner,
+    final String property,
+    final String variable,
+    final String made
+  ) {
+    return RefusalLayout.of(
+      field +
+        " cannot fill " +
+        property +
+        ": " +
+        owner +
+        "." +
+        property +
+        " is a " +
+        variable +
+        ", which may be narrower than the " +
+        made +
+        " the mapper makes"
+    )
+      .side(owner + "." + property, variable)
+      .write(made + " " + property, "in " + owner)
+      .text();
+  }
+
+  /**
    * A {@code from(step, MAPPER)} whose property {@code property} of {@code owner}, of type {@code
    * type}, is not what the mapper {@code verb}s ({@code takes} or {@code makes}): {@code element}.
    */
