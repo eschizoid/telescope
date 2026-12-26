@@ -166,10 +166,10 @@ OrderMappers.RECEIPT cannot fill giftNote: Order has no giftNote
 - **Rename a field in your IDE and the mapper follows.** Mappers are method references, not strings in annotations.
 - **It generates plain Java, as you'd write it by hand.** Gradle writes it under
   `build/generated/sources/annotationProcessor`, Maven under `target/generated-sources/annotations`. The generated code
-  allocates what MapStruct allocates and takes 0.93 to 1.11 times its time on flat records and on a set or map of 100
-  (runs 51954194102, 51961239936, 51961248442). On nested and deep objects the same code swings from run to run, between
-  about MapStruct's time and 1.8 times it, and a hand-written copy of the deep code swings with it (runs 51956533745,
-  51961239936, 51961248442). [The benchmarks](docs/perf-mapstruct-comparison.md) have the method.
+  allocates what MapStruct allocates and takes 0.93 to 1.11 times its time on flat records and on a set or map of 100.
+  On nested and deep objects the same code swings from run to run, between about MapStruct's time and 1.8 times it, and
+  a hand-written copy of the deep code swings with it. [The benchmarks](docs/perf-mapstruct-comparison.md) have the
+  method.
 
 ## The classes behind it
 
@@ -328,9 +328,10 @@ On Maven, the processor goes on the compiler plugin's path:
 Take `telescope-spring-boot-starter` or `telescope-quarkus` in place of `telescope-core`, and keep the processor line.
 Every mapper field is then a bean, handed its services at startup, as `Checkouts` above shows.
 
-Without the processor the mappers still run, at 1.1 to 2.3 times MapStruct's time (runs 51954194102, 51961239936,
-51961248442, 51956529872, 51956533745), and nothing is checked until one is first used. Each logs a warning with its
-full name, such as `com.example.shop.OrderMappers.RECEIPT`, and Spring and Quarkus register no bean for it.
+Without the processor the mappers still run, at 1.1 to 2.3 times MapStruct's time
+([the benchmarks](docs/perf-mapstruct-comparison.md)), and nothing is checked until one is first used. Each logs a
+warning with its full name, such as `com.example.shop.OrderMappers.RECEIPT`, and Spring and Quarkus register no bean for
+it.
 
 Everything is on Maven Central under `io.github.eschizoid`:
 

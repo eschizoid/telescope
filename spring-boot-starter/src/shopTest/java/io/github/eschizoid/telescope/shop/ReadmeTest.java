@@ -273,8 +273,8 @@ class ReadmeTest {
   @DisplayName("without the processor a mapper still runs, and logs a warning naming its field with its package")
   void withoutTheProcessorAMapperWarnsNamingItsField() throws Exception {
     assertThat(readme().replaceAll("\\s+", " ")).contains(
-      "Without the processor the mappers still run, at 1.1 to 2.3 times MapStruct's time (runs 51954194102," +
-        " 51961239936, 51961248442, 51956529872, 51956533745), and nothing is checked until one is first used." +
+      "Without the processor the mappers still run, at 1.1 to 2.3 times MapStruct's time" +
+        " ([the benchmarks](docs/perf-mapstruct-comparison.md)), and nothing is checked until one is first used." +
         " Each logs a warning with its full name"
     );
     final var messages = warningsWithoutTheProcessor();
