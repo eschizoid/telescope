@@ -30,14 +30,6 @@ import io.github.eschizoid.telescope.internal.pairing.PairingRules;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import io.github.eschizoid.telescope.introspection.OpticNode;
-import io.github.eschizoid.telescope.mapping.Cases;
-import io.github.eschizoid.telescope.mapping.Compute;
-import io.github.eschizoid.telescope.mapping.ComputeFromSource;
-import io.github.eschizoid.telescope.mapping.Constant;
-import io.github.eschizoid.telescope.mapping.Each;
-import io.github.eschizoid.telescope.mapping.MapStep;
-import io.github.eschizoid.telescope.mapping.Mapping;
-import io.github.eschizoid.telescope.mapping.Served;
 import java.io.Serial;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
@@ -536,56 +528,20 @@ public final class DeepMap {
         targetRooted(c.targetTelescope(), "constant", topSource, topTarget, true, c.value()),
         (Object) c.value()
       );
-      case Compute<?, ?, ?> c -> {
-        refuseSupplierNamingASourceForm(c, topSource, topTarget);
-        yield new Compute<>(
-          targetRooted(c.targetTelescope(), "compute", topSource, topTarget, false, null),
-          c.supplier()
-        );
-      }
+      case Compute<?, ?, ?> c -> new Compute<>(
+        targetRooted(c.targetTelescope(), "compute", topSource, topTarget, false, null),
+        c.supplier()
+      );
       case ComputeFromSource<?, ?, ?> c -> {
         final var path = targetRooted(c.targetTelescope(), "compute", topSource, topTarget, false, null);
         refuseFunctionOffSource(c, path, topSource, topTarget);
         yield new ComputeFromSource<>(
           path,
-          intoProperty((Mapping.FromSource<Object, Object>) c.function(), topTarget, path)
+          intoProperty((MapChain.FromSource<Object, Object>) c.function(), topTarget, path)
         );
       }
       case Each<?, ?> __ -> row;
     };
-  }
-
-  /**
-   * Refuses a {@code compute} row whose supplier is a reference Java bound as taking no argument
-   * while its name has a form taking {@code topSource} too, as {@code Names::full} has where {@code
-   * Names} declares both {@code full()} and {@code full(User)}. Only a reference bound to {@link
-   * Mapping.Fresh} can be one, since that is the type Java chooses for a reference fitting both a
-   * supplier and a function. Inside a native image the reference is not decoded, since decoding
-   * needs it registered for serialization, and the row runs as the supplier it was bound to.
-   */
-  private static void refuseSupplierNamingASourceForm(
-    final Compute<?, ?, ?> row,
-    final Class<?> topSource,
-    final Class<?> topTarget
-  ) {
-    if (NativeImage.IN_IMAGE || !(row.supplier() instanceof Mapping.Fresh<?> reference)) return;
-    final var sourceForm = LambdaIntrospection.oneArgumentFormTaking(reference, topSource);
-    if (sourceForm == null) return;
-    final var owner = PairingMessages.className(LambdaIntrospection.implClassOf(reference));
-    final var formOwner = PairingMessages.className(sourceForm.getDeclaringClass());
-    final var parameter = PairingMessages.className(sourceForm.getParameterTypes()[0]);
-    final var constructor = sourceForm instanceof Constructor<?>;
-    throw new IllegalArgumentException(
-      PairingMessages.computeSupplierHasASourceForm(
-        topSource.getSimpleName(),
-        topTarget.getSimpleName(),
-        Reflective.of(topTarget).normalize(row.targetTelescope().firstHopName()),
-        owner + "::" + (constructor ? "new" : sourceForm.getName()),
-        constructor
-          ? "new " + formOwner + "(" + parameter + ")"
-          : formOwner + "." + sourceForm.getName() + "(" + parameter + ")"
-      )
-    );
   }
 
   /**
@@ -635,8 +591,8 @@ public final class DeepMap {
    * What writes the property decides, the setter, constructor or builder, and a word into a
    * primitive has refused its null already.
    */
-  private static Mapping.FromSource<Object, Object> intoProperty(
-    final Mapping.FromSource<Object, Object> function,
+  private static MapChain.FromSource<Object, Object> intoProperty(
+    final MapChain.FromSource<Object, Object> function,
     final Class<?> target,
     final Telescope<?, ?> path
   ) {
@@ -657,9 +613,9 @@ public final class DeepMap {
    * property holds, as the primitive-wrapper iso writes it.
    */
   record IntoPrimitive(
-    Mapping.FromSource<Object, Object> function,
+    MapChain.FromSource<Object, Object> function,
     Object fallback
-  ) implements Mapping.FromSource<Object, Object> {
+  ) implements MapChain.FromSource<Object, Object> {
     @Serial
     private static final long serialVersionUID = 1L;
 

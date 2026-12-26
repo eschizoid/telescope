@@ -97,12 +97,7 @@ final class FieldRows {
    * expression a {@code compute} row reading the source fills it with: a direct call on {@link
    * #SOURCE}, the source a generated {@code forward} is handed. {@code rowKinds} are the classes of
    * the rows the runtime builds from the same call, in order, and {@code rowAccessors} the accessor
-   * methods each names, as {@code source>target}; the generated provider records both. {@code
-   * beanStrategies} are the write strategies {@code writeBean} rows name, by the qualified name of
-   * the class each is keyed to, and {@code defaultStrategy} the one a {@code writeBeans} row names,
-   * or null. {@code backReferences} are the properties {@code backReference} rows name, by the
-   * qualified name of the element class each is keyed to, and {@code backReferenceTypes} the
-   * qualified name of the class each one's getter returns.
+   * methods each names, as {@code source>target}; the generated provider records both.
    */
   record Parsed(
     TypeElement source,
@@ -199,31 +194,6 @@ final class FieldRows {
    */
   static String serviceVariable(final TypeElement service, final Elements elements) {
     return "__svc_" + elements.getBinaryName(service).toString().replace('.', '_').replace('$', '_');
-  }
-
-  /** The qualified name of the type a row's service form takes a function of a value as. */
-  static final String SERVICE_CALL_FQN = "io.github.eschizoid.telescope.mapping.ServiceCall";
-
-  /** The qualified name of the type a row's service form takes a value asked of a service as. */
-  static final String SERVICE_SUPPLIER_FQN = "io.github.eschizoid.telescope.mapping.ServiceSupplier";
-
-  /**
-   * Whether parameter {@code index} of the row factory {@code row} takes a value asked of a
-   * service.
-   */
-  static boolean takesSupplier(final ExecutableElement row, final int index) {
-    return (
-      row.getParameters().get(index).asType() instanceof DeclaredType type &&
-      ((TypeElement) type.asElement()).getQualifiedName().contentEquals(SERVICE_SUPPLIER_FQN)
-    );
-  }
-
-  /** Whether parameter {@code index} of the row factory {@code row} takes a service form. */
-  static boolean takesService(final ExecutableElement row, final int index) {
-    if (row.getParameters().size() <= index) return false;
-    if (!(row.getParameters().get(index).asType() instanceof DeclaredType type)) return false;
-    final var name = ((TypeElement) type.asElement()).getQualifiedName();
-    return name.contentEquals(SERVICE_CALL_FQN) || name.contentEquals(SERVICE_SUPPLIER_FQN);
   }
 
   /** A class the reader writes beside the bridge, by qualified name, with its source. */

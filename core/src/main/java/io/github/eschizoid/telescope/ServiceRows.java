@@ -3,12 +3,6 @@ package io.github.eschizoid.telescope;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.introspection.OpticNode;
-import io.github.eschizoid.telescope.mapping.Compute;
-import io.github.eschizoid.telescope.mapping.ComputeFromSource;
-import io.github.eschizoid.telescope.mapping.Each;
-import io.github.eschizoid.telescope.mapping.MapStep;
-import io.github.eschizoid.telescope.mapping.Mapping;
-import io.github.eschizoid.telescope.mapping.Served;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
@@ -129,7 +123,7 @@ final class ServiceRows {
       );
       case ComputeFromSource c when c.function() instanceof Served s -> new ComputeFromSource(
         c.targetTelescope(),
-        (Mapping.FromSource) bound(s, services)
+        (MapChain.FromSource) bound(s, services)
       );
       case Compute c when c.supplier() instanceof Served s -> new Compute(
         c.targetTelescope(),

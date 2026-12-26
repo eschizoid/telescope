@@ -29,59 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 class ContainerCopyWriteTest {
 
-  /** A target that records each element its adder is handed. */
-  public static final class Owner {
-
-    public final List<Object> added = new ArrayList<>();
-  }
-
-  private static final BiConsumer<Owner, Object> ADD = (owner, element) -> owner.added.add(element);
-
-  /** Links that add each element through {@code adder} and tie nothing else. */
-  private static ContainerCopy.Links adding(final BiConsumer<Owner, Object> adder) {
-    return ContainerCopy.<Owner, Object>links(owner -> null, adder, null, null, null);
-  }
-
-  /** A list that clears and takes no element back, the window a refill with no setter can leave. */
-  private static final class ClearOnly extends ArrayList<String> {
-
-    private static final long serialVersionUID = 1L;
-
-    ClearOnly(final List<String> items) {
-      super(items);
-    }
-
-    @Override
-    public boolean add(final String item) {
-      throw new UnsupportedOperationException("add");
-    }
-
-    @Override
-    public boolean addAll(final Collection<? extends String> items) {
-      throw new UnsupportedOperationException("addAll");
-    }
-  }
-
-  /** A map whose first {@code putAll} refuses, after the clear before it has already emptied it. */
-  private static final class RefusesOnce extends HashMap<String, Integer> {
-
-    private static final long serialVersionUID = 1L;
-    private boolean refused;
-
-    RefusesOnce(final Map<String, Integer> entries) {
-      super(entries);
-    }
-
-    @Override
-    public void putAll(final Map<? extends String, ? extends Integer> entries) {
-      if (!refused) {
-        refused = true;
-        throw new UnsupportedOperationException("putAll");
-      }
-      super.putAll(entries);
-    }
-  }
-
   @Nested
   @DisplayName("The standard policy")
   class StandardPolicy {

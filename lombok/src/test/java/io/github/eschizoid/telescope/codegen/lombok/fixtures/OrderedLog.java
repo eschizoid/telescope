@@ -1,9 +1,7 @@
 package io.github.eschizoid.telescope.codegen.lombok.fixtures;
 
-import io.github.eschizoid.telescope.conversion.BridgeFn;
-
-/** Fixture: a transform that appends each value it converts to {@link #LOG}, each way. */
-public final class OrderedLog implements BridgeFn<String, String> {
+/** Fixture: a conversion that appends each value it converts to {@link #LOG}. */
+public final class OrderedLog {
 
   /** Every value converted, in the order the conversions ran. */
   public static final StringBuilder LOG = new StringBuilder();
@@ -11,14 +9,8 @@ public final class OrderedLog implements BridgeFn<String, String> {
   /** The instance the steps of {@code OrderedLombokSource.TARGET} convert through. */
   public static final OrderedLog INSTANCE = new OrderedLog();
 
-  @Override
+  /** Appends {@code value} to the log and returns it. */
   public String forward(final String value) {
-    LOG.append(value).append(';');
-    return value;
-  }
-
-  @Override
-  public String backward(final String value) {
     LOG.append(value).append(';');
     return value;
   }

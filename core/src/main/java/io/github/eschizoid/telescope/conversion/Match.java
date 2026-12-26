@@ -8,32 +8,15 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Compile-checked sealed-type dispatcher. Builds a {@code Function<P, R>} that pattern-matches on
- * the runtime class of {@code P} against a per-permit set of handlers, then verifies at the {@link
- * #exhaustive()} terminal that every permit was covered.
+ * Codegen-support seam: the dispatch of a sealed source over its permits, which the class generated
+ * for a chain's sealed pair builds when it loads and the runtime mapper builds for the same pair.
+ * It builds a {@code Function<P, R>} that matches the runtime class of {@code P} against a handler
+ * per permit, and verifies at {@link #exhaustive()} that every permit is covered, read from {@link
+ * Class#getPermittedSubclasses()}; not meant to be called by hand.
  *
- * <p>Internally each {@code .when(...)} call binds a lattice {@link Prism} (via {@link
- * Prism#downcast(Class)} — the lattice's sealed-narrowing primitive) to its handler, so the
- * sealed-dispatch logic routes through the optic substrate rather than a hand-rolled {@link
- * Function}/{@code Map} table. The public surface stays a plain {@link Function} so call sites
- * don't have to name the lattice's internal types.
- *
- * <p>Uses {@link Class#getPermittedSubclasses()} (Java 17 JEP 409) to discover the sealed hierarchy
- * at {@code .exhaustive()} build time. MapStruct cannot reach this primitive — its annotation model
- * pre-dates sealed types (Java 11 floor). The exhaustiveness guarantee is enforced at the {@code
- * .exhaustive()} call rather than via the compile-time switch exhaustiveness check, which means the
- * same dispatcher works under {@code --release 17} without the {@code switch} on type-patterns
- * (Java 21+) the language gives you for free.
- *
- * <pre>{@code
- * sealed interface Payment permits CreditCard, BankTransfer, Crypto {}
- *
- * Function<Payment, PaymentDto> dispatch = Match.<Payment, PaymentDto>of(Payment.class)
- *     .when(CreditCard.class,    CreditCardBridge.BRIDGE::forward)
- *     .when(BankTransfer.class,  BankBridge.BRIDGE::forward)
- *     .when(Crypto.class,        CryptoBridge.BRIDGE::forward)
- *     .exhaustive();   // ↑ throws if any permit lacks a .when(...) handler
- * }</pre>
+ * <p>Each {@code .when(...)} binds a lattice {@link Prism} (via {@link Prism#downcast(Class)}, the
+ * lattice's sealed-narrowing primitive) to its handler, so the dispatch routes through the optic
+ * substrate rather than a hand-rolled {@link Function} or map table.
  *
  * @param <P> the sealed parent type
  * @param <R> the dispatch result type
