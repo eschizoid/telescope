@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.util.List;
@@ -87,6 +88,22 @@ class FixedClassWriteTest {
       PairingMessages.fixedClassMismatch(Fixed.class.getTypeName(), "first", "java.lang.Integer", "java.lang.String"),
       refused.getMessage()
     );
+  }
+
+  @Test
+  @DisplayName("a chain refuses a value of another class naming the property, the class found and the class fixed")
+  @SuppressWarnings({ "rawtypes", "unchecked" })
+  void aChainRefusesAValueOfAnotherClass() {
+    final var chain = Telescope.map((Class<Passing>) (Class) Passing.class).to(Fixed.class);
+    assertEquals("a", chain.map(passing("a")).getFirst());
+    final var refused = assertThrows(RuntimeException.class, () -> chain.map(passing(42)));
+    final var words = PairingMessages.fixedClassMismatch(
+      Fixed.class.getTypeName(),
+      "first",
+      "java.lang.Integer",
+      "java.lang.String"
+    );
+    assertTrue(String.valueOf(refused.getMessage()).contains(words), refused::getMessage);
   }
 
   @Test
