@@ -1,6 +1,10 @@
 # ADR-0011: Runtime discovery of carrier-form `@Bridge` via a `ServiceLoader` SPI
 
-**Status:** Accepted · **Date:** 2026-06-24
+**Status:** Superseded · **Date:** 2026-06-24 (superseded 2026-12-26)
+
+> **Superseded (2026-12-26, 2.6.0).** The carrier form is removed, and with it the lookup of a bridge by its pair alone.
+> The SPI stays: the code generated for a mapper field registers itself through `BridgeProvider`, and the field's chain
+> finds it by the class declaring the field and its pair.
 
 > **Amendment (2026-10-29, after ADR-0022).** The `@Rename` this context names is retired; a carrier pair that renames
 > declares a `to` row on a `@Bridge` field instead, and the factory finds that field's generated bridge through a

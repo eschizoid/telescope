@@ -67,10 +67,6 @@ final class ServiceThreading {
     "^  (?:public |private |protected )?static final class (\\w+) \\{$"
   );
 
-  private static final Pattern ELEMENTS_FIELD = Pattern.compile(
-    "^  public static final io\\.github\\.eschizoid\\.telescope\\.conversion\\.ContainerCopy\\.Elements (\\w+) = (.*)$"
-  );
-
   /**
    * {@code text}, the source of the bridge {@code simple} in {@code pkg}, threaded with {@code
    * services}; {@code callees} are the other classes whose methods take services, by qualified
@@ -100,15 +96,10 @@ final class ServiceThreading {
     }
     final var lines = new ArrayList<>(List.of(text.split("\n", -1)));
     final var methods = new HashSet<String>();
-    final var elements = new HashSet<String>();
     for (final var line : lines) {
       final var method = STATIC_METHOD.matcher(line);
       if (method.matches()) methods.add(method.group(1));
-      final var field = ELEMENTS_FIELD.matcher(line);
-      if (field.matches()) elements.add(field.group(1));
     }
-    final var withElements = new HashSet<>(methods);
-    withElements.addAll(elements);
     own.put(simple, new Callee(services, null));
     own.put(qualified, new Callee(services, null));
     final var declared = declarations(services);
@@ -152,43 +143,9 @@ final class ServiceThreading {
       final var at = line.lastIndexOf(") {");
       lines.set(i, line.substring(0, at) + (params.isEmpty() ? "" : ", ") + declared + line.substring(at));
     }
-    // An element conversion held in a static field becomes a method building it over the services.
-    for (var i = 0; i < lines.size(); i++) {
-      final var field = ELEMENTS_FIELD.matcher(lines.get(i));
-      if (!field.matches()) continue;
-      final var name = field.group(1);
-      if (field.group(2).endsWith(";")) {
-        lines.set(
-          i,
-          "  public static io.github.eschizoid.telescope.conversion.ContainerCopy.Elements " +
-            name +
-            "(" +
-            declared +
-            ") {\n    return " +
-            field.group(2) +
-            "\n  }"
-        );
-        continue;
-      }
-      lines.set(
-        i,
-        "  public static io.github.eschizoid.telescope.conversion.ContainerCopy.Elements " +
-          name +
-          "(" +
-          declared +
-          ") {\n    return " +
-          field.group(2)
-      );
-      for (var j = i + 1; j < lines.size(); j++) {
-        if (lines.get(j).equals("  };")) {
-          lines.set(j, "    };\n  }");
-          break;
-        }
-      }
-    }
     final var refusing = refusing(lines, services, needs);
     var threaded = String.join("\n", lines);
-    threaded = calls(threaded, withElements, elements, services, own, arity);
+    threaded = calls(threaded, methods, services, own, arity);
     threaded = boundFn(threaded, services, needs);
     final var end = threaded.lastIndexOf("\n}");
     return threaded.substring(0, end) + refusing + threaded.substring(end);
@@ -205,9 +162,7 @@ final class ServiceThreading {
     final var alone = "(" + declarations(services) + ") {";
     final var out = new StringBuilder();
     for (final var line : lines) {
-      if (!line.startsWith("  public static ") || !line.endsWith(") {") || line.contains("ContainerCopy.Elements ")) {
-        continue;
-      }
+      if (!line.startsWith("  public static ") || !line.endsWith(") {")) continue;
       final String original;
       if (line.endsWith(suffix)) original = line.substring(0, line.length() - suffix.length()) + ") {";
       else if (line.endsWith(alone)) original = line.substring(0, line.length() - alone.length()) + "() {";
@@ -277,15 +232,13 @@ final class ServiceThreading {
 
   /**
    * {@code text} with the services handed to every call of {@code methods} made without a
-   * qualifier, every call of a callee's methods, and every reference to an element conversion
-   * turned into a call building it; a method reference to one of the bridge's methods, of which
-   * {@code arity} holds how many parameters each declares, becomes a lambda handing them on. String
-   * and character literals and comments are left alone.
+   * qualifier, and every call of a callee's methods; a method reference to one of the bridge's
+   * methods, of which {@code arity} holds how many parameters each declares, becomes a lambda
+   * handing them on. String and character literals and comments are left alone.
    */
   private static String calls(
     final String text,
     final Set<String> methods,
-    final Set<String> elements,
     final List<Service> services,
     final Map<String, Callee> callees,
     final Map<String, Integer> arity
@@ -372,7 +325,7 @@ final class ServiceThreading {
           continue;
         }
         // A call among the arguments takes the services too.
-        final var inside = calls(written, methods, elements, services, callees, arity);
+        final var inside = calls(written, methods, services, callees, arity);
         out
           .append(name)
           .append('(')
@@ -381,16 +334,6 @@ final class ServiceThreading {
           .append(arguments(handed))
           .append(')');
         i = close + 1;
-        continue;
-      }
-      // An element conversion read as a field: its own, or another bridge's.
-      final var isElements =
-        qualifier == null
-          ? elements.contains(member)
-          : (member.equals("INTO_ELEMENTS") || member.equals("PATCH_INTO_ELEMENTS"));
-      if (isElements && !isDeclaration(text, i)) {
-        out.append(name).append('(').append(arguments(handed)).append(')');
-        i = end;
         continue;
       }
       out.append(name);
@@ -433,11 +376,6 @@ final class ServiceThreading {
       i++;
     }
     return count;
-  }
-
-  private static boolean isDeclaration(final String text, final int at) {
-    final var start = text.lastIndexOf('\n', at) + 1;
-    return text.substring(start, at).contains(" static ");
   }
 
   private static char previousNonSpace(final String text, final int at) {

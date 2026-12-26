@@ -324,14 +324,13 @@ public final class ServiceNeeds {
   }
 
   /**
-   * {@code mapper}, a {@code TwoWayMapper}, {@code Mapper} or {@code Updater}, bound to {@code
-   * values} through its {@code with}, which a container integration calls with its beans.
+   * {@code mapper}, a {@code Mapper} or {@code Updater}, bound to {@code values} through its {@code
+   * with}, which a container integration calls with its beans.
    *
    * @throws IllegalArgumentException as {@code with} refuses, or for a value that is not a mapper
    */
   public static Object withServices(final Object mapper, final Object... values) {
     return switch (mapper) {
-      case TwoWayMapper<?, ?> m -> m.with(values);
       case Mapper<?, ?> m -> m.with(values);
       case Updater<?, ?> m -> m.with(values);
       case null, default -> throw new IllegalArgumentException("not a mapper: " + mapper);
@@ -349,7 +348,6 @@ public final class ServiceNeeds {
   /** The needs {@code mapper} holds, or null for a value that is not a mapper or needs none. */
   public static ServiceNeeds of(final Object mapper) {
     return switch (mapper) {
-      case TwoWayMapper<?, ?> m -> m.serviceNeeds();
       case Mapper<?, ?> m -> m.serviceNeeds();
       case Updater<?, ?> m -> m.serviceNeeds();
       case null, default -> null;

@@ -122,70 +122,6 @@ What it does not change:
 - **A collection whose elements convert is still read.** `List<OrderLine>` mapped to `List<OrderLineDto>` builds a new
   list of converted elements, which needs the elements. A mapper reads only the properties its target declares, so a
   collection the target has no property for is never read in the first place, with or without this module.
-- **`into` reads the collection the entity holds.** Writing a container into an entity that already holds one writes
-  into that instance, so a managed `orphanRemoval` collection keeps its identity, and the elements it held are read
-  first so that a write that fails can put them back. A held collection that cannot be read, such as a lazy one outside
-  its session, is replaced through the setter instead, and refused by the property's name where there is no setter.
-
-## A managed collection is merged by identifier
-
-A two-way mapper's `into` writing a collection of entities into an entity that holds one merges it by identifier: a sent
-element whose identifier matches a held element is written into that element in place, a new one is added, and a held
-element nothing matches is removed. A row that did not change is not written.
-
-```java
-public record OrderForm(Long id, List<LineForm> lines) {}
-public record LineForm(Long id, String sku, int quantity) {}
-
-static final TwoWayMapper<OrderForm, Order> EDIT = Telescope.mapper(OrderForm.class, Order.class);
-
-final Order order = orders.findById(id).orElseThrow();
-EDIT.into(order, form);
-// A line sent as it is held:    no statement.
-// A line with a new quantity:    one UPDATE of that line, its other columns as they were.
-// A line the form leaves out:    one DELETE, through orphan removal.
-// A line sent with no id:        one INSERT, added through Order.addLine.
-```
-
-Without the module, the same `into` clears the order's lines and adds a new instance per sent line: every line the order
-held is deleted and every sent one inserted, and a sent line carrying the id of a held one fails at flush, since it is a
-new instance with the identifier of a managed one.
-
-An updater of `apply(...).to(...)` matches the elements it is sent by the property its `matching` names instead, which
-[changing an object](../docs/changing-an-object.md) describes; what follows is the merge of `into`.
-
-- **The identifier is the one the client sent.** The entity's `@Id` or `@EmbeddedId`, on a field or a getter. A
-  generated identifier, which no conversion writes, is read from the element the client sent, its property of the
-  identifier's name; an assigned one is read through its getter from the element the conversion built, so whatever the
-  element conversion writes into it, by name or through a row, is what is matched. A sent element with no identifier is
-  new, and so is one whose primitive identifier, a `long id`, holds 0; a boxed `Long` holding 0 is an identifier. An
-  identifier the collection does not hold is new where the entity assigns its identifiers, and refused by name where it
-  is generated, by `@GeneratedValue` or by a Hibernate generator annotation such as `@UuidGenerator`.
-- **Refused before anything is written.** One identifier sent twice is refused, and so are two elements sent with
-  different identifiers that convert into equal values of a set, which would keep one and delete the other's row. To
-  find those, each sent element is converted a second time when a converted set comes out smaller than what was sent, so
-  a `compute` row or a converter with an effect of its own runs twice for it. Two new elements, sent with no identifier,
-  that convert equal are not refused: the set keeps one and drops the other, as `forward` does without the module. The
-  check runs before the first write, through every level of collections, so a refusal in an element's own collection
-  leaves every element above it as it was. A collection nothing has loaded yet is loaded by that check, so its refusals
-  come first too.
-- **Order and sets.** A list ends in the order the elements were sent. A collection that already holds the merged
-  elements in that order is not touched, so an unchanged collection leaves its owner clean. A set whose element changed
-  its `hashCode` is refilled with the same instances, so it finds each one again. A collection that is refilled is dirty
-  to the provider, so on a `@Version` owner a reordered list or a rehashed set costs one UPDATE of the owner's version;
-  on a set mapped through a join column, Hibernate also writes the moved element's join column again.
-- **It needs a conversion that can write in place.** That is a nested pair the mapper converts property by property, or
-  the mapper of a `via(..., TwoWayMapper)` row, on both paths. Elements converted by a `via` converter class or method
-  pair, whose written properties are the hand-written code's own, are cleared and refilled as without the module, and so
-  are elements handed across unchanged, a `Map`, and elements that are not entities. On a managed owner, a converter
-  that sets the identifier of a held element still fails at flush there, as it does today; map the elements with a
-  mapper to merge them.
-- **A collection that cannot be read is not merged.** A lazy collection outside its session is written through the
-  setter, as without the module. Any other failure to load it, such as a database error, reaches the caller.
-
-The generated bridge merges the same way, through the same policy: each generated bridge carries the conversion of one
-element, its check and its write in place, and a bridge converting a collection of those elements hands it to
-`ContainerCopy`. `MergeByIdTest` counts the statements Hibernate issues on both paths.
 
 ## A version the client sends is compared by the service
 
@@ -281,7 +217,6 @@ before anything is read or written, naming the reference. `explain()` reports
   a mapper bound to another unit's fails when its bean is built at startup, or when `with` runs:
   `Mappers.LINE references Product, which the bound EntityManager's persistence unit does not manage.` No qualifier
   picks a unit yet: Spring binds the one `EntityManager` bean, or the primary one, and Quarkus the default unit's.
-- **Only `map` and `apply`.** `Telescope.mapper` and `mapperForward` convert such a property as before.
 
 The generated code makes the reference the same way, through `ContainerCopy`, with the `EntityManager` it takes as a
 service. `ApplyReferencesTest` and `MapReferencesTest` count the statements on both paths.
@@ -312,13 +247,13 @@ taking the element class, and that adder sets the element's back-reference. Wher
 the back-reference: the property `@OneToMany(mappedBy = "...")` names on the owner's collection, read from the field or
 its getter, so every element the owner holds after the write points back at it before the flush, through the element's
 setter for it; where the element has none and the owner no adder, the mapper is refused by name. A `@OneToMany` with no
-`mappedBy` is unidirectional, so no element is pointed back, even through a property of the owner's type, unless a
-`backReference(Line::getOrder)` row names it. The full rule is in [docs/pojos.md](../docs/pojos.md).
+`mappedBy` is unidirectional, so no element is pointed back, even through a property of the owner's type. The full rule
+is in [docs/pojos.md](../docs/pojos.md).
 
-The same holds for a new owner a mapper builds as for one `into` writes into, so an entity needs no adder for its
-children: an `Order` whose `lines` are `mappedBy = "order"` with `CascadeType.ALL`, built by a mapper and saved, inserts
-each line with the order's foreign key. An updater of `apply(...).to(...)` points the lines its `each` adds back at the
-order too, as [changing an object](../docs/changing-an-object.md) describes.
+The same holds for a new owner a mapper builds, so an entity needs no adder for its children: an `Order` whose `lines`
+are `mappedBy = "order"` with `CascadeType.ALL`, built by a mapper and saved, inserts each line with the order's foreign
+key. An updater of `apply(...).to(...)` points the lines its `each` adds back at the order too, as
+[changing an object](../docs/changing-an-object.md) describes.
 
 An element a write takes out of the collection goes through the owner's remover, a method whose name starts with
 `remove` taking the element class, where it has one, and otherwise has its back-reference cleared where it still points

@@ -33,7 +33,6 @@ final class EditReferences {
    * bound; the need is added to {@code needs}.
    *
    * @param ownerRefl how {@code owner}'s properties are read
-   * @param rows the {@code backReference} rows given to the mapper
    * @param ownPair whether the pair is a chain's own, where a back-reference is an ordinary
    *     reference
    * @throws IllegalArgumentException where the source cannot name the entity, as the shared rule
@@ -46,7 +45,6 @@ final class EditReferences {
     final String sourceProperty,
     final Type sourceType,
     final Reflective ownerRefl,
-    final DeepMap.BackReferenceRows rows,
     final Map<Class<?>, Object> services,
     final List<ServiceNeeds.Need> needs,
     final boolean ownPair
@@ -79,7 +77,7 @@ final class EditReferences {
           return held == null ? null : boxed(held).getName();
         }
       ),
-      ownPair ? null : EditTargets.backReferenceOf(owner, property, ownerRefl, rows)
+      ownPair ? null : EditTargets.backReferenceOf(owner, property, ownerRefl)
     );
     if (shape == null) return null;
     if (shape instanceof ReferenceShapes.Refused refused) throw new IllegalArgumentException(refused.message());

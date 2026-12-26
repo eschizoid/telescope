@@ -23,9 +23,8 @@ class MissingChainBeanRefusedTest {
         "No bean of type Mapper<Change, Target> for parameter 'mapper' of" +
           " io.github.eschizoid.telescope.quarkus.tests.nochain.NeedsChain constructor: telescope registers a bean" +
           " for each mapper telescope-codegen compiled, and none was registered for Change → Target. Declare the" +
-          " mapper as a static final field initialised by map(Change.class).to(Target.class), or in the older form" +
-          " mark the field holding it with @Bridge, and put telescope-codegen on the annotation processor path of" +
-          " the module that compiles it."
+          " mapper as a static final field initialised by map(Change.class).to(Target.class), and put" +
+          " telescope-codegen on the annotation processor path of the module that compiles it."
       )
     );
 

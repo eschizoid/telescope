@@ -7,8 +7,8 @@
  *       canonical-constructor lookup, component accessors, structural rebuilds. Field navigation in
  *       {@code Telescope} ultimately funnels through here.
  *   <li>{@link io.github.eschizoid.telescope.internal.Beans} — getter/setter reflection helpers
- *       used by the bean side of the deep mapping factory and by the generated {@code @Bridge} code
- *       to map POJOs to records and back.
+ *       used by the bean side of the deep mapping engine and by generated code to map POJOs to
+ *       records and back.
  *   <li>{@link io.github.eschizoid.telescope.internal.Reflective} — the uniform read/construct
  *       interface DeepMap drives, with implementations for records and beans.
  *   <li>{@link io.github.eschizoid.telescope.internal.LambdaIntrospection} — {@code
@@ -19,8 +19,7 @@
  *       / {@code @BeanFocus}. When present, runtime navigation reads codegen-emitted constants
  *       directly instead of going through the LMF reflective path.
  *   <li>{@link io.github.eschizoid.telescope.internal.NullDefaults} — JLS-default substitution
- *       table behind {@code NullHint.NullStrategy#DEFAULT} and the {@code mapperForward(...)} +
- *       {@code @Bridge(lenient = true)} lenient-fill paths.
+ *       table behind the type defaults {@code fromMap} and telescope-jackson's binder fill.
  * </ul>
  *
  * <p>The optic lattice and the HKT-emulation machinery live under {@code

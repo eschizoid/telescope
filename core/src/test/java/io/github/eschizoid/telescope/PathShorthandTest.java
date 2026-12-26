@@ -2,10 +2,6 @@ package io.github.eschizoid.telescope;
 
 import static io.github.eschizoid.telescope.Edit.over;
 import static io.github.eschizoid.telescope.Telescope.path;
-import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-import static io.github.eschizoid.telescope.mapping.Mapping.constant;
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
-import static io.github.eschizoid.telescope.mapping.Mapping.zip;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -15,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
-import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import java.util.ArrayList;
 import java.util.List;
@@ -207,103 +202,6 @@ class PathShorthandTest {
     void isTheSuperclassWhenWrittenSo() {
       final Telescope<PathBase, String> email = path(PathBase::getCustomer, Customer::email);
       assertSame(PathBase.class, email.rootClass);
-    }
-  }
-
-  @Nested
-  @DisplayName("in a row, path(...) is accepted wherever the chain is, with the same result")
-  class InRows {
-
-    private final Telescope<Invoice, String> chainEmail = Telescope.of(Invoice.class)
-      .field(Invoice::customer)
-      .field(Customer::email);
-    private final Telescope<Invoice, String> chainCity = Telescope.of(Invoice.class)
-      .field(Invoice::customer)
-      .field(Customer::address)
-      .field(Address::city);
-
-    @Test
-    @DisplayName("as the source of to(path, accessor)")
-    void asASource() {
-      final var chain = Telescope.mapperForward(
-        Invoice.class,
-        InvoiceDto.class,
-        to(chainEmail, InvoiceDto::billTo),
-        to(chainCity, InvoiceDto::city)
-      );
-      final var shorthand = Telescope.mapperForward(
-        Invoice.class,
-        InvoiceDto.class,
-        to(path(Invoice::customer, Customer::email), InvoiceDto::billTo),
-        to(path(Invoice::customer, Customer::address, Address::city), InvoiceDto::city)
-      );
-      assertEquals(new InvoiceDto("ANN@X.IO", "Paris", 3), shorthand.map(INVOICE));
-      assertEquals(chain.map(INVOICE), shorthand.map(INVOICE));
-      assertEquals(Reports.of(chain.explain()), Reports.of(shorthand.explain()));
-    }
-
-    @Test
-    @DisplayName("as the target of to(accessor, path)")
-    void asATarget() {
-      final var chain = Telescope.mapperForward(
-        Flat.class,
-        Invoice.class,
-        to(Flat::email, chainEmail),
-        to(Flat::city, chainCity)
-      );
-      final var shorthand = Telescope.mapperForward(
-        Flat.class,
-        Invoice.class,
-        to(Flat::email, path(Invoice::customer, Customer::email)),
-        to(Flat::city, path(Invoice::customer, Customer::address, Address::city))
-      );
-      final var flat = new Flat("a@b", "Oslo", 2);
-      assertEquals(new Invoice(new Customer(new Address("Oslo", 0), "a@b"), 2), shorthand.map(flat));
-      assertEquals(chain.map(flat), shorthand.map(flat));
-      assertEquals(Reports.of(chain.explain()), Reports.of(shorthand.explain()));
-    }
-
-    @Test
-    @DisplayName("on both sides of to(path, path) and zip(path, path)")
-    void onBothSides() {
-      final var target = Telescope.of(Root.class).field(Root::a).field(L1::b).field(L2::c).field(L3::d).field(L4::v);
-      final var chain = Telescope.mapperForward(Invoice.class, Root.class, to(chainEmail, target));
-      final var shorthand = Telescope.mapperForward(
-        Invoice.class,
-        Root.class,
-        to(path(Invoice::customer, Customer::email), path(Root::a, L1::b, L2::c, L3::d, L4::v))
-      );
-      assertEquals("ANN@X.IO", shorthand.map(INVOICE).a().b().c().d().v());
-      assertEquals(chain.map(INVOICE), shorthand.map(INVOICE));
-      final var zipped = Telescope.mapperForward(
-        Invoice.class,
-        Root.class,
-        zip(path(Invoice::customer, Customer::email), path(Root::a, L1::b, L2::c, L3::d, L4::v))
-      );
-      final var zippedChain = Telescope.mapperForward(Invoice.class, Root.class, zip(chainEmail, target));
-      assertEquals(zippedChain.map(INVOICE), zipped.map(INVOICE));
-    }
-
-    @Test
-    @DisplayName("as the target of constant and compute")
-    void asAFilledTarget() {
-      final var chain = Telescope.mapperForward(
-        Flat.class,
-        Invoice.class,
-        constant(chainEmail, "fixed@x"),
-        compute(chainCity, () -> "Made")
-      );
-      final var shorthand = Telescope.mapperForward(
-        Flat.class,
-        Invoice.class,
-        constant(path(Invoice::customer, Customer::email), "fixed@x"),
-        compute(path(Invoice::customer, Customer::address, Address::city), () -> "Made")
-      );
-      final var flat = new Flat("a@b", "Oslo", 2);
-      final var built = shorthand.map(flat);
-      assertEquals("fixed@x", built.customer().email());
-      assertEquals("Made", built.customer().address().city());
-      assertEquals(chain.map(flat), built);
     }
   }
 

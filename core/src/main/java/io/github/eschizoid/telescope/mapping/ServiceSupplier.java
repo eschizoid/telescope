@@ -5,7 +5,7 @@ import java.util.Objects;
 /**
  * A value a row asks a service for, made by {@link Mapping#service(Mapping.FromService)}: {@code
  * service(Clock::instant)} is {@code clock.instant()}, where {@code clock} is the {@code Clock} the
- * mapper is bound to. The rows that take one are {@code compute} and {@code toOrElseGet}.
+ * mapper is bound to. The row that takes one is {@code compute}.
  *
  * <p>As for a {@link ServiceCall}, a mapper holding such a row runs only once it is bound to a
  * service of that class.

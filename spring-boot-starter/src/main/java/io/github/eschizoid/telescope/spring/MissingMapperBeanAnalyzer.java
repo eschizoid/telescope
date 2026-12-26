@@ -4,7 +4,6 @@ import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -23,12 +22,12 @@ import org.springframework.boot.diagnostics.analyzer.AbstractInjectionFailureAna
 import org.springframework.core.Ordered;
 
 /**
- * Explains a startup that failed because no bean at all has the type a {@code TwoWayMapper<A, B>},
- * {@code Mapper<A, B>} or {@code Updater<A, B>} injection point asks for. The starter registers a
- * bean only for a mapper field marked {@code @Bridge} that telescope-codegen compiled, so a field
- * without the annotation, or a module whose build lost the processor, leaves the injection point
- * with nothing to take; and a {@code @Bridge} field of the pair declared as another of the three
- * types is a bean of that type, which the analysis names, every such field by its binary name.
+ * Explains a startup that failed because no bean at all has the type a {@code Mapper<A, B>}, {@code
+ * MapChain<A, B>} or {@code Updater<A, B>} injection point asks for. The starter registers a bean
+ * only for a chain field telescope-codegen compiled, so a module whose build lost the processor
+ * leaves the injection point with nothing to take; and a chain field of the pair declared as
+ * another of the three types is a bean of that type, which the analysis names, every such field by
+ * its binary name.
  *
  * <p>Ordered first, it answers only for a missing bean of these types when the context holds no
  * bean of the injection point's type, its own or an ancestor's, and for any other failure answers
@@ -40,12 +39,7 @@ public final class MissingMapperBeanAnalyzer
   implements Ordered
 {
 
-  private static final Set<Class<?>> MAPPER_TYPES = Set.of(
-    TwoWayMapper.class,
-    Mapper.class,
-    MapChain.class,
-    Updater.class
-  );
+  private static final Set<Class<?>> MAPPER_TYPES = Set.of(Mapper.class, MapChain.class, Updater.class);
 
   private final BeanFactory beanFactory;
 
@@ -84,14 +78,9 @@ public final class MissingMapperBeanAnalyzer
       final var field = fields.keySet().iterator().next();
       final var held = mapperName(field.fieldType(), source, target);
       final var name = BridgeRegistry.fullBeanName(field);
-      if (field.chain()) return new FailureAnalysis(
+      return new FailureAnalysis(
         missing + "The mapper " + name + " converts " + pair + ", and its bean is of type " + held + ".",
         "Inject " + held + ".",
-        cause
-      );
-      return new FailureAnalysis(
-        missing + "The @Bridge field " + name + " converts " + pair + ", and its bean is of type " + held + ".",
-        "Inject " + held + ", or declare " + name + " as a " + asked + ".",
         cause
       );
     }
@@ -99,11 +88,9 @@ public final class MissingMapperBeanAnalyzer
       final var each = new ArrayList<String>();
       final var held = new HashSet<Class<?>>();
       var shared = false;
-      var chains = true;
       for (final var field : fields.entrySet()) {
         each.add(field.getValue() + " (" + mapperName(field.getKey().fieldType(), source, target) + ")");
         shared |= !held.add(field.getKey().fieldType());
-        chains &= field.getKey().chain();
       }
       // A field of a chain is declared as its chain's own type, so only the injection can change.
       final var pick = shared
@@ -112,15 +99,8 @@ public final class MissingMapperBeanAnalyzer
           "\")"
         : "Inject the type of one of them";
       return new FailureAnalysis(
-        missing +
-          (chains ? "The mappers " : "The @Bridge fields ") +
-          listed(each) +
-          " convert " +
-          pair +
-          ", and none is a " +
-          asked +
-          ".",
-        pick + (chains ? "." : ", or declare one of them as a " + asked + "."),
+        missing + "The mappers " + listed(each) + " convert " + pair + ", and none is a " + asked + ".",
+        pick + ".",
         cause
       );
     }
@@ -133,11 +113,10 @@ public final class MissingMapperBeanAnalyzer
         source.getSimpleName() +
         ".class).to(" +
         target.getSimpleName() +
-        ".class), or in the older form mark the field holding it with @Bridge, and put telescope-codegen on the" +
-        " annotation processor path of the module that compiles it.",
+        ".class), and put telescope-codegen on the annotation processor path of the module that compiles it.",
       cause
     );
-    if (type.resolve() == Updater.class) return new FailureAnalysis(
+    return new FailureAnalysis(
       missing +
         "telescope registers a bean for each updater telescope-codegen compiled, and none was registered for " +
         pair +
@@ -149,24 +128,12 @@ public final class MissingMapperBeanAnalyzer
         ".class), and put telescope-codegen on the annotation processor path of the module that compiles it.",
       cause
     );
-    return new FailureAnalysis(
-      missing +
-        "telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and" +
-        " none was registered for " +
-        pair +
-        ".",
-      "Mark the static final field holding the " +
-        asked +
-        " with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles" +
-        " it.",
-      cause
-    );
   }
 
   /**
-   * The providers of the {@code @Bridge} fields converting {@code source} to {@code target} that
-   * are declared as another mapper type than {@code asked}, by the binary name of the field, each
-   * with the name the starter gives its bean.
+   * The providers of the mapper fields converting {@code source} to {@code target} that are
+   * declared as another mapper type than {@code asked}, by the binary name of the field, each with
+   * the name the starter gives its bean.
    */
   private Map<BridgeProvider, String> fieldsOfThePair(
     final Class<?> asked,

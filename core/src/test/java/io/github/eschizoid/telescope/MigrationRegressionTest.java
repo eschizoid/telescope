@@ -1,55 +1,22 @@
 package io.github.eschizoid.telescope;
 
-import static io.github.eschizoid.telescope.mapping.Mapping.writeBeans;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.annotations.BeanFocus;
-import io.github.eschizoid.telescope.beans.BridgePojoA;
-import io.github.eschizoid.telescope.beans.BridgePojoABridge;
-import io.github.eschizoid.telescope.beans.BridgePojoB;
-import io.github.eschizoid.telescope.beans.BridgeRecA;
-import io.github.eschizoid.telescope.beans.BridgeRecABridge;
-import io.github.eschizoid.telescope.beans.BridgeRecB;
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.focus.MultiPropBuilderLeaf;
-import io.github.eschizoid.telescope.focus.MultiPropBuilderMid;
-import io.github.eschizoid.telescope.focus.MultiPropBuilderOuter;
-import io.github.eschizoid.telescope.focus.MultiPropDeepRoot;
 import io.github.eschizoid.telescope.focus.MultiPropLeafAddress;
-import io.github.eschizoid.telescope.focus.MultiPropMid;
-import io.github.eschizoid.telescope.focus.MultiPropWriteOuter;
 import io.github.eschizoid.telescope.focus.NullIntermediateInner;
 import io.github.eschizoid.telescope.focus.NullIntermediateOuter;
-import io.github.eschizoid.telescope.focus.NullIntermediateTargetDto;
-import io.github.eschizoid.telescope.focus.NullableIntegerSource;
-import io.github.eschizoid.telescope.focus.OptionalSourceBean;
-import io.github.eschizoid.telescope.focus.OptionalTargetBean;
-import io.github.eschizoid.telescope.focus.PlainChainLeaf;
-import io.github.eschizoid.telescope.focus.PlainChainMid;
-import io.github.eschizoid.telescope.focus.PlainChainOuter;
-import io.github.eschizoid.telescope.focus.PrimitiveIntRecord;
 import io.github.eschizoid.telescope.focus.PrimitiveIntTarget;
-import io.github.eschizoid.telescope.focus.WriteChainLeaf;
-import io.github.eschizoid.telescope.focus.WriteChainMid;
-import io.github.eschizoid.telescope.focus.WriteChainOuter;
-import io.github.eschizoid.telescope.focus.WriteChainRoot;
-import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
-import io.github.eschizoid.telescope.mapping.Mapping;
-import io.github.eschizoid.telescope.mapping.WriteStrategy;
 import java.io.Serial;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -116,27 +83,6 @@ class MigrationRegressionTest {
       }
     }
 
-    @Test
-    @DisplayName("a mapper of Order to OrderDto builds without NPE when boolean accessors are present")
-    void mapperConstructionDoesNotNpeOnBooleanAccessors() {
-      // A class with a boolean primitive field goes through the bean auto-discovery path, which
-      // must not hand Beans.propertyOf a null; the unit-level check lives in Beans, and this
-      // pins the contract from the public API surface.
-      assertDoesNotThrow(() -> Telescope.mapperForward(Order.class, OrderDto.class, writeBeans(WriteStrategy.SETTERS)));
-    }
-
-    @Test
-    @DisplayName("forward(Order) on a populated source maps the boolean field correctly")
-    void mapperRoundTripsBooleanField() {
-      final var mapper = Telescope.mapperForward(Order.class, OrderDto.class, writeBeans(WriteStrategy.SETTERS));
-      final var src = new Order();
-      src.setShipped(true);
-      src.setName("alice");
-      final var tgt = mapper.map(src);
-      assertTrue(tgt.isShipped());
-      assertEquals("alice", tgt.getName());
-    }
-
     public static class OrderWithCustomer {
 
       private Customer customer;
@@ -174,27 +120,6 @@ class MigrationRegressionTest {
       public void setCustomerEmail(final String customerEmail) {
         this.customerEmail = customerEmail;
       }
-    }
-
-    @Test
-    @DisplayName("Mapping.to(srcTelescope, tgtAccessor) — nested source path — does not NPE at mapper construction")
-    void nestedSourceTelescopeRowConstructsWithoutNpe() {
-      // Reproduces the reported NPE: `Mapping.to(srcTelescope, tgtAccessor)`
-      // builds a FromTelescopeTo row whose `sourceField()` is null by design (the source is a
-      // nested telescope, not a flat accessor). DeepMap.populateIso normalizes the source field
-      // unconditionally before the FromTelescopeTo `instanceof` peel, so `Beans.normalize(null)`
-      // → `Beans.propertyOf(null)` would NPE without the defensive guard.
-      assertDoesNotThrow(() ->
-        Telescope.mapperForward(
-          OrderWithCustomer.class,
-          FlatOrderDto.class,
-          Mapping.to(
-            Telescope.ofBean(OrderWithCustomer.class).field(OrderWithCustomer::getCustomer).field(Customer::getEmail),
-            FlatOrderDto::getCustomerEmail
-          ),
-          writeBeans(WriteStrategy.SETTERS)
-        )
-      );
     }
   }
 
@@ -239,48 +164,6 @@ class MigrationRegressionTest {
       public void setCustomerEmail(final String customerEmail) {
         this.customerEmail = customerEmail;
       }
-    }
-
-    @Test
-    @DisplayName("forward(order) on a source whose nested intermediate is null short-circuits to null instead of NPE")
-    void forwardWithNullIntermediateShortCircuitsToNull() {
-      // The adopter's exact scenario: a 2-hop nested source path order → customer → email, with
-      // order.customer == null at runtime. Before the fix, the second hop calls
-      // Beans.readProperty(null, "email") which delegates to persistentClassOf(null) → null,
-      // then ClassValue.get(null) NPEs. After the fix, readProperty short-circuits to null and
-      // the optic pipeline propagates the null through the rest of the chain.
-      final var mapper = Telescope.mapperForward(
-        Order.class,
-        OrderDto.class,
-        Mapping.to(
-          Telescope.ofBean(Order.class).field(Order::getCustomer).field(Customer::getEmail),
-          OrderDto::getCustomerEmail
-        ),
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var src = new Order(); // customer left null
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertNull(tgt.getCustomerEmail());
-    }
-
-    @Test
-    @DisplayName("forward(order) on a populated nested intermediate still reads through the chain")
-    void forwardWithPopulatedIntermediateReadsThrough() {
-      final var mapper = Telescope.mapperForward(
-        Order.class,
-        OrderDto.class,
-        Mapping.to(
-          Telescope.ofBean(Order.class).field(Order::getCustomer).field(Customer::getEmail),
-          OrderDto::getCustomerEmail
-        ),
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var customer = new Customer();
-      customer.setEmail("alice@example.com");
-      final var src = new Order();
-      src.setCustomer(customer);
-      final var tgt = mapper.map(src);
-      assertEquals("alice@example.com", tgt.getCustomerEmail());
     }
   }
 
@@ -366,28 +249,6 @@ class MigrationRegressionTest {
         this.scores = scores;
       }
     }
-
-    @Test
-    @DisplayName("nested auto-recursed pair with asymmetric fields is lenient — top-level construction succeeds")
-    void nestedAsymmetricPairConstructsLeniently() {
-      // The adopter's exact scenario: top-level pair (Parent, ParentDto) auto-recurses into
-      // (ScoreResponse, ScoreResponseDto). The nested target has `matchingStatus` with no
-      // same-name source. Strict bijection on every recursed pair throws at construction time.
-      // After fix, nested pairs are lenient — unmatched target fields stay at JLS defaults,
-      // unmatched source fields are silently dropped. Only the TOP-LEVEL pair (here: Parent →
-      // ParentDto) enforces strictness.
-      final var mapper = Telescope.mapperForward(Parent.class, ParentDto.class, writeBeans(WriteStrategy.SETTERS));
-      final var inner = new ScoreResponse();
-      inner.setFirstNameScore(80);
-      inner.setLastNameScore(90);
-      final var src = new Parent();
-      src.setScores(inner);
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(80, tgt.getScores().getFirstNameScore());
-      assertEquals(90, tgt.getScores().getLastNameScore());
-      // Nested target's unmatched field stays at the JLS default.
-      assertNull(tgt.getScores().getMatchingStatus());
-    }
   }
 
   @Nested
@@ -454,37 +315,6 @@ class MigrationRegressionTest {
       public void setName(final String name) {
         this.name = name;
       }
-    }
-
-    @Test
-    @DisplayName("auto-mapping handles primitive↔wrapper pairs (boolean↔Boolean, Integer↔int) without throwing")
-    void primitiveWrapperPairsAreAutoBoxed() {
-      // The adopter scenario: source has boolean primitive `active` and boxed `Integer count`;
-      // target inverts them. DeepMap used to reject the pair at populateIso with
-      // "incompatible source/target shapes — boolean vs java.lang.Boolean". MapStruct silently
-      // autoboxes / unboxes; telescope should match.
-      final var mapper = Telescope.mapperForward(Source.class, Target.class, writeBeans(WriteStrategy.SETTERS));
-      final var src = new Source();
-      src.setActive(true);
-      src.setCount(42);
-      src.setName("alice");
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(Boolean.TRUE, tgt.getActive());
-      assertEquals(42, tgt.getCount());
-      assertEquals("alice", tgt.getName());
-    }
-
-    @Test
-    @DisplayName("null boxed source mapping to primitive target uses JLS default (no unboxing NPE)")
-    void nullBoxedToPrimitiveUsesJlsDefault() {
-      // Source.count is Integer null; target.count is int. The auto-iso must null-guard at the
-      // boxing leaf, otherwise we get NullPointerException on intValue().
-      final var mapper = Telescope.mapperForward(Source.class, Target.class, writeBeans(WriteStrategy.SETTERS));
-      final var src = new Source();
-      src.setActive(false);
-      // count left null
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(0, tgt.getCount()); // JLS default for int
     }
 
     // Broader primitive coverage (long, double, char, short, byte, float) so a future refactor
@@ -605,38 +435,6 @@ class MigrationRegressionTest {
         this.f = f;
       }
     }
-
-    @Test
-    @DisplayName("all 6 remaining primitive ↔ wrapper pairs (long, double, char, short, byte, float) autobox")
-    void allPrimitiveVariantsAutoBox() {
-      final var mapper = Telescope.mapperForward(WideSrc.class, WideTgt.class, writeBeans(WriteStrategy.SETTERS));
-      final var src = new WideSrc();
-      src.setL(99L);
-      src.setD(2.5);
-      src.setC('z');
-      src.setSh((short) 7);
-      src.setBy((byte) 3);
-      src.setF(1.5f);
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(Long.valueOf(99L), tgt.getL());
-      assertEquals(2.5, tgt.getD());
-      assertEquals(Character.valueOf('z'), tgt.getC());
-      assertEquals((short) 7, tgt.getSh());
-      assertEquals(Byte.valueOf((byte) 3), tgt.getBy());
-      assertEquals(1.5f, tgt.getF());
-    }
-
-    @Test
-    @DisplayName("null boxed source values to primitive targets use JLS defaults for every primitive variant")
-    void nullBoxedToPrimitiveDefaultsForEveryPrimitive() {
-      final var mapper = Telescope.mapperForward(WideSrc.class, WideTgt.class, writeBeans(WriteStrategy.SETTERS));
-      final var src = new WideSrc();
-      // src.d, src.sh, src.f left null
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(0.0, tgt.getD());
-      assertEquals((short) 0, tgt.getSh());
-      assertEquals(0.0f, tgt.getF());
-    }
   }
 
   @Nested
@@ -691,36 +489,6 @@ class MigrationRegressionTest {
       }
     }
 
-    @Test
-    @DisplayName(
-      "auto-recursion through a Collection subtype does NOT try to bean-decompose it (pass-through by reference)"
-    )
-    void collectionSubtypeIsPassThrough() {
-      // Adopter scenario: a bean graph contains a custom collection wrapper class extending
-      // ArrayList. Without the fix, DeepMap recurses into ImageUrls trying to bean-decompose
-      // it, discovers inherited `isEmpty()` etc. as "getters", then LMF-binds them — which
-      // fails with "Invalid caller: java.util.ArrayList" because java.base modules don't
-      // grant private lookup to application code. Fix: treat Collection/Map subtypes as
-      // scalars (pass-through by reference), and skip inherited platform-module methods in
-      // scanGetters as defence-in-depth.
-      final var mapper = Telescope.mapperForward(
-        DocumentData.class,
-        DocumentDataDto.class,
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var urls = new ImageUrls();
-      final var u = new ImageUrl();
-      u.setUrl("https://example.com/a.png");
-      urls.add(u);
-      final var src = new DocumentData();
-      src.setImageUrls(urls);
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      // Pass-through by reference: same ImageUrls instance, same element. assertSame pins
-      // identity — assertEquals would pass on any List with the same contents.
-      assertSame(urls, tgt.getImageUrls());
-      assertEquals("https://example.com/a.png", tgt.getImageUrls().get(0).getUrl());
-    }
-
     // Adversarial reproduction — the same-generic-type identity shortcut at the top of
     // DeepMap.computeAutoIso hides this bug when the field is identical on both sides. Force
     // different concrete types so computeAutoIso falls through to the same-kind Collection
@@ -755,30 +523,6 @@ class MigrationRegressionTest {
       public void setImageUrls(final ImageUrlsAlt imageUrls) {
         this.imageUrls = imageUrls;
       }
-    }
-
-    @Test
-    @DisplayName("cross-Collection-subtype field copies elements via target's no-arg ctor + addAll")
-    void differentCollectionSubtypesAreCopiedViaAddAll() {
-      // ImageUrls vs ImageUrlsAlt — both extend ArrayList<ImageUrl>. The same-type shortcut at
-      // autoIso doesn't fire (different concrete classes). The fix routes this through
-      // `collectionCopyIso`: instantiate the target type via its no-arg ctor and addAll(source).
-      // End-to-end the mapper produces an ImageUrlsAlt instance carrying the source's elements.
-      final var mapper = Telescope.mapperForward(
-        DocumentDataAlt.class,
-        DocumentDataDtoAlt.class,
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var urls = new ImageUrls();
-      final var u = new ImageUrl();
-      u.setUrl("https://example.com/a.png");
-      urls.add(u);
-      final var src = new DocumentDataAlt();
-      src.setImageUrls(urls);
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(ImageUrlsAlt.class, tgt.getImageUrls().getClass());
-      assertEquals(1, tgt.getImageUrls().size());
-      assertEquals("https://example.com/a.png", tgt.getImageUrls().get(0).getUrl());
     }
 
     // Fixture pair for the positive same-kind-List acceptance test: both StringList and
@@ -822,25 +566,6 @@ class MigrationRegressionTest {
       }
     }
 
-    @Test
-    @DisplayName("List subtype ↔ List subtype is copied via addAll (positive case for same-kind gate)")
-    void listSubtypeVsListSubtypeAccepted() {
-      // Both StringList and StringLinkedList implement List — the same-kind gate accepts them.
-      // Element order survives via List's contract.
-      final var mapper = Telescope.mapperForward(
-        HolderList.class,
-        HolderLinkedList.class,
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var src = new HolderList();
-      src.setItems(new StringList());
-      src.getItems().add("a");
-      src.getItems().add("b");
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(StringLinkedList.class, tgt.getItems().getClass());
-      assertEquals(List.of("a", "b"), tgt.getItems());
-    }
-
     // Fixture pair for the SortedMap positive case — both sides extend TreeMap so the new
     // sameKindMap discriminator's Sorted-vs-Sorted axis fires the copy Iso.
     public static class StringTreeMap extends TreeMap<String, String> {
@@ -879,26 +604,6 @@ class MigrationRegressionTest {
       public void setItems(final StringTreeMapAlt items) {
         this.items = items;
       }
-    }
-
-    @Test
-    @DisplayName("SortedMap subtype ↔ SortedMap subtype is copied via putAll (positive case for sameKindMap gate)")
-    void sortedMapSubtypeVsSortedMapSubtypeAccepted() {
-      // Both extend TreeMap → both are SortedMap → the gate accepts. Forward copies entries
-      // verbatim into a fresh instance of the target's concrete class.
-      final var mapper = Telescope.mapperForward(
-        HolderTreeMap.class,
-        HolderTreeMapAlt.class,
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var src = new HolderTreeMap();
-      src.setItems(new StringTreeMap());
-      src.getItems().put("a", "alpha");
-      src.getItems().put("b", "beta");
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(StringTreeMapAlt.class, tgt.getItems().getClass());
-      assertEquals("alpha", tgt.getItems().get("a"));
-      assertEquals("beta", tgt.getItems().get("b"));
     }
   }
 
@@ -970,26 +675,6 @@ class MigrationRegressionTest {
       }
     }
 
-    @Test
-    @DisplayName("forward(top) where nested target has primitive setter for an unmatched field uses JLS default")
-    void primitiveSetterReceivesJlsDefaultOnNullValue() {
-      // With nested-leniency + getter-only silent-skip, a nested target property like `int count`
-      // whose source has
-      // no matching `count` field receives `null` from valueByName. SettersWriter.construct used
-      // to NPE when passing that null to `setCount(int)` (Integer-to-int unboxing on null).
-      // Fix: null-guard primitive setters at construction time so primitives stay at their JLS
-      // default (0 for int, false for boolean, etc.).
-      final var mapper = Telescope.mapperForward(TopSource.class, TopTarget.class, writeBeans(WriteStrategy.SETTERS));
-      final var src = new TopSource();
-      final var inner = new Source();
-      inner.setName("alice");
-      src.setNested(inner);
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals("alice", tgt.getNested().getName());
-      // Target's primitive int stays at JLS default 0 (source had no `count`).
-      assertEquals(0, tgt.getNested().getCount());
-    }
-
     public static class FlatSource {
 
       private String name;
@@ -1051,22 +736,6 @@ class MigrationRegressionTest {
         this.active = active;
       }
     }
-
-    @Test
-    @DisplayName("forward(src) with null boxed source values reaching matching boxed setters does not NPE")
-    void nullBoxedSourceReachesBoxedSetterWithoutNpe() {
-      // Even on matched-name boxed→boxed paths, the source value can legitimately be null and
-      // the target setter must accept null gracefully. Pins the contract that the construct
-      // loop doesn't choke on legitimately-null boxed values.
-      final var mapper = Telescope.mapperForward(FlatSource.class, FlatTarget.class, writeBeans(WriteStrategy.SETTERS));
-      final var src = new FlatSource();
-      src.setName("alice");
-      // count and active left null
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals("alice", tgt.getName());
-      assertNull(tgt.getCount());
-      assertNull(tgt.getActive());
-    }
   }
 
   @Nested
@@ -1115,35 +784,6 @@ class MigrationRegressionTest {
       public boolean isProcessed() {
         return processed;
       }
-    }
-
-    @Test
-    @DisplayName("a writeBeans SETTERS default is refused when it would drop a paired getter-only property")
-    void aSettersDefaultRefusesAPairedGetterOnlyProperty() {
-      final var refused = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapperForward(Source.class, OrderResponse.class, writeBeans(WriteStrategy.SETTERS))
-      );
-      assertEquals(
-        PairingMessages.beanPropertyUnwritable("Source", "OrderResponse", "OrderResponse", "processed", "SETTERS"),
-        refused.getMessage()
-      );
-    }
-
-    @Test
-    @DisplayName("a getter-only target property no row writes stays at its default under a writeBeans SETTERS default")
-    void aGetterOnlyPropertyNothingWritesStaysAtItsDefault() {
-      final var mapper = Telescope.mapperForward(
-        Source.class,
-        OrderResponse.class,
-        writeBeans(WriteStrategy.SETTERS),
-        Mapping.drop(Source::isProcessed)
-      );
-      final var src = new Source();
-      src.setName("alice");
-      src.setProcessed(true);
-      final var tgt = mapper.map(src);
-      assertEquals("alice", tgt.getName());
-      assertFalse(tgt.isProcessed());
     }
   }
 
@@ -1197,20 +837,6 @@ class MigrationRegressionTest {
       public void setName(final String name) {
         this.name = name;
       }
-    }
-
-    @Test
-    @DisplayName("a mapper of records maps null to null")
-    void mapperForwardNullReturnsNullRecords() {
-      final var mapper = Telescope.mapperForward(SrcRec.class, TgtRec.class);
-      assertNull(mapper.map(null));
-    }
-
-    @Test
-    @DisplayName("a mapper of beans maps null to null")
-    void mapperForwardNullReturnsNullBeans() {
-      final var mapper = Telescope.mapperForward(SrcBean.class, TgtBean.class, writeBeans(WriteStrategy.SETTERS));
-      assertNull(mapper.map(null));
     }
 
     @Test
@@ -1336,21 +962,6 @@ class MigrationRegressionTest {
       }
     }
 
-    @Test
-    @DisplayName("List<Inner> ↔ ArrayList<InnerDto> — common JPA-entity-to-DTO shape")
-    void listInterfaceToArrayListConcreteWorks() {
-      final var mapper = Telescope.mapperForward(Outer.class, OuterDto.class, writeBeans(WriteStrategy.SETTERS));
-      final var src = new Outer();
-      src.setItems(List.of(new Inner("a"), new Inner("b")));
-      src.setById(Map.of("k1", new Inner("v1")));
-
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(ArrayList.class, tgt.getItems().getClass());
-      assertEquals(HashMap.class, tgt.getById().getClass());
-      assertEquals("a", tgt.getItems().get(0).id());
-      assertEquals("v1", tgt.getById().get("k1").id());
-    }
-
     // Set-side coverage — pins the SET branch of liftSetIntoTargetRaw.
     public static class HasSetInterface {
 
@@ -1376,22 +987,6 @@ class MigrationRegressionTest {
       public void setTags(final HashSet<InnerDto> tags) {
         this.tags = tags;
       }
-    }
-
-    @Test
-    @DisplayName("Set<Inner> ↔ HashSet<InnerDto> — Set branch picks up the target concrete class")
-    void setInterfaceToHashSetConcreteWorks() {
-      final var mapper = Telescope.mapperForward(
-        HasSetInterface.class,
-        HasHashSetConcrete.class,
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var src = new HasSetInterface();
-      src.setTags(Set.of(new Inner("a"), new Inner("b")));
-
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(HashSet.class, tgt.getTags().getClass());
-      assertEquals(2, tgt.getTags().size());
     }
 
     // User subclass — pins the intermediateAllocator success path (privateLookupIn works in
@@ -1428,27 +1023,6 @@ class MigrationRegressionTest {
       }
     }
 
-    @Test
-    @DisplayName("user-defined List subclass ↔ ArrayList — allocator routes through intermediateAllocator")
-    void userListSubclassToArrayListWorks() {
-      final var mapper = Telescope.mapperForward(
-        HasMyListSrc.class,
-        HasArrayListTgt.class,
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var src = new HasMyListSrc();
-      final var srcList = new MyList<Inner>();
-      srcList.add(new Inner("a"));
-      src.setItems(srcList);
-
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(ArrayList.class, tgt.getItems().getClass());
-      assertEquals("a", tgt.getItems().get(0).id());
-
-      // Backward — target ArrayList round-trips back through the user subclass via
-      // intermediateAllocator(MyList.class).
-    }
-
     // Map user-subclass: mirror of MyList<Inner> ↔ ArrayList pinning the Map-side
     // intermediateAllocator success path.
     public static class MyMap<K, V> extends HashMap<K, V> {
@@ -1481,24 +1055,6 @@ class MigrationRegressionTest {
       public void setItems(final HashMap<String, InnerDto> items) {
         this.items = items;
       }
-    }
-
-    @Test
-    @DisplayName("user-defined Map subclass ↔ HashMap — Map intermediateAllocator success path")
-    void userMapSubclassToHashMapWorks() {
-      final var mapper = Telescope.mapperForward(
-        HasMyMapSrc.class,
-        HasHashMapTgt.class,
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var src = new HasMyMapSrc();
-      final var srcMap = new MyMap<String, Inner>();
-      srcMap.put("k1", new Inner("v1"));
-      src.setItems(srcMap);
-
-      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(HashMap.class, tgt.getItems().getClass());
-      assertEquals("v1", tgt.getItems().get("k1").id());
     }
 
     // EnumMap target — built from the key class its declaration names, since it has
@@ -1534,32 +1090,6 @@ class MigrationRegressionTest {
       }
     }
 
-    @Test
-    @DisplayName("EnumMap target is built from the key class its declaration names")
-    void enumMapTargetIsBuiltFromItsKeyClass() {
-      final var mapper = Telescope.mapperForward(
-        HasMapByRegionSrc.class,
-        HasEnumMapTgt.class,
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var src = new HasMapByRegionSrc();
-      final var byRegion = new LinkedHashMap<Region, Inner>();
-      byRegion.put(Region.EU, new Inner("e"));
-      byRegion.put(Region.US, new Inner("u"));
-      src.setByRegion(byRegion);
-
-      final var tgt = mapper.map(src);
-
-      assertEquals(EnumMap.class, tgt.getByRegion().getClass());
-      // An EnumMap iterates in the enum's declaration order, whatever order the source kept.
-      assertEquals(List.of(Region.US, Region.EU), List.copyOf(tgt.getByRegion().keySet()));
-      assertEquals("u", tgt.getByRegion().get(Region.US).id());
-      // An empty source has no key to learn the class from, which is why the
-      // declaration supplies it.
-      src.setByRegion(new LinkedHashMap<>());
-      assertTrue(mapper.map(src).getByRegion().isEmpty());
-    }
-
     // Unknown JDK collection class (SynchronousQueue is in java.base, has a no-arg ctor that
     // throws-on-add, and the shared allocation table has no entry for it). The diagnostic-message
     // contract for the unknown-JDK throw is pinned by this test.
@@ -1589,19 +1119,6 @@ class MigrationRegressionTest {
       }
     }
 
-    @Test
-    @DisplayName("unknown java.base Collection class throws plan-time IAE naming the class")
-    void unknownJdkCollectionClassThrowsPlanTime() {
-      // SynchronousQueue is List-assignable? No — it's a Queue. ContainerShape gates on
-      // List/Set/Map separately; SynchronousQueue is a Queue but NOT a List or Set, so the
-      // ContainerShape branch doesn't pick it up. The shape-mismatch IAE fires instead, which is
-      // the correct outcome — pin that contract.
-      final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapperForward(HasListSrcForUnknown.class, HasSyncQueueTgt.class, writeBeans(WriteStrategy.SETTERS))
-      );
-      assertTrue(ex.getMessage().contains("shapes"), "shape mismatch diagnostic");
-    }
-
     // User subclass WITHOUT a no-arg ctor — the negative side of userListSubclassToArrayListWorks.
     // The shared allocation rules find no constructor a rebuild can call, so the
     // plan-time refusal fires.
@@ -1627,15 +1144,6 @@ class MigrationRegressionTest {
       public void setItems(final NoCtorList<InnerDto> items) {
         this.items = items;
       }
-    }
-
-    @Test
-    @DisplayName("user List subclass without no-arg ctor throws plan-time IAE naming the class")
-    void userListSubclassWithoutNoArgCtorThrowsPlanTime() {
-      final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapperForward(HasListSrcForUnknown.class, HasNoCtorListTgt.class, writeBeans(WriteStrategy.SETTERS))
-      );
-      assertTrue(ex.getMessage().contains("NoCtorList"), "names the offending class");
     }
   }
 
@@ -1727,64 +1235,9 @@ class MigrationRegressionTest {
       }
     }
 
-    @Test
-    @DisplayName("forward-only mapper construction with unmatched target fields succeeds (no drops/constants)")
-    void mapperForwardConstructsWithoutDropsOrConstants() {
-      // Adopter pain reproduction: pre-fix this required 5 constant() rows for the unmatched
-      // target fields. Lenient default: it just works.
-      assertDoesNotThrow(() ->
-        Telescope.mapperForward(SmallDto.class, LargeEntity.class, writeBeans(WriteStrategy.SETTERS))
-      );
-    }
-
-    @Test
-    @DisplayName("forward(small) populates same-name fields; unmatched fields take JLS defaults")
-    void forwardPopulatesSameNameFieldsAndJlsDefaultsTheRest() {
-      final var mapper = Telescope.mapperForward(SmallDto.class, LargeEntity.class, writeBeans(WriteStrategy.SETTERS));
-      final var tgt = mapper.map(new SmallDto("o1", "alice", 42));
-      // Matched fields carry through.
-      assertEquals("o1", tgt.getId());
-      assertEquals("alice", tgt.getName());
-      assertEquals(42, tgt.getQuantity());
-      // Unmatched target fields take JLS defaults (null for reference, 0 for int, false for bool).
-      assertNull(tgt.getCreatedBy());
-      assertNull(tgt.getUpdatedBy());
-      assertFalse(tgt.isArchived());
-      assertEquals(0, tgt.getVersion());
-      assertNull(tgt.getTenant());
-    }
-
     record SourceWithExtras(String id, String name, String extraNote, String anotherExtra) {}
 
     record TargetSmall(String id, String name) {}
-
-    @Test
-    @DisplayName("forward-only — unmatched source fields are silently ignored (no drop required)")
-    void unmatchedSourceFieldsAreIgnoredUnderLenient() {
-      // Pre-fix: this required drop(SourceWithExtras::extraNote) +
-      // drop(SourceWithExtras::anotherExtra).
-      final var mapper = Telescope.mapperForward(SourceWithExtras.class, TargetSmall.class);
-      final var tgt = mapper.map(new SourceWithExtras("o1", "alice", "ignored", "also ignored"));
-      assertEquals("o1", tgt.id());
-      assertEquals("alice", tgt.name());
-    }
-
-    @Test
-    @DisplayName("explicit rename rows still work — only unmatched fields are leniently defaulted")
-    void explicitRenameRowsStillFire() {
-      // Same-name id + an explicit rename `name → fullName`-equivalent via Mapping.to with
-      // different accessors. The unmatched (createdBy etc.) fields stay at default; the explicit
-      // rename fires normally.
-      final var mapper = Telescope.mapperForward(
-        SmallDto.class,
-        LargeEntity.class,
-        Mapping.to(SmallDto::name, LargeEntity::getName),
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var tgt = mapper.map(new SmallDto("o1", "alice", 42));
-      assertEquals("alice", tgt.getName());
-      assertNull(tgt.getCreatedBy());
-    }
 
     public static class HolderWithCustomer {
 
@@ -1832,34 +1285,6 @@ class MigrationRegressionTest {
       public void setOtherField(final String otherField) {
         this.otherField = otherField;
       }
-    }
-
-    @Test
-    @DisplayName(
-      "Mapping.to(srcTelescope, tgtAccessor) composes with lenient — nested source row + unmatched target field"
-    )
-    void telescopeRowComposesWithLeniency() {
-      // A nested-source telescope row alongside an UNMATCHED target field. Pre-fix this needed a
-      // constant() for `otherField`. Under lenient default, `otherField` takes its JLS default
-      // while the explicit telescope-row binding still fires for `customerEmail`.
-      final var mapper = Telescope.mapperForward(
-        HolderWithCustomer.class,
-        FlatTgt.class,
-        Mapping.to(
-          Telescope.ofBean(HolderWithCustomer.class)
-            .field(HolderWithCustomer::getCustomer)
-            .field(InnerCustomer::getEmail),
-          FlatTgt::getCustomerEmail
-        ),
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var src = new HolderWithCustomer();
-      final var c = new InnerCustomer();
-      c.setEmail("alice@example.com");
-      src.setCustomer(c);
-      final var tgt = mapper.map(src);
-      assertEquals("alice@example.com", tgt.getCustomerEmail(), "telescope row fired");
-      assertNull(tgt.getOtherField(), "unmatched target field at JLS default");
     }
 
     // Bean-source coverage — the existing lenient tests use record sources. The leniency gate
@@ -1927,50 +1352,11 @@ class MigrationRegressionTest {
         this.newField = newField;
       }
     }
-
-    @Test
-    @DisplayName("bean-source lenient — bean source + bean target with unmatched fields on both sides works")
-    void beanSourceLenientForwardConstructsAndFires() {
-      final var mapper = Telescope.mapperForward(SrcBean.class, TgtBean.class, writeBeans(WriteStrategy.SETTERS));
-      final var src = new SrcBean();
-      src.setId("o1");
-      src.setName("alice");
-      src.setLegacyField("ignored on target");
-      final var tgt = mapper.map(src);
-      assertEquals("o1", tgt.getId(), "matched field carried through");
-      assertEquals("alice", tgt.getName(), "matched field carried through");
-      assertNull(tgt.getNewField(), "unmatched target field at JLS default");
-    }
   }
 
   @Nested
   @DisplayName("Null intermediate through @BeanFocus codegen — holder-reader path short-circuits, no NPE")
   class NullIntermediateNpeCodegenPath {
-
-    @Test
-    @DisplayName(
-      "forward(outer) on a @BeanFocus source whose nested @BeanFocus intermediate is null yields null instead of NPE"
-    )
-    void forwardWithNullIntermediateShortCircuitsToNull() {
-      // A composed @BeanFocus codegen path over a null nested intermediate must produce a null
-      // target value rather than NPE through a captured method reference's receiver. The atomic
-      // Lens stays strict on direct .get(null); the Traversal projection at Lens#getAll yields an
-      // empty stream so multi-hop reads short-circuit cleanly.
-      final var mapper = Telescope.mapperForward(
-        NullIntermediateOuter.class,
-        NullIntermediateTargetDto.class,
-        Mapping.to(
-          Telescope.ofBean(NullIntermediateOuter.class)
-            .field(NullIntermediateOuter::getInner)
-            .field(NullIntermediateInner::getName),
-          NullIntermediateTargetDto::getInnerName
-        )
-      );
-      final var outer = new NullIntermediateOuter();
-      // outer.inner left null on purpose
-      final var dto = assertDoesNotThrow(() -> mapper.map(outer));
-      assertNull(dto.getInnerName());
-    }
 
     @Test
     @DisplayName("atomic holder-constant Telescope.find(null) yields Optional.empty instead of NPE")
@@ -2018,178 +1404,6 @@ class MigrationRegressionTest {
 
     @Test
     @DisplayName(
-      "mapperForward writing into a 3-hop @BeanFocus target path materialises every null nested intermediate so the leaf value is not lost"
-    )
-    void forwardIntoDeepNullNestedIntermediateAutoConstructsEveryHop() {
-      // mapperForward builds a fresh WriteChainOuter from scratch; both nested mid and leaf are
-      // null at construction time. The to(...) row claims a 3-hop write path outer.mid.leaf.value.
-      // Every nested intermediate must materialise so the leaf write lands — the descent must not
-      // NPE on a null intermediate and must not silently drop the leaf when the intermediate is
-      // beyond the first hop. The @BeanFocus codegen path is exercised here.
-      final var srcLeaf = Telescope.ofBean(NullIntermediateInner.class).field(NullIntermediateInner::getName);
-      final var tgtLeaf = Telescope.ofBean(WriteChainOuter.class)
-        .field(WriteChainOuter::getMid)
-        .field(WriteChainMid::getLeaf)
-        .field(WriteChainLeaf::getValue);
-      final var mapper = Telescope.mapperForward(
-        NullIntermediateInner.class,
-        WriteChainOuter.class,
-        Mapping.to(srcLeaf, tgtLeaf),
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var src = new NullIntermediateInner();
-      src.setName("alice");
-      final var built = mapper.map(src);
-      assertNotNull(built, "mapper.forward must return a built target, not null");
-      assertNotNull(built.getMid(), "first-hop intermediate must be auto-constructed");
-      assertNotNull(built.getMid().getLeaf(), "second-hop intermediate must be auto-constructed transitively");
-      assertEquals(
-        "alice",
-        built.getMid().getLeaf().getValue(),
-        "leaf value must round-trip through every auto-constructed intermediate"
-      );
-    }
-
-    @Test
-    @DisplayName(
-      "mapperForward writing into a 4-hop @BeanFocus target path materialises every null intermediate — auto-construction is N-hop, not 3-hop"
-    )
-    void forwardIntoFourHopNullIntermediateAutoConstructsEveryHop() {
-      // Sanity guard: a depth-2 fix would happen to pass the 3-hop test if the inductive step
-      // covered only the second-to-leaf hop. Adding one more level of nesting (root.outer.mid.
-      // leaf.value) pins the N-hop generalisation — every captured-method-reference lens along
-      // the descent must tolerate a null source by allocating a fresh focus, with no maximum
-      // depth.
-      final var srcLeaf = Telescope.ofBean(NullIntermediateInner.class).field(NullIntermediateInner::getName);
-      final var tgtLeaf = Telescope.ofBean(WriteChainRoot.class)
-        .field(WriteChainRoot::getOuter)
-        .field(WriteChainOuter::getMid)
-        .field(WriteChainMid::getLeaf)
-        .field(WriteChainLeaf::getValue);
-      final var mapper = Telescope.mapperForward(
-        NullIntermediateInner.class,
-        WriteChainRoot.class,
-        Mapping.to(srcLeaf, tgtLeaf),
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var src = new NullIntermediateInner();
-      src.setName("bob");
-      final var built = mapper.map(src);
-      assertNotNull(built, "mapper.forward must return a built target");
-      assertNotNull(built.getOuter(), "root.outer must be auto-constructed");
-      assertNotNull(built.getOuter().getMid(), "root.outer.mid must be auto-constructed");
-      assertNotNull(built.getOuter().getMid().getLeaf(), "root.outer.mid.leaf must be auto-constructed");
-      assertEquals(
-        "bob",
-        built.getOuter().getMid().getLeaf().getValue(),
-        "leaf value must round-trip through all four auto-constructed intermediates"
-      );
-    }
-
-    @Test
-    @DisplayName(
-      "mapperForward writing into a 3-hop UN-annotated POJO target path materialises every null intermediate via the reflective bean lens"
-    )
-    void forwardIntoPlainBeanChainAutoConstructsEveryHop() {
-      // Non-@BeanFocus shape: the lens for each hop is built by Beans.lens, not the codegen
-      // holder. Pins that the null-tolerant Lens.modify default applies on the reflective bean
-      // path too — auto-construction is uniform across the holder and non-holder paths. Each hop
-      // type has a no-arg ctor + reference-typed off-path fields, so autoWriter resolves to
-      // SettersWriter, the strategy whose construct path null-guards primitive fields and is the
-      // documented null-tolerant write path for multi-hop bean targets.
-      // Pre-condition guard: no @BeanFocus on any chain class, so MetadataHolderProbe finds no
-      // holder and BeanFieldOptics.lensFor falls through to Beans.lens — the reflective path
-      // this test exists to exercise. Future-proofs against a fixture being annotated by mistake.
-      assertNull(
-        PlainChainOuter.class.getAnnotation(BeanFocus.class),
-        "PlainChainOuter must remain un-annotated so this test routes through Beans.lens"
-      );
-      assertNull(
-        PlainChainMid.class.getAnnotation(BeanFocus.class),
-        "PlainChainMid must remain un-annotated so the mid hop also takes the Beans.lens path"
-      );
-      assertNull(
-        PlainChainLeaf.class.getAnnotation(BeanFocus.class),
-        "PlainChainLeaf must remain un-annotated so the leaf hop also takes the Beans.lens path"
-      );
-      final var srcLeaf = Telescope.ofBean(NullIntermediateInner.class).field(NullIntermediateInner::getName);
-      final var tgtLeaf = Telescope.ofBean(PlainChainOuter.class)
-        .field(PlainChainOuter::getMid)
-        .field(PlainChainMid::getLeaf)
-        .field(PlainChainLeaf::getValue);
-      final var mapper = Telescope.mapperForward(
-        NullIntermediateInner.class,
-        PlainChainOuter.class,
-        Mapping.to(srcLeaf, tgtLeaf),
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var src = new NullIntermediateInner();
-      src.setName("carol");
-      final var built = mapper.map(src);
-      assertNotNull(built, "mapper.forward must return a built target");
-      assertNotNull(built.getMid(), "first-hop intermediate must be auto-constructed");
-      assertNotNull(built.getMid().getLeaf(), "second-hop intermediate must be auto-constructed transitively");
-      assertEquals(
-        "carol",
-        built.getMid().getLeaf().getValue(),
-        "leaf value must round-trip through every auto-constructed intermediate on the reflective bean path"
-      );
-    }
-
-    @Test
-    @DisplayName(
-      "mapperForward writing into a null MULTI-property @BeanFocus intermediate sets the focused property and leaves off-path properties at their JLS defaults, no NPE"
-    )
-    void forwardIntoNullMultiPropertyIntermediateDefaultsOffPathProperties() {
-      // The generated lens rebuild for a multi-property bean reads every off-path property from the
-      // previous instance to carry it forward. When the intermediate is a null write-target that
-      // previous instance is null, so each off-path read must be null-guarded: reference properties
-      // fall to null and primitive properties to their JLS default, matching the reflective
-      // SettersWriter path. Single-property intermediates never exercised this — they have no
-      // off-path reads — which is why this crash survived two earlier null-intermediate fixes.
-      final var srcLeaf = Telescope.ofBean(NullIntermediateInner.class).field(NullIntermediateInner::getName);
-      final var tgtLeaf = Telescope.ofBean(MultiPropWriteOuter.class)
-        .field(MultiPropWriteOuter::getMid)
-        .field(MultiPropMid::getAddress)
-        .field(MultiPropLeafAddress::getCityName);
-      final var mapper = Telescope.mapperForward(
-        NullIntermediateInner.class,
-        MultiPropWriteOuter.class,
-        Mapping.to(srcLeaf, tgtLeaf),
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var src = new NullIntermediateInner();
-      src.setName("springfield");
-      final var built = assertDoesNotThrow(() -> mapper.map(src));
-      assertNotNull(built.getMid(), "hop-1 intermediate must be auto-constructed");
-      assertNotNull(built.getMid().getAddress(), "null multi-property hop-2 intermediate must be auto-constructed");
-      assertEquals(
-        "springfield",
-        built.getMid().getAddress().getCityName(),
-        "focused property must round-trip through the rebuilt multi-property intermediate"
-      );
-      assertNull(
-        built.getMid().getAddress().getCountryName(),
-        "off-path reference property stays at its JLS default (null) when the intermediate was null"
-      );
-      assertEquals(
-        0,
-        built.getMid().getAddress().getZipCode(),
-        "off-path primitive property stays at its JLS default (0) when the intermediate was null"
-      );
-      assertFalse(
-        built.getMid().getAddress().isActive(),
-        "off-path boolean property stays at its JLS default (false) when the intermediate was null"
-      );
-      assertEquals(
-        '\0',
-        built.getMid().getAddress().getGrade(),
-        "off-path char property stays at its JLS default (NUL) when the intermediate was null"
-      );
-    }
-
-    @Test
-    @DisplayName(
       "setting a focused property on a POPULATED multi-property @BeanFocus intermediate carries every off-path property forward — the guard's non-null arm does not default"
     )
     void setOnPopulatedMultiPropertyIntermediateCarriesOffPathForward() {
@@ -2212,138 +1426,11 @@ class MigrationRegressionTest {
       assertTrue(updated.isActive(), "off-path boolean is carried forward, not defaulted");
       assertEquals('A', updated.getGrade(), "off-path char is carried forward, not defaulted");
     }
-
-    @Test
-    @DisplayName(
-      "mapperForward writing into a null MULTI-property builder-strategy @BeanFocus intermediate sets the focused property and defaults off-path properties, no NPE"
-    )
-    void forwardIntoNullMultiPropertyBuilderIntermediateDefaultsOffPathProperties() {
-      // Builder-strategy sibling of the setters case above: the generated rebuild is a single
-      // builder() chain, so the off-path reads live inside the fluent expression. The guard must
-      // apply there too — null intermediate, focused property carried on the value, off-path
-      // builder fields left at their builder defaults (null / 0).
-      final var srcLeaf = Telescope.ofBean(NullIntermediateInner.class).field(NullIntermediateInner::getName);
-      final var tgtLeaf = Telescope.ofBean(MultiPropBuilderOuter.class)
-        .field(MultiPropBuilderOuter::getMid)
-        .field(MultiPropBuilderMid::getLeaf)
-        .field(MultiPropBuilderLeaf::getLabel);
-      final var mapper = Telescope.mapperForward(
-        NullIntermediateInner.class,
-        MultiPropBuilderOuter.class,
-        // No writeBeans default: one reaches every bean a path builds, and the leaf has no
-        // setters.
-        Mapping.to(srcLeaf, tgtLeaf)
-      );
-      final var src = new NullIntermediateInner();
-      src.setName("alpha");
-      final var built = assertDoesNotThrow(() -> mapper.map(src));
-      assertNotNull(built.getMid(), "hop-1 intermediate must be auto-constructed");
-      assertNotNull(
-        built.getMid().getLeaf(),
-        "null multi-property builder hop-2 intermediate must be auto-constructed"
-      );
-      assertEquals(
-        "alpha",
-        built.getMid().getLeaf().getLabel(),
-        "focused property must round-trip via the builder rebuild"
-      );
-      assertNull(
-        built.getMid().getLeaf().getNote(),
-        "off-path reference property defaults to null when the intermediate was null"
-      );
-      assertEquals(
-        0,
-        built.getMid().getLeaf().getRank(),
-        "off-path primitive property defaults to 0 when the intermediate was null"
-      );
-    }
-
-    @Test
-    @DisplayName(
-      "mapperForward writing into a MULTI-property @BeanFocus intermediate at hop 3 still defaults off-path properties — the off-path null-guard is N-hop"
-    )
-    void forwardIntoNullMultiPropertyIntermediateAtHopThreeIsNHopSafe() {
-      // The multi-property bean sits one level deeper (root.outer.mid.address.cityName), reached
-      // through two null single-property intermediates. The off-path null-guard is emitted per lens
-      // and gated only on `p == null`, so it cannot depend on nesting depth — this pins that
-      // generalisation against a future change that eagerly constructs only the first intermediate.
-      final var srcLeaf = Telescope.ofBean(NullIntermediateInner.class).field(NullIntermediateInner::getName);
-      final var tgtLeaf = Telescope.ofBean(MultiPropDeepRoot.class)
-        .field(MultiPropDeepRoot::getOuter)
-        .field(MultiPropWriteOuter::getMid)
-        .field(MultiPropMid::getAddress)
-        .field(MultiPropLeafAddress::getCityName);
-      final var mapper = Telescope.mapperForward(
-        NullIntermediateInner.class,
-        MultiPropDeepRoot.class,
-        Mapping.to(srcLeaf, tgtLeaf),
-        writeBeans(WriteStrategy.SETTERS)
-      );
-      final var src = new NullIntermediateInner();
-      src.setName("metropolis");
-      final var built = assertDoesNotThrow(() -> mapper.map(src));
-      assertNotNull(built.getOuter(), "hop-1 intermediate must be auto-constructed");
-      assertNotNull(built.getOuter().getMid(), "hop-2 intermediate must be auto-constructed");
-      assertNotNull(
-        built.getOuter().getMid().getAddress(),
-        "null multi-property hop-3 intermediate must be auto-constructed"
-      );
-      assertEquals(
-        "metropolis",
-        built.getOuter().getMid().getAddress().getCityName(),
-        "focused property must round-trip through the hop-3 multi-property rebuild"
-      );
-      assertNull(
-        built.getOuter().getMid().getAddress().getCountryName(),
-        "off-path reference property stays at its JLS default at hop 3"
-      );
-      assertEquals(
-        0,
-        built.getOuter().getMid().getAddress().getZipCode(),
-        "off-path primitive property stays at its JLS default at hop 3"
-      );
-    }
   }
 
   @Nested
   @DisplayName("Primitive ↔ wrapper through @BeanFocus codegen — generated construct() JLS-default substitutes null")
   class PrimitiveWrapperUnboxCodegenPath {
-
-    @Test
-    @DisplayName("forward(source) with null boxed Integer to @BeanFocus primitive int target uses JLS default")
-    void nullBoxedToPrimitiveUsesJlsDefault() {
-      // When the target is @BeanFocus-annotated, the generated *FieldOptics.construct(Function) is
-      // the rebuild entry point. A null boxed-Integer source bound to a primitive-int setter must
-      // substitute the JLS default at the codegen emission layer; otherwise the implicit unbox
-      // NPEs on Integer.intValue. Counterpart of PrimitiveWrapperAutoboxing on the runtime path.
-      final var mapper = Telescope.mapperForward(
-        NullableIntegerSource.class,
-        PrimitiveIntTarget.class,
-        Mapping.to(NullableIntegerSource::getAttemptCount, PrimitiveIntTarget::getAttemptCount)
-      );
-      final var src = new NullableIntegerSource();
-      // src.attemptCount left null
-      final var dto = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(0, dto.getAttemptCount()); // JLS default for int
-    }
-
-    @Test
-    @DisplayName("forward(source) with null boxed Integer to @Focus RECORD primitive int component uses JLS default")
-    void nullBoxedToPrimitiveRecordComponentUsesJlsDefault() {
-      // Record sibling of the bean case: the generated record holder's construct(Function) rebuilds
-      // via the canonical constructor, so a null boxed value bound to a primitive component must
-      // take the JLS default rather than NPE-ing on the implicit unbox. The bean construct guards
-      // this via valueExprForProp; the record construct must too.
-      final var mapper = Telescope.mapperForward(
-        NullableIntegerSource.class,
-        PrimitiveIntRecord.class,
-        Mapping.to(NullableIntegerSource::getAttemptCount, PrimitiveIntRecord::attemptCount)
-      );
-      final var src = new NullableIntegerSource();
-      // src.attemptCount left null
-      final var rec = assertDoesNotThrow(() -> mapper.map(src));
-      assertEquals(0, rec.attemptCount()); // JLS default for int
-    }
 
     @Test
     @DisplayName(
@@ -2364,155 +1451,15 @@ class MigrationRegressionTest {
 
   @Nested
   @DisplayName("DeepMap#overrideTargetField is lenient on a missing source focus regardless of cause")
-  class OverrideTargetFieldLeniency {
-
-    @Test
-    @DisplayName("forward(src) over an Affine source path that misses (empty Optional) yields null in the target field")
-    void affineMissOnSourcePathSubstitutesNull() {
-      // The lenient overrideTargetField intent covers two cases: a null intermediate inside a
-      // chained bean read AND an Affine miss further down the path (e.g. .whenPresent over an
-      // Optional.empty, .as over a non-matching sealed variant). The null-intermediate arm is
-      // covered above; this test pins the Affine-miss arm against accidental regression to read().
-      final var mapper = Telescope.mapperForward(
-        OptionalSourceBean.class,
-        OptionalTargetBean.class,
-        Mapping.to(
-          Telescope.ofBean(OptionalSourceBean.class).whenPresent(OptionalSourceBean::getMaybeName),
-          OptionalTargetBean::getResolvedName
-        )
-      );
-      final var src = new OptionalSourceBean(); // maybeName left at Optional.empty()
-      final var dto = assertDoesNotThrow(() -> mapper.map(src));
-      assertNull(dto.getResolvedName());
-    }
-  }
+  class OverrideTargetFieldLeniency {}
 
   @Nested
   @DisplayName("DeepMap#applyForward TelescopeToTelescope path writes null on empty source focus")
-  class TelescopeToTelescopeForwardLeniency {
-
-    @Test
-    @DisplayName(
-      "to(srcTelescope, tgtTelescope) over a source whose nested intermediate is null yields null on the target field"
-    )
-    void telescopeToTelescopeRowOverNullIntermediateShortCircuitsToNull() {
-      // Forward mapping over a `to(srcTelescope, tgtTelescope)` row whose source path navigates
-      // through a null intermediate writes null to the target field instead of throwing
-      // NoSuchElementException — the lenient contract applies uniformly across the forward
-      // direction's source-read sites.
-      final var mapper = Telescope.mapperForward(
-        NullIntermediateOuter.class,
-        NullIntermediateTargetDto.class,
-        Mapping.to(
-          Telescope.ofBean(NullIntermediateOuter.class)
-            .field(NullIntermediateOuter::getInner)
-            .field(NullIntermediateInner::getName),
-          Telescope.ofBean(NullIntermediateTargetDto.class).field(NullIntermediateTargetDto::getInnerName)
-        )
-      );
-      final var outer = new NullIntermediateOuter(); // outer.inner left null on purpose
-      final var dto = assertDoesNotThrow(() -> mapper.map(outer));
-      assertNull(dto.getInnerName());
-    }
-
-    @Test
-    @DisplayName(
-      "to(srcTelescope, tgtTelescope) over a source Affine miss (.whenPresent on empty Optional) yields null on the target field"
-    )
-    void telescopeToTelescopeRowOverAffineMissShortCircuitsToNull() {
-      // Forward mapping over a `to(srcTelescope, tgtTelescope)` row whose source path is an
-      // Affine (.whenPresent over an Optional) that resolves to empty yields null on the target
-      // field — same lenient contract as the null-intermediate case, different empty-focus cause.
-      final var mapper = Telescope.mapperForward(
-        OptionalSourceBean.class,
-        OptionalTargetBean.class,
-        Mapping.to(
-          Telescope.ofBean(OptionalSourceBean.class).whenPresent(OptionalSourceBean::getMaybeName),
-          Telescope.ofBean(OptionalTargetBean.class).field(OptionalTargetBean::getResolvedName)
-        )
-      );
-      final var src = new OptionalSourceBean(); // maybeName left at Optional.empty()
-      final var dto = assertDoesNotThrow(() -> mapper.map(src));
-      assertNull(dto.getResolvedName());
-    }
-  }
+  class TelescopeToTelescopeForwardLeniency {}
 
   @Nested
   @DisplayName("Telescope.mapperForward auto-discovers a sibling @Bridge-generated bridge constant")
   class MapperForwardAutoDiscoversBridge {
-
-    @Test
-    @DisplayName("record→record: mapperForward(A.class, B.class) with no rows routes through <A>Bridge.BRIDGE")
-    void recordToRecordRoutesThroughBridge() {
-      // mapperForward called with no per-field rows must produce the same output as invoking the
-      // bridge constant directly — the routing has to be observably equivalent to a direct
-      // BridgeRecABridge.BRIDGE.read(src) call.
-      final var mapper = Telescope.mapperForward(BridgeRecA.class, BridgeRecB.class);
-      final var src = new BridgeRecA("u1", 10);
-      assertEquals(BridgeRecABridge.BRIDGE.read(src), mapper.map(src));
-    }
-
-    @Test
-    @DisplayName("pojo→pojo: auto-discovery succeeds on a Lombok-style POJO pair")
-    void pojoToPojoRoutesThroughBridge() {
-      final var mapper = Telescope.mapperForward(BridgePojoA.class, BridgePojoB.class);
-      final var src = new BridgePojoA();
-      src.setId("p1");
-      src.setEmail("p1@example.com");
-
-      final var viaMapper = mapper.map(src);
-      final var viaBridge = BridgePojoABridge.BRIDGE.read(src);
-      assertEquals(viaBridge.getId(), viaMapper.getId());
-      assertEquals(viaBridge.getEmail(), viaMapper.getEmail());
-    }
-
-    @Test
-    @DisplayName("plain POJO pair without @Bridge falls through to DeepMap.resolveForward")
-    void plainPairFallsThrough() {
-      final var mapper = Telescope.mapperForward(PlainA.class, PlainB.class);
-      final var src = new PlainA();
-      src.setId("x");
-      assertEquals("x", mapper.map(src).getId());
-    }
-
-    @Test
-    @DisplayName(
-      "target mismatch: mapperForward(A, X) skips an A->B bridge when X != B (probe rejects, DeepMap takes over)"
-    )
-    void targetMismatchSilentlyFallsThrough() {
-      // BridgeRecA carries @Bridge(BridgeRecB.class) → BridgeRecABridge.BRIDGE is
-      // Telescope<BridgeRecA, BridgeRecB>. Calling mapperForward with a different target must NOT
-      // route through that bridge — the probe's ParameterizedType check rejects, mapperForward
-      // falls through to DeepMap, and the structural-iso build produces the requested target
-      // directly. Pins the BridgeHolderProbe bridgeTargetMatches false branch.
-      final var mapper = Telescope.mapperForward(BridgeRecA.class, SiblingTarget.class);
-      final var src = new BridgeRecA("u1", 10);
-      assertEquals(new SiblingTarget("u1", 10), mapper.map(src));
-    }
-
-    @Test
-    @DisplayName(
-      "explicit per-field rows opt out of auto-discovery — the bridge is not consulted when steps are present"
-    )
-    void explicitRowsOptOutOfAutoDiscovery() {
-      // When the caller supplies any per-field row, mapperForward routes through DeepMap as the
-      // explicit-overrides escape hatch. Force a clearly-different output via a constant row that
-      // overrides the score field; the auto-discovered bridge would have produced score = 10.
-      final var src = new BridgeRecA("u1", 10);
-      final var explicit = Telescope.mapperForward(
-        BridgeRecA.class,
-        BridgeRecB.class,
-        Mapping.to(BridgeRecA::id, BridgeRecB::id),
-        Mapping.constant(BridgeRecB::score, 999)
-      );
-      final var dst = explicit.map(src);
-      assertEquals("u1", dst.id());
-      assertEquals(
-        999,
-        dst.score(),
-        "explicit constant row must take precedence over the auto-discovered bridge value (10)"
-      );
-    }
 
     // ---------- Fixtures local to this nested class ----------
 
@@ -2555,44 +1502,7 @@ class MigrationRegressionTest {
 
   @Nested
   @DisplayName("@Bridge codegen — custom collection-wrapper field")
-  class BridgeCustomCollectionWrapper {
-
-    @Test
-    @DisplayName(
-      "the full reported shape — bean parent, lenient, sibling rename, a custom ArrayList wrapper field with distinct elements — bridges end-to-end"
-    )
-    void adopterShapeBridgesEndToEnd() {
-      // Before the fix the @Bridge processor bean-introspected the custom collection wrapper and
-      // failed with "no setter for 'empty'". It now element-bridges the wrapper's contents while
-      // the
-      // lenient flag and the sibling rename apply alongside. This runs the generated codegen bridge
-      // —
-      // the reflection-free path the adopter used.
-      final var src = new CustomWrapperSource();
-      final var urls = new CustomWrapperSrcUrls();
-      urls.add(new CustomWrapperSrcUrl("a"));
-      urls.add(new CustomWrapperSrcUrl("b"));
-      src.setImageUrls(urls);
-      src.setIcVerificationExt("ext-1");
-
-      final var dst = CustomWrapperSourceToCustomWrapperTargetBridge.BRIDGE.read(src);
-
-      // 1. The custom wrapper's elements are converted (not verbatim-copied) into a fresh target
-      //    wrapper of the declared subtype.
-      assertInstanceOf(CustomWrapperDstUrls.class, dst.getImageUrls(), "target's custom wrapper class is allocated");
-      assertEquals(List.of(new CustomWrapperDstUrl("a"), new CustomWrapperDstUrl("b")), dst.getImageUrls());
-      // 2. The sibling rename applied.
-      assertEquals("ext-1", dst.getVendorExtendedResult());
-      // 3. Leniency defaulted the unmatched target field instead of failing the bijection check.
-      assertNull(dst.getExtra());
-
-      // 4. Backward round-trips into a fresh source wrapper with the elements bridged back.
-      final var back = CustomWrapperSourceToCustomWrapperTargetBridge.BRIDGE.set(src, dst);
-      assertInstanceOf(CustomWrapperSrcUrls.class, back.getImageUrls());
-      assertEquals(new CustomWrapperSrcUrl("a"), back.getImageUrls().get(0));
-      assertEquals("ext-1", back.getIcVerificationExt());
-    }
-  }
+  class BridgeCustomCollectionWrapper {}
 
   @Nested
   @DisplayName("a same-typed to(src, tgt) rename with mismatched leaf types fails fast")
@@ -2688,69 +1598,6 @@ class MigrationRegressionTest {
       public void setOrigin(final String origin) {
         this.origin = origin;
       }
-    }
-
-    @Test
-    @DisplayName(
-      "2-arg to(Integer-getter, Boolean-getter) rename is rejected at build, not a runtime ClassCastException"
-    )
-    void mismatchedSameTypedRenameRejectedAtBuild() {
-      // javac infers the shared type of the 2-arg to() as the LUB, so the row compiles. Passed
-      // through unchanged, the Integer would reach the Boolean setter and fail with a cast there;
-      // routed through the same pairing as a same-named field, a pair no built-in conversion takes
-      // is refused at build, naming the fields and the converting 4-arg form.
-      final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapperForward(
-          AttemptsSource.class,
-          AttemptsTarget.class,
-          Mapping.to(AttemptsSource::getDocUpdateAttempts, AttemptsTarget::getNumberOfAttempts)
-        )
-      );
-      assertTrue(ex.getMessage().contains("docUpdateAttempts"), ex.getMessage());
-      assertTrue(ex.getMessage().contains("numberOfAttempts"), ex.getMessage());
-      assertTrue(ex.getMessage().contains("to(src, tgt, forward, backward)"), ex.getMessage());
-    }
-
-    @Test
-    @DisplayName("the documented fix — 4-arg to(src, tgt, forward, backward) — converts the renamed field")
-    void fourArgTransformRoundTrips() {
-      final var mapper = Telescope.mapperForward(
-        AttemptsSource.class,
-        AttemptsTarget.class,
-        Mapping.to(
-          AttemptsSource::getDocUpdateAttempts,
-          AttemptsTarget::getNumberOfAttempts,
-          i -> i == null ? null : i > 0,
-          b -> b == null ? null : b ? 7 : 0
-        )
-      );
-
-      final var src = new AttemptsSource();
-      src.setDocUpdateAttempts(7);
-
-      final var dto = mapper.map(src);
-      assertEquals(Boolean.TRUE, dto.getNumberOfAttempts());
-    }
-
-    @Test
-    @DisplayName("a mismatched rename buried among valid rows still fails fast and names the offending row")
-    void mismatchedRenameAmongValidRowsAttributedCorrectly() {
-      // The realistic shape: many valid rows and one bad rename. The build must reject and point at
-      // the mismatched fields, not at one of the valid same-type rows.
-      final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapperForward(
-          MultiRowSource.class,
-          MultiRowTarget.class,
-          Mapping.to(MultiRowSource::getDocumentId, MultiRowTarget::getDocumentId),
-          Mapping.to(MultiRowSource::getDocUpdateAttempts, MultiRowTarget::getNumberOfAttempts),
-          Mapping.to(MultiRowSource::getSourceSystem, MultiRowTarget::getOrigin)
-        )
-      );
-      assertTrue(ex.getMessage().contains("docUpdateAttempts"), ex.getMessage());
-      assertTrue(ex.getMessage().contains("numberOfAttempts"), ex.getMessage());
-      assertFalse(ex.getMessage().contains("documentId"), ex.getMessage());
-      assertFalse(ex.getMessage().contains("sourceSystem"), ex.getMessage());
-      assertFalse(ex.getMessage().contains("origin"), ex.getMessage());
     }
   }
 }

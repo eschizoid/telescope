@@ -37,24 +37,6 @@ class ConstructorDebugNamesTest {
     "  public long getQty() { return qty; }\n  public String getSku() { return sku; }\n}\n";
 
   @Test
-  @DisplayName("a mapper builds a bean through a constructor whose names only the debug info keeps")
-  void aMapperBuildsThroughDebugNames() throws IOException, ReflectiveOperationException {
-    final var loader = compile();
-    final Class<Object> order = cast(Class.forName("dbgmap.Order", true, loader));
-    final Class<Object> bean = cast(Class.forName("dbgmap.OrderBean", true, loader));
-    final var source = order.getConstructor(String.class, long.class).newInstance("A-1", 3L);
-
-    if (System.getProperty("org.graalvm.nativeimage.imagecode") != null) {
-      final var refusal = assertThrows(RuntimeException.class, () -> Telescope.mapperForward(order, bean).map(source));
-      assertTrue(String.valueOf(refusal.getMessage()).contains("javac -parameters or -g"), refusal.getMessage());
-      return;
-    }
-    final var built = Telescope.mapperForward(order, bean).map(source);
-    assertEquals("A-1", bean.getMethod("getSku").invoke(built));
-    assertEquals(3L, bean.getMethod("getQty").invoke(built));
-  }
-
-  @Test
   @DisplayName("a chain builds a bean through a constructor whose names only the debug info keeps")
   void aChainBuildsThroughDebugNames() throws IOException, ReflectiveOperationException {
     final var loader = compile();

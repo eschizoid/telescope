@@ -1,10 +1,5 @@
 package io.github.eschizoid.telescope;
 
-import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-import static io.github.eschizoid.telescope.mapping.Mapping.constant;
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
-import static io.github.eschizoid.telescope.mapping.Mapping.via;
-import static io.github.eschizoid.telescope.mapping.Mapping.when;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -12,12 +7,12 @@ import static org.junit.jupiter.api.Assertions.fail;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.MhIso;
 import io.github.eschizoid.telescope.mapping.MapStep;
-import io.github.eschizoid.telescope.mapping.Mapping.Converter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -26,8 +21,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.api.Test;
 
 /**
  * Differential parity harness for the {@link MhIso} MethodHandle-combinator conversion leaf against
@@ -44,7 +38,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 final class MhIsoDifferentialParityTest {
 
   private int comparisons = 0;
-  private Declared declared = Declared.FACTORY;
   private final List<String> divergences = new ArrayList<>();
 
   @AfterEach
@@ -601,9 +594,8 @@ final class MhIsoDifferentialParityTest {
 
     comparisons++;
     compareOutcome(shape + " forward", sample, mhFwd, arrFwd);
-    // A chain refuses a null a primitive would have to take, which the factory writes as the
-    // primitive's default; it owes no other refusal here.
-    if (declared == Declared.CHAIN && !mhFwd.ok() && !mhFwd.message().contains("a value is needed here")) {
+    // A chain refuses a null a primitive would have to take; it owes no other refusal here.
+    if (!mhFwd.ok() && !mhFwd.message().contains("a value is needed here")) {
       divergences.add(shape + ": the chain refused, " + mhFwd.exType() + ": " + mhFwd.message());
     }
 
@@ -687,11 +679,9 @@ final class MhIsoDifferentialParityTest {
 
   // ============================ the fuzz corpus ============================
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("MH leaf is byte-identical to the array leaf across a wide shape/instance fuzz")
-  void differentialParity(final Declared declared) {
-    this.declared = declared;
+  void differentialParity() {
     fuzzFlatRecords();
     fuzzFlatBeans();
     fuzzCrossParadigm();
@@ -700,8 +690,8 @@ final class MhIsoDifferentialParityTest {
     fuzzDeep();
     fuzzContainers();
     fuzzRenameWithConversion();
-    fuzzConstantComputeGated();
-    fuzzViaNestedMapper();
+    fuzzFixedAndComputed();
+    fuzzNamedMapper();
     fuzzNullEdges();
     fuzzConstructorAndBuilderBeans();
 
@@ -736,21 +726,21 @@ final class MhIsoDifferentialParityTest {
         "Src→CtorBean",
         MhComposedBuildParityTest.Src.class,
         MhComposedBuildParityTest.CtorBean.class,
-        () -> declared.of(MhComposedBuildParityTest.Src.class, MhComposedBuildParityTest.CtorBean.class),
+        () -> Telescope.map(MhComposedBuildParityTest.Src.class).to(MhComposedBuildParityTest.CtorBean.class),
         sample
       );
       diff(
         "Src→BuiltBean",
         MhComposedBuildParityTest.Src.class,
         MhComposedBuildParityTest.BuiltBean.class,
-        () -> declared.of(MhComposedBuildParityTest.Src.class, MhComposedBuildParityTest.BuiltBean.class),
+        () -> Telescope.map(MhComposedBuildParityTest.Src.class).to(MhComposedBuildParityTest.BuiltBean.class),
         sample
       );
       diff(
         "OuterRec→OuterBuilt",
         MhComposedBuildParityTest.OuterRec.class,
         MhComposedBuildParityTest.OuterBuilt.class,
-        () -> declared.of(MhComposedBuildParityTest.OuterRec.class, MhComposedBuildParityTest.OuterBuilt.class),
+        () -> Telescope.map(MhComposedBuildParityTest.OuterRec.class).to(MhComposedBuildParityTest.OuterBuilt.class),
         new MhComposedBuildParityTest.OuterRec(" t ", sample)
       );
     }
@@ -762,8 +752,8 @@ final class MhIsoDifferentialParityTest {
     diffForward(
       "ThrowingSrc→ComputedBuilt",
       src ->
-        declared
-          .of(MhComposedBuildParityTest.ThrowingSrc.class, MhComposedBuildParityTest.ComputedBuilt.class)
+        Telescope.map(MhComposedBuildParityTest.ThrowingSrc.class)
+          .to(MhComposedBuildParityTest.ComputedBuilt.class)
           .map(src),
       throwing
     );
@@ -786,41 +776,42 @@ final class MhIsoDifferentialParityTest {
     System.clearProperty(MhIso.DISABLE_PROPERTY);
 
     // inherited two-level bean: id/tag/name all populated through inherited setters
-    final var leaf = declared.of(LeafRec.class, LeafBean.class).map(new LeafRec(7L, "t", "n"));
+    final var leaf = Telescope.map(LeafRec.class).to(LeafBean.class).map(new LeafRec(7L, "t", "n"));
     assertEquals(7L, leaf.getId());
     assertEquals("t", leaf.getTag());
     assertEquals("n", leaf.getName());
 
     // record->bean primitives + wrappers land in the right slots
-    final var pb = declared.of(FlatRec.class, FluentBean.class).map(new FlatRec(42, "hi", true, 3.5));
+    final var pb = Telescope.map(FlatRec.class).to(FluentBean.class).map(new FlatRec(42, "hi", true, 3.5));
     assertEquals(42, pb.getCount());
     assertEquals("hi", pb.getLabel());
     assertTrue(pb.isActive());
     assertEquals(3.5, pb.getRatio());
 
-    // typed transform int->String at the leaf
-    final var yd = Telescope.mapperForward(
-      YearEntity.class,
-      YearDto.class,
-      to(YearEntity::year, YearDto::year, i -> Integer.toString(i), Integer::parseInt)
-    ).map(new YearEntity("a", 2024));
+    // a step converting the property at the leaf
+    final var yd = Telescope.map(YearEntity.class)
+      .to(YearDto.class)
+      .set(YearDto::year)
+      .from(YearEntity::year, MhIsoDifferentialParityTest::yearText)
+      .map(new YearEntity("a", 2024));
     assertEquals("2024", yd.year());
 
-    // constant + compute forward-only
-    final var wide = Telescope.mapperForward(
-      SrcNarrow.class,
-      TgtWide.class,
-      constant(TgtWide::tenant, "prod"),
-      compute(TgtWide::seq, () -> 42)
-    ).map(new SrcNarrow("neo"));
+    // a fixed value and a computed one
+    final var wide = Telescope.map(SrcNarrow.class)
+      .to(TgtWide.class)
+      .set(TgtWide::tenant)
+      .to("prod")
+      .set(TgtWide::seq)
+      .from(n -> 42)
+      .map(new SrcNarrow("neo"));
     assertEquals("neo", wide.name());
     assertEquals("prod", wide.tenant());
     assertEquals(42, wide.seq());
 
     // container recursion with rename inside the element is exercised by parity; here pin the
     // list element identity conversion produced a distinct-but-equal element type.
-    final var cont = declared
-      .of(ContRec.class, ContRec2.class)
+    final var cont = Telescope.map(ContRec.class)
+      .to(ContRec2.class)
       .map(new ContRec(List.of(new InnerRec("a", 1)), Set.of(), Map.of(), Optional.of(new InnerRec("o", 3))));
     assertEquals("a", cont.list().get(0).city());
     assertEquals(3, cont.opt().orElseThrow().zip());
@@ -910,7 +901,13 @@ final class MhIsoDifferentialParityTest {
       )
     );
     for (final var s : samples) {
-      diff("PrimRec->PrimRec2", PrimRec.class, PrimRec2.class, () -> declared.of(PrimRec.class, PrimRec2.class), s);
+      diff(
+        "PrimRec->PrimRec2",
+        PrimRec.class,
+        PrimRec2.class,
+        () -> Telescope.map(PrimRec.class).to(PrimRec2.class),
+        s
+      );
     }
   }
 
@@ -942,7 +939,13 @@ final class MhIsoDifferentialParityTest {
       bean(3, 4L, (short) 5, (byte) 6, 'q', true, 3.14f, 2.71d, null, null, null, null, null, null, null, null, null)
     );
     for (final var s : samples) {
-      diff("PrimBean->PrimBean", PrimBean.class, PrimBean.class, () -> declared.of(PrimBean.class, PrimBean.class), s);
+      diff(
+        "PrimBean->PrimBean",
+        PrimBean.class,
+        PrimBean.class,
+        () -> Telescope.map(PrimBean.class).to(PrimBean.class),
+        s
+      );
     }
   }
 
@@ -958,7 +961,7 @@ final class MhIsoDifferentialParityTest {
         "FlatRec->FluentBean",
         FlatRec.class,
         FluentBean.class,
-        () -> declared.of(FlatRec.class, FluentBean.class),
+        () -> Telescope.map(FlatRec.class).to(FluentBean.class),
         r
       );
     }
@@ -972,7 +975,7 @@ final class MhIsoDifferentialParityTest {
         "FluentBean->FlatRec",
         FluentBean.class,
         FlatRec.class,
-        () -> declared.of(FluentBean.class, FlatRec.class),
+        () -> Telescope.map(FluentBean.class).to(FlatRec.class),
         b
       );
     }
@@ -982,7 +985,7 @@ final class MhIsoDifferentialParityTest {
         "FluentBean->FluentBean",
         FluentBean.class,
         FluentBean.class,
-        () -> declared.of(FluentBean.class, FluentBean.class),
+        () -> Telescope.map(FluentBean.class).to(FluentBean.class),
         b
       );
     }
@@ -996,7 +999,7 @@ final class MhIsoDifferentialParityTest {
         "ChildRec->ChildBean",
         ChildRec.class,
         ChildBean.class,
-        () -> declared.of(ChildRec.class, ChildBean.class),
+        () -> Telescope.map(ChildRec.class).to(ChildBean.class),
         r
       );
     }
@@ -1012,7 +1015,7 @@ final class MhIsoDifferentialParityTest {
         "ChildBean->ChildRec",
         ChildBean.class,
         ChildRec.class,
-        () -> declared.of(ChildBean.class, ChildRec.class),
+        () -> Telescope.map(ChildBean.class).to(ChildRec.class),
         b
       );
     }
@@ -1024,7 +1027,13 @@ final class MhIsoDifferentialParityTest {
       new LeafRec(-2L, null, null)
     );
     for (final var r : leafRecs) {
-      diff("LeafRec->LeafBean", LeafRec.class, LeafBean.class, () -> declared.of(LeafRec.class, LeafBean.class), r);
+      diff(
+        "LeafRec->LeafBean",
+        LeafRec.class,
+        LeafBean.class,
+        () -> Telescope.map(LeafRec.class).to(LeafBean.class),
+        r
+      );
     }
     final List<LeafBean> leafBeans = new ArrayList<>();
     for (final var r : leafRecs) {
@@ -1035,11 +1044,23 @@ final class MhIsoDifferentialParityTest {
       leafBeans.add(lb);
     }
     for (final var b : leafBeans) {
-      diff("LeafBean->LeafRec", LeafBean.class, LeafRec.class, () -> declared.of(LeafBean.class, LeafRec.class), b);
+      diff(
+        "LeafBean->LeafRec",
+        LeafBean.class,
+        LeafRec.class,
+        () -> Telescope.map(LeafBean.class).to(LeafRec.class),
+        b
+      );
     }
     // bean->bean across the two-level hierarchy (both sides fold inherited setters)
     for (final var b : leafBeans) {
-      diff("LeafBean->LeafBean", LeafBean.class, LeafBean.class, () -> declared.of(LeafBean.class, LeafBean.class), b);
+      diff(
+        "LeafBean->LeafBean",
+        LeafBean.class,
+        LeafBean.class,
+        () -> Telescope.map(LeafBean.class).to(LeafBean.class),
+        b
+      );
     }
   }
 
@@ -1055,7 +1076,7 @@ final class MhIsoDifferentialParityTest {
         "OuterRec->OuterRec2",
         OuterRec.class,
         OuterRec2.class,
-        () -> declared.of(OuterRec.class, OuterRec2.class),
+        () -> Telescope.map(OuterRec.class).to(OuterRec2.class),
         r
       );
     }
@@ -1079,7 +1100,7 @@ final class MhIsoDifferentialParityTest {
         "OuterBean->OuterBean",
         OuterBean.class,
         OuterBean.class,
-        () -> declared.of(OuterBean.class, OuterBean.class),
+        () -> Telescope.map(OuterBean.class).to(OuterBean.class),
         b
       );
     }
@@ -1092,7 +1113,7 @@ final class MhIsoDifferentialParityTest {
       new L1(null, new L2(null, new L3(0))),
       new L1("r", new L2("m", null)) // null at the deepest boundary
     );
-    for (final var s : samples) diff("L1->L1b", L1.class, L1b.class, () -> declared.of(L1.class, L1b.class), s);
+    for (final var s : samples) diff("L1->L1b", L1.class, L1b.class, () -> Telescope.map(L1.class).to(L1b.class), s);
   }
 
   // ---- containers: List/Set/Map values/Optional of records, empty + null + multi ----
@@ -1122,7 +1143,13 @@ final class MhIsoDifferentialParityTest {
       new ContRec(null, null, null, null)
     );
     for (final var s : samples) {
-      diff("ContRec->ContRec2", ContRec.class, ContRec2.class, () -> declared.of(ContRec.class, ContRec2.class), s);
+      diff(
+        "ContRec->ContRec2",
+        ContRec.class,
+        ContRec2.class,
+        () -> Telescope.map(ContRec.class).to(ContRec2.class),
+        s
+      );
     }
 
     // scalar containers (no element recursion)
@@ -1136,17 +1163,24 @@ final class MhIsoDifferentialParityTest {
         "ScalarContRec->ScalarContRec2",
         ScalarContRec.class,
         ScalarContRec2.class,
-        () -> declared.of(ScalarContRec.class, ScalarContRec2.class),
+        () -> Telescope.map(ScalarContRec.class).to(ScalarContRec2.class),
         s
       );
     }
   }
 
-  // ---- rename with type conversion (int<->String), including transform returning null ----
+  // ---- null source; null everything ----
+  /** A step writing a year as text; a step of a chain is a method reference. */
+  private static String yearText(final Integer year) {
+    return Integer.toString(year);
+  }
+
+  /** A step that gives no number, for a primitive slot to refuse. */
+  private static Integer noNumber(final String text) {
+    return null;
+  }
+
   private void fuzzRenameWithConversion() {
-    final Converter<Integer, String> fwd = i -> i == null ? null : Integer.toString(i);
-    final Converter<String, Integer> bwd = str -> str == null ? null : Integer.parseInt(str);
-    final MapStep row = to(YearEntity::year, YearDto::year, fwd, bwd);
     final List<YearEntity> samples = List.of(
       new YearEntity("a", 2024),
       new YearEntity(null, 0),
@@ -1154,112 +1188,120 @@ final class MhIsoDifferentialParityTest {
     );
     for (final var s : samples) {
       diff(
-        "YearEntity->YearDto (typed transform)",
+        "YearEntity->YearDto (a step converting the property)",
         YearEntity.class,
         YearDto.class,
-        () -> Telescope.mapperForward(YearEntity.class, YearDto.class, row),
+        () ->
+          Telescope.map(YearEntity.class)
+            .to(YearDto.class)
+            .set(YearDto::year)
+            .from(YearEntity::year, MhIsoDifferentialParityTest::yearText),
         s
       );
     }
 
-    // Transform that returns null INTO a primitive record slot: both leaves should NPE-on-rebuild
-    // identically (record canonical ctor cannot take null for an int). Target record has a
-    // primitive int fed by a null-returning transform.
-    final MapStep nullIntoPrimRecordRow = to(
-      YearDto::year,
-      YearEntity::year,
-      (String str) -> (Integer) null,
-      (Integer i) -> i == null ? null : i.toString()
-    );
-    final List<YearDto> dtoSamples = List.of(new YearDto("a", "2024"));
-    for (final var s : dtoSamples) {
+    // A step giving null into a primitive record slot, which a chain refuses on both leaves.
+    for (final var s : List.of(new YearDto("a", "2024"))) {
       diff(
         "YearDto->YearEntity (null into primitive record slot)",
         YearDto.class,
         YearEntity.class,
-        () -> Telescope.mapperForward(YearDto.class, YearEntity.class, nullIntoPrimRecordRow),
+        () ->
+          Telescope.map(YearDto.class)
+            .to(YearEntity.class)
+            .set(YearEntity::year)
+            .from(YearDto::year, MhIsoDifferentialParityTest::noNumber),
         s
       );
     }
 
-    // Transform returning null INTO a primitive BEAN slot: SettersWriter skips → JLS default; the
-    // MH fold null-guards → same JLS default. Target bean FluentBean.count is int.
-    final MapStep nullIntoPrimBeanRow = to(
-      FlatRec::label,
-      FluentBean::getCount,
-      (String str) -> (Integer) null,
-      (Integer i) -> i == null ? null : i.toString()
-    );
-    final List<FlatRec> recSamples = List.of(new FlatRec(1, "ignored", true, 1.0));
-    for (final var s : recSamples) {
+    // A step giving null into a primitive bean slot, refused alike.
+    for (final var s : List.of(new FlatRec(1, "ignored", true, 1.0))) {
       diff(
         "FlatRec->FluentBean (null into primitive bean slot)",
         FlatRec.class,
         FluentBean.class,
-        () -> Telescope.mapperForward(FlatRec.class, FluentBean.class, nullIntoPrimBeanRow),
+        () ->
+          Telescope.map(FlatRec.class)
+            .to(FluentBean.class)
+            .set(FluentBean::getCount)
+            .from(FlatRec::label, MhIsoDifferentialParityTest::noNumber),
         s
       );
     }
   }
 
-  // ---- constant / compute / when-gated rows (sp<0 slots) ----
-  private void fuzzConstantComputeGated() {
+  // ---- a fixed value and values computed from the whole source (slots no source property fills)
+  private void fuzzFixedAndComputed() {
     final List<SrcNarrow> samples = List.of(new SrcNarrow("neo"), new SrcNarrow(null));
-
-    // constant into a reference slot + compute into a primitive int slot (sp<0 slots on target)
-    final MapStep constRow = constant(TgtWide::tenant, "prod");
-    final MapStep computeRow = compute(TgtWide::seq, () -> 42);
     for (final var s : samples) {
       diffForward(
-        "SrcNarrow->TgtWide (constant + compute)",
-        src -> Telescope.mapperForward(SrcNarrow.class, TgtWide.class, constRow, computeRow).map(src),
+        "SrcNarrow->TgtWide (a fixed value and a computed one)",
+        src ->
+          Telescope.map(SrcNarrow.class)
+            .to(TgtWide.class)
+            .set(TgtWide::tenant)
+            .to("prod")
+            .set(TgtWide::seq)
+            .from(n -> n.name() == null ? 0 : n.name().length())
+            .map(src),
         s
       );
-    }
-
-    // when-gated row: predicate on the source decides whether the inner mapping fires. seq stays a
-    // constant so the primitive int slot is fed. when(...) only wraps telescope-based rows, so the
-    // inner correspondence is a source-Telescope → target-accessor row.
-    final MapStep gated = when(
-      (SrcNarrow src) -> src != null && src.name() != null,
-      to(Telescope.of(SrcNarrow.class).field(SrcNarrow::name), TgtWide::tenant)
-    );
-    final MapStep seqConst = constant(TgtWide::seq, 0);
-    for (final var s : samples) {
       diffForward(
-        "SrcNarrow->TgtWide (when-gated)",
-        src -> Telescope.mapperForward(SrcNarrow.class, TgtWide.class, gated, seqConst).map(src),
+        "SrcNarrow->TgtWide (a value computed where the source holds one)",
+        src ->
+          Telescope.map(SrcNarrow.class)
+            .to(TgtWide.class)
+            .set(TgtWide::tenant)
+            .from(n -> n.name() != null ? n.name().toUpperCase(Locale.ROOT) : null)
+            .set(TgtWide::seq)
+            .to(0)
+            .map(src),
         s
       );
     }
   }
 
-  // ---- via a nested mapper on a container of records ----
-  private void fuzzViaNestedMapper() {
-    final Mapper<InnerRec, InnerRec2> elem = declared.of(InnerRec.class, InnerRec2.class);
-    final MapStep viaRow = via(ContRec::list, ContRec2::list, elem);
+  // ---- a named mapper converting each element of a list of records ----
+  private void fuzzNamedMapper() {
     final List<ContRec> samples = List.of(
       new ContRec(List.of(new InnerRec("a", 1)), Set.of(), Map.of(), Optional.empty()),
+      new ContRec(List.of(new InnerRec("b", 2), new InnerRec(null, 0)), Set.of(), Map.of(), Optional.empty()),
       new ContRec(List.of(), Set.of(), Map.of(), Optional.empty())
     );
     for (final var s : samples) {
       diff(
-        "ContRec->ContRec2 (via nested list mapper)",
+        "ContRec->ContRec2 (a named mapper over a list)",
         ContRec.class,
         ContRec2.class,
-        () -> Telescope.mapperForward(ContRec.class, ContRec2.class, viaRow),
+        () ->
+          Telescope.map(ContRec.class)
+            .to(ContRec2.class)
+            .set(ContRec2::list)
+            .from(ContRec::list, Telescope.map(InnerRec.class).to(InnerRec2.class)),
         s
       );
     }
   }
 
-  // ---- null source; null everything ----
   private void fuzzNullEdges() {
-    diff("null PrimRec", PrimRec.class, PrimRec2.class, () -> declared.of(PrimRec.class, PrimRec2.class), null);
-    diff("null PrimBean", PrimBean.class, PrimBean.class, () -> declared.of(PrimBean.class, PrimBean.class), null);
-    diff("null OuterRec", OuterRec.class, OuterRec2.class, () -> declared.of(OuterRec.class, OuterRec2.class), null);
-    diff("null ContRec", ContRec.class, ContRec2.class, () -> declared.of(ContRec.class, ContRec2.class), null);
-    diff("null FluentBean", FluentBean.class, FlatRec.class, () -> declared.of(FluentBean.class, FlatRec.class), null);
+    diff("null PrimRec", PrimRec.class, PrimRec2.class, () -> Telescope.map(PrimRec.class).to(PrimRec2.class), null);
+    diff("null PrimBean", PrimBean.class, PrimBean.class, () -> Telescope.map(PrimBean.class).to(PrimBean.class), null);
+    diff(
+      "null OuterRec",
+      OuterRec.class,
+      OuterRec2.class,
+      () -> Telescope.map(OuterRec.class).to(OuterRec2.class),
+      null
+    );
+    diff("null ContRec", ContRec.class, ContRec2.class, () -> Telescope.map(ContRec.class).to(ContRec2.class), null);
+    diff(
+      "null FluentBean",
+      FluentBean.class,
+      FlatRec.class,
+      () -> Telescope.map(FluentBean.class).to(FlatRec.class),
+      null
+    );
   }
 
   // ---- helpers ----

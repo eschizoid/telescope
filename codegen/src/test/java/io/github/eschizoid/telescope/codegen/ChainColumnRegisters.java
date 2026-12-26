@@ -203,10 +203,6 @@ final class ChainColumnRegisters {
       "RIGHT_REFUSAL: javac refuses a step whose parameter does not take the value, which the older row cast at run time"
     ),
     Map.entry(
-      "VARIABLE_TRANSFORMS: a bean property read through a generic method, into a conversion taking a parameterized class",
-      "GAP: javac cannot type a step through a generic class used raw, and from takes no type witness the older row was given"
-    ),
-    Map.entry(
       "VARIABLE_TRANSFORMS: a source property typed by the source's variable holding no instance of the parameterized class taken",
       "GAP: javac cannot type a step through a generic class used raw, and from takes no type witness the older row was given"
     ),

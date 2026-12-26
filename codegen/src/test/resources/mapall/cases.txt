@@ -745,7 +745,7 @@ public record N(String id, String x) {}
 //FILE m/T2.java
 public record T2(N v) {}
 //FILE m/M.java
-public interface M { @Bridge Mapper<S,N> IN = mapperForward(S.class, N.class); Mapper<S,T2> R = mapAll(S.class).to(T2.class).set(T2::v).from(IN); }
+public interface M { Mapper<S,N> IN = of(S.class).as(s -> new N(s.id(), s.x()), n -> new S(n.id(), n.x())).asForwardMapper(S.class, N.class); Mapper<S,T2> R = mapAll(S.class).to(T2.class).set(T2::v).from(IN); }
 //FILE m/Main.java
 public class Main {
 //HELP

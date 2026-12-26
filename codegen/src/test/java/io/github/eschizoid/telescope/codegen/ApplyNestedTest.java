@@ -286,6 +286,18 @@ class ApplyNestedTest {
             .set(Display::getFont)
             .from(DisplayChanges::font, FONT);
 
+          Updater<DisplayChanges, Display> DISPLAY_ONCE = apply(DisplayChanges.class)
+            .to(Display.class)
+            .protect(Display::getMade)
+            .setOnce(Display::getFont)
+            .from(DisplayChanges::font, FONT);
+
+          Updater<SettingsChanges, Settings> SETTINGS_ONCE = apply(SettingsChanges.class)
+            .to(Settings.class)
+            .protect(Settings::getSince)
+            .set(Settings::getDisplay)
+            .from(SettingsChanges::display, DISPLAY_ONCE);
+
           Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class)
             .to(Settings.class)
             .setOnce(Settings::getSince)
@@ -516,6 +528,16 @@ class ApplyNestedTest {
             return a;
           }
 
+          public static String setOnceThroughAnUpdater() {
+            final var once = Mappers.SETTINGS_ONCE.with(CLOCK);
+            final var held = held().getSettings();
+            final var font = held.getDisplay().getFont();
+            once.update(held, new SettingsChanges(null, null, new DisplayChanges(null, new FontChanges("mono"))));
+            final var made = new Settings();
+            once.update(made, new SettingsChanges(null, null, new DisplayChanges(11, new FontChanges("mono"))));
+            return held.getDisplay() + " same " + (held.getDisplay().getFont() == font) + " | " + made.getDisplay();
+          }
+
           public static String ownWordsBelow() {
             final var updated = Mappers.LINK.update(
               links(),
@@ -666,6 +688,15 @@ class ApplyNestedTest {
   )
   void ownWordsBelow() {
     assertEquals("A(old)>b(old)>c(made) | A(old)>B(old) | x(null)>y(made)", run("ownWordsBelow"));
+  }
+
+  @Test
+  @DisplayName("a setOnce filled through an updater leaves a held object as it is and fills one the change makes")
+  void setOnceThroughAnUpdater() {
+    assertEquals(
+      "(10 old serif since 2020-01-01T00:00:00Z) same true | (11 null mono since 2026-01-01T00:00:00Z)",
+      run("setOnceThroughAnUpdater")
+    );
   }
 
   @Test

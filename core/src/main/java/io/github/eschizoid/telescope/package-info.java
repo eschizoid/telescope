@@ -2,10 +2,8 @@
  * The DSL surface of telescope — an optics-based library for navigating, updating, mapping, and
  * lifting through effects over Java records and POJOs. One {@link
  * io.github.eschizoid.telescope.Telescope Telescope&lt;S, A&gt;} type carries the navigation path
- * and every terminal operation (read / write / single-shot effects / multi-edit / deep mapping);
- * complements {@link io.github.eschizoid.telescope.conversion.TwoWayMapper TwoWayMapper&lt;A,
- * B&gt;} (in the {@link io.github.eschizoid.telescope.conversion} sub-package) for the cases that
- * benefit from sparse-overlay patching or explicit container lifting.
+ * and every terminal operation (read / write / single-shot effects / multi-edit), and its static
+ * factories build the mappers of the {@link io.github.eschizoid.telescope.conversion} sub-package.
  *
  * <h2>Entry points</h2>
  *
@@ -18,10 +16,9 @@
  *       {@code updateIndexed}, {@code updateAsync}, {@code updateOptional}, {@code updateEither},
  *       {@code updateValidated}). Multi-edit shapes: {@code Telescope.all(over(...))} declarative;
  *       {@code .with(fn)} / {@code .apply(S)} inline. Mapping shapes: {@code Telescope.map(A)
- *       .to(B)} chain returning {@code Mapper}; {@code Telescope.mapper(...)} returning {@code
- *       TwoWayMapper}, bidirectional, a {@code Telescope} through {@code asTelescope()}; {@code
- *       Telescope.mapperForward(...)} returning {@code Mapper} (lenient by default); {@code
- *       Telescope.fromMap(...)} untyped-source factory. Single type, no category-theory jargon.
+ *       .to(B)} and {@code mapAll} chains returning {@code Mapper}; {@code
+ *       Telescope.apply(Sent).to(Held)} returning {@code Updater}; {@code Telescope.fromMap(...)}
+ *       untyped-source factory. Single type, no category-theory jargon.
  *   <li>{@link io.github.eschizoid.telescope.effects.Either} — sealed sum type ({@code Left} /
  *       {@code Right}) shipped in-house so the effectful-update API has no Vavr or Arrow
  *       dependency. Used by {@link io.github.eschizoid.telescope.Telescope#updateEither}.
@@ -39,18 +36,14 @@
  * <h2>Public sub-packages</h2>
  *
  * <ul>
- *   <li>{@link io.github.eschizoid.telescope.conversion} — {@code TwoWayMapper}, {@code Mapper},
- *       {@code Updater} (graph mapping) and the bridge SPI.
- *   <li>{@link io.github.eschizoid.telescope.mapping} — the row-builder DSL ({@code Mapping},
- *       {@code MapStep}, {@code MapExtractStep}, {@code WriteHint}, {@code NullHint}, {@code Via},
- *       {@code Drop}, and friends) consumed by {@link
- *       io.github.eschizoid.telescope.Telescope#mapper(Class, Class,
- *       io.github.eschizoid.telescope.mapping.MapStep...)} and {@link
- *       io.github.eschizoid.telescope.Telescope#fromMap}.
+ *   <li>{@link io.github.eschizoid.telescope.conversion} — {@code Mapper}, {@code Updater} and the
+ *       SPI generated code registers through.
+ *   <li>{@link io.github.eschizoid.telescope.mapping} — the words a chain hands the engine, and the
+ *       rows of {@link io.github.eschizoid.telescope.Telescope#fromMap}.
  *   <li>{@link io.github.eschizoid.telescope.effects} — the {@code Either} / {@code Validated}
  *       sealed effect types described above.
  *   <li>{@link io.github.eschizoid.telescope.annotations} — {@code @Focus} / {@code @BeanFocus} /
- *       {@code @Bridge} compile-time markers for the codegen processors.
+ *       {@code @FromMap} compile-time markers for the codegen processors.
  * </ul>
  *
  * <h2>What's not here</h2>
@@ -68,14 +61,11 @@
  * <h2>Records and beans, uniformly</h2>
  *
  * <p>{@code .field(...)} navigation rebuilds via a record's canonical constructor or a bean's
- * auto-detected write strategy. The deep recursive mapping factory {@link
- * io.github.eschizoid.telescope.Telescope#mapper(Class, Class,
- * io.github.eschizoid.telescope.mapping.MapStep...)} handles record↔record, POJO↔POJO, and any
- * cross-paradigm mix at any depth — the per-side {@code Reflective} is picked independently from
- * each class. The annotation {@link io.github.eschizoid.telescope.annotations.Bridge} is the
- * reflection-free, compile-checked counterpart (annotate a record or class, or a third carrier
- * class with {@code source = X, target = Y}, to have the bridge generated and validated at compile
- * time). A path step, {@link
+ * auto-detected write strategy. A {@link io.github.eschizoid.telescope.Telescope#map(Class)
+ * map(A.class).to(B.class)} chain handles record↔record, POJO↔POJO, and any cross-paradigm mix at
+ * any depth — the per-side {@code Reflective} is picked independently from each class — and held by
+ * a {@code static final} field it is compiled by the processor into reflection-free code checked at
+ * compile time. A path step, {@link
  * io.github.eschizoid.telescope.Telescope#as(java.util.function.Function,
  * java.util.function.Function) as(there, back)}, covers the simpler case of two hand-written
  * functions that convert a value and convert it back.

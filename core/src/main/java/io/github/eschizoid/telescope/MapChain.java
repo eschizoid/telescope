@@ -1040,7 +1040,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     );
     for (final var note : verdict.notes()) RuntimePaths.mapAllNote(caller, source, note);
     if (verdict.refusal() != null) throw new IllegalStateException(verdict.refusal());
-    if (lambdas[0]) RuntimePaths.lambdaReadsUnseen(caller, source, target, name);
+    if (lambdas[0]) RuntimePaths.lambdaReadsUnseen(caller, source, name);
   }
 
   /** What the chain's {@code except} words name, as {@link ReadsAll} takes them. */

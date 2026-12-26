@@ -5,12 +5,9 @@ import java.util.function.Function;
 
 /**
  * A runtime mapper's active path in one direction: the objects being converted right now, by the
- * pair of classes each is converted between, and the walk that opened it. It is the path type a
- * generated bridge takes, so a mapper can hand it to a bridge that {@linkplain
- * io.github.eschizoid.telescope.conversion.BridgeFn#takesActivePath() takes the path}. The bridge
- * asks for the set under its {@link PathKey}, and gets the set of that key's pair, which is the set
- * the mapper enters the same pair's objects in. Any other key is kept by identity, as on a path the
- * bridge started itself.
+ * pair of classes each is converted between, and the walk that opened it. A key asks for the set
+ * under its {@link PathKey}, and gets the set of that key's pair, which is the set the mapper
+ * enters the same pair's objects in. Any other key is kept by identity.
  *
  * <p>The pairs are a short list rather than a table: a walk tracks only the pairs that lie on a
  * cycle, and a path opened for one call meets few of them. The map this class extends holds only

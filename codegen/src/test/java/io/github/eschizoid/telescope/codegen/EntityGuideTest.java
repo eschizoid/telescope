@@ -2,7 +2,6 @@ package io.github.eschizoid.telescope.codegen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,72 +29,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * The examples of the entity guide, {@code docs/changing-an-entity.md}, and the {@code @Bridge}
- * field of the type conversion guide, held to what the code does. The {@code Invoice} record's
- * {@code @Bridge} field compiles every row, and its generated mapper gives what the runtime mapper
- * built from the same rows gives. The guide's order resource is the code both starters' consumer
- * source sets compile, and the same resource written by hand the code the consumer tests compile: a
- * block that shows whole classes line for line in both directions, and a block that shows part of a
- * class line for line in order. On both paths its PATCH keeps what the keep row names, refuses a
- * stale version before writing anything and hands back the order it wrote into, and a line a POST
- * or a PATCH adds is persisted pointing at its order with no adder on the entity. A column added to
- * the order fails the build with the errors the guide shows, until the keep row it shows names it.
+ * The examples of the entity guide, {@code docs/changing-an-entity.md}, held to what the code does.
+ * The guide's order resource is the code both starters' consumer source sets compile, and the same
+ * resource written by hand the code the consumer tests compile: a block that shows whole classes
+ * line for line in both directions, and a block that shows part of a class line for line in order.
+ * On both paths its PATCH keeps what the keep row names, refuses a stale version before writing
+ * anything and hands back the order it wrote into, and a line a POST or a PATCH adds is persisted
+ * pointing at its order with no adder on the entity. A column added to the order fails the build
+ * with the errors the guide shows, until the keep row it shows names it.
  */
 class EntityGuideTest {
-
-  private static final String INVOICE = """
-    package rh;
-
-    import static io.github.eschizoid.telescope.Telescope.mapperForward;
-    import static io.github.eschizoid.telescope.Telescope.path;
-    import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-    import static io.github.eschizoid.telescope.mapping.Mapping.drop;
-    import static io.github.eschizoid.telescope.mapping.Mapping.to;
-
-    import io.github.eschizoid.telescope.annotations.Bridge;
-    import io.github.eschizoid.telescope.conversion.Mapper;
-
-    public record Invoice(String id, Customer customer, long totalCents, String internalNote) {
-      @Bridge
-      static final Mapper<Invoice, InvoiceDto> DTO = mapperForward(
-        Invoice.class,
-        InvoiceDto.class,
-        // a renamed field
-        to(Invoice::id, InvoiceDto::number),
-        // a field read through a nested object
-        to(path(Invoice::customer, Customer::email), InvoiceDto::billTo),
-        // a field built from the whole invoice
-        compute(InvoiceDto::total, Money::format),
-        // a field left out on purpose
-        drop(Invoice::internalNote)
-      );
-
-      public static Mapper<Invoice, InvoiceDto> declared() {
-        return DTO;
-      }
-    }
-    """;
-
-  private static final List<JavaFileObject> MODEL = List.of(
-    ProcessorHarness.source("rh.Invoice", INVOICE),
-    ProcessorHarness.source("rh.Customer", "package rh; public record Customer(String name, String email) {}"),
-    ProcessorHarness.source(
-      "rh.InvoiceDto",
-      "package rh; public record InvoiceDto(String number, String billTo, String total) {}"
-    ),
-    ProcessorHarness.source(
-      "rh.Money",
-      """
-      package rh;
-      public final class Money {
-        private Money() {}
-        public static String format(final Invoice invoice) {
-          return String.format("$%d.%02d", invoice.totalCents() / 100, invoice.totalCents() % 100);
-        }
-      }
-      """
-    )
-  );
 
   private static final String ORDER = """
     package rh;
@@ -583,57 +526,6 @@ class EntityGuideTest {
     return guide.substring(start, guide.indexOf("\n```", start));
   }
 
-  @Test
-  @DisplayName("the type conversion guide shows the same mapper rows this test compiles")
-  void typeConversionShowsTheseRows() throws IOException {
-    final var guide = Files.readString(
-      Path.of(System.getProperty("user.dir")).getParent().resolve("docs/type-conversion.md")
-    );
-    for (final var line : INVOICE.lines()
-      .filter(l -> l.startsWith("    ") && !l.isBlank())
-      .toList()) {
-      if (line.contains("declared") || line.contains("return DTO;")) continue;
-      assertTrue(guide.contains(line.substring(2)), () -> "guide no longer shows: " + line.strip());
-    }
-  }
-
-  @Test
-  @DisplayName(
-    "the type conversion guide's @Bridge field compiles every row, and its generated mapper gives what the runtime" +
-      " gives"
-  )
-  void heroCompilesAndAgrees() throws Exception {
-    final var generated = ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor()),
-      List.of(),
-      MODEL.toArray(JavaFileObject[]::new)
-    );
-    assertTrue(generated.success(), () -> generated.diagnostics().toString());
-    assertTrue(generated
-      .diagnostics()
-      .stream()
-      .noneMatch(d -> d.getKind() == Diagnostic.Kind.WARNING), () -> generated.diagnostics().toString());
-    final var bridge = generated.generated().get("rh.InvoiceToInvoiceDtoBridge");
-    assertTrue(bridge != null && bridge.contains("Money.format("), () ->
-      String.valueOf(generated.generated().keySet())
-    );
-
-    final var runtime = ProcessorHarness.compileFully(List.of(), List.of(), MODEL.toArray(JavaFileObject[]::new));
-    assertTrue(runtime.success(), () -> runtime.diagnostics().toString());
-
-    try (final var onGenerated = load(generated); final var onRuntime = load(runtime)) {
-      for (final var customer : new Object[][] { { "Ada", "ada@example.com" }, null }) {
-        final Object viaBridge = forward(onGenerated, customer);
-        final Object viaRuntime = forward(onRuntime, customer);
-        assertEquals(viaRuntime.toString(), viaBridge.toString());
-        final var dto = (Record) viaBridge;
-        assertEquals("$12.34", dto.getClass().getMethod("total").invoke(dto));
-        if (customer == null) assertNull(dto.getClass().getMethod("billTo").invoke(dto));
-      }
-      assertTrue(declared(onGenerated).explain().toString().contains("InvoiceToInvoiceDtoBridge"));
-    }
-  }
-
   private static final String HERO_ORDER = """
     package hero;
     import jakarta.persistence.CascadeType;
@@ -935,23 +827,6 @@ class EntityGuideTest {
   private static String ownerOf(final SessionFactory sessions, final String sku, final Object order) {
     final var key = foreignKey(sessions, "select l.order.id from OrderLine l where l.sku = '" + sku + "'");
     return order.equals(key) ? "the order" : String.valueOf(key);
-  }
-
-  private static Object forward(final ClassLoader loader, final Object[] customer) throws Exception {
-    return declared(loader).map(invoice(loader, customer));
-  }
-
-  @SuppressWarnings("unchecked")
-  private static Mapper<Object, Object> declared(final ClassLoader loader) throws Exception {
-    return (Mapper<Object, Object>) loader.loadClass("rh.Invoice").getMethod("declared").invoke(null);
-  }
-
-  private static Object invoice(final ClassLoader loader, final Object[] customer) throws Exception {
-    final Object owner =
-      customer == null
-        ? null
-        : loader.loadClass("rh.Customer").getConstructors()[0].newInstance(customer[0], customer[1]);
-    return loader.loadClass("rh.Invoice").getConstructors()[0].newInstance("INV-1", owner, 1234L, "internal");
   }
 
   /** A loader over the compiled classes and generated resources, as a class path holds them. */

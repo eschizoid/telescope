@@ -1,7 +1,7 @@
 /**
  * Spring Boot 4 autoconfig module for telescope. Provides {@link
  * io.github.eschizoid.telescope.spring.TelescopeAutoConfiguration}, which registers a bean of every
- * {@code @Bridge} mapper field, and the answers Spring MVC gives telescope's refusals.
+ * mapper field, and the answers Spring MVC gives telescope's refusals.
  */
 module io.github.eschizoid.telescope.spring {
   requires transitive io.github.eschizoid.telescope;

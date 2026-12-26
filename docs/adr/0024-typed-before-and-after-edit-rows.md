@@ -1,6 +1,9 @@
 # ADR-0024: Typed `before` and `after` edit rows in place of mapping callbacks
 
-**Status:** Proposed · **Date:** 2026-11-05
+**Status:** Superseded · **Date:** 2026-11-05 (superseded 2026-12-26)
+
+> **Superseded (2026-12-26, 2.6.0).** Withdrawn with the rows and the two-way mapper it was written for. A chain's words
+> read the source in one direction, and a value normalised on the way is a word that computes it from the source.
 
 ## Context
 

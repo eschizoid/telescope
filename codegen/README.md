@@ -1,8 +1,5 @@
 # telescope-codegen
 
-> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
-> `map(...).to(...)`, which [mappers](../docs/mapping.md) explains.
-
 `telescope-codegen` holds the annotation processors that generate code at compile time for the [core DSL](../README.md).
 Each annotated type gets a typed navigator, a converter, or a binder, and `javac` checks every step in it. A generated
 navigator gives the same results as the reflective `Telescope.of(Class)` path through the same fields. A generated
@@ -82,18 +79,17 @@ members before they read a Lombok class. The JPMS setup is in [docs/codegen.md](
 
 The jar registers five processors. You do not pick them one by one. Each one acts only on its own annotation.
 
-| Processor            | Trigger                                                   | Generates                                                |
-| -------------------- | --------------------------------------------------------- | -------------------------------------------------------- |
-| `FocusProcessor`     | `@Focus` on a record                                      | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder  |
-| `BeanFocusProcessor` | `@BeanFocus` on a POJO                                    | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder  |
-| `BridgeProcessor`    | `@Bridge` on a type (or `@Bridges`), or on a mapper field | `<Source>Bridge` or `<Source>To<Target>Bridge` converter |
-| `FromMapProcessor`   | `@FromMap` on a record or POJO                            | `<X>FromMap` binder from `Map<String, Object>`           |
-| `FromJsonProcessor`  | telescope-jackson's `@FromJson` on a record or POJO       | `<X>FromJson` binder read from a `JsonParser`            |
+| Processor            | Trigger                                                           | Generates                                               |
+| -------------------- | ----------------------------------------------------------------- | ------------------------------------------------------- |
+| `FocusProcessor`     | `@Focus` on a record                                              | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder |
+| `BeanFocusProcessor` | `@BeanFocus` on a POJO                                            | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder |
+| `BridgeProcessor`    | a `static final` field holding a `map`, `mapAll` or `apply` chain | `<Holder>_<FIELD>` mapper or updater                    |
+| `FromMapProcessor`   | `@FromMap` on a record or POJO                                    | `<X>FromMap` binder from `Map<String, Object>`          |
+| `FromJsonProcessor`  | telescope-jackson's `@FromJson` on a record or POJO               | `<X>FromJson` binder read from a `JsonParser`           |
 
-Every annotation but `@Bridge` has source retention, so it leaves nothing in the compiled classes. `@Bridge` is kept at
-run time, so a mapper field that runs on the runtime path can say whether it asked for generated code (see
-[Which path a mapper runs](../docs/codegen.md#which-path-a-mapper-runs)). An annotated type must be a top-level record
-or class, and the processor reports a nested one as a compile error.
+Every annotation has source retention, so it leaves nothing in the compiled classes. A mapper field that runs on the
+runtime path says why (see [Which path a mapper runs](../docs/codegen.md#which-path-a-mapper-runs)). An annotated type
+must be a top-level record or class, and the processor reports a nested one as a compile error.
 
 ## Navigators: `@Focus` and `@BeanFocus`
 
@@ -155,162 +151,25 @@ same order. A POJO with none of them is a compile error.
 The `<X>FieldOptics` class holds a `Telescope` constant per field. When it is on the classpath, the runtime
 `Telescope.of(X.class).field(X::name)` uses that constant and skips building the lens itself.
 
-## Converters: `@Bridge`
+## Mappers: a `static final` chain
 
-`@Bridge(Target.class)` on a source type generates a `<Source>Bridge` class that converts in both directions. Either
-side may be a record or a POJO. Fields are matched by name, and by default the two sides must have the same set of
-names.
-
-```java
-@Focus
-@Bridge(UserDto.class)
-public record UserEntity(String id, String email, List<String> tags) {}
-
-@Focus
-public record UserDto(String id, String email, List<String> tags) {}
-```
-
-`UserEntityBridge` has these members:
-
-| Member                                   | What it is                                                                                               |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `static UserDto forward(UserEntity s)`   | converts source to target, and returns `null` for `null`                                                 |
-| `static UserEntity backward(UserDto t)`  | converts target to source, and returns `null` for `null`                                                 |
-| `static UserEntity patch(base, partial)` | rebuilds `base` with the non-null reference fields and all primitive fields of `partial` written over it |
-| `BRIDGE_FN`                              | a `BridgeFn<UserEntity, UserDto>` that calls `forward` and `backward`                                    |
-| `BRIDGE`                                 | a `Telescope<UserEntity, UserDto>`, so `BRIDGE.read(entity)` converts                                    |
+A `static final` field initialised by `map(A.class).to(B.class)`, `mapAll(A.class).to(B.class)` or
+`apply(Sent.class).to(Held.class)` needs no annotation. The processor compiles the chain's words into a plain Java class
+named after the field, as `OrderMappers_RECEIPT`, in the package of the class declaring it, with a class for each pair
+below it, and registers it through `ServiceLoader`; the field's chain finds it there, so a call through the field runs
+the generated code. [Mappers](../docs/mapping.md#what-is-generated) shows what is written and what the build refuses.
 
 ```java
-UserDto dto = UserEntityBridge.forward(entity);
+import static io.github.eschizoid.telescope.Telescope.map;
 
-UserEntity back = UserEntityBridge.backward(dto);
-
-UserDto same = UserEntityBridge.BRIDGE.read(entity);
-
-UserEntity patched = UserEntityBridge.patch(entity, new UserDto(null, "new@x.io", null));
-```
-
-### What the generated converter does with nested values
-
-- A nested record or POJO with no `@Bridge` of its own gets a sub-bridge named `<Source>To<Target>Bridge`.
-- A container whose source and target declare the same container type, such as `List<String>` on both sides, is copied
-  into a new container. The copy is shallow, so its elements are the source's own.
-- An object graph that refers back to an object still being converted maps that reference to `null` instead of looping.
-  The runtime mapper does the same, and `CrossPathCorpusTest` holds the two paths to the same result.
-- Two enum types convert by constant name with no extra attribute. A strict bridge needs every constant on each side to
-  have a same-named constant on the other. A lenient bridge needs only every source constant to exist in the target, and
-  its backward direction turns an unmatched constant into `null`. Any other enum pair is a compile error that names the
-  missing constants.
-
-`patch` writes every non-null reference field of `partial` over `base`, and every primitive field of `partial`, even one
-that holds 0 or `false`. It always returns a new object, even when `partial` is `null` or changes nothing. It rebuilds
-only the root object. A field that `partial` leaves `null` keeps the object `base` holds, so a nested object or list is
-shared with `base`.
-
-### Attributes of `@Bridge` on a class
-
-| Attribute          | Use                                                                                          |
-| ------------------ | -------------------------------------------------------------------------------------------- |
-| `value`            | the target type, when the annotation is on the source                                        |
-| `source`, `target` | the two types, when the annotation is on a separate carrier class                            |
-| `writeStrategy`    | `WriteStrategy.AUTO` (the default), `CONSTRUCTOR`, `BUILDER` or `SETTERS`, for a POJO target |
-| `lenient`          | `true` skips the check that every field has a counterpart, and unmatched fields get defaults |
-
-On a class, `@Bridge` declares a pair with no rows, whose properties are matched by name. A pair that renames, converts,
-drops or fills a property is declared on a field instead.
-
-### Rows on a `@Bridge` field
-
-`@Bridge` on a `static final` field initialised by `Telescope.mapper(...)` or `Telescope.mapperForward(...)` takes no
-attributes: the rows of that call are the whole declaration, and the processor compiles them into the generated bridge.
-`mapper` gives a two-way, strict bridge, and `mapperForward` a forward-only, lenient one. The bridge is named after its
-pair, `<Source>To<Target>Bridge`, in the package of the class that declares the field, and the factory returns a mapper
-over it when the field is initialised.
-
-```java
-import static io.github.eschizoid.telescope.Telescope.mapper;
-import static io.github.eschizoid.telescope.mapping.Mapping.*;
-
-public final class Cents implements BridgeFn<BigDecimal, Long> {
-
-  public Long forward(BigDecimal x) {
-    return x.movePointRight(2).longValueExact();
-  }
-
-  public BigDecimal backward(Long c) {
-    return BigDecimal.valueOf(c).movePointLeft(2);
-  }
+public interface OrderMappers {
+  Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class).set(Receipt::total).from(Order::amount);
 }
 
-public record OrderEntity(String orderNumber, BigDecimal total, String region, String internalNote) {
-  @Bridge
-  static final TwoWayMapper<OrderEntity, OrderDto> DTO = mapper(
-    OrderEntity.class,
-    OrderDto.class,
-    to(OrderEntity::orderNumber, OrderDto::reference),
-    to(OrderEntity::total, OrderDto::totalCents, Cents.class),
-    toOrElse(OrderEntity::region, OrderDto::region, "EMEA"),
-    constant(OrderDto::channel, "API"),
-    drop(OrderEntity::internalNote)
-  );
-}
-
-public record OrderDto(String reference, long totalCents, String region, String channel) {}
+Receipt receipt = OrderMappers.RECEIPT.map(order); // runs OrderMappers_RECEIPT
 ```
 
-With these, `OrderEntity.DTO.forward(new OrderEntity("N-1", new BigDecimal("12.34"), null, "secret"))` returns
-`OrderDto[reference=N-1, totalCents=1234, region=EMEA, channel=API]`, through the generated
-`OrderEntityToOrderDtoBridge`.
-
-Records name a property by its component (`X::name`), and POJOs by its getter (`X::getName`).
-
-| Row                                                     | Use                                                                                               |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `to(Src::a, Tgt::b)`                                    | a property whose name differs on the two sides                                                    |
-| `to(Src::a, Tgt::b, Fn.class)`                          | converts through a `BridgeFn`, built once through its no-arg constructor                          |
-| `to(Src::a, Tgt::b, Fns.CONVERSION)`                    | converts through a `BridgeFn` held in a `static final` field                                      |
-| `to(Src::a, Tgt::b, Helper::forward, Helper::backward)` | converts through two method references, one for each direction                                    |
-| `toOneWay(Src::a, Tgt::b, Helper::forward)`             | converts forward only, so it belongs on a `mapperForward` field                                   |
-| `via(Src::a, Tgt::b, Nested.DTO)`                       | converts through the bridge another `@Bridge` field declares for the nested pair                  |
-| `via(Src::a, Tgt::b, Hw.class)`                         | converts through the static `forward` and `backward` of a class written by hand                   |
-| `toOrElse(Src::a, Tgt::a, "EMEA")`                      | a literal used when the source value is `null`                                                    |
-| `toOrElseGet(Src::a, Tgt::a, Defaults::region)`         | a supplier called when the source value is `null`                                                 |
-| `constant(Tgt::a, "API")`                               | a literal or enum constant written to a target property on forward                                |
-| `compute(Tgt::a, Clock::now)`                           | a supplier called on forward: a method reference, or a `static final` field holding a supplier    |
-| `compute(Tgt::a, Names::full)`                          | a method taking the source, or a method of the source, which the bridge calls directly on forward |
-| `drop(Src::a, Src::b)`                                  | source properties the target lacks, which backward fills with `null`, zero or `false`             |
-| `writeBean(Side.class, SETTERS)`, `writeBeans(SETTERS)` | how a POJO side is rebuilt, as `writeStrategy` does on a class (static-imported from `WriteHint`) |
-
-A converter or supplier is a reference to a static method, to an unbound instance method such as `String::trim`, or to a
-constructor. The processor writes a small generated class for each such reference, default and constant, and the bridge
-calls it. A row the processor cannot compile, such as an inline lambda, is a compile error on the row that names what to
-write instead. One source property written to several targets is a `mapperForward` field with one `to` row per target,
-since the backward direction would have to choose between them.
-
-A `@Bridge` with `lenient = true` loses data on the way back. Every source field with no target counterpart comes back
-as `null`, zero or `false`, whatever the original held.
-
-### Carrier form and naming
-
-When the source and target live in modules that cannot see each other, put the annotation on a third class that names
-both. The bridge is written next to the carrier and named after it:
-
-```java
-@Bridge(source = Customer.class, target = CustomerView.class)
-final class CustomerMapping {}
-// generates CustomerMappingBridge in the carrier's package
-```
-
-The runtime `Telescope.mapperForward` finds it through a generated `BridgeProvider`.
-
-A source that declares more than one target, with repeated `@Bridge` or `@Bridges`, gets one `<Source>To<Target>Bridge`
-per target, because the short name can belong to only one pair. A sealed source and target are bridged case by case, and
-the bridge for the sealed root is named by the same rules.
-
-A runtime mapper converts a nested pair, or pairs a case of a sealed interface, through the bridge the pair's own
-`@Bridge` generated, under either name. A sub-bridge the processor derived for a pair with no `@Bridge` of its own
-shares the long name but carries the configuration of the bridges that reached it, so the runtime does not use it. Each
-generated bridge says which kind it is through `BridgeFn.declaresPair()`.
+A mapper converts one way. A conversion needed both ways is two fields, one chain per direction.
 
 ## Binders: `@FromMap`
 
@@ -344,6 +203,6 @@ javac also warns that the file was created in the last round, which fails a buil
 
 ## Performance
 
-Measured figures for the generated converter against MapStruct, per tier and call shape (`BRIDGE_FN`, `BRIDGE.read` and
-`BRIDGE.set`), are in [docs/perf-mapstruct-comparison.md](../docs/perf-mapstruct-comparison.md) with the method and the
-per-fork numbers. The static `forward` rows are in [benchmarks/README.md](../benchmarks/README.md#mapstruct-comparison).
+Measured figures for the generated mapper against MapStruct, per tier, are in
+[docs/perf-mapstruct-comparison.md](../docs/perf-mapstruct-comparison.md) with the method and the per-fork numbers. The
+static `forward` rows are in [benchmarks/README.md](../benchmarks/README.md#mapstruct-comparison).

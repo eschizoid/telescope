@@ -14,8 +14,7 @@ import java.util.function.Function;
  * converts its value as the generated {@code @FromMap} binder does.
  *
  * <p>Build rows via the static factory {@link #extract(String, Accessor, Function)} —
- * static-imported it reads as a list of correspondences alongside the {@link Mapping#to(Accessor,
- * Accessor)} rows on the typed surface.
+ * static-imported it reads as a list of correspondences.
  *
  * <p>Sealed. {@link Extract} fills its component from the map where the key carries a value and
  * from a type default where it does not, unless the target's registered {@code @FromMap(required =

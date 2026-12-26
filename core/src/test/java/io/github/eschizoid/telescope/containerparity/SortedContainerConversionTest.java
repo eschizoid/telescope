@@ -1,8 +1,5 @@
 package io.github.eschizoid.telescope.containerparity;
 
-import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
-import static io.github.eschizoid.telescope.mapping.Mapping.via;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -10,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.Declared;
 import io.github.eschizoid.telescope.Telescope;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -18,12 +14,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * A set that keeps its elements in order needs them orderable, and a conversion changes what the
@@ -204,15 +197,14 @@ class SortedContainerConversionTest {
     return byV;
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("an element type that cannot be ordered is refused by name, not by a bare cast")
-  void unorderableElementIsRefusedByName(final Declared declared) {
+  void unorderableElementIsRefusedByName() {
     // Decided when the mapper is built, from the element class alone, so the refusal carries no
     // cause: no cast was allowed to happen. What it names instead is the element class, which the
     // cast it replaces never did.
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      declared.of(PlainSetSrc.class, SortedSetDst.class).map(new PlainSetSrc(onePlain()))
+      Telescope.map(PlainSetSrc.class).to(SortedSetDst.class).map(new PlainSetSrc(onePlain()))
     );
 
     assertTrue(
@@ -229,10 +221,9 @@ class SortedContainerConversionTest {
     );
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("a cast raised for another reason keeps its own cause, and is not called an ordering problem")
-  void unrelatedCastIsNotReportedAsAnOrderingProblem(final Declared declared) {
+  void unrelatedCastIsNotReportedAsAnOrderingProblem() {
     // Both element types here implement Comparable, so ordering is not what fails. The cast comes
     // from the element conversion reading a component off a value that is not the type it was
     // declared as — the same shape a bridge handing back the wrong type produces. Naming Comparable
@@ -244,7 +235,7 @@ class SortedContainerConversionTest {
     final var polluted = (Set<Ordered>) (Set<?>) raw;
 
     final var thrown = assertThrows(ClassCastException.class, () ->
-      declared.of(OrderedSrc.class, OrderedSortedDst.class).map(new OrderedSrc(polluted))
+      Telescope.map(OrderedSrc.class).to(OrderedSortedDst.class).map(new OrderedSrc(polluted))
     );
 
     assertFalse(
@@ -253,10 +244,9 @@ class SortedContainerConversionTest {
     );
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("a cast from an element past the first is not called an ordering problem either")
-  void aLaterElementsCastIsNotReportedAsAnOrderingProblem(final Declared declared) {
+  void aLaterElementsCastIsNotReportedAsAnOrderingProblem() {
     // The sibling above pollutes the first element, so the refusal it proves is the one guarding
     // the element the check looks at. This pollutes a later one, which the check never sees: the
     // cast comes from the insert loop itself. Without this, an implementation that wrapped the
@@ -269,7 +259,7 @@ class SortedContainerConversionTest {
     final var polluted = (Set<Ordered>) (Set<?>) raw;
 
     final var thrown = assertThrows(ClassCastException.class, () ->
-      declared.of(OrderedSrc.class, OrderedSortedDst.class).map(new OrderedSrc(polluted))
+      Telescope.map(OrderedSrc.class).to(OrderedSortedDst.class).map(new OrderedSrc(polluted))
     );
 
     assertFalse(
@@ -279,38 +269,8 @@ class SortedContainerConversionTest {
   }
 
   @Test
-  @DisplayName("building a sorted target converts each element exactly once")
-  void aSortedTargetConvertsEachElementOnce() {
-    // The ordering question is asked of a converted element, so where it is asked decides how many
-    // times that element is converted. Asked from outside the loop, the first element would be
-    // converted twice -- once to test and once to insert -- and a conversion that counts, stamps an
-    // id or reads a clock would give the first element a different value than it would have had.
-    // The seq values are the count: a doubled first conversion reads 2 and 3 rather than 1 and 2.
-    final var counter = new AtomicInteger();
-    final var elementMapper = Telescope.mapperForward(
-      Ordered.class,
-      Stamped.class,
-      to(Ordered::v, Stamped::v),
-      compute(Stamped::seq, counter::incrementAndGet)
-    );
-    final var items = new LinkedHashSet<Ordered>();
-    items.add(new Ordered("a"));
-    items.add(new Ordered("b"));
-
-    final var out = Telescope.mapperForward(
-      StampedSrc.class,
-      StampedSortedDst.class,
-      via(StampedSrc::items, StampedSortedDst::items, elementMapper)
-    ).map(new StampedSrc(items));
-
-    assertEquals(List.of(new Stamped("a", 1), new Stamped("b", 2)), List.copyOf(out.items()));
-    assertEquals(2, counter.get(), "two elements should mean two conversions");
-  }
-
-  @ParameterizedTest
-  @EnumSource(Declared.class)
   @DisplayName("an element comparable without a type argument is described rather than left bare")
-  void rawComparableRoutesToTheRefusal(final Declared declared) {
+  void rawComparableRoutesToTheRefusal() {
     // A raw Comparable has not said what it can be ordered against, so nothing here can tell its
     // fault from the container's. The refusal is the safer of the two readings: it names the
     // element and carries the cast as its cause, so a wrong guess costs a sentence and not the
@@ -320,16 +280,15 @@ class SortedContainerConversionTest {
     items.add(new Ordered("b"));
 
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      declared.of(RawlySrc.class, RawlySortedDst.class).map(new RawlySrc(items))
+      Telescope.map(RawlySrc.class).to(RawlySortedDst.class).map(new RawlySrc(items))
     );
 
     assertInstanceOf(ClassCastException.class, thrown.getCause(), "with the cast kept as the cause");
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("a compareTo fault keeps its cast when Comparable arrives through an interface too")
-  void aFaultIsNotRelabelledWhenComparableComesFromAnInterface(final Declared declared) {
+  void aFaultIsNotRelabelledWhenComparableComesFromAnInterface() {
     // The same property as the row below, reached the way a domain model usually reaches it. A
     // walk that looked only at the element's own class and its superclasses would miss this and
     // relabel the element's own fault as an ordering one.
@@ -337,7 +296,7 @@ class SortedContainerConversionTest {
     items.add(new Ordered("a"));
 
     final var thrown = assertThrows(ClassCastException.class, () ->
-      declared.of(ViaInterfaceSrc.class, ViaInterfaceSortedDst.class).map(new ViaInterfaceSrc(items))
+      Telescope.map(ViaInterfaceSrc.class).to(ViaInterfaceSortedDst.class).map(new ViaInterfaceSrc(items))
     );
 
     assertFalse(
@@ -346,10 +305,9 @@ class SortedContainerConversionTest {
     );
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("a generic interface that is not Comparable is stepped past, not answered from")
-  void anUnrelatedGenericInterfaceDoesNotDecide(final Declared declared) {
+  void anUnrelatedGenericInterfaceDoesNotDecide() {
     // The walk meets Supplier<String> before it meets Comparable<AlsoSupplies>. Answering from
     // the first parameterized type it sees would call this element unorderable and relabel its
     // own fault; stepping past it reaches the declaration that actually decides.
@@ -357,7 +315,7 @@ class SortedContainerConversionTest {
     items.add(new Ordered("a"));
 
     final var thrown = assertThrows(ClassCastException.class, () ->
-      declared.of(SuppliesSrc.class, SuppliesSortedDst.class).map(new SuppliesSrc(items))
+      Telescope.map(SuppliesSrc.class).to(SuppliesSortedDst.class).map(new SuppliesSrc(items))
     );
 
     assertFalse(
@@ -366,10 +324,9 @@ class SortedContainerConversionTest {
     );
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("a fault inside an element's own compareTo keeps its cast, and is not called an ordering" + " problem")
-  void aFaultInsideCompareToIsNotRelabelled(final Declared declared) {
+  void aFaultInsideCompareToIsNotRelabelled() {
     // The mirror of the row below. There the element is ordered against another type and cannot be
     // ordered at all, which is ours to describe; here it is ordered against its own kind and the
     // cast comes from its own logic, which is not. The two arrive at the same catch, so what
@@ -378,7 +335,7 @@ class SortedContainerConversionTest {
     items.add(new Ordered("a"));
 
     final var thrown = assertThrows(ClassCastException.class, () ->
-      declared.of(BuggySrc.class, BuggySortedDst.class).map(new BuggySrc(items))
+      Telescope.map(BuggySrc.class).to(BuggySortedDst.class).map(new BuggySrc(items))
     );
 
     assertFalse(
@@ -387,10 +344,9 @@ class SortedContainerConversionTest {
     );
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("an element ordered against another type is refused by name, not by a bare cast")
-  void foreignComparableIsRefusedByName(final Declared declared) {
+  void foreignComparableIsRefusedByName() {
     // One element, which is the point: a sorted container compares its first key with itself, so
     // this fails with nothing to compare against. No check run ahead of the insert could see it --
     // the element does implement Comparable, and what it cannot do is be compared with its own
@@ -399,7 +355,7 @@ class SortedContainerConversionTest {
     items.add(new Ordered("a"));
 
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      declared.of(ForeignSrc.class, ForeignSortedDst.class).map(new ForeignSrc(items))
+      Telescope.map(ForeignSrc.class).to(ForeignSortedDst.class).map(new ForeignSrc(items))
     );
 
     assertTrue(
@@ -421,10 +377,9 @@ class SortedContainerConversionTest {
     );
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("a carried comparator crosses with the elements, and orders them in the new container")
-  void carriedComparatorCrossesWithTheElements(final Declared declared) {
+  void carriedComparatorCrossesWithTheElements() {
     // What this holds is the comparator crossing, not anything about the ordering check: the
     // insert simply does not raise here, so no check is consulted either way. It guarded the check
     // when one ran ahead of the insert, and it no longer does -- the assertion on the comparator
@@ -433,36 +388,34 @@ class SortedContainerConversionTest {
     byName.add(new Unordered("beth"));
     byName.add(new Unordered("al"));
 
-    final var out = declared
-      .of(CarriedComparatorSrc.class, CarriedComparatorDst.class)
+    final var out = Telescope.map(CarriedComparatorSrc.class)
+      .to(CarriedComparatorDst.class)
       .map(new CarriedComparatorSrc(byName));
 
     assertEquals(List.of(new Unordered("al"), new Unordered("beth")), List.copyOf(out.items()));
     assertNotNull(out.items().comparator(), "the comparator should cross with the elements");
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("a target that keeps no order accepts a source that carried a custom comparator")
-  void unorderedTargetAcceptsAComparatorItDoesNotNeed(final Declared declared) {
+  void unorderedTargetAcceptsAComparatorItDoesNotNeed() {
     // The comparator cannot come across, because it orders the source's element type and the
     // target's is a different one. That only matters where the target has an order to keep. Here
     // it does not, so there is nothing to carry and nothing to refuse.
-    final var out = declared.of(TreeSrc.class, PlainSetDst.class).map(new TreeSrc(withComparator()));
+    final var out = Telescope.map(TreeSrc.class).to(PlainSetDst.class).map(new TreeSrc(withComparator()));
 
     assertEquals(List.of(new Renamed("x")), List.copyOf(out.items()));
     assertFalse(out.items() instanceof SortedSet, "and the target is not silently given an order");
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("a target that does keep an order still refuses the comparator it cannot reuse")
-  void orderedTargetStillRefusesACarriedComparator(final Declared declared) {
+  void orderedTargetStillRefusesACarriedComparator() {
     // The control for the row above, and the reason it cannot simply drop the check: this target
     // needs an ordering, the only one on offer is written for the type being converted away from,
     // and quietly falling back to natural ordering would reorder the set without saying so.
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      declared.of(TreeSrc.class, OrderedTreeDst.class).map(new TreeSrc(withComparator()))
+      Telescope.map(TreeSrc.class).to(OrderedTreeDst.class).map(new TreeSrc(withComparator()))
     );
 
     // On the word alone this holds whichever refusal was raised, because the other one's remedy
@@ -479,17 +432,16 @@ class SortedContainerConversionTest {
     );
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("an orderable element type converts into a sorted target, in order")
-  void orderableElementsConvert(final Declared declared) {
+  void orderableElementsConvert() {
     // The other control. A change that refused every sorted target would satisfy the two rows
     // above and break the case the whole shape exists to serve.
     final var src = new LinkedHashSet<Ordered>();
     src.add(new Ordered("b"));
     src.add(new Ordered("a"));
 
-    final var out = declared.of(OrderedSrc.class, OrderedSortedDst.class).map(new OrderedSrc(src));
+    final var out = Telescope.map(OrderedSrc.class).to(OrderedSortedDst.class).map(new OrderedSrc(src));
 
     assertEquals(
       List.of(new AlsoOrdered("a"), new AlsoOrdered("b")),

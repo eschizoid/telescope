@@ -46,17 +46,14 @@ final class EditTargets {
 
   /**
    * The back-reference property {@code name} of {@code target} is: the owner's collection whose
-   * answer from the registered container policy names it, or one with no collection where a {@code
-   * backReference} row given to this mapper names it; null where it is no back-reference.
+   * answer from the registered container policy names it; null where it is no back-reference.
    */
   static ReferenceShapes.BackReference backReferenceOf(
     final Class<?> target,
     final String name,
-    final Reflective refl,
-    final DeepMap.BackReferenceRows rows
+    final Reflective refl
   ) {
     if (target.isRecord()) return null;
-    if (name.equals(rows.ownedBy(target))) return new ReferenceShapes.BackReference(null);
     final var owner = rawClass(refl.genericType(target, name));
     if (
       owner == null || owner.isRecord() || owner.isEnum() || owner.isPrimitive() || owner.getName().startsWith("java.")

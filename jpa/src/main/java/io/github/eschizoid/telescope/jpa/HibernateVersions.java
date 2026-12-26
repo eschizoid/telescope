@@ -36,7 +36,7 @@ final class HibernateVersions {
   private HibernateVersions() {}
 
   /** Records {@code owner} for its session's next flush where the change wrote anything. */
-  static void changed(final Object owner, final Object held, final IdMerge.Change change) {
+  static void changed(final Object owner, final Object held, final InverseVersions.Change change) {
     if (!(held instanceof PersistentCollection<?> collection)) return;
     if (!(collection.getSession() instanceof SessionImplementor session) || !session.isOpen()) return;
     final var context = session.getPersistenceContextInternal();

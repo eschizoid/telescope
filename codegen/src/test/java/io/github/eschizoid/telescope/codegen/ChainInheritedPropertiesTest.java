@@ -91,6 +91,8 @@ class ChainInheritedPropertiesTest {
     bean("HB", null, new String[] { "Sub entry" }).replace("public class HB", "public abstract class HB") + " }",
     "$.HSub",
     bean("HSub", "HB", new String[] { "String note" }) + " }",
+    "$.HShown",
+    shown(bean("HShown", "HB", new String[] { "String note" }), "HShown", "entry", "note"),
     "$.Ren",
     "public record Ren(String label, String key, String tag) {}",
     "$.Flat",
@@ -170,6 +172,13 @@ class ChainInheritedPropertiesTest {
       "Box[item=Flat[name=ann, code=k1, tag=t], note=x] in $.Box"
     ),
     new Case(
+      "a value converted by a named mapper into an abstract base's property, on the target",
+      "Mapper<Box, HShown> R",
+      "map(Box.class).to(HShown.class).set(HB::getEntry).from(Box::item, SUB)",
+      (classes, q) -> record(classes, q + ".Box", record(classes, q + ".Flat", "ann", "k1", "t"), "x"),
+      "HShown[entry=Sub[name=ann, code=k1, tag=t], note=x] in $.HShown"
+    ),
+    new Case(
       "a fixed value through a concrete base's getter",
       "Mapper<Seven, CSub> R",
       "map(Seven.class).to(CSub.class).set(CB::getName).to(\"fixed\")",
@@ -210,6 +219,7 @@ class ChainInheritedPropertiesTest {
         holder(
           "M",
           "  Mapper<Sub, Flat> FLAT = map(Sub.class).to(Flat.class);\n",
+          "  Mapper<Flat, Sub> SUB = map(Flat.class).to(Sub.class);\n",
           "  " + c.field() + " = " + c.chain() + ";\n"
         )
       );

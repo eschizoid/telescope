@@ -13,36 +13,6 @@ import org.junit.jupiter.api.Test;
 class WriteHintMessagesTest {
 
   @Test
-  @DisplayName("a second writeBeans default names the hint and the one default a mapper may give")
-  void duplicateDefault() {
-    assertEquals(
-      "Duplicate writeBeans(...) default — at most one default write strategy per mapper.",
-      PairingMessages.duplicateWriteBeansDefault()
-    );
-  }
-
-  @Test
-  @DisplayName("a second writeBean hint for one class names the class by its binary name")
-  void duplicateHint() {
-    assertEquals(
-      "Duplicate writeBean hint for a.Outer$Bean. Each target class may declare at most one writeBean(...) row" +
-        " per mapper.",
-      PairingMessages.duplicateWriteBeanHint("a.Outer$Bean")
-    );
-  }
-
-  @Test
-  @DisplayName("a writeBean hint keyed to a record names the record and the fix")
-  void hintOnARecord() {
-    assertEquals(
-      "writeBean hint targets a record class (a.Point). Records are always reconstructed via the canonical" +
-        " constructor; the hint cannot apply. Remove the writeBean(...) row, or move it to the bean side of the" +
-        " mapping.",
-      PairingMessages.writeBeanTargetsRecord("a.Point")
-    );
-  }
-
-  @Test
   @DisplayName("a writeBeans SETTERS default that builds no bean names the bean and the missing constructor")
   void settersDefaultUnbuilt() {
     assertEquals(

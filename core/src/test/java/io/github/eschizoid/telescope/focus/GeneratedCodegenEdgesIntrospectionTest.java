@@ -3,9 +3,6 @@ package io.github.eschizoid.telescope.focus;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.introspection.OpticNode;
-import io.github.eschizoid.telescope.introspection.OpticNode.Bridge;
 import io.github.eschizoid.telescope.introspection.OpticNode.Focus;
 import io.github.eschizoid.telescope.introspection.OpticNode.Traverse;
 import java.util.List;
@@ -26,30 +23,6 @@ class GeneratedCodegenEdgesIntrospectionTest {
   void containerStepTraverse() {
     final var report = FocusTeamTelescope.of().members().each().name().explain();
     assertEquals(List.of(new Traverse("members", "collection"), new Focus("name")), report.nodes());
-  }
-
-  /** A path through {@code FocusEntity}'s bridge, recorded as a {@code Bridge} node. */
-  private static Telescope<FocusEntity, String> throughTheBridge() {
-    return Telescope.of(FocusEntity.class)
-      .then(FocusEntityBridge.BRIDGE)
-      .hop(new OpticNode.Bridge("FocusDto"))
-      .field(FocusDto::email);
-  }
-
-  @Test
-  @DisplayName("a recorded bridge is a Bridge node, then the target field is a Focus")
-  void bridgeHop() {
-    final var report = throughTheBridge().explain();
-    assertEquals(List.of(new Bridge("FocusDto"), new Focus("email")), report.nodes());
-  }
-
-  @Test
-  @DisplayName("a bridge-first navigator still traces (does not truncate at the Bridge node or mis-route)")
-  void bridgeTraceRuns() {
-    final var trace = throughTheBridge().trace(new FocusEntity("1", "a@b.com"));
-    // A trail opening with a Bridge node is a navigation, not a mapping row, and the trace passes
-    // the value through the bridge rather than stopping there: the email is reached and shown.
-    assertTrue(trace.toString().contains("email → \"a@b.com\""), trace::toString);
   }
 
   @Test

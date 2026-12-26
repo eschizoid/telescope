@@ -12,10 +12,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.TreeMap;
-import java.util.function.Function;
 import javax.annotation.processing.Processor;
 import javax.tools.Diagnostic;
 import javax.tools.JavaFileObject;
@@ -1238,59 +1236,6 @@ class MapChainProcessorTest {
   }
 
   @Test
-  @DisplayName(
-    "a chain's sealed pairing leaves a @Bridge field reaching the same sealed pair as it is without the chain"
-  )
-  void sealedPairingStaysWithTheChain() {
-    final var model = List.of(
-      ProcessorHarness.source("shop.Pay", "package shop; public sealed interface Pay permits Card, Cash {}"),
-      ProcessorHarness.source("shop.Card", "package shop; public record Card(String number) implements Pay {}"),
-      ProcessorHarness.source("shop.Cash", "package shop; public record Cash(String currency) implements Pay {}"),
-      ProcessorHarness.source(
-        "shop.Shown",
-        "package shop; public sealed interface Shown permits CardShown, CashShown {}"
-      ),
-      ProcessorHarness.source(
-        "shop.CardShown",
-        "package shop; public record CardShown(String number) implements Shown {}"
-      ),
-      ProcessorHarness.source(
-        "shop.CashShown",
-        "package shop; public record CashShown(String currency) implements Shown {}"
-      ),
-      ProcessorHarness.source("shop.Order", "package shop; public record Order(String id, Pay pay) {}"),
-      ProcessorHarness.source("shop.Receipt", "package shop; public record Receipt(String id, Shown pay) {}"),
-      ProcessorHarness.source("shop.Wallet", "package shop; public record Wallet(Pay pay) {}"),
-      ProcessorHarness.source("shop.WalletView", "package shop; public record WalletView(Shown pay) {}")
-    );
-    final Function<String, List<String>> refusals = chain -> {
-      final var sources = new ArrayList<>(model);
-      sources.add(
-        ProcessorHarness.source(
-          "shop.M",
-          """
-            package shop;
-            import static io.github.eschizoid.telescope.Telescope.map;
-            import io.github.eschizoid.telescope.Telescope;
-            import io.github.eschizoid.telescope.annotations.Bridge;
-            import io.github.eschizoid.telescope.conversion.Mapper;
-            public interface M {
-              @Bridge Mapper<Wallet, WalletView> W = Telescope.mapperForward(Wallet.class, WalletView.class);
-            """ +
-            chain +
-            "}\n"
-        )
-      );
-      return errors(
-        ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources.toArray(JavaFileObject[]::new))
-      );
-    };
-    final var without = refusals.apply("");
-    assertFalse(without.isEmpty());
-    assertEquals(without, refusals.apply("  Mapper<Order, Receipt> R = map(Order.class).to(Receipt.class);\n"));
-  }
-
-  @Test
   @DisplayName("a class's own map method starts no chain, whatever its field")
   void ownMapIsLeftAlone() {
     final var compiled = ProcessorHarness.compileFully(
@@ -1306,8 +1251,7 @@ class MapChainProcessorTest {
         import io.github.eschizoid.telescope.Telescope;
         public class Own {
           public static final class From<X> {
-            @SuppressWarnings({ "unchecked", "rawtypes" })
-            public <Y> Mapper<X, Y> to(Class<Y> y) { return Telescope.mapperForward((Class<X>) (Class) A.class, y); }
+            public <Y> Mapper<X, Y> to(Class<Y> y) { return null; }
           }
           static <X> From<X> map(Class<X> x) { return new From<>(); }
           public final Mapper<A, B> inst = map(A.class).to(B.class);
@@ -1385,119 +1329,6 @@ class MapChainProcessorTest {
       ),
       () -> String.join("\n", warnings)
     );
-  }
-
-  /**
-   * The sources {@code @Bridge} fields and classes generate, and the errors, of a compilation of
-   * {@code sources}: every generated source but a chain's.
-   */
-  private static Map<String, Object> oldStyle(final List<JavaFileObject> sources) {
-    final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
-      List.of(),
-      sources.toArray(JavaFileObject[]::new)
-    );
-    final var generated = new TreeMap<String, String>();
-    for (final var entry : compiled.generated().entrySet()) {
-      if (!entry.getKey().contains("_")) {
-        generated.put(entry.getKey(), entry.getValue());
-      }
-    }
-    return Map.of("generated", generated, "errors", errors(compiled));
-  }
-
-  @ParameterizedTest(name = "{0}")
-  @ValueSource(strings = { "two-way", "nested", "sealed" })
-  @DisplayName(
-    "a @Bridge field generates the same sources, with the same refusals, whether or not a chain is in the build"
-  )
-  void bridgeOutputIsUnchangedByAChain(final String model) {
-    final var sources = new ArrayList<JavaFileObject>();
-    final String chain;
-    switch (model) {
-      case "two-way" -> {
-        sources.add(ProcessorHarness.source("t.A", "package t; public record A(String name) {}"));
-        sources.add(ProcessorHarness.source("t.B", "package t; public record B(String name) {}"));
-        sources.add(ProcessorHarness.source("t.O", "package t; public record O(A a, java.util.List<A> all) {}"));
-        sources.add(ProcessorHarness.source("t.P", "package t; public record P(B a, java.util.List<B> all) {}"));
-        sources.add(
-          ProcessorHarness.source(
-            "t.Old",
-            "package t; import io.github.eschizoid.telescope.annotations.Bridge;" +
-              " import io.github.eschizoid.telescope.conversion.TwoWayMapper; import static io.github.eschizoid.telescope.Telescope.mapper;" +
-              " public interface Old { @Bridge TwoWayMapper<O, P> TWO_WAY = mapper(O.class, P.class); }"
-          )
-        );
-        chain =
-          "package t; import static io.github.eschizoid.telescope.Telescope.map;" +
-          " import io.github.eschizoid.telescope.conversion.Mapper;" +
-          " public interface Chains { Mapper<A, B> ITEM = map(A.class).to(B.class);" +
-          " Mapper<O, P> WHOLE = map(O.class).to(P.class).set(P::a).from(O::a, ITEM).each(P::all, ITEM); }";
-      }
-      case "nested" -> {
-        sources.add(ProcessorHarness.source("t.Inner", "package t; public record Inner(String a) {}"));
-        sources.add(ProcessorHarness.source("t.InnerDto", "package t; public record InnerDto(String a) {}"));
-        sources.add(ProcessorHarness.source("t.Src", "package t; public record Src(String name, Inner single) {}"));
-        sources.add(ProcessorHarness.source("t.T", "package t; public record T(String name, InnerDto single) {}"));
-        sources.add(
-          ProcessorHarness.source(
-            "t.Old",
-            "package t; import io.github.eschizoid.telescope.annotations.Bridge;" +
-              " import io.github.eschizoid.telescope.conversion.Mapper; import io.github.eschizoid.telescope.Telescope;" +
-              " public interface Old { @Bridge Mapper<Inner, InnerDto> INNER =" +
-              " Telescope.mapperForward(Inner.class, InnerDto.class);" +
-              " @Bridge Mapper<Src, T> PLAIN = Telescope.mapperForward(Src.class, T.class); }"
-          )
-        );
-        chain =
-          "package t; import static io.github.eschizoid.telescope.Telescope.map;" +
-          " import io.github.eschizoid.telescope.conversion.Mapper;" +
-          " public interface Chains { Mapper<Src, T> VIEW = map(Src.class).to(T.class); }";
-      }
-      default -> {
-        sources.add(ProcessorHarness.source("t.Pay", "package t; public sealed interface Pay permits Card, Cash {}"));
-        sources.add(
-          ProcessorHarness.source("t.Card", "package t; public record Card(String number) implements Pay {}")
-        );
-        sources.add(
-          ProcessorHarness.source("t.Cash", "package t; public record Cash(String currency) implements Pay {}")
-        );
-        sources.add(
-          ProcessorHarness.source("t.Shown", "package t; public sealed interface Shown permits CardShown, CashShown {}")
-        );
-        sources.add(
-          ProcessorHarness.source(
-            "t.CardShown",
-            "package t; public record CardShown(String number) implements Shown {}"
-          )
-        );
-        sources.add(
-          ProcessorHarness.source(
-            "t.CashShown",
-            "package t; public record CashShown(String currency) implements Shown {}"
-          )
-        );
-        sources.add(ProcessorHarness.source("t.Wallet", "package t; public record Wallet(Pay pay) {}"));
-        sources.add(ProcessorHarness.source("t.WalletView", "package t; public record WalletView(Shown pay) {}"));
-        sources.add(
-          ProcessorHarness.source(
-            "t.Old",
-            "package t; import io.github.eschizoid.telescope.annotations.Bridge;" +
-              " import io.github.eschizoid.telescope.conversion.Mapper; import io.github.eschizoid.telescope.Telescope;" +
-              " public interface Old { @Bridge Mapper<Wallet, WalletView> W =" +
-              " Telescope.mapperForward(Wallet.class, WalletView.class); }"
-          )
-        );
-        chain =
-          "package t; import static io.github.eschizoid.telescope.Telescope.map;" +
-          " import io.github.eschizoid.telescope.conversion.Mapper;" +
-          " public interface Chains { Mapper<Wallet, WalletView> VIEW = map(Wallet.class).to(WalletView.class); }";
-      }
-    }
-    final var without = oldStyle(sources);
-    final var with = new ArrayList<>(sources);
-    with.add(ProcessorHarness.source("t.Chains", chain));
-    assertEquals(without, oldStyle(with));
   }
 
   // ---------------------------------------------------------------- enum constants

@@ -13,9 +13,9 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * The multi-edit fusion engine behind {@link Telescope#all(Edit[])}. Sibling of {@link DeepMap} /
- * {@link Merge}: a package-private {@code :core} engine that composes existing lattice operations —
- * it never hand-rolls structural plumbing the optics already provide.
+ * The multi-edit fusion engine behind {@link Telescope#all(Edit[])}. Sibling of {@link DeepMap}: a
+ * package-private {@code :core} engine that composes existing lattice operations — it never
+ * hand-rolls structural plumbing the optics already provide.
  *
  * <p>{@code Telescope.all(over(...), over(...))} used to fold N edits into N sequential structural
  * passes: k edits under a shared {@code .each(...)} prefix rebuilt the same container k times, and

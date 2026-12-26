@@ -1,12 +1,6 @@
 package io.github.eschizoid.telescope;
 
-import static io.github.eschizoid.telescope.mapping.Mapping.BUILDER;
-import static io.github.eschizoid.telescope.mapping.Mapping.CONSTRUCTOR;
-import static io.github.eschizoid.telescope.mapping.Mapping.SETTERS;
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
-import static io.github.eschizoid.telescope.mapping.Mapping.writeBean;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
@@ -20,8 +14,6 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * The composed build of a bean written through its constructor or its builder, against the array
@@ -418,105 +410,31 @@ final class MhComposedBuildParityTest {
     assertForwardComposed(BuiltBean.class);
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
-  @DisplayName("the composed constructor and builder builds equal the array leaf")
-  void composedBuildsEqualTheArrayLeaf(final Declared declared) {
-    for (final var sample : SAMPLES) {
-      diff("Src→CtorBean", () -> declared.of(Src.class, CtorBean.class), sample);
-      diff("Src→BuiltBean", () -> declared.of(Src.class, BuiltBean.class), sample);
-      diff(
-        "Src→CtorBean (CONSTRUCTOR hint)",
-        () -> Telescope.mapperForward(Src.class, CtorBean.class, writeBean(CtorBean.class, CONSTRUCTOR)),
-        sample
-      );
-      diff(
-        "Src→CtorBean (SETTERS hint)",
-        () -> Telescope.mapperForward(Src.class, CtorBean.class, writeBean(CtorBean.class, SETTERS)),
-        sample
-      );
-      diff("OuterRec→OuterBuilt", () -> declared.of(OuterRec.class, OuterBuilt.class), new OuterRec(" t ", sample));
-    }
-    for (final var sample : NULLABLE_SAMPLES) {
-      diff("NullableSrc→CtorBean", () -> declared.of(NullableSrc.class, CtorBean.class), sample);
-      diff("NullableSrc→BuiltBean", () -> declared.of(NullableSrc.class, BuiltBean.class), sample);
-    }
-    final var ctorSample = new CtorBean(5, null, " c ", 6L);
-    diff("CtorBean→BuiltBean", () -> declared.of(CtorBean.class, BuiltBean.class), ctorSample);
-    diff(
-      "CtorBean→BuiltBean (BUILDER hint)",
-      () -> Telescope.mapperForward(CtorBean.class, BuiltBean.class, writeBean(BuiltBean.class, BUILDER)),
-      ctorSample
-    );
-    diff(
-      "OuterRec→OuterBuilt (null child)",
-      () -> declared.of(OuterRec.class, OuterBuilt.class),
-      new OuterRec("t", null)
-    );
-    // A transform that yields null for a primitive property: the writers pass its default.
-    final var src = SAMPLES.getFirst();
-    diffForward("Src→CtorBean (null into int)", () ->
-      Telescope.mapperForward(
-        Src.class,
-        CtorBean.class,
-        to(Src::str, CtorBean::getI, s -> (Integer) null, i -> "")
-      ).map(src)
-    );
-    diffForward("Src→BuiltBean (null into int)", () ->
-      Telescope.mapperForward(
-        Src.class,
-        BuiltBean.class,
-        to(Src::str, BuiltBean::getI, s -> (Integer) null, i -> "")
-      ).map(src)
-    );
-    assertTrue(divergences.isEmpty(), () -> String.join("\n", divergences));
-  }
-
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("a slot no writer takes is read by neither leaf, so a throwing getter behind it is not called")
-  void aSlotNoWriterTakesIsReadByNeither(final Declared declared) {
+  void aSlotNoWriterTakesIsReadByNeither() {
     final var src = new ThrowingSrc();
     src.setI(3);
     src.setStr("ab");
-    diffForward("ThrowingSrc→ComputedBuilt", () -> declared.of(ThrowingSrc.class, ComputedBuilt.class).map(src));
+    diffForward("ThrowingSrc→ComputedBuilt", () -> Telescope.map(ThrowingSrc.class).to(ComputedBuilt.class).map(src));
     System.clearProperty(MhIso.DISABLE_PROPERTY);
-    assertEquals("AB", declared.of(ThrowingSrc.class, ComputedBuilt.class).map(src).getUpper());
+    assertEquals("AB", Telescope.map(ThrowingSrc.class).to(ComputedBuilt.class).map(src).getUpper());
     assertTrue(divergences.isEmpty(), () -> String.join("\n", divergences));
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("fusing a constructor-built child into a builder-built parent equals the proxy dispatch")
-  void fusionThroughABuilderParentEqualsTheProxy(final Declared declared) {
+  void fusionThroughABuilderParentEqualsTheProxy() {
     for (final var sample : SAMPLES) {
       final var outer = new OuterRec(" t ", sample);
       System.clearProperty(MhIso.FUSION_DISABLE_PROPERTY);
-      final var fused = declared.of(OuterRec.class, OuterBuilt.class).map(outer);
+      final var fused = Telescope.map(OuterRec.class).to(OuterBuilt.class).map(outer);
       System.setProperty(MhIso.FUSION_DISABLE_PROPERTY, "true");
-      final var proxied = declared.of(OuterRec.class, OuterBuilt.class).map(outer);
+      final var proxied = Telescope.map(OuterRec.class).to(OuterBuilt.class).map(outer);
       assertEquals(proxied, fused, "forward diverged for " + outer);
 
       System.clearProperty(MhIso.FUSION_DISABLE_PROPERTY);
       System.setProperty(MhIso.FUSION_DISABLE_PROPERTY, "true");
-    }
-  }
-
-  @ParameterizedTest
-  @EnumSource(Declared.class)
-  @DisplayName("the composed builds run the writer's normalisation, not the setters'")
-  void composedBuildsNormaliseAsTheirWriter(final Declared declared) {
-    final var src = new Src(1, 2, "  padded  ", 3L);
-    assertEquals("padded", declared.of(Src.class, CtorBean.class).map(src).getStr());
-    assertEquals("  PADDED  ", declared.of(Src.class, BuiltBean.class).map(src).getStr());
-    final var nullCount = new NullableSrc(null, 1, "", null);
-    if (declared == Declared.FACTORY) {
-      assertEquals(0, declared.of(NullableSrc.class, CtorBean.class).map(nullCount).getI());
-    } else {
-      final var refused = assertThrows(IllegalArgumentException.class, () ->
-        declared.of(NullableSrc.class, CtorBean.class).map(nullCount)
-      );
-      assertTrue(refused.getMessage().contains(NEEDED), refused.getMessage());
     }
   }
 

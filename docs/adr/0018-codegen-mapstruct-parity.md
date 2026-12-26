@@ -1,6 +1,10 @@
 # ADR-0018: Bring the generated mapper to MapStruct's feature surface
 
-**Status:** Accepted, shipped · **Date:** 2026-10-09
+**Status:** Superseded · **Date:** 2026-10-09 (superseded 2026-12-26)
+
+> **Superseded (2026-12-26, 2.6.0).** The `@Bridge` path this record brought to parity with MapStruct is removed. Its
+> steps live on in the code the processor generates for a chain from the chain's words (ADR-0028), which the chain
+> column holds to the runtime path.
 
 Every step landed on `main`, the last of them through #743, #745 and #759.
 

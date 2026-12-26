@@ -47,9 +47,8 @@ import java.util.function.ToLongFunction;
 
 /**
  * Reflection-based machinery for navigating and constructing JavaBeans-style POJOs. Powers {@code
- * io.github.eschizoid.telescope.Telescope.ofBean(...)} (runtime navigation), {@code
- * Telescope.mapper(A.class, B.class, ...)} and its siblings when either side is a POJO, and the
- * {@code Mapping.writeBean(target, strategy)} explicit-strategy escape hatch.
+ * io.github.eschizoid.telescope.Telescope.ofBean(...)} (runtime navigation) and {@code
+ * Telescope.map(A.class).to(B.class)} when either side is a POJO.
  *
  * <p><b>Read direction (POJO &rarr; record/Map).</b> Getters are discovered by convention — a
  * no-arg {@code getX()} with a non-void return, or {@code isX()} returning {@code boolean}/ {@code
@@ -70,9 +69,8 @@ import java.util.function.ToLongFunction;
  *
  * <p><b>Write direction (Map/record &rarr; POJO).</b> Three strategies behind the sealed {@link
  * BeanWriter} — {@link BuilderWriter}, {@link SettersWriter}, {@link ConstructorWriter} — chosen by
- * {@link #autoWriter} or selected explicitly by a {@code Mapping.writeBean(target, strategy)} row
- * passed to {@code Telescope.mapper(...)}. Each one writes through a member the class declares for
- * writing; none injects a value into a private field.
+ * {@link #autoWriter}. Each one writes through a member the class declares for writing; none
+ * injects a value into a private field.
  */
 public final class Beans {
 
@@ -473,11 +471,11 @@ public final class Beans {
   /**
    * The raw cached LMF reader {@link Function} for {@code (beanClass, name)} — resolved once and
    * returned directly, with no wrapping capture lambda (unlike {@link #getter}). Lets a hot
-   * positional-read loop (e.g. {@code Reflective.positionalReaders} on the {@code
-   * Telescope.mapper(...)} assembly path) bind the reader at build time and pay only one virtual
-   * {@code Function#apply} dispatch per call, instead of the per-call {@link #persistentClassOf}
-   * unwrap + {@link #GETTER_INVOKERS} {@link ClassValue} probe + name&rarr;reader {@code HashMap}
-   * lookup that {@link #readProperty(Object, String)} repeats on every read.
+   * positional-read loop (e.g. {@code Reflective.positionalReaders} on a chain's assembly path)
+   * bind the reader at build time and pay only one virtual {@code Function#apply} dispatch per
+   * call, instead of the per-call {@link #persistentClassOf} unwrap + {@link #GETTER_INVOKERS}
+   * {@link ClassValue} probe + name&rarr;reader {@code HashMap} lookup that {@link
+   * #readProperty(Object, String)} repeats on every read.
    *
    * <p>The reader dispatches {@code invokevirtual} on the getter, so a subtype instance — including
    * a Hibernate proxy that overrides the accessor — still reads correctly even though the reader is
@@ -656,10 +654,9 @@ public final class Beans {
    * guard, so a null value is skipped rather than unboxed and the target property keeps its current
    * value.
    *
-   * <p>Used by {@code TwoWayMapper.into(target, source)} — the {@code @MappingTarget} equivalent —
-   * for in-place mutation of an existing target. Unlike {@link #settersWriter(Class)} it does NOT
-   * require a no-arg constructor: the caller supplies the already-constructed target, so only the
-   * setters need to be public.
+   * <p>Used for in-place mutation of an existing target. Unlike {@link #settersWriter(Class)} it
+   * does NOT require a no-arg constructor: the caller supplies the already-constructed target, so
+   * only the setters need to be public.
    *
    * <p>Null where {@code beanClass} has no setter that takes a value of the property's own type, so
    * the property cannot be written in place. Unlike {@link #capturedReader} this does not throw:
@@ -764,10 +761,8 @@ public final class Beans {
         );
         base = (BiConsumer<Object, Object>) callSite.getTarget().invoke();
       }
-      // Same primitive-null guard as SettersWriter: null into a primitive setter must leave the
-      // target property unchanged, not NPE at the unbox — TwoWayMapper.into must not crash on the
-      // input
-      // TwoWayMapper.forward silently defaults (same-mapper symmetry).
+      // Same primitive-null guard as SettersWriter: null into a primitive setter leaves the target
+      // property unchanged rather than failing at the unbox.
       return adapted(base, choice, cls, name);
     } catch (final Throwable t) {
       throw new RuntimeException("Failed to set '" + name + "' on " + cls.getName(), t);
@@ -1463,13 +1458,12 @@ public final class Beans {
    * this rule for every path.
    *
    * <p>Used by both the record-less POJO APIs ({@code Telescope.ofBean}) and by the deep mapping
-   * path when no explicit {@code writeBean} hint applies. Throws {@link IllegalStateException} if
-   * none of the strategies applies. A class whose only write path is its private fields — a no-arg
-   * constructor and nothing else — is refused, exactly as the {@code @Bridge} processor refuses it:
-   * a private field is not part of the class's write contract. An immutable all-args-only POJO
-   * compiled with neither {@code -parameters} nor {@code -g}, or running in a native image without
-   * {@code -parameters}, is refused too; its escape is a {@code writeBean(target, CONSTRUCTOR)}
-   * hint among the mapper's rows.
+   * path. Throws {@link IllegalStateException} if none of the strategies applies. A class whose
+   * only write path is its private fields — a no-arg constructor and nothing else — is refused,
+   * exactly as the processor refuses it: a private field is not part of the class's write contract.
+   * An immutable all-args-only POJO compiled with neither {@code -parameters} nor {@code -g}, or
+   * running in a native image without {@code -parameters}, is refused too; its escape is a {@code
+   * writeBean(target, CONSTRUCTOR)} hint among the mapper's rows.
    */
   @SuppressWarnings("unchecked")
   public static <P> BeanWriter<P> autoWriter(final Class<P> cls) {
@@ -2804,9 +2798,9 @@ public final class Beans {
       // matching builder setter (getter-only on the target POJO, computed-only value, etc.),
       // silently skip rather than throw. The names array passed to
       // {@code construct(...)} is derived from the target's getter set, not from a user-
-      // authored builder name list, so an asymmetric writer contract here would diverge from
-      // {@code TwoWayMapper.forward} (via SettersWriter) on POJOs that happen to expose a static
-      // {@code builder()} factory. A BiConsumer no-op matches the dispatch path in
+      // authored builder name list, so an asymmetric writer contract here would diverge from a
+      // conversion through SettersWriter on POJOs that happen to expose a static {@code builder()}
+      // factory. A BiConsumer no-op matches the dispatch path in
       // {@code construct(...)}.
       if (setter == null) return (BiConsumer<Object, Object>) (builder, value) -> {};
       // Inherited-accessor correctness: a builder type may extend another builder type whose
@@ -2999,7 +2993,9 @@ public final class Beans {
         if (adder == null) {
           final var value = valueByName.apply(name);
           if (value != UNWRITTEN) setterFor(name).accept(pojo, value);
-        } else if (valueByName.apply(name) instanceof Iterable<?> elements) AdderCalls.add(pojo, name, elements, adder);
+        } else if (valueByName.apply(name) instanceof Iterable<?> elements) {
+          for (final var element : elements) adder.accept(pojo, element);
+        }
       }
       return pojo;
     }

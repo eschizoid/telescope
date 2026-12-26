@@ -304,39 +304,6 @@ class FocusProcessorTest {
     }
 
     @Test
-    @DisplayName("a record carrying @Bridge as well gets a navigator with no method reaching the bridge")
-    void aBridgeAddsNoMethodToTheNavigator() {
-      final var compilation = compile(
-        source(
-          "demo.Entity",
-          """
-          package demo;
-          import io.github.eschizoid.telescope.annotations.Bridge;
-          import io.github.eschizoid.telescope.annotations.Focus;
-          @Focus
-          @Bridge(Dto.class)
-          public record Entity(String id) {}
-          """
-        ),
-        source(
-          "demo.Dto",
-          """
-          package demo;
-          import io.github.eschizoid.telescope.annotations.Focus;
-          @Focus
-          public record Dto(String id) {}
-          """
-        )
-      );
-
-      assertTrue(compilation.success(), () -> "compilation failed: " + compilation.errorMessages());
-      final var generated = compilation.generated().get("demo.EntityTelescope");
-      assertNotNull(generated, () -> "EntityTelescope not generated; saw " + compilation.generated().keySet());
-      assertFalse(generated.contains("asDto("), generated);
-      assertFalse(generated.contains("Bridge.BRIDGE"), generated);
-    }
-
-    @Test
     @DisplayName("emits a sibling <X>FieldOptics holder with one typed Telescope constant per component")
     void generatesTelescopeHolder() {
       final var compilation = compile(

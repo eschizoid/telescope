@@ -186,6 +186,10 @@ final class ChainForm {
       "((?:(?:public|private|protected|static|final)\\s+)*)(?:[\\w.]+\\.)?(TwoWayMapper|Mapper)\\s*" +
       "<\\s*([\\w.]+(?:<[^>]*>)?)\\s*,\\s*([\\w.]+(?:<[^>]*>)?)\\s*>\\s+(\\w+)\\s*="
   );
+  // The older form's types are gone, so an import of one is left out of the chain's source.
+  private static final Pattern OLDER_IMPORT = Pattern.compile(
+    "import\\s+io\\.github\\.eschizoid\\.telescope\\.(?:annotations\\.Bridges?|conversion\\.TwoWayMapper)\\s*;\\s*"
+  );
   private static final Pattern FACTORY = Pattern.compile(
     "^\\s*(?:io\\.github\\.eschizoid\\.telescope\\.)?Telescope\\s*\\.\\s*(\\w+)\\s*\\("
   );
@@ -333,7 +337,7 @@ final class ChainForm {
         rewritten.append(code.substring(last));
         code = rewritten.toString();
       }
-      out.add(ProcessorHarness.source(binaryName(e.getKey()), code));
+      out.add(ProcessorHarness.source(binaryName(e.getKey()), OLDER_IMPORT.matcher(code).replaceAll("")));
     }
     if (holder == null && rootClassForm != null) {
       final var name = rootSource + "Chain";

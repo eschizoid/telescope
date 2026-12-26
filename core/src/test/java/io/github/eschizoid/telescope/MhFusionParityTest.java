@@ -9,8 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.api.Test;
 
 /**
  * Isolates full-tree fusion. {@link MhIsoDifferentialParityTest} pins the composed handle against
@@ -126,49 +125,43 @@ final class MhFusionParityTest {
     }
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("single-level nested record: fused == proxy-dispatched over the same leaf")
-  void nestedRecordFusion(final Declared declared) {
+  void nestedRecordFusion() {
     for (final Outer sample : List.of(new Outer("t", new Inner("NYC", 10001)), new Outer(null, new Inner(null, 0)))) {
-      assertFusionParity(declared, Outer.class, Outer2.class, sample);
+      assertFusionParity(Outer.class, Outer2.class, sample);
     }
-    assertFusionParity(declared, Outer.class, Outer2.class, new Outer("solo", null)); // null nested
-    assertFusionParity(declared, Outer.class, Outer2.class, null); // null root
+    assertFusionParity(Outer.class, Outer2.class, new Outer("solo", null)); // null nested
+    assertFusionParity(Outer.class, Outer2.class, null); // null root
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("three-level nested record: bottom-up fusion == proxy-dispatched")
-  void deepNestedRecordFusion(final Declared declared) {
+  void deepNestedRecordFusion() {
     for (final L1 sample : List.of(new L1("root", new L2("mid", new L3(7))), new L1(null, new L2(null, new L3(0))))) {
-      assertFusionParity(declared, L1.class, L1b.class, sample);
+      assertFusionParity(L1.class, L1b.class, sample);
     }
-    assertFusionParity(declared, L1.class, L1b.class, new L1("r", new L2("m", null))); // null at the deepest boundary
+    assertFusionParity(L1.class, L1b.class, new L1("r", new L2("m", null))); // null at the deepest boundary
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("nested bean: fused == proxy-dispatched over the same leaf")
-  void nestedBeanFusion(final Declared declared) {
-    assertFusionParity(declared, OuterBean.class, OuterBean.class, outerBean("t", "NYC", 10001));
-    assertFusionParity(declared, OuterBean.class, OuterBean.class, outerBean("solo", null, 0)); // null nested bean
-    assertFusionParity(declared, OuterBean.class, OuterBean.class, null);
+  void nestedBeanFusion() {
+    assertFusionParity(OuterBean.class, OuterBean.class, outerBean("t", "NYC", 10001));
+    assertFusionParity(OuterBean.class, OuterBean.class, outerBean("solo", null, 0)); // null nested bean
+    assertFusionParity(OuterBean.class, OuterBean.class, null);
   }
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("a constructor-built child in a builder-built parent: fused == proxy-dispatched")
-  void nestedConstructorAndBuilderFusion(final Declared declared) {
+  void nestedConstructorAndBuilderFusion() {
     final var inner = new MhComposedBuildParityTest.Src(1, null, " c ", 2L);
     assertFusionParity(
-      declared,
       MhComposedBuildParityTest.OuterRec.class,
       MhComposedBuildParityTest.OuterBuilt.class,
       new MhComposedBuildParityTest.OuterRec(" t ", inner)
     );
     assertFusionParity(
-      declared,
       MhComposedBuildParityTest.OuterRec.class,
       MhComposedBuildParityTest.OuterBuilt.class,
       new MhComposedBuildParityTest.OuterRec("t", null)
@@ -180,16 +173,11 @@ final class MhFusionParityTest {
    * a non-null match, backward — are byte-identical. Rebuilds per toggle so the flag is read at
    * construction time.
    */
-  private <A, B> void assertFusionParity(
-    final Declared declared,
-    final Class<A> src,
-    final Class<B> tgt,
-    final A sample
-  ) {
+  private <A, B> void assertFusionParity(final Class<A> src, final Class<B> tgt, final A sample) {
     System.clearProperty(MhIso.FUSION_DISABLE_PROPERTY);
-    final B fused = declared.of(src, tgt).map(sample);
+    final B fused = Telescope.map(src).to(tgt).map(sample);
     System.setProperty(MhIso.FUSION_DISABLE_PROPERTY, "true");
-    final B proxied = declared.of(src, tgt).map(sample);
+    final B proxied = Telescope.map(src).to(tgt).map(sample);
     assertEquals(proxied, fused, "forward diverged for " + sample);
 
     if (fused != null && Objects.equals(fused, proxied)) {
@@ -244,15 +232,14 @@ final class MhFusionParityTest {
 
   record ThrowOuter2(ThrowInner2 inner) {}
 
-  @ParameterizedTest
-  @EnumSource(Declared.class)
+  @Test
   @DisplayName("fused nested-conversion failure is labelled with the nested pair, not the root pair")
-  void nestedFailureLabelledWithNestedClasses(final Declared declared) {
+  void nestedFailureLabelledWithNestedClasses() {
     final var throwing = new ThrowInner();
     throwing.setV(42); // source is fine; the target setter throws on 42 during conversion
 
     System.clearProperty(MhIso.FUSION_DISABLE_PROPERTY); // fusion ON
-    final var fused = declared.of(ThrowOuter.class, ThrowOuter2.class);
+    final var fused = Telescope.map(ThrowOuter.class).to(ThrowOuter2.class);
     final var ex = assertThrows(RuntimeException.class, () -> fused.map(new ThrowOuter(throwing)));
     assertTrue(
       String.valueOf(ex.getMessage()).contains("ThrowInner"),
@@ -261,7 +248,7 @@ final class MhFusionParityTest {
 
     // Same label under the non-fused proxy path — the fix keeps them identical.
     System.setProperty(MhIso.FUSION_DISABLE_PROPERTY, "true");
-    final var proxied = declared.of(ThrowOuter.class, ThrowOuter2.class);
+    final var proxied = Telescope.map(ThrowOuter.class).to(ThrowOuter2.class);
     final var ex2 = assertThrows(RuntimeException.class, () -> proxied.map(new ThrowOuter(throwing)));
     assertTrue(
       String.valueOf(ex2.getMessage()).contains("ThrowInner"),

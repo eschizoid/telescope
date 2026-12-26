@@ -1,13 +1,8 @@
 package io.github.eschizoid.telescope;
 
-import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-import static io.github.eschizoid.telescope.mapping.Mapping.constant;
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -103,45 +98,9 @@ class ReadmeSnippetsTest {
 
     record CompanyDto(String name, List<UserDto> users) {}
 
-    @Test
-    @DisplayName("renames apply recursively")
-    void mapperForwardAndBackward() {
-      final Mapper<Company, CompanyDto> dtoMapper = Telescope.mapperForward(
-        Company.class,
-        CompanyDto.class,
-        to(User::name, UserDto::fullName),
-        to(Address::city, AddressDto::town),
-        to(Address::zip, AddressDto::postalCode)
-      );
-
-      final var company = new Company("acme", List.of(new User("Ann", 30, "ann@acme.io", new Address("nyc", "10001"))));
-
-      final var dto = dtoMapper.map(company);
-      assertEquals("Ann", dto.users().get(0).fullName());
-      assertEquals("nyc", dto.users().get(0).address().town());
-
-      assertNotNull(dtoMapper.explain());
-    }
-
     record Order(String id) {}
 
     record OrderDto(String id, String tenant, Instant createdAt) {}
-
-    @Test
-    @DisplayName("constant stamps once, compute stamps per call; both forward-only")
-    void constantAndCompute() {
-      final var mapper = Telescope.mapperForward(
-        Order.class,
-        OrderDto.class,
-        to(Order::id, OrderDto::id),
-        constant(OrderDto::tenant, "production"),
-        compute(OrderDto::createdAt, Instant::now)
-      );
-
-      final var dto = mapper.map(new Order("o-1"));
-      assertEquals("production", dto.tenant());
-      assertNotNull(dto.createdAt());
-    }
   }
 
   @Nested

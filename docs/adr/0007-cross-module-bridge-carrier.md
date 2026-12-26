@@ -1,6 +1,10 @@
 # ADR-0007: Cross-module `@Bridge` via a declarative carrier class
 
-**Status:** Accepted — shipped in #149 · **Date:** 2026-06-16 (accepted 2026-06-21)
+**Status:** Superseded · **Date:** 2026-06-16 (superseded 2026-12-26)
+
+> **Superseded (2026-12-26, 2.6.0).** `@Bridge` is removed, and the carrier form with it. A mapper is a `static final`
+> field initialised by `map(A.class).to(B.class)`, in any class that sees both sides, which the processor compiles with
+> no annotation (ADR-0028).
 
 > **Amendment (2026-10-29, after ADR-0022).** The per-field annotations and the `@Bridge` attributes that held them
 > (`renames`, `drops` and the rest) are retired. A carrier `@Bridge` keeps `source` and `target` for a pair declared

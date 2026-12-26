@@ -4,21 +4,16 @@ import io.github.eschizoid.telescope.DeepMap;
 import io.github.eschizoid.telescope.Telescope;
 
 /**
- * Forward-only literal correspondence from {@link Mapping#constant(Telescope.Accessor, Object)
- * Mapping.constant(Accessor, X)} and {@link Mapping#constant(Telescope, Object)
- * Mapping.constant(Telescope, X)}. Stamps the captured value at the target location each forward
- * call.
+ * Literal correspondence from {@link Mapping#constant(Telescope.Accessor, Object)
+ * Mapping.constant(Accessor, X)}. Stamps the captured value at the target location on each call.
  *
  * <p>The target is always a {@link Telescope} — the flat factory {@code constant(Accessor, X)}
  * wraps the bare accessor in a single-hop telescope at construction time so the engine has one
  * uniform handler. Users see two overloads in the public API; internally there's one shape, one
  * fixup path, one set of laws.
  *
- * <p>Backward direction is a no-op (the rebuilt source carries the type default at the dual slot —
- * same retraction semantics as {@link Drop} on the source side). Intermediate hops without a
- * same-name source counterpart are allocated as a recursive default-tree (records only); see {@link
- * Mapping#to(io.github.eschizoid.telescope.Telescope.Accessor, Telescope) Mapping.to(Accessor,
- * Telescope)} for the same allocation behavior.
+ * <p>Intermediate hops without a same-name source counterpart are allocated as a recursive
+ * default-tree (records only).
  *
  * <p>Package-private — users construct via {@link Mapping#constant Mapping.constant} and never see
  * this type at the call site. The engine in {@link DeepMap} routes this row through the
