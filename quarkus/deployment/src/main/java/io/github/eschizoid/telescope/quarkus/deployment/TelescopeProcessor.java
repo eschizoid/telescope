@@ -64,12 +64,11 @@ import org.jboss.jandex.ParameterizedType;
 import org.jboss.jandex.Type;
 
 /**
- * The build steps of the telescope Quarkus extension. They register telescope's service providers
- * and the method references they decode, so a native image runs the generated bridges; they
- * register a bean of each {@code @Bridge} field; and, with Quarkus REST, they register the mappers
- * answering telescope's refusals.
+ * The build steps of the telescope Quarkus extension. They register telescope's service providers,
+ * so a native image finds the generated code; they register a bean of each mapper and updater
+ * field; and, with Quarkus REST, they register the mappers answering telescope's refusals.
  */
-class TelescopeProcessor {
+public class TelescopeProcessor {
 
   private static final String FEATURE = "telescope";
 

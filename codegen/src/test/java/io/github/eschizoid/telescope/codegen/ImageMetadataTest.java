@@ -32,7 +32,7 @@ class ImageMetadataTest {
       Mapper<Order, OrderView> VIEW = map(Order.class)
         .to(OrderView.class)
         .set(OrderView::code)
-        .from(Order::number, Codes::code);
+        .from(Order::getNumber, Codes::code);
       Updater<Change, Order> CHANGE = apply(Change.class).to(Order.class);
     }
     """;
