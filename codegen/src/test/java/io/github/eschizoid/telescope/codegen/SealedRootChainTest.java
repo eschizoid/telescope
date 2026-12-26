@@ -91,8 +91,7 @@ class SealedRootChainTest {
           }
 
           public static String explained() {
-            final var text = Mappers.VIEW.explain().toString();
-            return text.substring(0, text.indexOf('\\n') < 0 ? text.length() : text.indexOf('\\n'));
+            return Mappers.VIEW.explain().toString();
           }
         }
         """
@@ -128,7 +127,7 @@ class SealedRootChainTest {
       "the generated class answers as the runtime path"
     );
     final var explained = ApplyColumns.run(generated, "sroot.Run", "explained");
-    assertTrue(explained.contains("generated code, sroot.Mappers_VIEW"), explained);
+    assertTrue(explained.lines().anyMatch(line -> line.strip().matches("RUNS AS +generated code")), explained);
     return runtime;
   }
 
@@ -302,8 +301,7 @@ class SealedRootChainTest {
   @DisplayName("a word on a sealed root naming a method no getter reads is refused, on both paths alike")
   void wordOnASharedProperty() {
     assertEquals(
-      "REFUSED Mappers.VIEW: set(PaymentView::ref) names PaymentView::ref, which is no property of PaymentView\n" +
-        "  Name a record component of PaymentView, or a getX() or isX() method",
+      "REFUSED Mappers.VIEW cannot set ref: it is no property of PaymentView\n\n    PaymentView  has no properties",
       both(
         model(
           "  static final Mapper<Payment, PaymentView> VIEW = map(Payment.class).to(PaymentView.class)\n" +

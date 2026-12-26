@@ -451,10 +451,7 @@ class ExplainTest {
           email     PayPal.email
 
         RUNS AS     %s""";
-    assertEquals(
-      table.formatted("generated code"),
-      explained(mappers, PAYMENTS, true, null, "X").text(0)
-    );
+    assertEquals(table.formatted("generated code"), explained(mappers, PAYMENTS, true, null, "X").text(0));
     assertEquals(table.formatted(NOT_COMPILED), explained(mappers, PAYMENTS, false, null, "X").text(0));
   }
 

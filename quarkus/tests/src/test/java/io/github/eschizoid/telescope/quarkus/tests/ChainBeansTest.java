@@ -84,8 +84,8 @@ class ChainBeansTest {
     assertThat(shipments).isSameAs(ChainMappers.SHIPMENT);
     assertThat(shipments.map(new Parcel(300))).isEqualTo(new ParcelView(300));
     assertThat(shipments.map(new Letter("ann"))).isEqualTo(new LetterView("ann"));
-    assertThat(shipments.explain().toString()).contains(
-      "generated code, io.github.eschizoid.telescope.quarkus.tests.chains.ChainMappers_SHIPMENT"
+    assertThat(shipments.explain().toString().lines()).anyMatch(line ->
+      line.strip().matches("RUNS AS +generated code")
     );
   }
 }

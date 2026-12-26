@@ -94,7 +94,7 @@ class UnnamedMapperRuntimeTest {
     final var errors = new ArrayList<String>();
     for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));
     assertEquals(1, errors.size(), () -> "the processor refuses the chain: " + errors);
-    assertTrue(errors.getFirst().startsWith("Mappers.ORDER: "), errors::toString);
+    assertTrue(errors.getFirst().startsWith("Mappers.ORDER "), errors::toString);
     assertEquals(errors.getFirst(), runtime, "the runtime path refuses in the processor's words");
   }
 }

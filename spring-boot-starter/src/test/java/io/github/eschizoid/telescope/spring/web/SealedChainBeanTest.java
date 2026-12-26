@@ -107,9 +107,8 @@ class SealedChainBeanTest {
         final var view = (Mapper<Object, Object>) checkout.getField("view").get(context.getBean(checkout));
         final var card = loader.loadClass("sc.Card").getConstructor(String.class).newInstance("4242");
         assertEquals("CardView[number=4242]", String.valueOf(view.map(card)));
-        assertTrue(view.explain().toString().contains("generated code, sc.PaymentMappers_VIEW"), () ->
-          view.explain().toString()
-        );
+        final var explained = view.explain().toString();
+        assertTrue(explained.lines().anyMatch(line -> line.strip().matches("RUNS AS +generated code")), explained);
       });
   }
 }
