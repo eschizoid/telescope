@@ -46,7 +46,15 @@ class SealedRootChainTest {
       final var name = text.replaceFirst("(?s)^.*?(?:class|record|interface|enum)\\s+(\\w+).*$", "$1");
       files.add(source(name, text));
     }
-    files.add(source("Mappers", "public final class Mappers {\n  private Mappers() {}\n\n" + mappers + "\n}\n"));
+    // A Mappers given whole, as one extending an interface, is taken as written.
+    files.add(
+      source(
+        "Mappers",
+        mappers.startsWith("public ")
+          ? mappers
+          : "public final class Mappers {\n  private Mappers() {}\n\n" + mappers + "\n}\n"
+      )
+    );
     files.add(
       source(
         "Run",
@@ -315,6 +323,146 @@ class SealedRootChainTest {
           public final class Samples {
             private Samples() {}
             static final List<Payment> SENT = List.of(new Card("4242", "ann"), new Cash(3));
+          }
+          """
+        )
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a case a mapper of a class nested in the chain's maps with words is refused on both paths")
+  void caseMappedInANestedClass() {
+    assertEquals(
+      "REFUSED Mappers.VIEW: Mappers.VIEW maps Card of Payment to CardView by name, and Cards.CARD maps Card too," +
+        " with words Mappers.VIEW does not run\n  Write a method whose switch hands each case of Payment to its own" +
+        " mapper, Cards.CARD for Card, or take the words off Cards.CARD",
+      both(
+        model(
+          MAPPER +
+            "\n  interface Cards {\n" +
+            "    Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class)\n" +
+            "      .set(CardView::holder).from(Card::holder, String::toUpperCase);\n" +
+            "  }",
+          "public sealed interface Payment permits Card, Cash {}",
+          "public record Card(String number, String holder) implements Payment {}",
+          "public record Cash(int amount) implements Payment {}",
+          "public sealed interface PaymentView permits CardView, CashView {}",
+          "public record CardView(String number, String holder) implements PaymentView {}",
+          "public record CashView(int amount) implements PaymentView {}",
+          """
+          public final class Samples {
+            private Samples() {}
+            static final List<Payment> SENT = List.of(new Card("4242", "ann"), new Cash(3));
+          }
+          """
+        )
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a case a mapper of an interface the chain's class extends maps with words is refused on both paths")
+  void caseMappedInAParentInterface() {
+    assertEquals(
+      "REFUSED Mappers.VIEW: Mappers.VIEW maps Card of Payment to CardView by name, and CardMappers.CARD maps Card" +
+        " too, with words Mappers.VIEW does not run\n  Write a method whose switch hands each case of Payment to its" +
+        " own mapper, CardMappers.CARD for Card, or take the words off CardMappers.CARD",
+      both(
+        model(
+          "public final class Mappers implements CardMappers {\n  private Mappers() {}\n\n" + MAPPER + "\n}\n",
+          """
+          public interface CardMappers {
+            Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class)
+              .set(CardView::holder).from(Card::holder, String::toUpperCase);
+          }
+          """,
+          "public sealed interface Payment permits Card, Cash {}",
+          "public record Card(String number, String holder) implements Payment {}",
+          "public record Cash(int amount) implements Payment {}",
+          "public sealed interface PaymentView permits CardView, CashView {}",
+          "public record CardView(String number, String holder) implements PaymentView {}",
+          "public record CashView(int amount) implements PaymentView {}",
+          """
+          public final class Samples {
+            private Samples() {}
+            static final List<Payment> SENT = List.of(new Card("4242", "ann"), new Cash(3));
+          }
+          """
+        )
+      )
+    );
+  }
+
+  @Test
+  @DisplayName(
+    "a case a mapper of another class maps with words is refused by the processor, which sees it; the running" +
+      " program cannot know of it"
+  )
+  void caseMappedInAnotherClass() {
+    final var sources = model(
+      MAPPER,
+      """
+      public final class Cards {
+        private Cards() {}
+
+        static final Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class)
+          .set(CardView::holder).from(Card::holder, String::toUpperCase);
+      }
+      """,
+      "public sealed interface Payment permits Card, Cash {}",
+      "public record Card(String number, String holder) implements Payment {}",
+      "public record Cash(int amount) implements Payment {}",
+      "public sealed interface PaymentView permits CardView, CashView {}",
+      "public record CardView(String number, String holder) implements PaymentView {}",
+      "public record CashView(int amount) implements PaymentView {}",
+      """
+      public final class Samples {
+        private Samples() {}
+        static final List<Payment> SENT = List.of(new Card("4242", "ann"), new Cash(3));
+      }
+      """
+    );
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
+    assertTrue(plain.success(), plain::errorMessages);
+    assertEquals(
+      "CardView:CardView[number=4242, holder=ann] | CashView:CashView[amount=3] | null | " +
+        "CardView:CardView[number=4242, holder=ann]",
+      ApplyColumns.run(ApplyColumns.loader(plain), "sroot.Run", "run")
+    );
+    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    final var errors = new ArrayList<String>();
+    for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));
+    assertEquals(
+      List.of(
+        "Mappers.VIEW: Mappers.VIEW maps Card of Payment to CardView by name, and Cards.CARD maps Card too, with" +
+          " words Mappers.VIEW does not run\n  Write a method whose switch hands each case of Payment to its own" +
+          " mapper, Cards.CARD for Card, or take the words off Cards.CARD"
+      ),
+      errors
+    );
+  }
+
+  @Test
+  @DisplayName("a case a mapAll maps whose only word is except converts by name, on both paths, the same thing")
+  void caseMappedWithExceptAlone() {
+    assertEquals(
+      "CardView:CardView[number=4242, holder=ann] | CashView:CashView[amount=3] | null | " +
+        "CardView:CardView[number=4242, holder=ann]",
+      both(
+        model(
+          "  static final Mapper<Card, CardView> CARD = mapAll(Card.class).to(CardView.class).except(Card::note);\n" +
+            MAPPER,
+          "public sealed interface Payment permits Card, Cash {}",
+          "public record Card(String number, String holder, String note) implements Payment {}",
+          "public record Cash(int amount) implements Payment {}",
+          "public sealed interface PaymentView permits CardView, CashView {}",
+          "public record CardView(String number, String holder) implements PaymentView {}",
+          "public record CashView(int amount) implements PaymentView {}",
+          """
+          public final class Samples {
+            private Samples() {}
+            static final List<Payment> SENT = List.of(new Card("4242", "ann", "n"), new Cash(3));
           }
           """
         )

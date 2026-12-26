@@ -1410,11 +1410,20 @@ final class FieldRows {
     return trees.getTree(field) instanceof VariableTree variable && chainOf(variable.getInitializer()) != null;
   }
 
-  /** Whether the chain {@code field} is initialised by names no word after its {@code to}. */
+  /**
+   * Whether the chain {@code field} is initialised by names no word after its {@code to} that
+   * changes what it makes: an {@code except} only says what a {@code mapAll} leaves unread.
+   */
   static boolean chainWordless(final Trees trees, final VariableElement field) {
     if (!(trees.getTree(field) instanceof VariableTree variable)) return false;
     final var chain = chainOf(variable.getInitializer());
-    return chain != null && chain.words().isEmpty();
+    return (
+      chain != null &&
+      chain
+        .words()
+        .stream()
+        .allMatch(word -> selectedName(word).equals("except"))
+    );
   }
 
   /**
