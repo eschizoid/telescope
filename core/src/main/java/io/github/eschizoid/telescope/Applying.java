@@ -1688,6 +1688,16 @@ final class Applying implements ApplyCode<Object, Object> {
     };
   }
 
+  /**
+   * Whether {@code update} refuses whatever {@code step} sends: an {@code each} over a collection,
+   * its elements changed through {@code element}, an updater with no key to find a held element by.
+   * A map finds each element by its key, and a single nested object needs none, so neither refuses.
+   * {@code explain()} asks the same, so what it says of the step is what {@code update} does.
+   */
+  static boolean updateRefuses(final ApplyRules.Step<Type> step, final Object element) {
+    return step instanceof ApplyRules.Each<Type> && element instanceof ApplyChain<?, ?> chain && !chain.code().keyed();
+  }
+
   @SuppressWarnings("unchecked")
   private static Op each(
     final String name,
@@ -1742,7 +1752,7 @@ final class Applying implements ApplyCode<Object, Object> {
         .orElseThrow()
         .member()
     );
-    final Matching.Key<Object, Object> key = chain.code().keyed()
+    final Matching.Key<Object, Object> key = !updateRefuses(each, chain)
       ? Matching.key(
           name,
           path,

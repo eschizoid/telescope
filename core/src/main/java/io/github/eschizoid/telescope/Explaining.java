@@ -136,7 +136,7 @@ final class Explaining {
   /** A step of a {@code from} that is a lambda, which a table names and never quotes. */
   static final String LAMBDA = "a lambda";
 
-  /** The note of an {@code each} whose updater has no {@code matching}. */
+  /** The note of an {@code each} whose every element sent {@code update} refuses. */
   static final String UNMATCHED = "unmatched";
 
   /** A value given to an {@code orElse} the running program does not print. */
@@ -750,8 +750,24 @@ final class Explaining {
         context,
         pairs
       );
-      case ApplyRules.Each<Type> each -> eachLine(name, plan.words().get(each.word()), held, sent, chain, context);
-      case ApplyRules.EachValue<Type> each -> eachLine(name, plan.words().get(each.word()), held, sent, chain, context);
+      case ApplyRules.Each<Type> each -> eachLine(
+        name,
+        each,
+        plan.words().get(each.word()),
+        held,
+        sent,
+        chain,
+        context
+      );
+      case ApplyRules.EachValue<Type> each -> eachLine(
+        name,
+        each,
+        plan.words().get(each.word()),
+        held,
+        sent,
+        chain,
+        context
+      );
     };
   }
 
@@ -777,19 +793,25 @@ final class Explaining {
     );
   }
 
-  /** The line of the {@code each} {@code word} writing held property {@code name}. */
+  /**
+   * The line of the {@code each} {@code word}, the plan's {@code step}, writing held property
+   * {@code name}; where {@code update} refuses whatever the step sends, the line says so.
+   */
   private static Line eachLine(
     final String name,
+    final ApplyRules.Step<Type> step,
     final ChainWord word,
     final Class<?> held,
     final Class<?> sent,
     final ApplyChain<?, ?> chain,
     final Context context
   ) {
+    final var comes = comes(word, held, sent, chain.caller(), null, null, context.bound);
+    final var element = word instanceof ChainWord.EachEdit each ? each.mapper() : null;
     return new Line(
       name,
       belowWord(word, held, context),
-      comes(word, held, sent, chain.caller(), null, null, context.bound)
+      Applying.updateRefuses(step, element) ? comes.noted(UNMATCHED) : comes
     );
   }
 
@@ -1307,11 +1329,7 @@ final class Explaining {
         null,
         named(each.mapper(), caller),
         null,
-        // An updater with no matching cannot tell a sent element from a new one, so update
-        // refuses every element sent to it.
-        each.mapper() instanceof ApplyChain<?, ?> element && element.plan().rules().keyHeld() == null
-          ? UNMATCHED
-          : null,
+        null,
         false,
         null
       );
