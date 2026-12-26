@@ -687,31 +687,6 @@ public final class PairingMessages {
     );
   }
 
-  /**
-   * A pair a mapper converts whose side {@code bean} the mapper builds, and the write strategy the
-   * mapper's {@code writeBeans} default names, {@code strategy} ({@code CONSTRUCTOR}, {@code
-   * BUILDER} or {@code SETTERS}), does not build it.
-   */
-  public static String beanUnbuiltBy(
-    final String source,
-    final String target,
-    final String bean,
-    final String strategy
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": the mapper builds " +
-      bean +
-      ", and writeStrategy = " +
-      strategy +
-      ", which the mapper's writeBeans default names for it, finds " +
-      unbuiltReason(strategy)
-    );
-  }
-
   /** What {@code strategy} finds missing on a class it does not build, and what to do instead. */
   private static String unbuiltReason(final String strategy) {
     return switch (strategy) {
@@ -792,58 +767,6 @@ public final class PairingMessages {
   }
 
   /**
-   * A mapper's {@code into} handed a {@code bean} with no setter that takes {@code property}, a
-   * property the mapper writes. {@code into} updates the object it is given through its setters, so
-   * it cannot update that property in place.
-   */
-  public static String intoPropertyUnwritable(
-    final String source,
-    final String target,
-    final String bean,
-    final String property
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": into writes '" +
-      property +
-      "' into the " +
-      bean +
-      " it is given through a setter, and " +
-      bean +
-      " has no setter that takes it, so into cannot update it in place. Give " +
-      bean +
-      " a setter for '" +
-      property +
-      "', or call forward(source) for a new " +
-      bean +
-      "."
-    );
-  }
-
-  /**
-   * A mapper's {@code into} handed a {@code record}, which it cannot update in place: a record's
-   * components are fixed once its canonical constructor has run.
-   */
-  public static String intoRecordTarget(final String source, final String target, final String record) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": into updates the object it is given in place, and " +
-      record +
-      " is a record, so it cannot: records are immutable. Call forward(source) for a new " +
-      record +
-      ", or make " +
-      record +
-      " a bean with a setter for each property the mapper writes."
-    );
-  }
-
-  /**
    * What a {@code when(...)} row's predicate throwing {@code failure} is reported with: the class
    * of the row it gates, {@code inner}, and the source property that row reads, {@code
    * sourceField}, or null where it reads none. Both paths report it in these words.
@@ -858,48 +781,6 @@ public final class PairingMessages {
       "). Predicate failure: " +
       className(failure.getClass()) +
       (failureMessage == null ? "" : ": " + failureMessage)
-    );
-  }
-
-  /**
-   * A mapper's {@code into} handed a {@code bean} whose container {@code property} nothing can
-   * write: the bean holds no container for it, or one of class {@code container} that cannot be
-   * changed, and has no setter to give it a new one. {@code container} is null where it holds none.
-   */
-  public static String intoUnwritable(
-    final String operation,
-    final String source,
-    final String target,
-    final String bean,
-    final String property,
-    final String container
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": " +
-      operation +
-      " writes '" +
-      property +
-      "' of the " +
-      bean +
-      " it is given, which holds " +
-      (container == null ? "no container for it" : "a " + container + " that cannot be changed") +
-      ", and " +
-      bean +
-      " has no setter for '" +
-      property +
-      "' to give it a new one, so " +
-      operation +
-      " cannot update it. Give " +
-      bean +
-      " a setter for '" +
-      property +
-      "' or a modifiable container, or call forward(source) for a new " +
-      bean +
-      "."
     );
   }
 
@@ -1036,27 +917,6 @@ public final class PairingMessages {
     else if (adder != null && back != null) line.append(", back-reference ").append(back).append(" cleared on removal");
     if (unused != null) line.append("; ").append(unused);
     return line.toString();
-  }
-
-  /** A {@code backReference} row whose element class is in no collection the mapper writes. */
-  public static String backReferenceRowUnused(
-    final String source,
-    final String target,
-    final String element,
-    final String property
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": backReference(" +
-      element +
-      "::" +
-      property +
-      ") names an element of no collection the mapper converts. Remove the row, or name the" +
-      " element class of a collection whose elements the mapper converts."
-    );
   }
 
   /**
