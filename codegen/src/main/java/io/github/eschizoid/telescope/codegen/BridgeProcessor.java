@@ -1932,8 +1932,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * which a refusal is led by.
    */
   private String chainLabel() {
-    final var field = fieldNamed(refusalOrigin());
-    return field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
+    final var origin = refusalOrigin();
+    final var field = origin == null ? null : fieldNamed(origin);
+    return field == null ? "The chain" : field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
   }
 
   /**
@@ -9263,9 +9264,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           unreachable
             ? PairingMessages.noReachableConstructor(toFq)
             : hiddenBuilder
-              ? ledForTheLane(PairingMessages.noReachableBuilder(toFq))
+              ? PairingMessages.noReachableBuilder(toFq)
               : hiddenFieldsConstructor
-                ? ledForTheLane(PairingMessages.noReachableFieldsConstructor(toFq))
+                ? PairingMessages.noReachableFieldsConstructor(toFq)
                 : ChainWording.cannotBuild(chainLabel(), ChainWording.simpleNames(toFq))
         );
         return null;
@@ -9932,14 +9933,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       (wildcard.getSuperBound() == null || writableFrom(wildcard.getSuperBound(), bridgePkg));
       default -> type.getKind().isPrimitive();
     };
-  }
-
-  /**
-   * {@code message} as this lane reports it: as it is for a chain, whose refusals are put in its
-   * words, and led by {@code @Bridge:} for an annotated bridge, as its other refusals are.
-   */
-  private String ledForTheLane(final String message) {
-    return message;
   }
 
   /** Whether {@code member} is neither public nor private: only its own package calls it. */
