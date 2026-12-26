@@ -383,13 +383,10 @@ public class Mapper<A, B> implements Function<A, B> {
     if (a == null) return null;
     // A chain's copy handed its services words a refused value as the chain does.
     if (services == null || explained == null) return forward.get(a);
-    ValueRefused.entered();
     try {
       return forward.get(a);
     } catch (final IllegalArgumentException refused) {
       throw refusedValue(refused, services.nameOf(this));
-    } finally {
-      ValueRefused.left();
     }
   }
 
@@ -398,11 +395,11 @@ public class Mapper<A, B> implements Function<A, B> {
    * OrderMappers.RECEIPT}, throws for {@code refused}, on either path: a value telescope's own
    * conversions refuse, in {@code check}'s words with its place, led by the mapper and what it
    * could not make, as {@code trace} says it; {@code refused} itself for anything else, as what a
-   * step of the developer's own throws. A chain this one converts through refuses alike, and this
-   * one names the place from its own source.
+   * step of the developer's own throws. A refusal coming out of a chain this one converts through
+   * is worded anew, with this one's name and the place from its own source, so the outermost
+   * chain's words are the ones thrown.
    */
   protected final RuntimeException refusedValue(final IllegalArgumentException refused, final String mapper) {
-    if (ValueRefused.nested()) return refused;
     final var made = ValueRefused.worded(refused, mapper, targetClass);
     return made == null ? refused : made;
   }

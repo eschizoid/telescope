@@ -128,7 +128,7 @@ class ApplyChainServicesTest {
         " set(Held::getPrice).fromService(Catalog::price) calls\n" +
         "\n" +
         "    Write  Mappers.PRICED.with(catalog, stamps)  for code no container runs\n" +
-        "    or     inject the Updater<Sent, Held> bean   the container hands it over",
+        "    or     inject the Updater<Sent, Held> bean                     the container hands it over",
       refusal("Mappers.PRICED", () -> Mappers.PRICED.update(held, new Sent("tea")))
     );
     assertEquals(null, held.getName());

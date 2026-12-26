@@ -137,28 +137,6 @@ public final class ValueRefused extends IllegalArgumentException {
     }
   }
 
-  /** How many chains' {@code map} calls run on this thread, one inside another. */
-  private static final ThreadLocal<int[]> MAPPING = ThreadLocal.withInitial(() -> new int[1]);
-
-  /** A chain's {@code map} starts on this thread. */
-  public static void entered() {
-    MAPPING.get()[0]++;
-  }
-
-  /** A chain's {@code map} on this thread ends. */
-  public static void left() {
-    MAPPING.get()[0]--;
-  }
-
-  /**
-   * Whether the {@code map} running on this thread was called by another chain's: the chain a value
-   * is mapped through then leaves the refusal of a value to the one it was called by, which names
-   * the place from its own source, as the generated code of the two does.
-   */
-  public static boolean nested() {
-    return MAPPING.get()[0] > 1;
-  }
-
   /**
    * The refusal a chain's mapper {@code mapper}, making a {@code made}, gives for the value at
    * {@code place} refused for {@code reason}, in {@link CheckWording#couldNotMake}'s words, which a

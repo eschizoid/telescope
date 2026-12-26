@@ -208,7 +208,10 @@ class CheckTest {
     assertEquals(List.of("CUP-1", "BAG-1", "PEN-1"), catalog.asked);
     // map stops at the first of them
     final var refused = assertThrows(IllegalArgumentException.class, () -> cart.map(in));
-    assertTrue(refused.getMessage().startsWith("'quantity' got \"x\""), refused.getMessage());
+    assertTrue(
+      refused.getMessage().startsWith("CheckTest.CART could not make a Cart: quantity (not a number)"),
+      refused.getMessage()
+    );
     assertEquals(
       List.of("[0].quantity"),
       fields(LINE.with(new Catalog()).checkEach(List.of(new LineIn("BAG-2", "x"))))

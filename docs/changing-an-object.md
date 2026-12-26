@@ -81,7 +81,7 @@ What a client may change, and what no change touches, is what `explain()` prints
 OrderMappers.ORDER_CHANGES changes an Order with an OrderChanges
 
   FIELD        CHANGED BY
-  lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update
+  lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update; no Catalog handed over yet
 
   NOT CHANGED  Order.number, Order.customer
   RUNS AS      generated code

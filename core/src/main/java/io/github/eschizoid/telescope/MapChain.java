@@ -660,7 +660,6 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   @Override
   public B map(final A value) {
     final var mapper = built();
-    ValueRefused.entered();
     try {
       return mapper.map(value);
     } catch (final IllegalStateException refused) {
@@ -674,8 +673,6 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       throw new IllegalStateException(ChainWording.inChainWords(label(), message), refused);
     } catch (final IllegalArgumentException refused) {
       throw refusedValue(refused, label());
-    } finally {
-      ValueRefused.left();
     }
   }
 
