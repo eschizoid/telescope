@@ -1,5 +1,7 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
+import io.github.eschizoid.telescope.internal.pairing.PropertySystem.WellKnown;
+
 /**
  * What a declared container is rebuilt as, and whether the code rebuilding it can build that class.
  * One decision for both worlds: the runtime turns an answer into an allocator, the processor into
@@ -15,8 +17,8 @@ package io.github.eschizoid.telescope.internal.pairing;
  *
  * <p>A pair whose elements pass through unchanged can also be built by copy constructor, which
  * {@link #copiesInPlace} decides. A container reached through a static {@code builder()} is not
- * answered here: both worlds try one only where this refuses, so a refusal is final once neither
- * finds a builder.
+ * answered here, beyond {@link #promisesOrder}: both worlds try one only where this refuses, so a
+ * refusal is final once neither finds a builder.
  *
  * @param <T> the world's type handle
  */
@@ -28,6 +30,17 @@ public final class ContainerAllocation<T> {
   public ContainerAllocation(final PropertySystem<T> props) {
     this.props = props;
     this.rules = new PairingRules<>(props);
+  }
+
+  /**
+   * Whether a container declared as {@code declared} promises an order, a {@code SortedSet} or a
+   * {@code SortedMap}, which its static {@code builder()} cannot be handed, since a builder takes
+   * no comparator. A source promising one may hold a comparator a builder's container would drop,
+   * so a pair whose two sides promise an order is never built through a builder.
+   */
+  public boolean promisesOrder(final T declared) {
+    final var raw = props.rawType(declared);
+    return props.isSubtypeOf(raw, WellKnown.SORTED_SET) || props.isSubtypeOf(raw, WellKnown.SORTED_MAP);
   }
 
   /**

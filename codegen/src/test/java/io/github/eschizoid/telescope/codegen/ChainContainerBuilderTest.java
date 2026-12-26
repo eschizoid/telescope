@@ -86,6 +86,63 @@ class ChainContainerBuilderTest {
       "$.C$Impl"
     ),
     new Case(
+      "a generic builder whose build() gives its type argument",
+      abstractWith(
+        "public static Builder<C<%4$s>> builder() { return new Builder<>(); }" +
+          " public static final class Builder<T> { @SuppressWarnings(\"unchecked\") public T build() {" +
+          " return (T) new Impl<>(); } }"
+      ),
+      "$.C$Impl"
+    ),
+    new Case(
+      "a generic builder whose argument is a wildcard bounded by the container",
+      abstractWith(
+        "public static Builder<? extends C<%4$s>> builder() { return new Builder<>(); }" +
+          " public static class Builder<T> { @SuppressWarnings(\"unchecked\") public T build() {" +
+          " return (T) new Impl<>(); } }"
+      ),
+      "$.C$Impl"
+    ),
+    new Case(
+      "a generic builder whose argument is a type variable bounded by the container",
+      abstractWith(
+        "public static <B extends C<%4$s>> Builder<B> builder() { return new Builder<>(); }" +
+          " public static class Builder<T> { @SuppressWarnings(\"unchecked\") public T build() {" +
+          " return (T) new Impl<>(); } }"
+      ),
+      "$.C$Impl"
+    ),
+    new Case(
+      "a builder class fixing a generic builder's argument to the container",
+      abstractWith(
+        "public static BagBuilder builder() { return new BagBuilder(); }" +
+          " public static class Builder<T> { @SuppressWarnings(\"unchecked\") public T build() {" +
+          " return (T) new Impl<>(); } }" +
+          " public static final class BagBuilder extends Builder<C<%4$s>> {}"
+      ),
+      "$.C$Impl"
+    ),
+    new Case(
+      "a generic builder used raw, whose build() gives an Object",
+      abstractWith(
+        "@SuppressWarnings(\"rawtypes\") public static Builder builder() { return new Builder(); }" +
+          " public static class Builder<T> { @SuppressWarnings(\"unchecked\") public T build() {" +
+          " return (T) new Impl<>(); } }"
+      ),
+      "$.C$Impl"
+    ),
+    new Case(
+      "a builder whose build() gives a type variable bounded by the container, as @SuperBuilder writes it",
+      abstractWith(
+        "public static CBuilder<?, ?> builder() { return new ImplBuilder(); }" +
+          " public abstract static class CBuilder<X extends C<%4$s>, B extends CBuilder<X, B>> {" +
+          " public abstract X build(); }" +
+          " public static final class ImplBuilder extends CBuilder<C<%4$s>, ImplBuilder> {" +
+          " @Override public C<%4$s> build() { return new Impl<>(); } }"
+      ),
+      "$.C$Impl"
+    ),
+    new Case(
       "a class with a constructor, built through it beside its builder",
       "public class C<%2$s> extends %3$s<%2$s> { private static final long serialVersionUID = 1L; public C() {}" +
         IMPL +
@@ -139,7 +196,7 @@ class ChainContainerBuilderTest {
         "public static Builder builder() { return new Builder(); }" +
           " public static final class Builder { public %3$s<%4$s> build() { return new %3$s<>(); } }"
       ),
-      REFUSED + NO_INSTANCE
+      "refused when given"
     ),
     new Case("no builder at all", abstractWith(""), REFUSED + NO_INSTANCE),
     new Case(
@@ -152,15 +209,36 @@ class ChainContainerBuilderTest {
     )
   );
 
+  /** Words of the runtime path's refusal of a value a builder gave that is not of its class. */
+  private static final String GAVE_OTHER = "could not be built: its builder's build() gave a ";
+
   /**
-   * Cases a path answers otherwise than the rule, each with what it does instead. A case here fails
-   * the test once both paths answer as the rule says, so the list cannot outlive its finds.
+   * Cases the generated path refuses and the runtime path builds, each with the reason. Generated
+   * code judges a builder by the erasure of the type {@code build()} declares, so a {@code build()}
+   * giving a type variable the builder's own type arguments fix reads as giving {@code Object}
+   * there; the runtime path calls it and checks what it gives.
    */
-  private static final Map<String, String> FINDS = Map.of(
-    "a private builder type",
-    "the runtime path builds the container through the private builder",
+  private static final Map<String, String> GENERATED_REFUSES = Map.of(
+    "a generic builder whose build() gives its type argument",
+    "generated code reads build()'s T as Object",
+    "a generic builder whose argument is a wildcard bounded by the container",
+    "generated code reads build()'s T as Object",
+    "a generic builder whose argument is a type variable bounded by the container",
+    "generated code reads build()'s T as Object",
+    "a builder class fixing a generic builder's argument to the container",
+    "generated code reads build()'s T as Object",
+    "a generic builder used raw, whose build() gives an Object",
+    "generated code reads build()'s T as Object"
+  );
+
+  /**
+   * Cases the generated path refuses while it compiles and the runtime path refuses when it is
+   * given the value, each with the reason: what a builder gives at run time is checked where it is
+   * given, naming the property.
+   */
+  private static final Map<String, String> REFUSED_WHEN_GIVEN = Map.of(
     "a build() giving the JDK class the container extends",
-    "the runtime path calls build() and fails casting its value, with no words of telescope's"
+    "generated code reads build()'s declared class, the runtime path the value's"
   );
 
   @Test
@@ -190,8 +268,16 @@ class ChainContainerBuilderTest {
           ? c.owed()
           : (f.label().equals("Map") ? "{k=SB[v=a]}" : "[SB[v=a]]") + " in " + c.owed();
         final var name = c.name() + ", " + f.label();
-        if (FINDS.containsKey(c.name())) {
-          if (owes(owed, answers)) failures.add(name + ": answers as the rule says now; take it out of FINDS");
+        final var refusedBuilt = answers.get(0).startsWith(REFUSED) && answers.get(0).contains(NO_INSTANCE);
+        if (GENERATED_REFUSES.containsKey(c.name())) {
+          if (!refusedBuilt || !answers.get(1).equals(owed)) failures.add(
+            name + ": owed refused and " + owed + ", got " + answers
+          );
+        } else if (REFUSED_WHEN_GIVEN.containsKey(c.name())) {
+          final var runtime = answers.get(1);
+          if (!refusedBuilt || !runtime.startsWith("ContainerNotBuilt: items: ") || !runtime.contains(GAVE_OTHER)) {
+            failures.add(name + ": owed refused and refused when given, got " + answers);
+          }
         } else if (!owes(owed, answers)) failures.add(name + ": owed " + owed + ", got " + answers);
       }
     }
@@ -220,14 +306,35 @@ class ChainContainerBuilderTest {
       holder("M", "  Mapper<Src, Tgt> R = map(Src.class).to(Tgt.class);\n")
     );
     final var answers = columns(PACKAGE + ".ccbs", files, false);
-    // A find: the runtime path builds the container through the builder, and the source's order is
-    // lost. Once it refuses, this owes the refusal on both paths.
     assertTrue(
-      !owes(REFUSED + NO_INSTANCE, answers) &&
-        answers.get(0).startsWith(REFUSED + "M.R: field 'items'") &&
+      owes(REFUSED + NO_INSTANCE, answers) && answers.get(0).startsWith(REFUSED + "M.R: field 'items'"),
+      answers::toString
+    );
+  }
+
+  @Test
+  @DisplayName("a container promising an order, filled from a set promising none, is built through its builder")
+  void anOrderedContainerFromAPlainSetIsBuilt() throws ReflectiveOperationException {
+    final var files = join(
+      new String[] {
+        "$.C",
+        SORTED,
+        "$.Src",
+        "public record Src(java.util.Set<String> items) {}",
+        "$.Tgt",
+        "public record Tgt(C<String> items) {}",
+      },
+      holder("M", "  Mapper<Src, Tgt> R = map(Src.class).to(Tgt.class);\n")
+    );
+    final var answers = columns(PACKAGE + ".ccbp", files, false);
+    // Registered: generated code passes a builder over for a container promising an order without
+    // reading the source, and the runtime path, which reads it, builds one where the source holds
+    // no order to keep.
+    assertTrue(
+      answers.get(0).startsWith(REFUSED) &&
         answers.get(0).contains(NO_INSTANCE) &&
         answers.get(1).equals("[a] in $.C$Impl"),
-      () -> "the runtime path refuses now; owe the refusal on both paths: " + answers
+      answers::toString
     );
   }
 

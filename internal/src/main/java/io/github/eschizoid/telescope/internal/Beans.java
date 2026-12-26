@@ -236,13 +236,30 @@ public final class Beans {
     }
     try {
       final var builderMethod = type.getMethod("builder");
-      if (Modifier.isStatic(builderMethod.getModifiers()) && Modifier.isPublic(builderMethod.getModifiers())) {
+      if (
+        Modifier.isStatic(builderMethod.getModifiers()) &&
+        Modifier.isPublic(builderMethod.getModifiers()) &&
+        builderRoute(builderMethod)
+      ) {
         return builderDefaultSupplier(type, builderMethod);
       }
     } catch (final NoSuchMethodException ignored) {
       // No static builder() — fall through to the null supplier.
     }
     return () -> null;
+  }
+
+  /**
+   * Whether {@code builderMethod}, a public static {@code builder()}, is a route code outside the
+   * builder's class can take: no class the type it returns is nested in is private, since no code
+   * outside them, generated or written by hand, can call {@code build()} on it. What {@code
+   * build()} gives is checked where it is given, by the allocation that calls it.
+   */
+  private static boolean builderRoute(final Method builderMethod) {
+    for (var c = builderMethod.getReturnType(); c != null; c = c.getEnclosingClass()) {
+      if (Modifier.isPrivate(c.getModifiers())) return false;
+    }
+    return true;
   }
 
   /**
