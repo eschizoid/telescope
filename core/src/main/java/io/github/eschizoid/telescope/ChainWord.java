@@ -5,7 +5,6 @@ import io.github.eschizoid.telescope.conversion.MappedAt;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
-import io.github.eschizoid.telescope.mapping.Mapping;
 import java.io.Serial;
 import java.io.Serializable;
 import java.lang.reflect.Type;
@@ -142,7 +141,7 @@ sealed interface ChainWord {
    * The function a {@code from(MAPPER)} stands for: what {@code mapper} makes of the whole source,
    * or what {@code orElse} gives where that is null.
    */
-  record Whole(Mapper<Object, Object> mapper, Supplier<?> orElse) implements Mapping.FromSource<Object, Object> {
+  record Whole(Mapper<Object, Object> mapper, Supplier<?> orElse) implements MapChain.FromSource<Object, Object> {
     @Serial
     private static final long serialVersionUID = 1L;
 
@@ -158,9 +157,9 @@ sealed interface ChainWord {
    * Clinic.EVENT, set(CalendarEvent::start)}.
    */
   record Placed(
-    Mapping.FromSource<Object, Object> function,
+    MapChain.FromSource<Object, Object> function,
     String place
-  ) implements Mapping.FromSource<Object, Object> {
+  ) implements MapChain.FromSource<Object, Object> {
     @Serial
     private static final long serialVersionUID = 1L;
 
@@ -220,7 +219,7 @@ sealed interface ChainWord {
     List<Accessor<?, ?>> steps,
     Supplier<?> orElse,
     Function<Object, Object> convert
-  ) implements Mapping.FromSource<Object, Object> {
+  ) implements MapChain.FromSource<Object, Object> {
     @Serial
     private static final long serialVersionUID = 1L;
 

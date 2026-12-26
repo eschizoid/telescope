@@ -30,19 +30,10 @@ import io.github.eschizoid.telescope.internal.pairing.PairingRules;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import io.github.eschizoid.telescope.introspection.OpticNode;
-import io.github.eschizoid.telescope.mapping.Cases;
-import io.github.eschizoid.telescope.mapping.Compute;
-import io.github.eschizoid.telescope.mapping.ComputeFromSource;
-import io.github.eschizoid.telescope.mapping.Constant;
-import io.github.eschizoid.telescope.mapping.Each;
-import io.github.eschizoid.telescope.mapping.MapStep;
-import io.github.eschizoid.telescope.mapping.Mapping;
-import io.github.eschizoid.telescope.mapping.Served;
 import java.io.Serial;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.invoke.MethodType;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -207,7 +198,7 @@ public final class DeepMap {
     final BridgeFn<?, ?> fn,
     final Declaration declaration
   ) {
-    final var bound = fn != Telescope.bridgeFnOf(declaration.provider().bridge());
+    final var bound = fn != declaration.provider().bridge();
     for (final var need : fn.serviceNeeds()) if (need.in() == null) trail.add(need.node(bound));
   }
 
@@ -250,7 +241,7 @@ public final class DeepMap {
     final MapStep[] steps,
     final Function<Map<Class<?>, Object>, Function<A, B>> checker
   ) {
-    final var fn = (BridgeFn<A, B>) Telescope.bridgeFnOf(declaration.provider().bridge());
+    final var fn = (BridgeFn<A, B>) declaration.provider().bridge();
     final var built = declaredForwardMapper(declaration, fn, source, target, checker);
     if (fn.serviceNeeds().isEmpty()) return built;
     final var type = ServiceRows.typeOf("Mapper", source, target);
@@ -286,7 +277,17 @@ public final class DeepMap {
    * before anything is written, as {@link ContainerCopy#referencing} checks them.
    */
   private static <A, B> Iso<A, B> referencing(final Iso<A, B> iso) {
-    return Iso.of(source -> ContainerCopy.referencing(() -> iso.to(source)), iso::from);
+    return oneWay(source -> ContainerCopy.referencing(() -> iso.to(source)));
+  }
+
+  /**
+   * An iso converting with {@code to}. The lattice's iso has a {@code from}; a mapper converts one
+   * way, so nothing calls it, and it refuses.
+   */
+  static <A, B> Iso<A, B> oneWay(final Function<A, B> to) {
+    return Iso.of(to, value -> {
+      throw new UnsupportedOperationException("a mapper converts one way");
+    });
   }
 
   private static List<OpticNode> noted(final List<OpticNode> trail, final OpticNode note) {
@@ -485,10 +486,7 @@ public final class DeepMap {
     final var iso = (Iso<A, B>) Objects.requireNonNull(cache.get(new TypePair(source, target)));
     final Iso<A, B> guarded = cyclicPairs.isEmpty()
       ? iso
-      : Iso.of(
-          value -> inInvocation(FORWARD_SEEN, cache, source, target, value, iso::to),
-          value -> inInvocation(BACKWARD_SEEN, cache, target, source, value, iso::from)
-        );
+      : oneWay(value -> inInvocation(FORWARD_SEEN, cache, source, target, value, iso::to));
     return new Resolution<>(guarded, List.copyOf(trail), cache);
   }
 
@@ -529,56 +527,20 @@ public final class DeepMap {
         targetRooted(c.targetTelescope(), "constant", topSource, topTarget, true, c.value()),
         (Object) c.value()
       );
-      case Compute<?, ?, ?> c -> {
-        refuseSupplierNamingASourceForm(c, topSource, topTarget);
-        yield new Compute<>(
-          targetRooted(c.targetTelescope(), "compute", topSource, topTarget, false, null),
-          c.supplier()
-        );
-      }
+      case Compute<?, ?, ?> c -> new Compute<>(
+        targetRooted(c.targetTelescope(), "compute", topSource, topTarget, false, null),
+        c.supplier()
+      );
       case ComputeFromSource<?, ?, ?> c -> {
         final var path = targetRooted(c.targetTelescope(), "compute", topSource, topTarget, false, null);
         refuseFunctionOffSource(c, path, topSource, topTarget);
         yield new ComputeFromSource<>(
           path,
-          intoProperty((Mapping.FromSource<Object, Object>) c.function(), topTarget, path)
+          intoProperty((MapChain.FromSource<Object, Object>) c.function(), topTarget, path)
         );
       }
       case Each<?, ?> __ -> row;
     };
-  }
-
-  /**
-   * Refuses a {@code compute} row whose supplier is a reference Java bound as taking no argument
-   * while its name has a form taking {@code topSource} too, as {@code Names::full} has where {@code
-   * Names} declares both {@code full()} and {@code full(User)}. Only a reference bound to {@link
-   * Mapping.Fresh} can be one, since that is the type Java chooses for a reference fitting both a
-   * supplier and a function. Inside a native image the reference is not decoded, since decoding
-   * needs it registered for serialization, and the row runs as the supplier it was bound to.
-   */
-  private static void refuseSupplierNamingASourceForm(
-    final Compute<?, ?, ?> row,
-    final Class<?> topSource,
-    final Class<?> topTarget
-  ) {
-    if (NativeImage.IN_IMAGE || !(row.supplier() instanceof Mapping.Fresh<?> reference)) return;
-    final var sourceForm = LambdaIntrospection.oneArgumentFormTaking(reference, topSource);
-    if (sourceForm == null) return;
-    final var owner = PairingMessages.className(LambdaIntrospection.implClassOf(reference));
-    final var formOwner = PairingMessages.className(sourceForm.getDeclaringClass());
-    final var parameter = PairingMessages.className(sourceForm.getParameterTypes()[0]);
-    final var constructor = sourceForm instanceof Constructor<?>;
-    throw new IllegalArgumentException(
-      PairingMessages.computeSupplierHasASourceForm(
-        topSource.getSimpleName(),
-        topTarget.getSimpleName(),
-        Reflective.of(topTarget).normalize(row.targetTelescope().firstHopName()),
-        owner + "::" + (constructor ? "new" : sourceForm.getName()),
-        constructor
-          ? "new " + formOwner + "(" + parameter + ")"
-          : formOwner + "." + sourceForm.getName() + "(" + parameter + ")"
-      )
-    );
   }
 
   /**
@@ -628,8 +590,8 @@ public final class DeepMap {
    * What writes the property decides, the setter, constructor or builder, and a word into a
    * primitive has refused its null already.
    */
-  private static Mapping.FromSource<Object, Object> intoProperty(
-    final Mapping.FromSource<Object, Object> function,
+  private static MapChain.FromSource<Object, Object> intoProperty(
+    final MapChain.FromSource<Object, Object> function,
     final Class<?> target,
     final Telescope<?, ?> path
   ) {
@@ -650,9 +612,9 @@ public final class DeepMap {
    * property holds, as the primitive-wrapper iso writes it.
    */
   record IntoPrimitive(
-    Mapping.FromSource<Object, Object> function,
+    MapChain.FromSource<Object, Object> function,
     Object fallback
-  ) implements Mapping.FromSource<Object, Object> {
+  ) implements MapChain.FromSource<Object, Object> {
     @Serial
     private static final long serialVersionUID = 1L;
 
@@ -1730,10 +1692,9 @@ public final class DeepMap {
   }
 
   /**
-   * The iso of an {@code each} row: the elements of the target collection are what the row's
-   * forward-only mapper makes of the elements of the source collection of the same name. A chain
-   * never converts backward, so the iso's backward refuses. Where {@code located}, an element
-   * refusing a value is named by its position.
+   * The iso of an {@code each} row: the elements of the target collection are what the row's mapper
+   * makes of the elements of the source collection of the same name. Where {@code located}, an
+   * element refusing a value is named by its position.
    */
   @SuppressWarnings("unchecked")
   private static Iso<?, ?> liftEach(
@@ -1745,13 +1706,10 @@ public final class DeepMap {
     final boolean checks
   ) {
     final var mapper = (Mapper<Object, Object>) row.mapper();
-    final Function<Object, Object> backward = value -> {
-      throw new UnsupportedOperationException("each(...) converts forward only");
-    };
     // In the conversion check runs, each element converts as the mapper's own check converts it,
     // as a place named by its position.
     final Function<Object, Object> forward = checks ? CheckPlaces.through(mapper) : value -> element(mapper, value);
-    final Iso<Object, Object> single = Iso.of(forward, backward);
+    final Iso<Object, Object> single = oneWay(forward);
     final var nested = (Iso<Object, Object>) liftNested(
       checks ? Iso.identity() : single,
       mapper.sourceClass(),
@@ -1770,13 +1728,10 @@ public final class DeepMap {
         : CheckPlaces.container(single, nested, srcType);
     final var orElse = row.orElse();
     if (orElse == null) return lifted;
-    return Iso.of(
-      value -> {
-        final var made = lifted.to(value);
-        return made != null ? made : orElse.get();
-      },
-      backward
-    );
+    return oneWay(value -> {
+      final var made = lifted.to(value);
+      return made != null ? made : orElse.get();
+    });
   }
 
   /**
@@ -2016,17 +1971,11 @@ public final class DeepMap {
 
   /**
    * Constant to constant by name, through a table indexed by the converted constant's ordinal,
-   * built once when the mapper is. A constant with no same-named counterpart has a null entry,
-   * which only a forward-only mapper's unused backward table can hold, since every other such pair
-   * is refused.
+   * built once when the mapper is.
    */
   static Iso<Object, Object> enumByNameIso(final Class<?> src, final Class<?> tgt) {
     final var forward = constantsByName(src, tgt);
-    final var backward = constantsByName(tgt, src);
-    return Iso.of(
-      s -> s == null ? null : forward[((Enum<?>) s).ordinal()],
-      t -> t == null ? null : backward[((Enum<?>) t).ordinal()]
-    );
+    return oneWay(s -> s == null ? null : forward[((Enum<?>) s).ordinal()]);
   }
 
   /** For each constant of {@code from}, by ordinal, the constant of {@code to} with its name. */
@@ -2043,21 +1992,12 @@ public final class DeepMap {
   // ---------- Iso assembly (lattice-routed) ----------
 
   /**
-   * Build the per-pair {@code Iso<S, T>} as a three-step lattice composition:
-   *
-   * <ol>
-   *   <li>{@code srcReader = srcRefl.structuralIso(source).reverse()} — peels S into a {@code
-   *       Map<String, Object>} keyed by source field names.
-   *   <li>{@code remap} — transforms that source-keyed map into a target-keyed map by walking the
-   *       step table: rename keys ({@code sourceName} → {@code targetName}) and apply each
-   *       per-field {@code Iso} forward/backward.
-   *   <li>{@code tgtBuilder = tgtRefl.structuralIso(target)} — builds T from the target-keyed map.
-   * </ol>
-   *
-   * <p>The composed {@code Iso<S, T>} is {@code srcReader.then(remap).then(tgtBuilder)} — pure
-   * {@code .then(...)} all the way down. No inline forward/backward lambda bodies; the
-   * structural-decomposition primitive lives on {@link Reflective#structuralIso} and the per-field
-   * {@link Iso}s are already lattice values.
+   * Build the per-pair {@code Iso<S, T>}: each target property is filled from the source property
+   * the step table names for it, through that step's {@link Iso}, and the target is built from the
+   * values. Where {@link MhIso#composesBuild} reproduces the writer the target's path picks, the
+   * reads, the steps and the build are one composed handle; otherwise, and in the conversion check
+   * runs, an array leaf reads the source's properties into the target's slots and builds the target
+   * from them.
    */
   private static <S, T> Iso<S, T> assembleIso(
     final Class<S> source,
@@ -2080,29 +2020,25 @@ public final class DeepMap {
     final var slotMaps = buildSlotMaps(byTargetName, srcNames, tgtNames, referencesOpen, checks);
     final Iso<Object, Object> identity = Iso.identity();
 
-    // Composed-handle leaf for record/bean pairs: a direction is one (S)→T or (T)→S MethodHandle —
-    // no Object[] intermediate, no boxing on same-type fields (identity slots read
-    // primitive-to-primitive straight into the canonical constructor, a bean's constructor, its
-    // builder members or its setters). Non-identity slots (rename with conversion, nested pair,
-    // container lift) still route through their per-slot Iso. This is a build-time shape decision,
-    // not a runtime fallback, and it stays lattice-routed — the composed handles are the leaf Iso's
-    // transforms.
+    // Composed-handle leaf for record/bean pairs: the conversion is one (S)→T MethodHandle — no
+    // Object[] intermediate, no boxing on same-type fields (identity slots read
+    // primitive-to-primitive
+    // straight into the canonical constructor, a bean's constructor, its builder members or its
+    // setters). Non-identity slots (rename with conversion, nested pair, container lift) still
+    // route
+    // through their per-slot Iso. This is a build-time shape decision, not a runtime fallback, and
+    // it
+    // stays lattice-routed — the composed handle is the leaf Iso's transform.
     //
-    // Each direction is decided on its own, by the side it builds: it composes when
-    // MhIso.composesBuild reproduces the writer that side's path picks — the write hint, the
-    // default
-    // strategy or the auto order — so the composed build and the array leaf build the same value.
-    // The side a direction only reads asks nothing, so a forward-only mapper from a source no
-    // composed build reproduces still composes its forward direction.
-    // A side built through setters fills each collection through the owner's adder, where it has
-    // one.
+    // It composes when MhIso.composesBuild reproduces the writer the target's path picks, so the
+    // composed build and the array leaf build the same value. A target built through setters fills
+    // each collection through the owner's adder, where it has one.
     final var targetWriter = narrowed != null ? narrowed : tgtRefl.writerFor(target);
-    final var sourceWriter = srcRefl.writerFor(source);
     // A chain refuses a null a primitive would have to take, where the writers write the default.
     final var needed = primitivesNeeded(byTargetName, source, target, srcRefl, tgtRefl, tgtNames, targetWriter);
     // The conversion check runs builds an object only where none of its values was refused, so its
     // slots are worked out first, in the order the class declares its properties, as a chain's are.
-    if (checks) return arrayLeaf(
+    if (checks || !MhIso.composesBuild(source, target, targetWriter)) return arrayLeaf(
       source,
       target,
       srcRefl,
@@ -2112,45 +2048,22 @@ public final class DeepMap {
       slotMaps,
       identity,
       targetWriter,
-      sourceWriter,
       needed,
-      true
+      checks
     );
-    final var composeForward = MhIso.composesBuild(source, target, targetWriter);
-    final var composeBackward = MhIso.composesBuild(target, source, sourceWriter);
-    final Iso<S, T> arrayLeaf =
-      composeForward && composeBackward
-        ? null
-        : arrayLeaf(
-            source,
-            target,
-            srcRefl,
-            tgtRefl,
-            srcNames,
-            tgtNames,
-            slotMaps,
-            identity,
-            targetWriter,
-            sourceWriter,
-            needed,
-            false
-          );
-    if (!composeForward && !composeBackward) return arrayLeaf;
-    @SuppressWarnings("unchecked")
-    final var other = (Iso<Object, Object>) (Iso<?, ?>) arrayLeaf;
     return MhIso.pair(
       source,
       target,
       slotMaps.fwdSrcPos(),
       slotMaps.fwdIso(),
-      slotMaps.bwdTgtPos(),
-      slotMaps.bwdIso(),
+      null,
+      null,
       identity,
-      other,
-      composeForward,
-      composeBackward,
+      oneWay(value -> value),
+      true,
+      false,
       targetWriter,
-      sourceWriter,
+      null,
       // A chain converts the arguments of a constructor in the order the class declares its
       // properties, as its generated mapper does.
       true,
@@ -2207,9 +2120,8 @@ public final class DeepMap {
   }
 
   /**
-   * The array leaf for a direction the composed handles do not build — a bean side written through
-   * a builder or an all-args constructor, or one a write hint sends to a writer other than its
-   * setters.
+   * The array leaf for a target the composed handle does not build: a bean written through a
+   * builder or an all-args constructor, and every target the conversion check runs builds.
    */
   @SuppressWarnings("unchecked")
   private static <S, T> Iso<S, T> arrayLeaf(
@@ -2222,14 +2134,12 @@ public final class DeepMap {
     final SlotMaps slotMaps,
     final Iso<Object, Object> identity,
     final Beans.BeanWriter<?> targetWriter,
-    final Beans.BeanWriter<?> sourceWriter,
     final MhIso.Needed[] needed,
     final boolean checks
   ) {
     // A slot whose property the writer does not write — a builder with no member for it, a setter
     // writer with no setter — is neither read nor converted, as the composed build leaves it out.
     final var fwdTakes = takenSlots(tgtNames, targetWriter);
-    final var bwdTakes = takenSlots(srcNames, sourceWriter);
     // Fused-source-and-remap: bypass the source-side Object[] intermediate. The previous shape
     // ran S → Object[srcArity] (srcReader) → Object[tgtArity] (remap) → T (tgtBuilder) — two
     // intermediate arrays + three Iso.then virtual dispatches per call. The fused body inlines
@@ -2238,88 +2148,74 @@ public final class DeepMap {
     // alloc + 5 array writes + 5 array reads + 2 virtual Iso.then hops per call. Identity-Iso
     // short-circuit preserved against the cached singleton from Iso.identity().
     final var srcHolderReaders = Telescope.holderReadersFor(source, srcNames);
-    final var srcHolderConstructor = Telescope.holderConstructorFor(source);
     final var tgtHolderReaders = Telescope.holderReadersFor(target, tgtNames);
     final var tgtHolderConstructor = Telescope.holderConstructorFor(target);
     final var srcReaders = srcRefl.positionalReaders(source, srcHolderReaders);
-    final var tgtReaders = tgtRefl.positionalReaders(target, tgtHolderReaders);
     // A side whose writer fills a collection through an adder is built by that writer, which no
     // holder's constructor stands in for.
     final Function<Object[], T> tgtBuilderFn = Beans.fillsThroughAdders(targetWriter)
       ? throughWriter(target, tgtNames, targetWriter)
       : tgtRefl.positionalBuilder(target, tgtHolderReaders, tgtHolderConstructor);
-    final Function<Object[], S> srcBuilderFn = Beans.fillsThroughAdders(sourceWriter)
-      ? throughWriter(source, srcNames, sourceWriter)
-      : srcRefl.positionalBuilder(source, srcHolderReaders, srcHolderConstructor);
     final var order = checks ? CheckPlaces.declaredOrder(target, tgtNames) : null;
-    return Iso.of(checks
-      ? s -> {
-          if (s == null) return null;
-          final var tgtArr = new Object[slotMaps.tgtArity()];
-          var refused = false;
-          final var checking = Checks.current();
-          for (final var i : order) {
-            if (!fwdTakes[i]) continue;
-            final var sp = slotMaps.fwdSrcPos()[i];
-            final var iso = slotMaps.fwdIso()[i];
-            // A trace records what each property was handed and given, by the property's name.
-            checking.enterTarget(tgtNames[i]);
-            try {
-              final Object v;
+    return oneWay(
+      checks
+        ? s -> {
+            if (s == null) return null;
+            final var tgtArr = new Object[slotMaps.tgtArity()];
+            var refused = false;
+            final var checking = Checks.current();
+            for (final var i : order) {
+              if (!fwdTakes[i]) continue;
+              final var sp = slotMaps.fwdSrcPos()[i];
+              final var iso = slotMaps.fwdIso()[i];
+              // A trace records what each property was handed and given, by the property's name.
+              checking.enterTarget(tgtNames[i]);
               try {
-                v = sp < 0 ? null : srcReaders[sp].apply(s);
-              } catch (final RuntimeException failure) {
-                // A trace shows the getter that threw at the field it fills, and goes on.
-                if (!checking.tracing()) throw failure;
-                checking.failed(false, null, failure, true);
-                checking.threw(source.getSimpleName() + "::" + Applying.FACTS.accessor(source, srcNames[sp]), -1);
-                tgtArr[i] = CheckPlaces.REFUSED;
-                refused = true;
-                continue;
+                final Object v;
+                try {
+                  v = sp < 0 ? null : srcReaders[sp].apply(s);
+                } catch (final RuntimeException failure) {
+                  // A trace shows the getter that threw at the field it fills, and goes on.
+                  if (!checking.tracing()) throw failure;
+                  checking.failed(false, null, failure, true);
+                  checking.threw(source.getSimpleName() + "::" + Applying.FACTS.accessor(source, srcNames[sp]), -1);
+                  tgtArr[i] = CheckPlaces.REFUSED;
+                  refused = true;
+                  continue;
+                }
+                tgtArr[i] = iso == identity ? v : iso.to(v);
+                // A null a primitive would have to take is refused where map refuses it.
+                if (tgtArr[i] == null && needed != null && needed[i] != null) {
+                  checking.refuse(needed[i].field(), CheckWording.valueNeeded());
+                  tgtArr[i] = CheckPlaces.REFUSED;
+                }
+                checking.gave(sp >= 0, v, tgtArr[i], tgtArr[i] == CheckPlaces.REFUSED);
+              } finally {
+                checking.leaveTarget();
               }
+              refused |= tgtArr[i] == CheckPlaces.REFUSED;
+            }
+            return refused ? (T) CheckPlaces.REFUSED : (T) CheckPlaces.built(() -> tgtBuilderFn.apply(tgtArr));
+          }
+        : s -> {
+            if (s == null) return null;
+            final var tgtArr = new Object[slotMaps.tgtArity()];
+            for (var i = 0; i < slotMaps.tgtArity(); i++) {
+              if (!fwdTakes[i]) continue;
+              final var sp = slotMaps.fwdSrcPos()[i];
+              final var v = sp < 0 ? null : srcReaders[sp].apply(s);
+              final var iso = slotMaps.fwdIso()[i];
               tgtArr[i] = iso == identity ? v : iso.to(v);
-              // A null a primitive would have to take is refused where map refuses it.
               if (tgtArr[i] == null && needed != null && needed[i] != null) {
-                checking.refuse(needed[i].field(), CheckWording.valueNeeded());
-                tgtArr[i] = CheckPlaces.REFUSED;
+                throw ValueRefused.needed(
+                  needed[i].property(),
+                  primitiveWritten(target, tgtNames[i], targetWriter)
+                ).under(needed[i].field());
               }
-              checking.gave(sp >= 0, v, tgtArr[i], tgtArr[i] == CheckPlaces.REFUSED);
-            } finally {
-              checking.leaveTarget();
             }
-            refused |= tgtArr[i] == CheckPlaces.REFUSED;
+            return tgtBuilderFn.apply(tgtArr);
           }
-          return refused ? (T) CheckPlaces.REFUSED : (T) CheckPlaces.built(() -> tgtBuilderFn.apply(tgtArr));
-        }
-      : s -> {
-          if (s == null) return null;
-          final var tgtArr = new Object[slotMaps.tgtArity()];
-          for (var i = 0; i < slotMaps.tgtArity(); i++) {
-            if (!fwdTakes[i]) continue;
-            final var sp = slotMaps.fwdSrcPos()[i];
-            final var v = sp < 0 ? null : srcReaders[sp].apply(s);
-            final var iso = slotMaps.fwdIso()[i];
-            tgtArr[i] = iso == identity ? v : iso.to(v);
-            if (tgtArr[i] == null && needed != null && needed[i] != null) {
-              throw ValueRefused.needed(
-                needed[i].property(),
-                primitiveWritten(target, tgtNames[i], targetWriter)
-              ).under(needed[i].field());
-            }
-          }
-          return tgtBuilderFn.apply(tgtArr);
-        }, t -> {
-      if (t == null) return null;
-      final var srcArr = new Object[slotMaps.srcArity()];
-      for (var i = 0; i < slotMaps.srcArity(); i++) {
-        if (!bwdTakes[i]) continue;
-        final var tp = slotMaps.bwdTgtPos()[i];
-        final var v = tp < 0 ? null : tgtReaders[tp].apply(t);
-        final var iso = slotMaps.bwdIso()[i];
-        srcArr[i] = iso == identity ? v : iso.from(v);
-      }
-      return srcBuilderFn.apply(srcArr);
-    });
+    );
   }
 
   /**
@@ -2339,11 +2235,9 @@ public final class DeepMap {
   }
 
   /**
-   * Precomputes the source→target and target→source slot translation tables + per-slot Iso arrays
-   * once at type-pair build time. Sentinel slot {@code -1} for "no corresponding source/target
-   * field" (placeholder rows where {@code step.sourceName} is null): the value defaults to {@code
-   * null}. A chain converts forward only, so no target slot feeds the source: the backward tables
-   * read nothing.
+   * Precomputes the source→target slot translation table and per-slot Iso array once at type-pair
+   * build time. Sentinel slot {@code -1} for "no corresponding source field" (placeholder rows
+   * where {@code step.sourceName} is null): the value defaults to {@code null}.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static SlotMaps buildSlotMaps(
@@ -2354,7 +2248,6 @@ public final class DeepMap {
     final boolean checks
   ) {
     final var srcIndex = indexMap(srcNames);
-    final var srcArity = srcNames.length;
     final var tgtArity = tgtNames.length;
     final var fwdSrcPos = new int[tgtArity];
     final var fwdIso = (Iso<Object, Object>[]) new Iso[tgtArity];
@@ -2378,11 +2271,7 @@ public final class DeepMap {
               : converts;
       }
     }
-    final var bwdTgtPos = new int[srcArity];
-    final var bwdIso = (Iso<Object, Object>[]) new Iso[srcArity];
-    Arrays.fill(bwdTgtPos, -1);
-    Arrays.fill(bwdIso, identity);
-    return new SlotMaps(srcArity, tgtArity, fwdSrcPos, fwdIso, bwdTgtPos, bwdIso);
+    return new SlotMaps(tgtArity, fwdSrcPos, fwdIso);
   }
 
   /**
@@ -2400,7 +2289,7 @@ public final class DeepMap {
   ) {
     if (!referencesOpen) return MhIso.located(iso, failure -> ContainerCopy.under(failure, property));
     final Function<Object, Object> to = iso::to;
-    return Iso.of(value -> ContainerCopy.located(value, to, property), iso::from);
+    return oneWay(value -> ContainerCopy.located(value, to, property));
   }
 
   /**
@@ -2449,17 +2338,10 @@ public final class DeepMap {
    */
   private static Iso<Object, Object> entering(final Iso<Object, Object> iso, final String property) {
     final Function<Object, Object> to = iso::to;
-    return Iso.of(value -> ContainerCopy.entered(value, to, property), iso::from);
+    return oneWay(value -> ContainerCopy.entered(value, to, property));
   }
 
-  private record SlotMaps(
-    int srcArity,
-    int tgtArity,
-    int[] fwdSrcPos,
-    Iso<Object, Object>[] fwdIso,
-    int[] bwdTgtPos,
-    Iso<Object, Object>[] bwdIso
-  ) {}
+  private record SlotMaps(int tgtArity, int[] fwdSrcPos, Iso<Object, Object>[] fwdIso) {}
 
   private static Map<String, Integer> indexMap(final String[] names) {
     final var m = new HashMap<String, Integer>(names.length * 2);
@@ -2470,16 +2352,11 @@ public final class DeepMap {
   // ---------- Cycle-safe cache reader ----------
 
   /**
-   * The path of the public mapping invocation running on this thread, one per direction, by the
-   * pair of classes each object is converted between, as {@link ActivePath} keys them. A generated
-   * bridge that {@linkplain BridgeFn#takesActivePath() takes the active path} keys it the same way,
-   * so a path handed to such a bridge runs on through it. A bridge is handed the path only by the
-   * walk that opened it, so a mapper called from inside another one, through a row's function or a
-   * transform, starts a path of its own.
+   * The path of the public mapping invocation running on this thread, by the pair of classes each
+   * object is converted between, as {@link ActivePath} keys them. A mapper called from inside
+   * another one, through a word's function, starts a path of its own.
    */
   private static final ThreadLocal<ActivePath> FORWARD_SEEN = new ThreadLocal<>();
-
-  private static final ThreadLocal<ActivePath> BACKWARD_SEEN = new ThreadLocal<>();
 
   /** {@code owner} is the walk the pair belongs to. */
   @SuppressWarnings("unchecked")
@@ -2503,15 +2380,10 @@ public final class DeepMap {
       // leaf's raw handle (full-tree fusion). Every other sub-Iso keeps the null-guarding proxy.
       final var cached = cache.get(key);
       if (MhIso.isComposedLeaf(cached)) return cached;
-      return Iso.of(
-        v -> v == null ? null : ((Iso<Object, Object>) cached).to(v),
-        v -> v == null ? null : ((Iso<Object, Object>) cached).from(v)
-      );
+      return oneWay(v -> v == null ? null : ((Iso<Object, Object>) cached).to(v));
     }
-    return Iso.of(
-      v -> cycleSafe(FORWARD_SEEN, owner, key.source, key.target, v, x -> ((Iso<Object, Object>) cache.get(key)).to(x)),
-      v ->
-        cycleSafe(BACKWARD_SEEN, owner, key.target, key.source, v, x -> ((Iso<Object, Object>) cache.get(key)).from(x))
+    return oneWay(v ->
+      cycleSafe(FORWARD_SEEN, owner, key.source, key.target, v, x -> ((Iso<Object, Object>) cache.get(key)).to(x))
     );
   }
 
@@ -2784,15 +2656,7 @@ public final class DeepMap {
         final var adder = collection.members().adder();
         if (adder != null && bySetters) adders.put(collection.name(), adder);
         if (collection.backWrite() != null && (adder == null || !bySetters)) {
-          pointBack.add(
-            ContainerCopy.links(
-              Beans.capturedReader(owner, collection.name()),
-              null,
-              null,
-              collection.backRead(),
-              collection.backWrite()
-            )
-          );
+          pointBack.add(ContainerCopy.links(Beans.capturedReader(owner, collection.name()), collection.backWrite()));
         }
       }
       if (adders.isEmpty() && !offered) return new PairTies(null, pointBack.toArray(ContainerCopy.Links[]::new));
@@ -2962,8 +2826,7 @@ public final class DeepMap {
             source.getSimpleName(),
             target.getSimpleName(),
             PairingMessages.className(target),
-            name,
-            null
+            name
           )
         );
       }

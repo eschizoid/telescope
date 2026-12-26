@@ -27,7 +27,6 @@ import io.github.eschizoid.telescope.internal.pairing.Ordering;
 import io.github.eschizoid.telescope.internal.pairing.PairDecision;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PairingRules;
-import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReadsAll;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import io.github.eschizoid.telescope.internal.pairing.Scalar;
@@ -153,8 +152,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     super();
   }
 
-  private static final String BRIDGE_FN_FQN = "io.github.eschizoid.telescope.conversion.BridgeFn";
-
   // A named field on either side: a record component or a POJO getter-property, with its type.
   private record Field(String name, TypeMirror type) {}
 
@@ -230,7 +227,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * runtime path decides a null by; null where the class offers none.
    */
   private TypeMirror writtenParameter(final TypeElement to, final String property) {
-    final var rebuild = rebuildFor(to, fieldsOf(to), "AUTO", processingEnv.getElementUtils().getPackageOf(to));
+    final var rebuild = rebuildFor(to, fieldsOf(to), processingEnv.getElementUtils().getPackageOf(to));
     return switch (rebuild.kind()) {
       case SETTERS -> setterName(to, property) == null ? null : setterChoice(to, property).argument();
       case NONE -> null;
@@ -330,19 +327,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private final Map<String, Map<String, String>> ownLanes = new HashMap<>();
 
-  // Source FQNs whose @Bridge appears more than once (via @Repeatable). The naming switches to the
-  // long form `<Source>To<Target>Bridge` for ALL of their bridges to keep emitted class names
-  // unambiguous. Populated in process(), read in generate() / generateSealed().
-  private final Set<String> multiTargetSources = new HashSet<>();
-
   /**
-   * What a pair's bridge is built from: for a {@code @Bridge} field, what its rows say; for a
-   * {@code @Bridge} on a class, which has no rows, its write strategy, its leniency and its
-   * carrier. One record per pair, so a new setting is a new component rather than another map to
-   * clear at the top of each {@link #process(Set, RoundEnvironment)} round.
+   * What a pair's class is built from: what the words of the chain whose pair it is say. One record
+   * per pair, so a new setting is a new component rather than another map to clear at the top of
+   * each {@link #process(Set, RoundEnvironment)} round.
    *
-   * <p>A setting the pair does not use is an empty map or set, {@code AUTO}, or null. {@link
-   * #EMPTY} is the value for a pair nothing registered.
+   * <p>A setting the pair does not use is an empty map or list, or null. {@link #EMPTY} is the
+   * value for a pair below a chain, which no words name.
    */
   private record BridgeConfig(
     Map<String, String> renames,
@@ -414,8 +405,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   // exactly the class of the owner of a collection a bridge converts them for, where the owner's
   // adder or a declared back-reference sets them: the pointer at the owner, which the element pair
   // asks no counterpart for.
-  private final Map<TypePair, Set<String>> pointerTargets = new HashMap<>();
-  private final Map<TypePair, Set<String>> pointerSources = new HashMap<>();
 
   /**
    * The {@code @Bridge} fields read again next round, as {@code Carrier#FIELD}: their rows name a
@@ -426,13 +415,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /** The providers of the bridges {@code @Bridge} fields declare, to the class declaring each. */
   private final Map<String, TypeElement> fieldProviders = new LinkedHashMap<>();
-
-  /**
-   * The references, as a container plan names them, of the generated bridges that convert the
-   * elements of a collection, each of which declares the element writes {@code ContainerCopy}
-   * takes. A plan naming any other class, a nested helper of its own bridge, hands none.
-   */
-  private final Set<String> elementBridges = new HashSet<>();
 
   /**
    * The bridges, by qualified name, of the {@code @Bridge} fields still waiting for the bridges
@@ -581,8 +563,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The expression passed as the active path to a call that takes one, or {@code null} while
-   * emitting code that passes none. A guarded bridge's {@code forward} and {@code backward} pass
-   * their own path; its {@code patch} passes a fresh one per call.
+   * emitting code that passes none. A guarded class's {@code forward} passes its own path.
    */
   private String pathArg;
 
@@ -607,38 +588,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private boolean elementsLocated;
 
-  /**
-   * Per source property of the bridge being emitted, the check its transform's {@code forward}
-   * argument takes before the call, where the transform takes a class narrower than the property's
-   * type variable ({@link #readsByCheck}); reset for each bridge.
-   */
-  private final Map<String, ArgumentCheck> forwardArguments = new HashMap<>();
-
-  /** The same per source property, for its transform's {@code backward}, which reads the target. */
-  private final Map<String, ArgumentCheck> backwardArguments = new HashMap<>();
-
-  /**
-   * While {@code patch} is emitted, the setter writes of a property whose result a null skips, by
-   * source property: written as a statement of their own, since an expression cannot skip a write.
-   * Empty otherwise.
-   */
-  private Map<String, PatchSplit> patchSplits = Map.of();
-
-  /**
-   * A setter write {@code patch} splits: {@code guard} is null where the partial slot is, and then
-   * {@code base} is written; otherwise {@code partial}, the converted value of type {@code gives},
-   * is written unless it is null.
-   */
-  private record PatchSplit(String guard, String partial, String base, TypeMirror gives) {}
-
   @Override
   public boolean process(final Set<? extends TypeElement> annotations, final RoundEnvironment roundEnv) {
-    // multiTargetSources and configsByPair accumulate across rounds. Clearing them at the top of
-    // every round would wipe state populated in round 1 (when @Bridge elements are visible) before
-    // the processingOver() deferred drain can read it, causing deferred sub-pairs to emit with the
-    // wrong class name (short form for a source whose multi-target nature was just forgotten).
-    // Cross-compilation leak isn't a risk — JSR-269 creates fresh processor instances per
-    // compilation. State is reset at processingOver() after the final drain instead.
+    // configsByPair accumulates across rounds, so the processingOver() deferred drain still reads
+    // what an earlier round put there. JSR-269 creates a processor instance per compilation, so
+    // nothing leaks across compilations; state is reset at processingOver() after the final drain.
 
     final Deque<TypePair> pending = new ArrayDeque<>();
     final Set<TypePair> seen = new HashSet<>();
@@ -793,10 +747,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (roundEnv.processingOver()) {
       writeBridgeServices();
       writeChainsLeft();
-      multiTargetSources.clear();
       configsByPair.clear();
-      pointerTargets.clear();
-      pointerSources.clear();
       bridgeProviders.clear();
       bridgeNameOwner.clear();
       reachable.clear();
@@ -2084,8 +2035,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final Set<TypePair> seen
   ) {
     pathArg = null;
-    forwardArguments.clear();
-    backwardArguments.clear();
     final var constants = enumChains.get(
       lanePair(source.getQualifiedName().toString(), target.getQualifiedName().toString())
     );
@@ -2155,19 +2104,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var renames = cfg.renames();
     final var renameFanouts = cfg.renameFanouts();
-    final Map<String, String> transforms = Map.of();
-    final Set<String> forwardOnlyTransforms = Set.of();
     final var viaMappers = cfg.viaMappers();
-    final var writeStrategy = "AUTO";
-    final var sourceWriteStrategy = "AUTO";
     // The package the bridge is emitted into: beside the carrier for a carrier-form pair, beside
     // the source otherwise. A member the bridge calls, a constructor included, has to be reachable
     // from there.
     final var bridgePackage = processingEnv.getElementUtils().getPackageOf(carrierEl != null ? carrierEl : source);
     // The rung each side's rebuild will stop at, decided once and consulted by both the check
     // below and the emission further down, so the two cannot answer differently.
-    final var targetRebuild = rebuildFor(target, targetFields, writeStrategy, bridgePackage);
-    final var sourceRebuild = rebuildFor(source, sourceFields, sourceWriteStrategy, bridgePackage);
+    final var targetRebuild = rebuildFor(target, targetFields, bridgePackage);
     final var computedFrom = cfg.computedFrom();
     // Every target property a word fills with a value it computes.
     final var computed = new LinkedHashSet<>(computedFrom.keySet());
@@ -2192,20 +2136,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       pathRoots.add(path.properties().getFirst());
       pathFilled.add(path.target());
     }
-    final var unwalked = Unwalked.of(pathRoots, transforms.keySet(), viaMappers.keySet(), pathFilled, renamedTo);
+    final var unwalked = Unwalked.of(pathRoots, viaMappers.keySet(), pathFilled, renamedTo);
     final var unwalkedSource = unwalked.source();
     final var unwalkedTarget = unwalked.target();
-    // What each source path reads at every level. An object a path builds is built as every bean
-    // the runtime mapper builds is.
-    final Function<TypeElement, String> pathStrategyOf = level -> "AUTO";
-    final var sourcePaths = planSourcePaths(
-      source,
-      target,
-      targetFields,
-      cfg.sourcePaths(),
-      pathStrategyOf,
-      bridgePackage
-    );
+    // What each source path reads at every level.
+    final var sourcePaths = planSourcePaths(source, cfg.sourcePaths());
     if (sourcePaths == null) return;
     // Validate that each via row reads a property of the source. A rename on the same property
     // names the target slot the row's class writes, as it does for a transform.
@@ -2377,12 +2312,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     // The first property of a source path pairs with nothing else when the path is one step long,
     // which reads it as its accessor does, or when the target has no property of its name and no
-    // other row reads it; the path then reads it, and a strict bridge rebuilds it backward from the
-    // paths through it alone.
+    // other row reads it; the path then reads it.
     final var pathConsumed = new LinkedHashSet<String>();
     for (final var path : sourcePaths) {
       final var root = path.row().properties().getFirst();
-      if (renames.containsKey(root) || transforms.containsKey(root) || viaMappers.containsKey(root)) continue;
+      if (renames.containsKey(root) || viaMappers.containsKey(root)) continue;
       // A path of one step claims its property as the property's accessor does.
       final var claims = path.row().properties().size() == 1;
       if (claims || !targetNames.contains(root)) pathConsumed.add(root);
@@ -2390,8 +2324,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
     // A source property left under its own name whose same-named target a rename of another
     // property fills has nowhere to be written. One with a conversion of its own declares a second
-    // write into that target, which the runtime refuses as a duplicate row whether or not the
-    // mapper is lenient.
+    // write into that target, which the runtime refuses as a duplicate row.
     final var kept = new ArrayList<String>();
     for (final var sf : sourceFields) {
       if (!drops.contains(sf.name()) && !renames.containsKey(sf.name()) && !pathConsumed.contains(sf.name())) {
@@ -2400,7 +2333,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var taken = KeptNames.taken(kept, renameTargetNames, name -> false);
     for (final var name : taken) {
-      if (!transforms.containsKey(name) && !viaMappers.containsKey(name)) continue;
+      if (!viaMappers.containsKey(name)) continue;
       error(
         source,
         PairingMessages.duplicateTargetRow(source.getSimpleName().toString(), target.getSimpleName().toString(), name)
@@ -2423,11 +2356,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           chainFields.contains(fieldOrigin) && !renames.containsKey(sf.name()) && wordFilled.contains(sf.name());
         if (!targetFieldNames.contains(mappedTarget) || taken.contains(sf.name()) || filledByWord) {
           // A conversion declared on a property the bridge leaves unread would never run.
-          final var conversion = transforms.containsKey(sf.name())
-            ? "converting row"
-            : viaMappers.containsKey(sf.name())
-              ? "via row"
-              : null;
+          final var conversion = viaMappers.containsKey(sf.name()) ? "via row" : null;
           if (conversion != null) {
             error(
               source,
@@ -2461,17 +2390,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         if (
           injectedTargetFields.contains(name) || renameTargetNames.contains(name) || sourceMappedTargets.contains(name)
         ) continue;
-        // At a pair a two-way mapper decides, a derived getter takes no default: it is left out of
-        // every write, into and the element write included. No row writes a property that reaches
-        // this point: one a rename, a path, a constant or a compute row writes is among the targets
-        // skipped above.
+        // A target property nothing fills takes its type's default. No row writes a property that
+        // reaches this point: one a rename, a path, a constant or a compute row writes is among the
+        // targets skipped above.
         parsedConstants.put(name, defaultLiteralFor(tf.type()));
         injectedTargetFields.add(name);
       }
     }
 
-    // A derived getter nothing pairs with is left out: on the source as a drop, unread forward and
-    // unwritten backward, and on the target as a property nothing fills.
+    // A derived getter nothing pairs with is left out: on the source as a drop, left unread, and on
+    // the target as a property nothing fills.
     final var unwritten = paired(
       source,
       sourceFields,
@@ -2485,11 +2413,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (unwritten == null) return;
     effectiveDrops.addAll(unwritten.sources());
 
-    // The properties the bridge writes a value into, which a setters strategy it is told to take
-    // has to have a setter for: on the target, each a kept source property is written into and each
-    // a row fills; on the source, which only a mapper that converts backward writes, each kept
-    // source property backward reads back from its target and each a source path starts at, which
-    // backward writes back through.
+    // The target properties the class writes a value into: each a kept source property is written
+    // into and each a row fills.
     final var writesTarget = new HashSet<>(computed);
     for (final var path : sourcePaths) {
       writesTarget.add(path.row().target());
@@ -2500,21 +2425,18 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       writesTarget.addAll(renameFanouts.getOrDefault(sf.name(), List.of()));
     }
 
-    // The source properties the bridge reads by name: every one no drop, path, lenient fill or
-    // derived getter takes.
+    // The source properties the class reads by name: every one no drop, path or derived getter
+    // takes.
     final var nonDroppedSourceFields = effectiveDrops.isEmpty()
       ? sourceFields
       : sourceFields
           .stream()
           .filter(f -> !effectiveDrops.contains(f.name()))
           .toList();
-    if (
-      !fieldTypesNameable(source, target, nonDroppedSourceFields, targetFields, renames, forwardOnlyTransforms, pkg)
-    ) return;
+    if (!fieldTypesNameable(source, target, nonDroppedSourceFields, targetFields, renames, pkg)) return;
     // The types each pair of properties is planned and read as, decided by the rule the runtime
     // pairs them by, and the casts that reading them through raw classes needs.
-    final var ownConversions = new HashSet<>(transforms.keySet());
-    ownConversions.addAll(viaMappers.keySet());
+    final var ownConversions = new HashSet<>(viaMappers.keySet());
     final var viaLifts = viaLifts(source, target, sourceFields, targetFields, renames, viaMappers, bridgePackage);
     if (viaLifts == null) return;
     final var paired = pairedFields(
@@ -2537,16 +2459,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       renames,
       viaMappers,
       viaLifts,
-      sourceRebuild,
       targetRebuild,
-      bridgePackage,
-      true
+      bridgePackage
     );
     if (viaCasts == null) return;
-    // A property whose backward the bridge never calls is written back as a forward-only
-    // transform's is: at its default in backward, and from the base in patch.
-    final var unconvertedBack = new HashSet<>(forwardOnlyTransforms);
-    unconvertedBack.addAll(viaCasts.uncalledBackwards());
 
     // Build per-field "read expression" recipes: identity, sub-pair recursion, or container lift.
     // The reads need to know how to convert each source-field-value into the matching target-field-
@@ -2572,8 +2488,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       paired.source(),
       paired.target(),
       renames,
-      transforms,
-      Map.of(),
       viaMappers,
       viaLifts,
       pending,
@@ -2606,8 +2520,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var nested = new LinkedHashMap<>(nestedElements);
     // A pair whose two sides can each reach themselves can be handed an object it is already
-    // converting. Its forward and backward carry the path of objects being converted and pass it to
-    // the sub-bridges on the same cycle; every other pair is emitted with no trace of it.
+    // converting. Its forward carries the path of objects being converted and passes it to the
+    // classes of the pairs on the same cycle; every other pair is emitted with no trace of it.
     final var guarded = guardsCycles(source, target);
     pathArg = guarded ? "__path" : null;
     erasingBridge = bridgeName;
@@ -2686,61 +2600,17 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var helper = throughDefaults.get(targetName);
       return helper == null ? read : helper + "(" + read + ")";
     };
-    // Pass `source` as the annotation site so write-strategy errors land at the user's @Bridge
-    // declaration rather than at `target` (which may be a third-party POJO with no annotation).
-    // A transformed field's value is what its transform returns, which the transform check has
-    // already held to the member it is written through; every other value has the field's own type.
-    final var transformedTargets = new HashSet<String>();
-    for (final var t : transforms.keySet()) transformedTargets.addAll(targetsOf.apply(t));
-    final var transformedSources = new HashSet<>(transforms.keySet());
-    transformedSources.removeAll(forwardOnlyTransforms);
-    // What each transform hands the setter it writes through, by the field written: the target's
-    // field forward, the source's backward. A transform whose result type this cannot read is left
-    // out, and its call binds by that result as it is.
-    final var forwardGives = new HashMap<String, TypeMirror>();
-    final var backwardGives = new HashMap<String, TypeMirror>();
     // Fields whose value reaches the setter as a reference that may be null although the field's
     // own type is primitive: a via row's result, which the read gates on a null source.
+    final var transformedTargets = new HashSet<String>();
+    final var forwardGives = new HashMap<String, TypeMirror>();
     final var referenceTargets = new HashSet<String>();
-    final var referenceSources = new HashSet<String>();
     for (final var entry : fieldPlans.entrySet()) {
       if (!entry.getValue().userSuppliedBridge()) continue;
       final var sourceName = entry.getKey();
-      final var targetName = renames.getOrDefault(sourceName, sourceName);
       if (!fieldByName(sourceFields, sourceName).type().getKind().isPrimitive()) {
         referenceTargets.addAll(targetsOf.apply(sourceName));
       }
-      final var tf = targetFields
-        .stream()
-        .filter(f -> f.name().equals(targetName))
-        .findFirst()
-        .orElse(null);
-      if (tf != null && !tf.type().getKind().isPrimitive()) referenceSources.add(sourceName);
-    }
-    for (final var t : transforms.keySet()) {
-      final var usingEl = processingEnv.getElementUtils().getTypeElement(transforms.get(t));
-      if (usingEl == null) continue;
-      final var targetName = renames.getOrDefault(t, t);
-      final var sf = fieldByName(sourceFields, t);
-      final var tf = targetFields
-        .stream()
-        .filter(f -> f.name().equals(targetName))
-        .findFirst()
-        .orElse(null);
-      final String method = null;
-      final var qualified = method != null && !method.isEmpty();
-      final var forward = transformGives(
-        usingEl,
-        qualified ? method : "forward",
-        heldAs(sf.type()),
-        bridgePackage,
-        !qualified,
-        1
-      );
-      if (forward != null) for (final var each : targetsOf.apply(t)) forwardGives.put(each, forward);
-      if (qualified || forwardOnlyTransforms.contains(t) || tf == null) continue;
-      final var backward = transformGives(usingEl, "backward", heldAs(tf.type()), bridgePackage, true, 0);
-      if (backward != null) backwardGives.put(t, backward);
     }
     // A via row's result is written as a transform's is: through the member the property's type
     // chooses, after a check of its class where the mapper's method returns a wider type, and only
@@ -2752,24 +2622,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // A method returning a primitive is called behind the null gate of a property of a reference
     // type, so the value the bridge writes is that primitive's wrapper, null for a null property,
     // and it is written as a wrapper result is: the member's default for a record component, a
-    // constructor or a builder, and no write through a setter. Patch calls the method only on a
-    // value it has tested for null, so what it writes stays the primitive.
+    // constructor or a builder, and no write through a setter.
     final var gatedForward = new HashMap<String, TypeMirror>();
-    final var gatedBackward = new HashMap<String, TypeMirror>();
-    // The directions in which a via row's call is unchecked: a result of a generic class used raw
-    // written where the class takes type arguments, or a call handed such a value where its
-    // parameter gives the class type arguments.
-    final var uncheckedVia = new HashSet<String>();
+    // Whether a via row's call is unchecked: a result of a generic class used raw written where the
+    // class takes type arguments, or a call handed such a value where its parameter gives the class
+    // type arguments.
+    var anyUnchecked = false;
     for (final var v : viaMappers.keySet()) {
       if (viaLifts.containsKey(v) || !hasField(sourceFields, v)) continue;
       final var mapper = processingEnv.getElementUtils().getTypeElement(viaMappers.get(v));
       if (mapper == null) continue;
-      final var targetName = renames.getOrDefault(v, v);
-      final var tf = targetFields
-        .stream()
-        .filter(f -> f.name().equals(targetName))
-        .findFirst()
-        .orElse(null);
       final var handed = heldAs(fieldByName(sourceFields, v).type());
       // The resolver binds no method whose one parameter is its own type variable, which javac
       // infers from the value handed to it; such a method is held to the same rule, as inferred.
@@ -2797,7 +2659,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             error(source, result.refusal());
             return;
           }
-          if (result.unchecked()) uncheckedVia.add("forward");
+          if (result.unchecked()) anyUnchecked = true;
           forwardGives.put(written, result.gives());
           transformedTargets.add(written);
         }
@@ -2824,52 +2686,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           for (final var written : targetsOf.apply(v)) gatedForward.put(written, wrapper);
         }
       }
-      if (tf == null || viaCasts.uncalledBackwards().contains(v)) continue;
-      final var given = heldAs(tf.type());
-      final var backward =
-        resolvedFn(mapper, "backward", given, bridgePackage) instanceof Resolution.Bound bound
-          ? bound
-          : viaCasts.backwardReached().containsKey(v)
-            ? new Resolution.Bound(viaCasts.backwardReached().get(v))
-            : inferringFn(mapper, "backward", given, bridgePackage);
-      if (backward instanceof Resolution.Bound bound && !bound.member().getReturnType().getKind().isPrimitive()) {
-        final var result = viaResult(
-          viaSite(v, source, target),
-          mapper,
-          "backward",
-          bound.member(),
-          given,
-          source,
-          sourceRebuild,
-          v,
-          bridgePackage
-        );
-        if (result.refusal() != null) {
-          error(source, result.refusal());
-          return;
-        }
-        if (result.unchecked()) uncheckedVia.add("backward");
-        backwardGives.put(v, result.gives());
-        transformedSources.add(v);
-      } else if (backward instanceof Resolution.Bound bound) {
-        final var returned = bound.member().getReturnType();
-        final var refusal = primitiveResultRefusal(
-          source,
-          target,
-          "source",
-          source,
-          sourceRebuild,
-          v,
-          returned,
-          bridgePackage
-        );
-        if (refusal != null) {
-          error(source, refusal);
-          return;
-        }
-        if (!given.getKind().isPrimitive()) gatedBackward.put(v, boxedResult(returned));
-      }
     }
+    final var uncheckedVia = anyUnchecked;
     // A property of one name hands its value unconverted where it is a value of the property's
     // type, and a setter whose type arguments that value is not shown to have refuses it, as the
     // runtime path refuses it.
@@ -2921,20 +2739,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         forwardResults.put(filled.name(), read);
       }
     }
-    // How each collection either direction writes is tied to its owner, decided once for the
-    // rebuilds, into and patchInto, as the runtime mapper decides it.
-    final var linked = pairLinks(
-      source,
-      target,
-      sourceFields,
-      targetFields,
-      renames,
-      drops,
-      viaMappers,
-      cfg,
-      targetRebuild,
-      sourceRebuild
-    );
+    // How each collection the build writes is tied to its owner, as the runtime mapper decides it.
+    final var linked = pairLinks(source, target, sourceFields, targetFields, renames, drops, viaMappers, targetRebuild);
     if (linked == null) return;
     // A chain converts the properties of one name first and the words after them, as the runtime
     // path does, so of two refusals in one value both paths name the same one.
@@ -2945,7 +2751,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         target,
         readForward,
         targetFields,
-        writeStrategy,
         source,
         targetRebuild.withAdders(PairLinks.adders(linked.target())),
         pkg,
@@ -2969,7 +2774,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
 
     final var imports = new TreeSet<>(importsFor(fieldPlans));
-    imports.add("io.github.eschizoid.telescope.Telescope");
     imports.add("io.github.eschizoid.telescope.conversion.BridgeFn");
     writeClass(
       qualifiedBridge,
@@ -2988,22 +2792,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           ".",
       source,
       out -> {
-        // Per converted property: one static instance of the row's BridgeFn class, named
-        // `__tx_<sourceField>`. applyForward / applyBackward emit `__tx_<field>.forward(...)` /
-        // `.backward(...)` on the converted slot.
-        //
-        // A row converting through a static method (cfg.transformMethods()) skips the instance:
-        // the emitted code calls UsingClass.methodName(...) directly.
-        if (!transforms.isEmpty()) {
-          boolean anyEmitted = false;
-          for (final var e : transforms.entrySet()) {
-            out.println(
-              "  private static final " + e.getValue() + " __tx_" + e.getKey() + " = new " + e.getValue() + "();"
-            );
-            anyEmitted = true;
-          }
-          if (anyEmitted) out.println();
-        }
         // A constructor argument typed by the target's type variable is passed through this
         // identity, which hands javac the erasure the raw class's constructor takes.
         if (erasedArgumentUsed) {
@@ -3043,16 +2831,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           out.print(method);
           out.println();
         }
-        // Static forward / backward methods so child bridges can reference us by
-        // `BridgeName.forward(...)` / `.backward(...)` (direct static calls; no method-ref
-        // lambda).
-        // The Telescope BRIDGE wraps a nested concrete BridgeFn impl whose own forward/backward
-        // delegate to these statics — one concrete dispatch type per @Bridge keeps the call site
-        // monomorphic and lets the JIT inline the chain BRIDGE.read(s) -> Iso.to -> Fn.forward ->
-        // <Bridge>.forward(s). A Telescope.iso(::forward, ::backward) would share one anonymous
-        // Iso class body across every bridge, going megamorphic on Function::apply as more
-        // bridges
-        // are loaded.
+        // A static forward, so the class of a pair above calls it directly, and a nested
+        // BridgeFn class whose forward delegates to it, one concrete receiver per class.
         //
         // Each method reads every field into a local of the field's own type, so a field declared
         // as a generic class used raw makes each of them declare a raw local. The record already
@@ -3078,9 +2858,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
               ? RAW_TYPES_SUPPRESSION + "\n"
               : namesRaw;
         // A transform handed a property's value after a check of its class alone takes the type
-        // arguments of the class it is cast to unchecked, in the direction that reads the value:
-        // forward for the source's, and backward and patch for the target's.
-        final var forwardSuppression = uncheckedIn(forwardArguments, suppressRaw, uncheckedVia.contains("forward"));
+        // arguments of the class it is cast to unchecked.
+        final var forwardSuppression = uncheckedIn(suppressRaw, uncheckedVia);
         // Null in -> null out, matching the runtime structural Iso. Also lets a null container
         // element (subBridge.forward(null) in the container helpers) pass through as null.
         final var pathAccess = guarded ? pathOverloadAccess(source, pkg) : null;
@@ -3091,7 +2870,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           referenceUses.containsKey(qualifiedBridge) ||
           (chainOwned(cfg) && EntityFacts.refersBelow(mirrorProps(), mirrorLinks().entities(), target.asType()))
         ) emitReferencingForward(out, forwardSuppression, pathAccess, sourceFq, targetFq, forwardBody);
-        else emitDirection(out, forwardSuppression, pathAccess, "forward", sourceFq, targetFq, "s", forwardBody);
+        else emitDirection(out, forwardSuppression, pathAccess, sourceFq, targetFq, "s", forwardBody);
         for (final var declaration : linked.declarations()) out.println(declaration);
         if (!linked.declarations().isEmpty()) out.println();
         emitBridgeHandles(out, namesRaw, bridgeName, sourceFq, targetFq, linked.collections());
@@ -3104,91 +2883,46 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * A row reading the source through a path, as the bridge reads and writes it: {@code levels} are
-   * the classes the path reads each property on, the source first; {@code reads} the type each
-   * property is read as there; and {@code rebuilds}, for a strict bridge, how each object below the
-   * source is rebuilt when a value is written back through the path, one per level after the first.
-   * {@code index} names the path's write helpers.
+   * A row reading the source through a path: {@code levels} are the classes the path reads each
+   * property on, the source first; {@code reads} the type each property is read as there; and
+   * {@code levelTypes} the type each class is given there.
    */
   private record SourcePathPlan(
     FieldRows.SourcePath row,
-    int index,
     List<TypeElement> levels,
     List<TypeMirror> reads,
-    List<Rebuild> rebuilds,
-    List<DeclaredType> levelTypes,
-    List<String> strategies
+    List<DeclaredType> levelTypes
   ) {}
 
   /**
    * The source paths of a pair, each with the classes it steps through, or null once a path is
-   * refused: one whose properties cannot be read as the rows named them, or, for a strict bridge,
-   * one stepping through a class the bridge cannot build where it is null, which the runtime mapper
-   * refuses in the same words when it can build it neither.
+   * refused: one whose properties cannot be read as the rows named them.
    */
-  private List<SourcePathPlan> planSourcePaths(
-    final TypeElement source,
-    final TypeElement target,
-    final List<Field> targetFields,
-    final List<FieldRows.SourcePath> rows,
-    final Function<TypeElement, String> strategyOf,
-    final PackageElement bridgePackage
-  ) {
+  private List<SourcePathPlan> planSourcePaths(final TypeElement source, final List<FieldRows.SourcePath> rows) {
     final var plans = new ArrayList<SourcePathPlan>();
-    for (var index = 0; index < rows.size(); index++) {
-      final var row = rows.get(index);
-      final var planned = steps(source, target, source, row.name(), row.methods(), false, strategyOf, bridgePackage);
+    for (final var row : rows) {
+      final var planned = steps(source, row.name(), row.methods());
       if (planned == null) return null;
-      plans.add(
-        new SourcePathPlan(
-          row,
-          index,
-          planned.levels(),
-          planned.reads(),
-          planned.rebuilds(),
-          planned.levelTypes(),
-          planned.strategies()
-        )
-      );
+      plans.add(new SourcePathPlan(row, planned.levels(), planned.reads(), planned.levelTypes()));
     }
     return plans;
   }
 
-  /**
-   * The classes a path steps through, the type each property is read as, their rebuilds, the type
-   * each class is given there, and the write strategy each rebuild was asked for.
-   */
-  private record Steps(
-    List<TypeElement> levels,
-    List<TypeMirror> reads,
-    List<Rebuild> rebuilds,
-    List<DeclaredType> levelTypes,
-    List<String> strategies
-  ) {}
+  /** The classes a path steps through, the type each property is read as, and each class's type. */
+  private record Steps(List<TypeElement> levels, List<TypeMirror> reads, List<DeclaredType> levelTypes) {}
 
   /**
-   * What the path {@code name} reads by {@code methods} from {@code root} steps through, with how
-   * each object below {@code root} is rebuilt when {@code writes}, through the strategy {@code
-   * strategyOf} names for its class; or null once the path is refused on {@code source}, the pair's
-   * own class a refusal is reported on. Each property is read as a member of the type its object is
-   * given, so a property a generic class declares with its type variable is read as the type
-   * argument the path gives it.
+   * What the path {@code name} reads by {@code methods} from {@code source} steps through, or null
+   * once the path is refused on {@code source}. Each property is read as a member of the type its
+   * object is given, so a property a generic class declares with its type variable is read as the
+   * type argument the path gives it.
    */
-  private Steps steps(
-    final TypeElement source,
-    final TypeElement target,
-    final TypeElement root,
-    final String name,
-    final List<String> methods,
-    final boolean writes,
-    final Function<TypeElement, String> strategyOf,
-    final PackageElement bridgePackage
-  ) {
+  private Steps steps(final TypeElement source, final String name, final List<String> methods) {
     final var types = processingEnv.getTypeUtils();
     final var levels = new ArrayList<TypeElement>();
     final var levelTypes = new ArrayList<DeclaredType>();
     final var reads = new ArrayList<TypeMirror>();
-    var at = (DeclaredType) root.asType();
+    var at = (DeclaredType) source.asType();
     for (var step = 0; step < methods.size(); step++) {
       final var level = (TypeElement) at.asElement();
       levels.add(level);
@@ -3207,107 +2941,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       }
       at = next;
     }
-    final var rebuilds = new ArrayList<Rebuild>();
-    final var strategies = new ArrayList<String>();
-    if (writes) {
-      for (var levelAt = 1; levelAt < levels.size(); levelAt++) {
-        final var level = levels.get(levelAt);
-        final var strategy = level.getKind() == ElementKind.RECORD ? "AUTO" : strategyOf.apply(level);
-        strategies.add(strategy);
-        final var rebuild = rebuildFor(level, fieldsOf(level), strategy, bridgePackage);
-        // A setters rebuild of a class that declares a no-argument constructor but no setter for
-        // the property the path writes would drop the value, which is refused as the runtime
-        // refuses it, before whether the bridge's package can call that constructor.
-        if (
-          rebuild.kind() == Rebuild.Kind.NONE &&
-          "SETTERS".equals(strategy) &&
-          ElementFilter.constructorsIn(level.getEnclosedElements())
-            .stream()
-            .anyMatch(c -> c.getParameters().isEmpty()) &&
-          setterName(level, propertyOf(level, methods.get(levelAt))) == null
-        ) {
-          error(
-            source,
-            PairingMessages.pathIntermediateUnwritable(
-              source.getSimpleName().toString(),
-              target.getSimpleName().toString(),
-              name,
-              level.getSimpleName().toString(),
-              propertyOf(level, methods.get(levelAt)),
-              strategy
-            )
-          );
-          return null;
-        }
-        if (rebuild.kind() == Rebuild.Kind.NONE) {
-          // A strategy a hint names is held to alone, so the refusal names it.
-          error(
-            source,
-            "AUTO".equals(strategy)
-              ? PairingMessages.pathIntermediateUnbuildable(
-                  source.getSimpleName().toString(),
-                  target.getSimpleName().toString(),
-                  name,
-                  level.getSimpleName().toString()
-                )
-              : PairingMessages.pathIntermediateUnbuiltBy(
-                  source.getSimpleName().toString(),
-                  target.getSimpleName().toString(),
-                  name,
-                  level.getSimpleName().toString(),
-                  strategy
-                )
-          );
-          return null;
-        }
-        // A rebuild with no member for the property the path writes would drop the value.
-        final var written = propertyOf(level, methods.get(levelAt));
-        if (!rebuildWrites(level, rebuild, written)) {
-          error(
-            source,
-            PairingMessages.pathIntermediateUnwritable(
-              source.getSimpleName().toString(),
-              target.getSimpleName().toString(),
-              name,
-              level.getSimpleName().toString(),
-              written,
-              "AUTO".equals(strategy) ? null : strategy
-            )
-          );
-          return null;
-        }
-        rebuilds.add(rebuild);
-      }
-    }
-    return new Steps(
-      List.copyOf(levels),
-      List.copyOf(reads),
-      List.copyOf(rebuilds),
-      List.copyOf(levelTypes),
-      List.copyOf(strategies)
-    );
-  }
-
-  /**
-   * The property {@code method} reads on {@code type}: a component's name, or a getter's property.
-   */
-  private static String propertyOf(final TypeElement type, final String method) {
-    return type.getKind() == ElementKind.RECORD ? method : PropertyNames.property(method);
-  }
-
-  /** Whether {@code rebuild} of {@code type} writes {@code property} into the object it builds. */
-  private boolean rebuildWrites(final TypeElement type, final Rebuild rebuild, final String property) {
-    return switch (rebuild.kind()) {
-      case RECORD -> true;
-      case CONSTRUCTOR -> rebuild
-        .constructor()
-        .getParameters()
-        .stream()
-        .anyMatch(p -> p.getSimpleName().contentEquals(property));
-      case BUILDER -> builderSetter(type, rebuild.builderType(), property) != null;
-      case SETTERS -> setterName(type, property) != null;
-      case NONE -> false;
-    };
+    return new Steps(List.copyOf(levels), List.copyOf(reads), List.copyOf(levelTypes));
   }
 
   /** The no-argument instance method {@code name} of {@code type}, inherited ones included. */
@@ -3413,11 +3047,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     return given;
   }
 
-  // Sealed-source bridge: dispatch on the permits clause and delegate each case to the per-case
-  // bridge that the user already declared with @Bridge on the subtype. The emitted forward/backward
-  // dispatch through the Match.of(...).when(...).exhaustive() fluent over the sealed permits; no
-  // field walking, no rebuild — just one dispatch arm per case. Requires every permit case to be
-  // @Bridge-annotated and its target to be a permit of the sealed target.
+  // A sealed source: dispatch on the permits and hand each case to the class of its own case pair.
+  // The emitted forward checks each case in turn, and a Match.of(...).when(...).exhaustive() over
+  // the permits, built when the class loads, checks that every permit is dispatched; no field
+  // walking, no rebuild, one arm per case.
   private void generateSealed(
     final TypeElement source,
     final TypeElement target,
@@ -3579,7 +3212,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       qualifiedBridge,
       bridgeName,
       Set.of(
-        "io.github.eschizoid.telescope.Telescope",
         "io.github.eschizoid.telescope.conversion.BridgeFn",
         "io.github.eschizoid.telescope.conversion.Match",
         "java.util.function.Function"
@@ -3673,7 +3305,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     writeClass(
       bridge.qualified(),
       bridgeName,
-      Set.of("io.github.eschizoid.telescope.Telescope", "io.github.eschizoid.telescope.conversion.BridgeFn"),
+      Set.of("io.github.eschizoid.telescope.conversion.BridgeFn"),
       "Generated by telescope-codegen for the mapper " + label + ".",
       source,
       out -> {
@@ -3742,10 +3374,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The {@code Fn} class, {@code BRIDGE_FN} and {@code BRIDGE}, each typed over the two classes as
-   * {@code forward} names them. {@code suppression} is the line each carries, or empty. A chain's
-   * class converts forward only, so the {@code Fn}'s {@code backward} refuses. {@code collections}
-   * says the class lists the collections it writes, which the {@code Fn} exposes.
+   * The {@code Fn} class and {@code BRIDGE_FN}, each typed over the two classes as {@code forward}
+   * names them. {@code suppression} is the line each carries, or empty. {@code collections} says
+   * the class lists the collections it writes, which the {@code Fn} exposes.
    */
   private void emitBridgeHandles(
     final PrintWriter out,
@@ -3761,15 +3392,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     out.println("    @Override");
     out.println("    public " + targetFq + " forward(final " + sourceFq + " s) {");
     out.println("      return " + bridgeName + ".forward(s);");
-    out.println("    }");
-    out.println();
-    out.println("    @Override");
-    out.println("    public " + sourceFq + " backward(final " + targetFq + " t) {");
-    out.println(
-      "      throw new UnsupportedOperationException(" +
-        literal(bridgeName + " converts forward only: a map(...).to(...) mapper has no backward") +
-        ");"
-    );
     out.println("    }");
     out.println();
     if (chainUnread.containsKey(lane + " " + bridgeName)) {
@@ -3825,10 +3447,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     emitBridgeFnJavadoc(out);
     out.print(suppression);
     out.println("  public static final BridgeFn<" + sourceFq + ", " + targetFq + "> BRIDGE_FN = new Fn();");
-    out.print(suppression);
-    out.println(
-      "  public static final Telescope<" + sourceFq + ", " + targetFq + "> BRIDGE = Telescope.bridge(BRIDGE_FN);"
-    );
   }
 
   /**
@@ -3837,8 +3455,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    *
    * <p>A bridge names each class raw. A static member cannot name a class's type variables, and a
    * wildcard is no substitute in a public signature: {@code BridgeFn<Src<?>, Dst<?>>} is not
-   * assignable to the {@code BridgeFn<Src, Dst>} a caller declares, and a {@code Src<?>} returned
-   * by {@code backward} cannot be assigned to the {@code Src<String>} a caller holds. The raw type
+   * assignable to the {@code BridgeFn<Src, Dst>} a caller declares, and a {@code Dst<?>} returned
+   * by {@code forward} cannot be assigned to the {@code Dst<String>} a caller holds. The raw type
    * accepts both, so a raw name is the type every caller can use.
    */
   private static String rawNameSuppression(final List<TypeElement> classes) {
@@ -3861,17 +3479,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The javadoc above the emitted {@code BRIDGE_FN} constant. Both the plain and the sealed bridge
-   * emit it, and it describes what the constant is rather than what it costs: which of the two
-   * shapes measures faster is tier-dependent and has not been stable across benchmark runs, so a
-   * figure quoted here would be a claim this code cannot keep true. The published comparison is the
-   * one place the numbers live.
+   * The javadoc above the emitted {@code BRIDGE_FN} constant. It says what the constant is, never
+   * what it costs, since no figure quoted in generated code is kept true by a measurement.
    */
   private static void emitBridgeFnJavadoc(final PrintWriter out) {
-    out.println("  /** Directly-callable form of this bridge: a {@link BridgeFn} over the generated");
-    out.println("   * static methods, reached through one interface hop and without lattice composition.");
-    out.println("   * {@code BRIDGE} is the composable value for the same conversion — pick by the shape");
-    out.println("   * the call site needs. */");
+    out.println("  /** Directly-callable form of this class: a {@link BridgeFn} over the generated");
+    out.println("   * static methods, reached through one interface call. */");
   }
 
   /**
@@ -3899,45 +3512,35 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    *
    * <ul>
    *   <li>{@code IDENTITY} — types match exactly; pass the value through unchanged.
-   *   <li>{@code PRIM_WRAPPER} — one side primitive, the other its boxed wrapper; auto box/unbox,
-   *       null-coalescing to the primitive's JLS default on the unbox direction.
-   *   <li>{@code RECURSE} — scalar sub-pair with both sides reflectable; reference its
-   *       forward/backward methods directly.
+   *   <li>{@code PRIM_WRAPPER} — one side primitive, the other its boxed wrapper; auto box/unbox, a
+   *       null into the primitive handled as {@code fwdNullDefault} says.
+   *   <li>{@code RECURSE} — scalar sub-pair with both sides reflectable; call the class's {@code
+   *       forward} directly.
    *   <li>{@code LIST}, {@code SET}, {@code MAP_VALUES}, {@code OPTIONAL} — same-kind container on
    *       both sides with element types that need a sub-bridge; lift element-wise via stream / map.
    *   <li>{@code OPTIONAL_TO_NULLABLE} — source is {@code Optional<X>}, target is plain (nullable)
-   *       {@code Y}; bridge the element and unwrap on forward / wrap on backward.
-   *   <li>{@code NULLABLE_TO_OPTIONAL} — mirror direction.
+   *       {@code Y}; convert the element and unwrap it.
+   *   <li>{@code NULLABLE_TO_OPTIONAL} — the reverse: convert a nullable value and wrap it.
    * </ul>
    *
-   * <p>This flat record now carries several components that are live only for a subset of {@link
-   * Kind}s (the container-impl and raw-container fields for LIST/SET/MAP_VALUES, the null-default
-   * fields for PRIM_WRAPPER, the qualifier for TRANSFORM) — the per-variant validity matrix lives
-   * in the field comments, not the type. That is acceptable for this private, single-file plan
-   * object, but it is the binding constraint now: do NOT add a further variant-specific component
-   * to this flat shape. The next container/variant feature should first convert this to a sealed
-   * hierarchy (a Container variant carrying kind/sub/impls/raw, separate PrimWrapper / Recurse /
-   * Transform / Identity variants) so the compiler enforces the matrix the comments currently
-   * describe.
+   * <p>This flat record carries components that are live only for a subset of {@link Kind}s (the
+   * container-impl and raw-container fields for LIST/SET/MAP_VALUES, the null default for
+   * PRIM_WRAPPER); the per-variant validity matrix lives in the field comments, not the type. A
+   * further variant-specific component belongs in a sealed hierarchy instead, so the compiler holds
+   * the matrix the comments describe.
    */
   private record FieldPlan(
     Kind kind,
     String subBridgeName,
-    String qualifierMethod,
-    // PRIM_WRAPPER only: what a null read becomes, per direction, where that direction writes the
-    // primitive side, or null where it writes the wrapper side, which takes a null.
+    // PRIM_WRAPPER only: what a null read becomes where the primitive side is written, or null
+    // where the wrapper side is written, which takes a null.
     String fwdNullDefault,
-    String bwdNullDefault,
-    // LIST/SET/MAP_VALUES only: the fully-qualified name of the concrete collection/map class to
-    // allocate for
-    // the forward (target) and backward (source) outputs, used by the inline identity-element
-    // copy
-    // in applyForward/applyBackward. Null for non-container kinds (the element-bridging helper
-    // path
-    // recomputes its allocation from the field types directly). Mirrors DeepMap's allocation
-    // table.
+    // LIST/SET/MAP_VALUES only: the fully-qualified name of the concrete collection or map class
+    // the
+    // target is allocated as, used by the inline identity-element copy in applyForward. Null for
+    // non-container kinds (the element-bridging helper path recomputes its allocation from the
+    // field types directly). Mirrors DeepMap's allocation table.
     String fwdContainerImpl,
-    String bwdContainerImpl,
     // LIST/SET/MAP_VALUES only: true when at least one side is allocated as a Collection/Map type
     // the adopter wrote rather than a JDK class — a raw subtype (`class ImageUrls extends
     // ArrayList<ImageUrl>`, whose element type lives in the supertype) or a generic one (`class
@@ -3946,8 +3549,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // instead of the inline copy-ctor path.
     boolean rawContainer,
     // RECURSE only: true when subBridgeName is the class a via row names rather than an
-    // auto-derived sub-bridge. Auto-derived bridges open their forward/backward with a null
-    // guard; a user class carries no such guarantee, so the caller emits the guard.
+    // auto-derived sub-bridge. Auto-derived classes open their forward with a null guard; a class
+    // a row names carries no such guarantee, so the caller emits the guard.
     boolean userSuppliedBridge
   ) {
     enum Kind {
@@ -3960,141 +3563,62 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       OPTIONAL,
       OPTIONAL_TO_NULLABLE,
       NULLABLE_TO_OPTIONAL,
-      TRANSFORM,
       // A container of one declared type on both sides, copied by the runtime's ContainerCopy.of
       // so both paths copy the same way. subBridgeName carries the declared raw type's name.
       COPY,
       // Two different enums converted constant to constant by name. subBridgeName names the
-      // nested class whose forward and backward hold the two switches.
+      // nested class whose forward holds the switch.
       ENUM,
       // Two different scalars a built-in conversion takes between. subBridgeName names the nested
-      // class whose forward and backward parse, write as text or widen.
+      // class whose forward parses, writes as text or widens.
       CONVERT,
       // A list against a set, either way round. subBridgeName names the nested class whose forward
-      // and backward each rebuild one container as the other side's kind.
+      // rebuilds the source's container as the target's kind.
       RESHAPE,
     }
 
     static FieldPlan identity() {
-      return new FieldPlan(Kind.IDENTITY, null, null, null, null, null, null, false, false);
+      return new FieldPlan(Kind.IDENTITY, null, null, null, false, false);
     }
 
-    // Attach the concrete-impl class names for a LIST/SET/MAP_VALUES plan — the classes the inline
-    // identity-element copy allocates for the forward (target) and backward (source) outputs.
-    FieldPlan withContainerImpls(final String fwdImpl, final String bwdImpl) {
-      return new FieldPlan(
-        kind,
-        subBridgeName,
-        qualifierMethod,
-        fwdNullDefault,
-        bwdNullDefault,
-        fwdImpl,
-        bwdImpl,
-        false,
-        userSuppliedBridge
-      );
+    // Attach the concrete-impl class name for a LIST/SET/MAP_VALUES plan — the class the inline
+    // identity-element copy allocates for the target.
+    FieldPlan withContainerImpl(final String fwdImpl) {
+      return new FieldPlan(kind, subBridgeName, fwdNullDefault, fwdImpl, false, userSuppliedBridge);
     }
 
     // An Optional unwrapped into a primitive: the literal an empty one gives, as a null of the same
     // name gives it.
     FieldPlan withForwardDefault(final String literal) {
-      return new FieldPlan(
-        kind,
-        subBridgeName,
-        qualifierMethod,
-        literal,
-        bwdNullDefault,
-        fwdContainerImpl,
-        bwdContainerImpl,
-        false,
-        userSuppliedBridge
-      );
+      return new FieldPlan(kind, subBridgeName, literal, fwdContainerImpl, false, userSuppliedBridge);
     }
 
     FieldPlan asRawContainer() {
-      return new FieldPlan(
-        kind,
-        subBridgeName,
-        qualifierMethod,
-        fwdNullDefault,
-        bwdNullDefault,
-        fwdContainerImpl,
-        bwdContainerImpl,
-        true,
-        userSuppliedBridge
-      );
+      return new FieldPlan(kind, subBridgeName, fwdNullDefault, fwdContainerImpl, true, userSuppliedBridge);
     }
 
-    // Primitive ↔ boxed wrapper. The direction that writes the primitive side handles a null read
-    // as fwdNullDefault or bwdNullDefault says; the direction that writes the wrapper passes it
-    // through, since null is a legal wrapper value.
-    static FieldPlan primWrapper(final String fwdNullDefault, final String bwdNullDefault) {
-      return new FieldPlan(Kind.PRIM_WRAPPER, null, null, fwdNullDefault, bwdNullDefault, null, null, false, false);
+    // Primitive ↔ boxed wrapper. Where the primitive side is written, a null read is handled as
+    // fwdNullDefault says; where the wrapper side is written, a null passes through.
+    static FieldPlan primWrapper(final String fwdNullDefault) {
+      return new FieldPlan(Kind.PRIM_WRAPPER, null, fwdNullDefault, null, false, false);
     }
 
     static FieldPlan recurse(final String subBridgeName) {
-      return new FieldPlan(
-        Kind.RECURSE,
-        Objects.requireNonNull(subBridgeName),
-        null,
-        null,
-        null,
-        null,
-        null,
-        false,
-        false
-      );
+      return new FieldPlan(Kind.RECURSE, Objects.requireNonNull(subBridgeName), null, null, false, false);
     }
 
-    // A RECURSE plan whose bridge is the class a via row names rather than an auto-derived
-    // sub-bridge — the caller must null-guard the conversion call.
+    // A RECURSE plan whose class is the one a via row names rather than an auto-derived one — the
+    // caller must null-guard the conversion call.
     static FieldPlan viaBridge(final String subBridgeName) {
-      return new FieldPlan(
-        Kind.RECURSE,
-        Objects.requireNonNull(subBridgeName),
-        null,
-        null,
-        null,
-        null,
-        null,
-        false,
-        true
-      );
+      return new FieldPlan(Kind.RECURSE, Objects.requireNonNull(subBridgeName), null, null, false, true);
     }
 
     static FieldPlan copy(final String declaredRawFqn) {
-      return new FieldPlan(
-        Kind.COPY,
-        Objects.requireNonNull(declaredRawFqn),
-        null,
-        null,
-        null,
-        null,
-        null,
-        false,
-        false
-      );
+      return new FieldPlan(Kind.COPY, Objects.requireNonNull(declaredRawFqn), null, null, false, false);
     }
 
     static FieldPlan ofKind(final Kind kind, final String subBridgeName) {
-      return new FieldPlan(kind, Objects.requireNonNull(subBridgeName), null, null, null, null, null, false, false);
-    }
-
-    // Qualifier-dispatch TRANSFORM variant: the `using` class hosts a named static method, NOT a
-    // BridgeFn implementor. Codegen emits a direct {@code UsingClass.methodName(value)} call and
-    // does not declare a {@code __tx_<field>} singleton instance.
-    static FieldPlan ofTransformQualified(final String usingClassFqn, final String method) {
-      return new FieldPlan(
-        Kind.TRANSFORM,
-        Objects.requireNonNull(usingClassFqn),
-        Objects.requireNonNull(method),
-        null,
-        null,
-        null,
-        null,
-        false,
-        false
-      );
+      return new FieldPlan(kind, Objects.requireNonNull(subBridgeName), null, null, false, false);
     }
   }
 
@@ -4149,17 +3673,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   private static final String RAW_TYPES_SUPPRESSION = "  @SuppressWarnings(\"rawtypes\")";
 
   /**
-   * {@code suppression}, the line a bridge's method carries, widened to {@code unchecked} where one
-   * of {@code checks} casts to a class given type arguments, or where a {@code via} row's call is
-   * unchecked, {@code via}. A line that suppresses anything already suppresses {@code rawtypes}, so
-   * a widened one suppresses both.
+   * {@code suppression}, the line a bridge's method carries, widened to {@code unchecked} where a
+   * {@code via} row's call is unchecked, {@code via}. A line that suppresses anything already
+   * suppresses {@code rawtypes}, so a widened one suppresses both.
    */
-  private static String uncheckedIn(
-    final Map<String, ArgumentCheck> checks,
-    final String suppression,
-    final boolean via
-  ) {
-    if (!via && checks.values().stream().noneMatch(ArgumentCheck::unchecked)) return suppression;
+  private static String uncheckedIn(final String suppression, final boolean via) {
+    if (!via) return suppression;
     return suppression.isEmpty() ? "  @SuppressWarnings(\"unchecked\")\n" : RAW_SUPPRESSION + "\n";
   }
 
@@ -4447,8 +3966,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /**
    * For each named field pair (source.name has same name on both sides), decide how to convert.
    * Identity links pass the value through unchanged. Recursive links queue a sub-pair for emission
-   * and reference its forward/backward methods. Returns {@code null} on a type mismatch that we
-   * can't bridge — the caller skips emission for this pair.
+   * and call its {@code forward}. Returns {@code null} on a type mismatch that cannot be converted
+   * — the caller skips emission for this pair.
    */
   private Map<String, FieldPlan> planFields(
     final TypeElement source,
@@ -4456,8 +3975,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final List<Field> sourceFields,
     final List<Field> targetFields,
     final Map<String, String> renames,
-    final Map<String, String> transforms,
-    final Map<String, String> transformMethods,
     final Map<String, String> viaMappers,
     final Map<String, ViaLift> viaLifts,
     final Deque<TypePair> pending,
@@ -4473,21 +3990,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (planningBridge != null) referenceUses.remove(planningBridge);
     final var plans = new LinkedHashMap<String, FieldPlan>();
     for (final var sf : sourceFields) {
-      // Per-field transform supersedes the type-match logic — the transform IS the contract.
-      if (transforms.containsKey(sf.name())) {
-        final var method = transformMethods.get(sf.name());
-        if (method != null && !method.isEmpty()) {
-          // Qualifier-dispatch variant: emit a direct UsingClass.methodName(...) call.
-          plans.put(sf.name(), FieldPlan.ofTransformQualified(transforms.get(sf.name()), method));
-        } else {
-          plans.put(sf.name(), FieldPlan.ofKind(FieldPlan.Kind.TRANSFORM, transforms.get(sf.name())));
-        }
-        continue;
-      }
-      // Per-field viaMapper supersedes auto-recursion — the user-supplied bridge class IS the
-      // contract. Emit a RECURSE plan whose subBridgeName is the user's class FQN; applyForward /
-      // applyBackward already emit `<class>.forward(...)` / `<class>.backward(...)` for RECURSE,
-      // so no new dispatch arm is needed.
+      // A via row's class supersedes the planning below: the plan is a RECURSE whose class is the
+      // one the row names, which applyForward calls as it calls a class it plans itself.
       // A via row lifted over a container's elements is planned as any other container whose
       // elements convert, with its own element class in place of a sub-bridge.
       final var lift = viaLifts.get(sf.name());
@@ -4530,8 +4034,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             ? nullIntoPrimitive(target, tf.name(), tf.type(), sf.name())
             : null
           : null;
-        final var bwdNullDefault = primitiveDefaultLiteral(sf.type().getKind()).orElse(null);
-        plans.put(sf.name(), FieldPlan.primWrapper(fwdNullDefault, bwdNullDefault));
+        plans.put(sf.name(), FieldPlan.primWrapper(fwdNullDefault));
         continue;
       }
       // (1c) Two different enums: constant to constant by name, where the shared spec finds a
@@ -4620,8 +4123,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         // identity; every other route — the self-contained helper for identity elements, the
         // element-bridging helpers for the rest — allocates no-arg and fills. So the constructor a
         // container must offer depends on the route it takes, and the route depends on its
-        // elements. Forward hands the source to the target's constructor and backward does the
-        // reverse, so each side is asked about the value it will actually receive.
+        // elements. Forward hands the source to the target's constructor, so the target is asked
+        // about the value it will actually receive.
         if (isContainerKind(subPlan.kind())) {
           // Whatever route the container takes, it allocates a class that has to BE the declared
           // type. That is decided before the route is, so it is asked first.
@@ -4653,14 +4156,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             }
           }
         }
-        // Attach the concrete-impl class the inline identity-element copy allocates: the target's
-        // class on forward, the source's on backward — so a field typed as a concrete subtype
-        // (LinkedList, TreeSet, …) is rebuilt as that class, not the default impl.
+        // Attach the concrete-impl class the inline identity-element copy allocates for the target,
+        // so a field typed as a concrete subtype (LinkedList, TreeSet, …) is rebuilt as that class,
+        // not the default impl.
         final var withImpls = switch (subPlan.kind()) {
-          case LIST, SET, MAP_VALUES -> subPlan.withContainerImpls(
-            concreteImplFqn(tf.type(), subPlan.kind()),
-            concreteImplFqn(sf.type(), subPlan.kind())
-          );
+          case LIST, SET, MAP_VALUES -> subPlan.withContainerImpl(concreteImplFqn(tf.type(), subPlan.kind()));
           default -> subPlan;
         };
         plans.put(sf.name(), withImpls);
@@ -4774,8 +4274,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           if (shouldDeferSubPair(subSourceEl, subTargetEl)) deferredPairs.add(subPair);
           else pending.add(subPair);
         }
-        // Leniency propagates: a lenient parent's nested sub-pair is itself lenient, so its
-        // bijection check is skipped and unmatched nested-target fields take JLS defaults.
+        // A pair below converts as the chain's own pair does: a target property nothing fills takes
+        // its type's default.
         final var subBridgeName = subBridgeReference(subSourceEl, subTargetEl, parentPkg, subLane, null);
         threadPathTo(source, target, subSourceEl, subTargetEl, subBridgeName);
         plans.put(sf.name(), FieldPlan.recurse(subBridgeName));
@@ -4804,8 +4304,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The element plan for a {@code via} row lifted over a container: a nested element class whose
-   * {@code forward} and {@code backward} call the lifted methods on each element that is not null,
-   * as a lifted element mapper does on the reflective path.
+   * {@code forward} calls the lifted method on each element that is not null, as a lifted element
+   * mapper does on the reflective path.
    */
   private FieldPlan viaElement(
     final ContainerShape srcShape,
@@ -4855,7 +4355,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       // sentinel "IDENTITY" sub-bridge name; the emit code recognises it and skips the sub-call.
       if (passesThrough(srcElement, fieldName)) return FieldPlan.ofKind(kind, IDENTITY_ELEMENT_SENTINEL);
       // An element that is itself a container the shared rules copy gets a nested element class
-      // whose forward and backward make the runtime's copy of it.
+      // whose forward makes the runtime's copy of it.
       final var name = "__Nested" + nestedElements.size();
       nestedElements.put(name, new NestedElement(srcElement, tgtElement, FieldPlan.copy(rawName(srcElement))));
       return FieldPlan.ofKind(kind, name);
@@ -5003,10 +4503,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         if (shouldDeferSubPair(subSourceEl, subTargetEl)) deferredPairs.add(subPair);
         else pending.add(subPair);
       }
-      // Leniency propagates into the element pair too, matching the scalar sub-pair path.
+      // The element pair converts as the chain's own pair does, as a scalar pair below does.
       final var subBridgeName = subBridgeReference(subSourceEl, subTargetEl, parentPkg, subLane, back);
       threadPathTo(parentSource, parentTarget, subSourceEl, subTargetEl, subBridgeName);
-      if (kind == FieldPlan.Kind.LIST || kind == FieldPlan.Kind.SET) elementBridges.add(subBridgeName);
       return FieldPlan.ofKind(kind, subBridgeName);
     }
     error(
@@ -5029,9 +4528,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Plan an enum pair as a nested class converting constant to constant by name, and return the
-   * class's name, or null after refusing a pair the shared spec does not convert. A lenient bridge
-   * converts forward only as far as the spec is concerned, since its backward is documented as
-   * lossy: a target constant with no source counterpart converts back to null.
+   * class's name, or null after refusing a pair the shared spec does not convert.
    */
   private String planEnum(
     final TypeElement source,
@@ -5134,8 +4631,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Plan a pair of scalars the shared spec builds a conversion in for as a nested class whose
-   * {@code forward} and {@code backward} convert one value, and return the class's name, or null
-   * after refusing a pair the spec refuses. {@code component} is the name a value failure gives.
+   * {@code forward} converts one value, and return the class's name, or null after refusing a pair
+   * the spec refuses. {@code component} is the name a value failure gives.
    */
   private String planBuiltIn(
     final TypeElement source,
@@ -5192,10 +4689,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Plan a list against a set, either way round, as a nested class whose {@code forward} rebuilds
-   * the source as the target's kind and {@code backward} the reverse, each element converted as the
-   * element pair is planned, or by {@code lifted}, the element class of a mapper a chain's word
-   * names for the elements, where not null. Returns the class's name, or null after refusing the
-   * pair.
+   * the source as the target's kind, each element converted as the element pair is planned, or by
+   * {@code lifted}, the element class of a mapper a chain's word names for the elements, where not
+   * null. Returns the class's name, or null after refusing the pair.
    */
   private String planReshape(
     final TypeElement source,
@@ -5256,8 +4752,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * An element that is itself a container, converted by a generated nested class whose {@code
-   * forward} and {@code backward} each rebuild one inner container. The outer helper calls it the
-   * way it calls a sub-bridge, so containers nest to any depth without a helper of their own kind.
+   * forward} rebuilds one inner container. The outer helper calls it the way it calls a sub-bridge,
+   * so containers nest to any depth without a helper of their own kind.
    */
   private record NestedElement(TypeMirror src, TypeMirror tgt, FieldPlan plan, boolean copied) {
     NestedElement(final TypeMirror src, final TypeMirror tgt, final FieldPlan plan) {
@@ -5384,7 +4880,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       new NestedElement(
         srcElement,
         tgtElement,
-        inner.withContainerImpls(concreteImplFqn(tgtElement, inner.kind()), concreteImplFqn(srcElement, inner.kind())),
+        inner.withContainerImpl(concreteImplFqn(tgtElement, inner.kind())),
         copied
       )
     );
@@ -5394,10 +4890,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * One direction of a nested element class that converts each element through {@code method}, a
-   * {@code via} row's {@code forward} or {@code backward}: a null element stays null, since the
-   * mapper is user code with no promise to take one, and any other is handed over cast to the
-   * method's parameter where the element is held as a wider type.
+   * The {@code forward} of a nested element class that converts each element through {@code
+   * method}, a {@code via} row's {@code forward}: a null element stays null, since the mapper is
+   * user code with no promise to take one, and any other is handed over cast to the method's
+   * parameter where the element is held as a wider type.
    */
   private void emitViaElementDirection(
     final PrintWriter out,
@@ -5443,8 +4939,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Writes a nested class's {@code forward}, which makes the reference {@code reference} describes
-   * through the registered container policy from what the source sends, and its {@code backward},
-   * which a reference does not have.
+   * through the registered container policy from what the source sends.
    */
   private static void emitReference(
     final PrintWriter out,
@@ -5484,18 +4979,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       );
     }
     out.println("    }");
-    out.println("    static " + src + " backward(final " + tgt + " in) {");
-    out.println(
-      "      throw new UnsupportedOperationException(" +
-        ServiceThreading.quoted(reference.row() + ", converts forward only") +
-        ");"
-    );
-    out.println("    }");
   }
 
   /**
    * Writes each nested element class: its {@code forward} rebuilds one inner source container as
-   * the target's, and {@code backward} the reverse, through the same helpers a field uses.
+   * the target's, through the same helpers a field uses.
    */
   private void emitNestedElements(
     final PrintWriter out,
@@ -5511,14 +4999,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       if (reference != null) {
         emitReference(out, element.src(), element.tgt(), reference);
       } else if (plan.kind() == FieldPlan.Kind.ENUM) {
-        emitEnumDirection(out, "forward", element.src(), element.tgt());
+        emitEnumDirection(out, element.src(), element.tgt());
       } else if (plan.kind() == FieldPlan.Kind.CONVERT) {
         final var component = builtInComponents.get(entry.getKey());
         final var needed = builtInNeeded.get(entry.getKey());
         final var boxedNull = builtInBoxed.contains(entry.getKey());
-        emitConvertDirection(out, "forward", element.src(), element.tgt(), component, needed, boxedNull);
+        emitConvertDirection(out, element.src(), element.tgt(), component, needed, boxedNull);
       } else if (plan.kind() == FieldPlan.Kind.RESHAPE) {
-        emitReshapeDirection(out, "forward", element.src(), element.tgt(), plan.subBridgeName(), bridgePkg);
+        emitReshapeDirection(out, element.src(), element.tgt(), plan.subBridgeName(), bridgePkg);
       } else if (plan.kind() == FieldPlan.Kind.COPY) {
         out.println(
           "    static " +
@@ -5535,7 +5023,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       } else if (IDENTITY_ELEMENT_SENTINEL.equals(plan.subBridgeName())) {
         emitNestedDirection(
           out,
-          "forward",
           element.src(),
           element.tgt(),
           plan,
@@ -5546,16 +5033,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       } else {
         switch (plan.kind()) {
           case LIST -> {
-            emitListHelper(out, "forward", element.src(), element.tgt(), plan.subBridgeName(), "forward", bridgePkg);
+            emitListHelper(out, "forward", element.src(), element.tgt(), plan.subBridgeName(), bridgePkg);
           }
           case SET -> {
-            emitSetHelper(out, "forward", element.src(), element.tgt(), plan.subBridgeName(), "forward", bridgePkg);
+            emitSetHelper(out, "forward", element.src(), element.tgt(), plan.subBridgeName(), bridgePkg);
           }
           case MAP_VALUES -> {
-            emitMapHelper(out, "forward", element.src(), element.tgt(), plan.subBridgeName(), "forward", bridgePkg);
+            emitMapHelper(out, "forward", element.src(), element.tgt(), plan.subBridgeName(), bridgePkg);
           }
           case OPTIONAL -> {
-            emitOptionalHelper(out, "forward", element.src(), element.tgt(), plan.subBridgeName());
+            emitOptionalHelper(out, element.src(), element.tgt(), plan.subBridgeName());
           }
           default -> throw new IllegalStateException("a nested element of kind " + plan.kind());
         }
@@ -5565,43 +5052,35 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * One direction of an Optional element against an Optional element: the value of {@code from}
-   * mapped through {@code element}'s {@code direction}, an empty Optional staying empty and a null
-   * staying null, as the runtime's Optional lift converts it.
+   * The {@code forward} of an Optional element against an Optional element: the value of {@code
+   * from} mapped through {@code element}'s {@code forward}, an empty Optional staying empty and a
+   * null staying null, as the runtime's Optional lift converts it.
    */
   private void emitOptionalHelper(
     final PrintWriter out,
-    final String direction,
     final TypeMirror from,
     final TypeMirror to,
     final String element
   ) {
-    // A chain's class converts forward only, so it has nothing to convert back.
     out.println();
-    out.println(helperSignature(direction, from, to, pathParameter(element)));
-    out.println("    return src == null ? null : src.map(" + subFunction(element, direction) + ");");
+    out.println(helperSignature("forward", from, to, pathParameter(element)));
+    out.println("    return src == null ? null : src.map(" + subFunction(element) + ");");
     out.println("  }");
   }
 
   /**
-   * One direction of an enum pair: a switch sending each constant of {@code from} to the constant
-   * of {@code to} with its name, and null to null. A constant with no counterpart, which only the
-   * backward direction of a lenient bridge can meet, converts to null. Every other switch ends in a
-   * default that throws, which only a constant added to {@code from} after this bridge was
-   * generated reaches. Both enums are named by their qualified names, since a type-use annotation
-   * on the declared type is part of how that type prints and cannot qualify a constant.
+   * The {@code forward} of an enum pair: a switch sending each constant of {@code from} to the
+   * constant of {@code to} with its name, and null to null. A constant with no counterpart converts
+   * to null. Every other switch ends in a default that throws, which only a constant added to
+   * {@code from} after this bridge was generated reaches. Both enums are named by their qualified
+   * names, since a type-use annotation on the declared type is part of how that type prints and
+   * cannot qualify a constant.
    */
-  private void emitEnumDirection(
-    final PrintWriter out,
-    final String direction,
-    final TypeMirror from,
-    final TypeMirror to
-  ) {
-    // A chain's class converts forward only, so it has nothing to convert back.
+  private void emitEnumDirection(final PrintWriter out, final TypeMirror from, final TypeMirror to) {
     final var fromName = qualifiedName(from);
     final var toName = qualifiedName(to);
     final var unmatched = new HashSet<>(rules.enumCorrespondence(from, to).missingOnTarget());
-    out.println("    static " + toName + " " + direction + "(final " + fromName + " in) {");
+    out.println("    static " + toName + " forward(final " + fromName + " in) {");
     out.println("      if (in == null) return null;");
     out.println("      return switch (in) {");
     for (final var constant : rules.enumConstants(from)) {
@@ -5625,30 +5104,29 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * One direction of a built-in conversion from a value of {@code from} to one of {@code to}: a
-   * null converts to null, or to the default of a primitive it is written into; a {@code String} is
-   * parsed by the JDK call the runtime makes, and a value it does not name fails with the property
-   * and the value in the shared spec's words; a value is written as text by {@code String.valueOf},
-   * an enum constant by its name; and a number is widened as Java widens it. {@code needed}, where
-   * not null, is what a null gives in place of the primitive's default: a chain's refusal. Where
-   * {@code boxedNull}, the direction gives the wrapper of {@code to}, and null for a null.
+   * The {@code forward} of a built-in conversion from a value of {@code from} to one of {@code to}:
+   * a null converts to null, or to the default of a primitive it is written into; a {@code String}
+   * is parsed by the JDK call the runtime makes, and a value it does not name fails with the
+   * property and the value in the shared spec's words; a value is written as text by {@code
+   * String.valueOf}, an enum constant by its name; and a number is widened as Java widens it.
+   * {@code needed}, where not null, is what a null gives in place of the primitive's default: a
+   * chain's refusal. Where {@code boxedNull}, it gives the wrapper of {@code to}, and null for a
+   * null.
    */
   private void emitConvertDirection(
     final PrintWriter out,
-    final String direction,
     final TypeMirror from,
     final TypeMirror to,
     final String component,
     final String needed,
     final boolean boxedNull
   ) {
-    // A chain's class converts forward only, so it has nothing to convert back.
     final var in = rules.scalarOf(from);
     final var outScalar = rules.scalarOf(to);
     final var gives = boxedNull
       ? processingEnv.getTypeUtils().boxedClass((PrimitiveType) to).getQualifiedName().toString()
       : scalarTypeName(to);
-    out.println("    static " + gives + " " + direction + "(final " + scalarTypeName(from) + " in) {");
+    out.println("    static " + gives + " forward(final " + scalarTypeName(from) + " in) {");
     if (!from.getKind().isPrimitive()) {
       out.println(
         "      if (in == null) return " +
@@ -5732,26 +5210,24 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * One direction of a list against a set: a helper rebuilding a {@code from} container as {@code
-   * to}'s kind, each element converted through {@code element}, or copied where the elements pass
-   * through.
+   * The {@code forward} of a list against a set: a helper rebuilding a {@code from} container as
+   * {@code to}'s kind, each element converted through {@code element}, or copied where the elements
+   * pass through.
    */
   private void emitReshapeDirection(
     final PrintWriter out,
-    final String direction,
     final TypeMirror from,
     final TypeMirror to,
     final String element,
     final String bridgePkg
   ) {
-    // A chain's class converts forward only, so it has nothing to convert back.
     final var kind = containerShapeOf(to, from).kind();
     if (IDENTITY_ELEMENT_SENTINEL.equals(element)) {
-      emitRawContainerHelper(out, direction, from, to, FieldPlan.ofKind(kind, element), direction, bridgePkg);
+      emitRawContainerHelper(out, "forward", from, to, FieldPlan.ofKind(kind, element), bridgePkg);
     } else if (kind == FieldPlan.Kind.SET) {
-      emitSetHelper(out, direction, from, to, element, direction, bridgePkg);
+      emitSetHelper(out, "forward", from, to, element, bridgePkg);
     } else {
-      emitListHelper(out, direction, from, to, element, direction, bridgePkg);
+      emitListHelper(out, "forward", from, to, element, bridgePkg);
     }
   }
 
@@ -5761,13 +5237,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * One direction of a nested element whose inner elements pass through: handed to the output's
-   * copy constructor where the pair is copied, as a field's inline copy is, and filled by the
-   * self-contained helper otherwise, which an output that keeps an order always is.
+   * The {@code forward} of a nested element whose inner elements pass through: handed to the
+   * output's copy constructor where the pair is copied, as a field's inline copy is, and filled by
+   * the self-contained helper otherwise, which an output that keeps an order always is.
    */
   private void emitNestedDirection(
     final PrintWriter out,
-    final String direction,
     final TypeMirror from,
     final TypeMirror to,
     final FieldPlan plan,
@@ -5775,21 +5250,18 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final boolean copied,
     final String bridgePkg
   ) {
-    // A chain's class converts forward only, so it has nothing to convert back.
     if (!copied || copiesThroughHelper(plan, outputImpl)) {
-      emitRawContainerHelper(out, direction, from, to, plan, direction, bridgePkg);
+      emitRawContainerHelper(out, "forward", from, to, plan, bridgePkg);
       return;
     }
     out.println();
     out.println(
       "  private static " +
         to +
-        " " +
-        direction +
-        "(final " +
+        " forward(final " +
         from +
         " src) { return src == null ? null : new " +
-        withDiamond(requireImpl(outputImpl, direction)) +
+        withDiamond(requireImpl(outputImpl, "forward")) +
         "(src); }"
     );
   }
@@ -5815,24 +5287,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   // The BridgeFn<A, B> instantiation in `usingType`'s supertype closure, or null when the class
   // does not implement BridgeFn at all. The erasure comparison finds the interface regardless of
   // how many levels up the hierarchy it sits.
-  private DeclaredType bridgeFnInstantiation(final TypeMirror usingType) {
-    final var types = processingEnv.getTypeUtils();
-    final var fnEl = processingEnv.getElementUtils().getTypeElement(BRIDGE_FN_FQN);
-    if (fnEl == null) return null;
-    final var erasedFn = types.erasure(fnEl.asType());
-    final Deque<TypeMirror> work = new ArrayDeque<>();
-    work.add(usingType);
-    final var seen = new HashSet<String>();
-    while (!work.isEmpty()) {
-      final var t = work.poll();
-      if (t.getKind() != TypeKind.DECLARED) continue;
-      if (!seen.add(t.toString())) continue;
-      if (types.isSameType(types.erasure(t), erasedFn)) return (DeclaredType) t;
-      work.addAll(types.directSupertypes(t));
-    }
-    return null;
-  }
-
   /**
    * Whether the generated bridge could call this member. It subclasses nothing, so private is out,
    * protected is out unless the member happens to share the bridge's package, and package-private
@@ -5868,13 +5322,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The member the emitted call site will actually bind to, as a signature rather than as a name.
-   * Asked of a transform's {@code forward} and {@code backward}, and of a target's setters, which
-   * are bound the same way: the emission writes a name and Java picks the overload. Four things
-   * decide it, and reading the interface's type arguments gets all four wrong.
+   * Asked of a mapper's {@code forward}, and of a target's setters, which are bound the same way:
+   * the emission writes a name and Java picks the overload. Four things decide it, and reading the
+   * interface's type arguments gets all four wrong.
    *
    * <p>A member inherited from a generic base carries that base's type variables, which mean
    * nothing on their own — {@code asMemberOf} substitutes them for what the subclass fixed them to,
-   * so a {@code backward} declared to return {@code T} reads as returning {@code Integer}.
+   * so a {@code forward} declared to return {@code T} reads as returning {@code Integer}.
    *
    * <p>Erasure applies only where the emitter writes a raw instantiation, which it does exactly
    * when the using class is generic. Erasing unconditionally discards the parameterisation a
@@ -5944,28 +5398,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     return new Resolution.Bound(raw ? (ExecutableType) types.erasure(best) : best);
   }
 
-  /**
-   * The type a transform's call returns for an argument of {@code argument}: the bound overload's
-   * return type, or, for a {@code BridgeFn} with none bound, its type argument at {@code
-   * fnArgument}. Null where neither says.
-   */
-  private TypeMirror transformGives(
-    final TypeElement usingEl,
-    final String name,
-    final TypeMirror argument,
-    final PackageElement callerPackage,
-    final boolean bridgeFn,
-    final int fnArgument
-  ) {
-    if (resolvedFn(usingEl, name, argument, callerPackage) instanceof Resolution.Bound bound) {
-      return bound.member().getReturnType();
-    }
-    if (!bridgeFn) return null;
-    final var fn = bridgeFnInstantiation(usingEl.asType());
-    if (fn == null || fn.getTypeArguments().size() != 2) return null;
-    return erasedBound(fn.getTypeArguments().get(fnArgument));
-  }
-
   private TypeMirror paramOf(final ExecutableType m, final boolean raw) {
     final var param = m.getParameterTypes().getFirst();
     return raw ? processingEnv.getTypeUtils().erasure(param) : param;
@@ -5985,11 +5417,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   // A type-variable argument stands for whatever the emitter's raw call site erases it to, so the
   // fit test compares against that bound; every other type passes through unchanged.
-  private TypeMirror erasedBound(final TypeMirror t) {
-    if (t.getKind() != TypeKind.TYPEVAR) return t;
-    return processingEnv.getTypeUtils().erasure(t);
-  }
-
   /**
    * The type the bridge holds a value of {@code type} as: its erasure where it names a type
    * variable, and {@code type} itself otherwise. Every method of a bridge is static, so it can name
@@ -6005,42 +5432,27 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Per source property a {@code via} row converts, the class its {@code forward} and its {@code
-   * backward} call cast their argument to, where the call takes the value only through a cast, and
-   * the method each calls, where javac binds none to the value as the bridge holds it. {@code
-   * uncalledBackwards} are the source properties of a forward-only bridge whose row's {@code
-   * backward} cannot take the target's value, which the bridge never calls.
+   * Per source property a {@code via} row converts, the class its {@code forward} call casts its
+   * argument to, where the call takes the value only through a cast, and the method it calls, where
+   * javac binds none to the value as the bridge holds it.
    */
-  private record ViaCasts(
-    Map<String, String> forwardCasts,
-    Map<String, String> backwardCasts,
-    Map<String, ExecutableType> forwardReached,
-    Map<String, ExecutableType> backwardReached,
-    Set<String> uncalledBackwards
-  ) {}
+  private record ViaCasts(Map<String, String> forwardCasts, Map<String, ExecutableType> forwardReached) {}
 
   /**
    * A {@code via} row whose mapper converts the elements of a container property rather than the
-   * container: the mapper's {@code forward} that takes the source's element, and its {@code
-   * backward} that takes the target's; or, with no methods, the refusal of a row whose element
-   * method cannot be chosen.
+   * container: the mapper's {@code forward} that takes the source's element; or, with none, the
+   * refusal of a row whose element method cannot be chosen.
    */
-  private record ViaLift(ExecutableElement forward, ExecutableElement backward, String refusal) {}
+  private record ViaLift(ExecutableElement forward, String refusal) {}
 
   /**
    * The casts each {@code via} row's call needs, or null after refusing a row by the property's
    * name. Only a property whose type names a type variable on either side is checked here: the
    * bridge holds it as {@link #reachedAs the type it reaches it as}, which may be wider than the
    * mapper's parameter. Its {@code forward} is handed the source's value and its result is written
-   * through the target's member, and {@code backward} the other way round. A value the parameter
-   * takes is passed as it is; one the parameter's erasure narrows is cast to that erasure, which
-   * checks the class at the call; any other value, or a result the member it is written through
-   * cannot take, refuses the row.
-   *
-   * <p>A {@code forwardOnly} bridge, the bridge of a forward-only mapper, which never calls a row's
-   * {@code backward}, asks nothing of the type arguments its {@code backward} takes, as the
-   * runtime's forward-only mapper does not. Where they never fit, the bridge writes no call to it,
-   * and its own {@code backward} leaves that property as a converted-away one, at its default.
+   * through the target's member. A value the parameter takes is passed as it is; one the
+   * parameter's erasure narrows is cast to that erasure, which checks the class at the call; any
+   * other value, or a result the member it is written through cannot take, refuses the row.
    */
   private ViaCasts viaCalls(
     final TypeElement source,
@@ -6051,16 +5463,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final Map<String, String> renames,
     final Map<String, String> viaMappers,
     final Map<String, ViaLift> viaLifts,
-    final Rebuild sourceRebuild,
     final Rebuild targetRebuild,
-    final PackageElement bridgePackage,
-    final boolean forwardOnly
+    final PackageElement bridgePackage
   ) {
     final var forwardCasts = new HashMap<String, String>();
-    final var backwardCasts = new HashMap<String, String>();
     final var forwardReached = new HashMap<String, ExecutableType>();
-    final var backwardReached = new HashMap<String, ExecutableType>();
-    final var uncalledBackwards = new HashSet<String>();
     for (final var entry : viaMappers.entrySet()) {
       final var field = entry.getKey();
       if (viaLifts.containsKey(field)) continue;
@@ -6070,32 +5477,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var targetOwn = fieldByName(targetFields, tgtName).type();
       final var mapper = processingEnv.getElementUtils().getTypeElement(entry.getValue());
       final var site = viaSite(field, source, target);
-      final var unfit = viaNeverFits(
-        source,
-        target,
-        field,
-        tgtName,
-        mapper,
-        sourceOwn,
-        targetOwn,
-        bridgePackage,
-        forwardOnly
-      );
+      final var unfit = viaNeverFits(source, target, field, mapper, sourceOwn, bridgePackage);
       if (unfit != null) {
         errorOnProperty(source, field, unfit);
         return null;
       }
-      final var uncalled =
-        forwardOnly &&
-        rules.viaParameterNeverFitting(
-          targetOwn,
-          viaCandidates(mapper, "backward", bridgePackage)
-            .stream()
-            .map(m -> m.getParameters().getFirst().asType())
-            .toList()
-        ) !=
-        null;
-      if (uncalled) uncalledBackwards.add(field);
       final var sourceHeld = fieldByName(paired.source(), field).type();
       final var targetHeld = fieldByName(paired.target(), tgtName).type();
       final var variable = MirrorProps.typeVariableIn(sourceOwn) || MirrorProps.typeVariableIn(targetOwn);
@@ -6103,15 +5489,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       // binds no method, the value is cast or told apart by its class to reach one, or the row is
       // refused by name.
       // The bridge calls a mapper's methods on its class, so a name it declares only as an
-      // instance method is one it cannot call, though javac would bind it on an instance. A chain's
-      // class converts forward only, so it calls no backward.
-      for (final var name : List.of("forward")) {
-        if (viaCandidates(mapper, name, bridgePackage).isEmpty()) {
-          errorOnProperty(source, field, unboundRefusal(site, mapper, name, sourceOwn, sourceHeld, bridgePackage));
-          return null;
-        }
+      // instance method is one it cannot call, though javac would bind it on an instance.
+      if (viaCandidates(mapper, "forward", bridgePackage).isEmpty()) {
+        errorOnProperty(source, field, unboundRefusal(site, mapper, "forward", sourceOwn, sourceHeld, bridgePackage));
+        return null;
       }
-      if (!variable && bindsAsHeld(mapper, sourceHeld, targetHeld, bridgePackage)) continue;
       final var forward = viaCall(mapper, "forward", sourceOwn, sourceHeld, bridgePackage);
       final var refusal =
         forward == null
@@ -6124,23 +5506,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       if (forward.cast() != null) forwardCasts.put(field, forward.cast());
       if (forward.reached() != null) forwardReached.put(field, forward.reached());
     }
-    return new ViaCasts(forwardCasts, backwardCasts, forwardReached, backwardReached, Set.copyOf(uncalledBackwards));
-  }
-
-  /**
-   * Whether javac binds a {@code forward} and a {@code backward} to the values as the bridge holds
-   * them.
-   */
-  private boolean bindsAsHeld(
-    final TypeElement mapper,
-    final TypeMirror sourceHeld,
-    final TypeMirror targetHeld,
-    final PackageElement bridgePackage
-  ) {
-    return (
-      resolvedFn(mapper, "forward", sourceHeld, bridgePackage) instanceof Resolution.Bound &&
-      resolvedFn(mapper, "backward", targetHeld, bridgePackage) instanceof Resolution.Bound
-    );
+    return new ViaCasts(forwardCasts, forwardReached);
   }
 
   /**
@@ -6182,15 +5548,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * How a {@code via} row on a pair of containers converts their elements, or null when its mapper
    * converts the property itself. The two sides must be containers of one kind, List, Set, Optional
    * or a map's values, or a list and a set, each rebuilt as the other, and the mapper must declare
-   * a {@code forward} taking an element of the source's container and a {@code backward} taking an
-   * element of the target's: the reflective path lifts a {@code via} row's mapper over a container
-   * on the same terms. An element that is a class is the parameter's class; one typed by a variable
-   * is one whose bound admits the parameter, unless the parameter takes the container itself. A
-   * mapper whose {@code forward} and {@code backward} each have an overload converting the whole
-   * property, taking one side's container and giving what the other side's property holds, converts
-   * the property as it is and is not lifted. Where more than one method of a name takes the
-   * element, the row is refused, since the one an element's class calls for cannot be chosen when
-   * the bridge is compiled.
+   * a {@code forward} taking an element of the source's container: the reflective path lifts a
+   * {@code via} row's mapper over a container on the same terms. An element that is a class is the
+   * parameter's class; one typed by a variable is one whose bound admits the parameter, unless the
+   * parameter takes the container itself. Where more than one {@code forward} takes the element,
+   * the row is refused, since the one an element's class calls for cannot be chosen when the bridge
+   * is compiled.
    */
   private ViaLift viaLift(
     final ViaSite site,
@@ -6206,100 +5569,41 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       tgtShape == null ||
       (srcShape.kind() != tgtShape.kind() && !reshapes(srcShape.kind(), tgtShape.kind()))
     ) return null;
-    if (
-      convertsWhole(mapper, "forward", sourceOwn, targetOwn, bridgePackage) &&
-      convertsWhole(mapper, "backward", targetOwn, sourceOwn, bridgePackage)
-    ) {
-      return null;
-    }
     final var forwards = elementMethods(mapper, "forward", srcShape.elementType(), sourceOwn, bridgePackage);
-    // A chain's class converts forward only, so it lifts no backward.
     if (forwards.isEmpty()) return null;
     if (forwards.size() > 1) {
       return new ViaLift(
         null,
-        null,
         site.refused(mapper, "forward", PairingMessages.viaSeveralElementOverloads(sourceOwn.toString()))
       );
     }
-    return new ViaLift(forwards.getFirst(), null, null);
+    return new ViaLift(forwards.getFirst(), null);
   }
 
   /**
-   * The refusal of a {@code via} row not lifted over its property's elements whose mapper is handed
-   * a property no value of which it can take, or null. The source's property is handed to {@code
-   * forward} and the target's to {@code backward}; a side is refused when no method of that name
-   * can take a value of the property, as the shared spec decides it for the reflective path too,
-   * with the same message, a {@code forwardOnly} bridge asking nothing of its {@code backward}'s
-   * type arguments.
+   * The refusal of a {@code via} row whose class's {@code forward} methods cannot take {@code
+   * property}, a value of {@code own}, or null, and null for a mapper with no such method. A
+   * parameter's class is named as the reflective path names it, a primitive as its wrapper.
    */
   private String viaNeverFits(
     final TypeElement source,
     final TypeElement target,
-    final String field,
-    final String tgtName,
-    final TypeElement mapper,
-    final TypeMirror sourceOwn,
-    final TypeMirror targetOwn,
-    final PackageElement bridgePackage,
-    final boolean forwardOnly
-  ) {
-    final var forward = viaSideNeverFits(
-      source,
-      target,
-      "source",
-      field,
-      mapper,
-      "forward",
-      sourceOwn,
-      bridgePackage,
-      true
-    );
-    if (forward != null) return forward;
-    return viaSideNeverFits(
-      source,
-      target,
-      "target",
-      tgtName,
-      mapper,
-      "backward",
-      targetOwn,
-      bridgePackage,
-      !forwardOnly
-    );
-  }
-
-  /**
-   * The refusal of one side of a {@code via} row whose class's methods named {@code name} cannot
-   * take {@code property}, a value of {@code own}, or null, and null for a mapper with no such
-   * method; the parameters' type arguments are asked of only where the methods are {@code called}.
-   * A forward-only bridge's {@code backward} is not called, so its arguments ask nothing; see
-   * {@link #viaCalls}. A parameter's class is named as the reflective path names it, a primitive as
-   * its wrapper.
-   */
-  private String viaSideNeverFits(
-    final TypeElement source,
-    final TypeElement target,
-    final String side,
     final String property,
     final TypeElement mapper,
-    final String name,
     final TypeMirror own,
-    final PackageElement bridgePackage,
-    final boolean called
+    final PackageElement bridgePackage
   ) {
-    final var takes = viaCandidates(mapper, name, bridgePackage)
+    final var takes = viaCandidates(mapper, "forward", bridgePackage)
       .stream()
       .map(m -> m.getParameters().getFirst().asType())
       .toList();
     return rules.viaNeverFitsRefusal(
       source.getSimpleName().toString(),
       target.getSimpleName().toString(),
-      side,
+      "source",
       property,
       own,
       takes,
-      called,
       unfit -> simpleNameOf(boxedErasure(unfit))
     );
   }
@@ -6356,41 +5660,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private static boolean extendableByASubclass(final TypeElement type) {
     return !type.getModifiers().contains(Modifier.FINAL);
-  }
-
-  /**
-   * Whether {@code mapper} has a method named {@code name} that converts the whole property: one
-   * taking the {@code from} side's container and giving what the {@code to} side's property holds,
-   * as javac binds a call handed the container and written into that property. A result typed by
-   * the method's own type variable gives whatever the call site infers it as, so it counts whatever
-   * the variable's bound.
-   */
-  private boolean convertsWhole(
-    final TypeElement mapper,
-    final String name,
-    final TypeMirror from,
-    final TypeMirror to,
-    final PackageElement bridgePackage
-  ) {
-    final var types = processingEnv.getTypeUtils();
-    return viaCandidates(mapper, name, bridgePackage)
-      .stream()
-      .anyMatch(
-        m ->
-          types.isAssignable(types.erasure(from), types.erasure(m.getParameters().getFirst().asType())) &&
-          (types.isAssignable(types.erasure(m.getReturnType()), types.erasure(to)) ||
-            (inferredResult(m) && !MirrorProps.typeVariableIn(from)))
-      );
-  }
-
-  /**
-   * Whether {@code method} returns a type variable. A {@code via} row's methods are static, so such
-   * a variable is the method's own, and javac infers it at the call as the property the call
-   * writes, intersected with whatever bound the variable declares, so the call binds whatever that
-   * bound is.
-   */
-  private static boolean inferredResult(final ExecutableElement method) {
-    return method.getReturnType().getKind() == TypeKind.TYPEVAR;
   }
 
   /**
@@ -6557,13 +5826,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Why a {@code via} row's call result cannot be written through the member that writes {@code
-   * property} of the side {@code name} writes, the target for {@code forward} and the source for
-   * {@code backward}, or null when it can. A result a value of which can be an instance of the
-   * class the member takes can be written, after a check of its class ({@link #reachesByCheck}). A
-   * generic method's result is its erasure here; the row is held to the instantiation its call
-   * gives where the result is written ({@link #viaResult}). A result no value of which can be an
-   * instance of that class is refused as the reflective path refuses a {@code via} row whose mapper
-   * returns that class, with the same message.
+   * property} of the side {@code name} writes, or null when it can. A result a value of which can
+   * be an instance of the class the member takes can be written, after a check of its class ({@link
+   * #reachesByCheck}). A generic method's result is its erasure here; the row is held to the
+   * instantiation its call gives where the result is written ({@link #viaResult}). A result no
+   * value of which can be an instance of that class is refused as the reflective path refuses a
+   * {@code via} row whose mapper returns that class, with the same message.
    */
   private String viaResultRefusal(
     final ViaSite site,
@@ -6875,14 +6143,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var fwdHelper = "__fwd_" + fieldName + "(" + readExpr + (threads(sub) ? ", " + pathArg : "") + ")";
     if (copiesThroughHelper(plan, plan.fwdContainerImpl())) return fwdHelper;
     final boolean elementIdentity = IDENTITY_ELEMENT_SENTINEL.equals(sub);
-    final var fwdElement = elementIdentity ? "e -> e" : subFunction(sub, "forward");
+    final var fwdElement = elementIdentity ? "e -> e" : subFunction(sub);
     return switch (plan.kind()) {
       case IDENTITY -> readExpr;
       case COPY -> containerCopy(readExpr, plan);
       case PRIM_WRAPPER -> plan.fwdNullDefault() == null
         ? readExpr
         : "(" + readExpr + " == null ? " + plan.fwdNullDefault() + " : " + readExpr + ")";
-      case RECURSE, ENUM, CONVERT, RESHAPE -> subCall(sub, "forward", readExpr);
+      case RECURSE, ENUM, CONVERT, RESHAPE -> subCall(sub, readExpr);
       // LIST/SET/MAP_VALUES: when the element type needs a sub-bridge, delegate to a private static
       // helper emitted alongside this method (see emitContainerHelpers below). The helper inlines a
       // size-presized for-loop, eliminating the Stream + Spliterator + collector overhead at the
@@ -6931,16 +6199,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         ? ".orElseGet(() -> " + plan.fwdNullDefault() + "))"
         : ".orElse(" + (plan.fwdNullDefault() == null ? "null" : plan.fwdNullDefault()) + "))");
       case NULLABLE_TO_OPTIONAL -> "Optional.ofNullable(" + readExpr + ").map(" + fwdElement + ")";
-      // Qualifier dispatch: emit a direct {@code UsingClass.methodName(value)} call. Otherwise
-      // dispatch through the {@code __tx_<field>} BridgeFn singleton instance (legacy shape).
-      case TRANSFORM -> plan.qualifierMethod() != null
-        ? plan.subBridgeName() +
-          "." +
-          plan.qualifierMethod() +
-          "(" +
-          checkedArgument(forwardArguments.get(fieldName), readExpr) +
-          ")"
-        : "__tx_" + fieldName + ".forward(" + checkedArgument(forwardArguments.get(fieldName), readExpr) + ")";
     };
   }
 
@@ -6967,9 +6225,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /**
    * Emit one private static helper per LIST/SET/MAP_VALUES field whose element type carries a
    * sub-bridge. Each helper inlines a size-presized for-loop with a direct static call to the
-   * sub-bridge's forward/backward — no {@code Stream} pipeline allocation, no {@code
-   * Function::apply} hop. Mirrors what MapStruct emits for the same shape; closes the deep-tier
-   * dispatch gap.
+   * sub-bridge's forward — no {@code Stream} pipeline allocation, no {@code Function::apply} hop.
+   * Mirrors what MapStruct emits for the same shape; closes the deep-tier dispatch gap.
    */
   private void emitContainerHelpers(
     final PrintWriter out,
@@ -6987,22 +6244,22 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       // Identity elements are normally copied inline, except where copiesThroughHelper says the
       // copy constructor cannot build the output correctly.
       if (plan.rawContainer()) {
-        emitRawContainerHelper(out, "__fwd_" + fieldName, srcType, tgtType, plan, "forward", bridgePkg);
+        emitRawContainerHelper(out, "__fwd_" + fieldName, srcType, tgtType, plan, bridgePkg);
         continue;
       }
       if (copiesThroughHelper(plan, plan.fwdContainerImpl())) {
-        emitRawContainerHelper(out, "__fwd_" + fieldName, srcType, tgtType, plan, "forward", bridgePkg);
+        emitRawContainerHelper(out, "__fwd_" + fieldName, srcType, tgtType, plan, bridgePkg);
       }
       if (IDENTITY_ELEMENT_SENTINEL.equals(plan.subBridgeName())) continue;
       switch (plan.kind()) {
         case LIST -> {
-          emitListHelper(out, "__fwd_" + fieldName, srcType, tgtType, plan.subBridgeName(), "forward", bridgePkg);
+          emitListHelper(out, "__fwd_" + fieldName, srcType, tgtType, plan.subBridgeName(), bridgePkg);
         }
         case SET -> {
-          emitSetHelper(out, "__fwd_" + fieldName, srcType, tgtType, plan.subBridgeName(), "forward", bridgePkg);
+          emitSetHelper(out, "__fwd_" + fieldName, srcType, tgtType, plan.subBridgeName(), bridgePkg);
         }
         case MAP_VALUES -> {
-          emitMapHelper(out, "__fwd_" + fieldName, srcType, tgtType, plan.subBridgeName(), "forward", bridgePkg);
+          emitMapHelper(out, "__fwd_" + fieldName, srcType, tgtType, plan.subBridgeName(), bridgePkg);
         }
         default -> {
         }
@@ -7011,16 +6268,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Whether one direction of a container field is copied by its self-contained helper rather than
-   * by the inline copy constructor, which is right only for a JDK class over elements that pass
-   * through unchanged. {@code outputImpl} is the class that direction allocates.
+   * Whether a container field is copied by its self-contained helper rather than by the inline copy
+   * constructor, which is right only for a JDK class over elements that pass through unchanged.
+   * {@code outputImpl} is the class the target is allocated as.
    *
    * <p>A type the adopter wrote does not inherit the JDK copy constructor. A sorted output is the
    * other case: which constructor {@code new TreeSet<>(src)} binds is fixed by the declared type of
    * {@code src}, so a source written as a plain {@code Set} that holds a {@code SortedSet} is
    * copied through the {@code Collection} overload and loses its comparator. The helper reads the
-   * comparator from the value. The question is asked per direction, because only an output that
-   * keeps an order needs the helper, and the other direction keeps the copy constructor.
+   * comparator from the value. Only an output that keeps an order needs the helper.
    */
   private boolean copiesThroughHelper(final FieldPlan plan, final String outputImpl) {
     if (plan.rawContainer()) return true;
@@ -7029,7 +6285,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     return outputImpl != null && keepsOrder(outputImpl, plan.kind());
   }
 
-  // Emit one direction of a raw Collection/Map subtype container helper. Every type is rendered
+  // Emit a raw Collection/Map subtype container helper. Every type is rendered
   // fully-qualified (no imports needed). The output is filled by addAll/putAll for an identity
   // element, or by an element-bridging loop otherwise.
   private void emitRawContainerHelper(
@@ -7038,10 +6294,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeMirror srcContainer,
     final TypeMirror tgtContainer,
     final FieldPlan plan,
-    final String direction,
     final String bridgePkg
   ) {
-    // A chain's class converts forward only, so it has nothing to convert back.
     final var identity = IDENTITY_ELEMENT_SENTINEL.equals(plan.subBridgeName());
     final var sub = plan.subBridgeName();
     out.println();
@@ -7070,9 +6324,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       tgtContainer,
       srcContainer,
       plan.kind(),
-      identity ? null : subCall(sub, direction, element),
+      identity ? null : subCall(sub, element),
       plan.kind() == FieldPlan.Kind.MAP_VALUES ? located : indexedComponent(srcContainer, located),
-      refusalPositions(direction)
+      refusalPositions()
     );
     out.println("    return out;");
     out.println("  }");
@@ -7719,10 +6973,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeMirror srcContainer,
     final TypeMirror tgtContainer,
     final String subBridge,
-    final String direction,
     final String bridgePkg
   ) {
-    // A chain's class converts forward only, so it has nothing to convert back.
     out.println();
     if (
       mentionsRawUse(srcContainer) || mentionsRawUse(tgtContainer) || givesBridgedArguments(srcContainer)
@@ -7736,16 +6988,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         : helperOutDeclaration(tgtContainer, FieldPlan.Kind.LIST, false, bridgePkg)
     );
     final var component = indexedComponent(srcContainer, locatedComponent(subBridge));
-    final var refusals = refusalPositions(direction) && indexedComponent(srcContainer, "") != null;
+    final var refusals = refusalPositions() && indexedComponent(srcContainer, "") != null;
     if (component == null && !refusals) {
-      out.println("    for (final var x : src) out.add(" + subCall(subBridge, direction, "x") + ");");
+      out.println("    for (final var x : src) out.add(" + subCall(subBridge, "x") + ");");
     } else {
       out.println("    var __index = 0;");
       if (refusals) emitReferencesOpen(out, "    ");
       out.println("    for (final var x : src) {");
       if (refusals) emitEntered(out, "      ", "__index");
       out.println("      try {");
-      out.println("        out.add(" + subCall(subBridge, direction, "x") + ");");
+      out.println("        out.add(" + subCall(subBridge, "x") + ");");
       emitPositionCatches(out, "      ", component, "__index", refusals);
       out.println("      __index++;");
       out.println("    }");
@@ -7857,10 +7109,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeMirror srcContainer,
     final TypeMirror tgtContainer,
     final String subBridge,
-    final String direction,
     final String bridgePkg
   ) {
-    // A chain's class converts forward only, so it has nothing to convert back.
     out.println();
     if (
       mentionsRawUse(srcContainer) || mentionsRawUse(tgtContainer) || givesBridgedArguments(srcContainer)
@@ -7884,9 +7134,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       tgtContainer,
       srcContainer,
       FieldPlan.Kind.SET,
-      subCall(subBridge, direction, "x"),
+      subCall(subBridge, "x"),
       indexedComponent(srcContainer, locatedComponent(subBridge)),
-      refusalPositions(direction)
+      refusalPositions()
     );
     out.println(staging != null ? staging.result() : "    return out;");
     out.println("  }");
@@ -8081,12 +7331,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Whether the element loops of a container helper in {@code direction} name the position of an
-   * element whose conversion refuses a value: the forward direction of a pair a chain writes, as
-   * the runtime path names it.
+   * Whether the element loops of a container helper name the position of an element whose
+   * conversion refuses a value, as the runtime path names it.
    */
-  private boolean refusalPositions(final String direction) {
-    return planningLocates && "forward".equals(direction);
+  private boolean refusalPositions() {
+    return planningLocates;
   }
 
   /**
@@ -8193,10 +7442,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeMirror srcContainer,
     final TypeMirror tgtContainer,
     final String subBridge,
-    final String direction,
     final String bridgePkg
   ) {
-    // A chain's class converts forward only, so it has nothing to convert back.
     out.println();
     if (
       mentionsRawUse(srcContainer) || mentionsRawUse(tgtContainer) || givesBridgedArguments(srcContainer)
@@ -8217,9 +7464,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       tgtContainer,
       srcContainer,
       FieldPlan.Kind.MAP_VALUES,
-      subCall(subBridge, direction, "e.getValue()"),
+      subCall(subBridge, "e.getValue()"),
       locatedComponent(subBridge),
-      refusalPositions(direction)
+      refusalPositions()
     );
     out.println("    return out;");
     out.println("  }");
@@ -8562,7 +7809,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         }
         out.println("  @Override");
         out.println("  public Object bridge() {");
-        out.println("    return " + bridgeName + ".BRIDGE;");
+        out.println("    return " + bridgeName + ".BRIDGE_FN;");
         out.println("  }");
         out.println("}");
       }
@@ -9494,21 +8741,17 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   record Unwalked(Set<String> source, Set<String> target) {
     static Unwalked of(
       final Collection<String> drops,
-      final Collection<String> transformed,
       final Collection<String> viaMapped,
       final Collection<String> computes,
       final Map<String, ? extends Collection<String>> renamedTo
     ) {
       final var source = new TreeSet<String>(drops);
-      source.addAll(transformed);
       source.addAll(viaMapped);
       final var target = new TreeSet<String>(computes);
-      for (final var converted : List.of(transformed, viaMapped)) {
-        for (final var name : converted) {
-          final var filled = renamedTo.get(name);
-          if (filled == null) target.add(name);
-          else target.addAll(filled);
-        }
+      for (final var name : viaMapped) {
+        final var filled = renamedTo.get(name);
+        if (filled == null) target.add(name);
+        else target.addAll(filled);
       }
       return new Unwalked(source, target);
     }
@@ -9544,7 +8787,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
   }
 
-  /** The generated type of the active path: one identity set per bridge direction. */
+  /** The generated type of the active path: one identity set per pair converted. */
   private static final String PATH_TYPE =
     "java.util.IdentityHashMap<Object, java.util.IdentityHashMap<Object, Boolean>>";
 
@@ -9627,20 +8870,19 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * One direction of a bridge, null in giving null out. {@code pathAccess} is {@code null} for a
-   * bridge that cannot be handed an object it is already converting, which gets one plain method.
+   * The {@code forward} of a class, null in giving null out. {@code pathAccess} is {@code null} for
+   * a bridge that cannot be handed an object it is already converting, which gets one plain method.
    *
    * <p>Any other bridge gets a public method that starts an empty path and an overload, of access
    * {@code pathAccess}, that carries it: an object already on the path converts to null, which
    * severs the cycle at the reference that closes it, as the runtime mapper does. The path holds
-   * only the objects being converted right now, one identity set per bridge direction, so an object
+   * only the objects being converted right now, one identity set per pair converted, so an object
    * reached twice along separate branches converts twice.
    */
   private static void emitDirection(
     final PrintWriter out,
     final String suppressRaw,
     final String pathAccess,
-    final String direction,
     final String inFq,
     final String outFq,
     final String in,
@@ -9648,15 +8890,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   ) {
     if (pathAccess == null) {
       out.print(suppressRaw);
-      out.println("  public static " + outFq + " " + direction + "(final " + inFq + " " + in + ") {");
+      out.println("  public static " + outFq + " forward(final " + inFq + " " + in + ") {");
       out.println("    if (" + in + " == null) return null;");
       emitMethodBody(out, body);
       out.println("  }");
       out.println();
       return;
     }
-    final var token = "__" + direction.toUpperCase(Locale.ROOT) + "_PATH";
-    // The token names the pair this direction converts between, so a runtime mapper that hands
+    final var token = "__FORWARD_PATH";
+    // The token names the pair this method converts between, so a runtime mapper that hands
     // the bridge its own path finds the objects the bridge enters under that pair; on a path
     // the bridge started itself, the token is only an identity, as a plain object would be.
     out.println(
@@ -9670,8 +8912,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     );
     out.println();
     out.print(suppressRaw);
-    out.println("  public static " + outFq + " " + direction + "(final " + inFq + " " + in + ") {");
-    out.println("    return " + in + " == null ? null : " + direction + "(" + in + ", " + FRESH_PATH + ");");
+    out.println("  public static " + outFq + " forward(final " + inFq + " " + in + ") {");
+    out.println("    return " + in + " == null ? null : forward(" + in + ", " + FRESH_PATH + ");");
     out.println("  }");
     out.println();
     out.print(suppressRaw);
@@ -9680,9 +8922,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         pathAccess +
         "static " +
         outFq +
-        " " +
-        direction +
-        "(final " +
+        " forward(final " +
         inFq +
         " " +
         in +
@@ -9742,16 +8982,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * A call to {@code ref}'s {@code direction} on {@code arg}, passing the active path if it takes
+   * A call to {@code ref}'s {@code forward} on {@code arg}, passing the active path if it takes
    * one.
    */
-  private String subCall(final String ref, final String direction, final String arg) {
-    return ref + "." + direction + "(" + arg + (threads(ref) ? ", " + pathArg : "") + ")";
+  private String subCall(final String ref, final String arg) {
+    return ref + ".forward(" + arg + (threads(ref) ? ", " + pathArg : "") + ")";
   }
 
-  /** {@code ref}'s {@code direction} as a function, passing the active path if it takes one. */
-  private String subFunction(final String ref, final String direction) {
-    return threads(ref) ? "__el -> " + subCall(ref, direction, "__el") : ref + "::" + direction;
+  /** {@code ref}'s {@code forward} as a function, passing the active path if it takes one. */
+  private String subFunction(final String ref) {
+    return threads(ref) ? "__el -> " + subCall(ref, "__el") : ref + "::forward";
   }
 
   /** The extra parameter of a helper whose element conversion takes the active path. */
@@ -9826,39 +9066,26 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * calls any no-arg constructor, and a forced constructor of any access, through a private lookup;
    * a private one is the part of that the generated code cannot reach.
    */
-  private Rebuild rebuildFor(
-    final TypeElement to,
-    final List<Field> toFields,
-    final String writeStrategy,
-    final PackageElement bridgePackage
-  ) {
+  private Rebuild rebuildFor(final TypeElement to, final List<Field> toFields, final PackageElement bridgePackage) {
     if (to.getKind() == ElementKind.RECORD) return new Rebuild(Rebuild.Kind.RECORD, null, null);
-    final var auto = "AUTO".equals(writeStrategy);
     final var names = toFields.stream().map(Field::name).toList();
     // With no public way in, the generated class calls a builder() or a constructor taking the
     // fields that only the class's own package calls, where it stands in that package.
     final var from = bridgePackage;
-    final var constructor = auto
-      ? nameMatchedConstructor(to, names, from)
-      : namedConstructor(to, toFields, bridgePackage);
+    final var constructor = nameMatchedConstructor(to, names, from);
     final var hasNoArgConstructor = hasNoArgConstructorFrom(to, bridgePackage);
     final var builder = staticBuilderMethod(to, from);
     final var builderType =
       builder != null && builder.getReturnType().getKind() == TypeKind.DECLARED
         ? (TypeElement) ((DeclaredType) builder.getReturnType()).asElement()
         : null;
-    final var strategy = switch (writeStrategy) {
-      case "CONSTRUCTOR" -> constructor != null ? BeanWriteStrategy.CONSTRUCTOR : null;
-      case "BUILDER" -> builderType != null ? BeanWriteStrategy.BUILDER : null;
-      case "SETTERS" -> hasNoArgConstructor ? BeanWriteStrategy.SETTERS : null;
-      default -> autoBeanStrategy(
-        to,
-        names,
-        name -> toFields.get(names.indexOf(name)).type(),
-        hasNoArgConstructor,
-        from
-      ).orElse(null);
-    };
+    final var strategy = autoBeanStrategy(
+      to,
+      names,
+      name -> toFields.get(names.indexOf(name)).type(),
+      hasNoArgConstructor,
+      from
+    ).orElse(null);
     if (strategy == null) return Rebuild.none(from);
     return switch (strategy) {
       case BUILDER -> new Rebuild(Rebuild.Kind.BUILDER, null, builderType);
@@ -9876,31 +9103,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       if (ctor.getParameters().isEmpty() && bindableFrom(ctor, bridgePackage)) return true;
     }
     return false;
-  }
-
-  /**
-   * A constructor taking one parameter per field, every one named after a field, that a bridge
-   * emitted into {@code bridgePackage} can call — the constructor a forced {@code CONSTRUCTOR}
-   * strategy calls. AUTO asks {@link #nameMatchedConstructor} instead, which requires it to be
-   * public and the only constructor of that arity, as the runtime writer does.
-   */
-  private ExecutableElement namedConstructor(
-    final TypeElement to,
-    final List<Field> toFields,
-    final PackageElement bridgePackage
-  ) {
-    for (final var ctor : ElementFilter.constructorsIn(to.getEnclosedElements())) {
-      if (!bindableFrom(ctor, bridgePackage) || ctor.getParameters().size() != toFields.size()) continue;
-      var matched = true;
-      for (final var p : ctor.getParameters()) {
-        if (!hasField(toFields, p.getSimpleName().toString())) {
-          matched = false;
-          break;
-        }
-      }
-      if (matched) return ctor;
-    }
-    return null;
   }
 
   /**
@@ -9998,7 +9200,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeElement to,
     final Function<String, String> read,
     final List<Field> toFields,
-    final String writeStrategy,
     final TypeElement annotationSite,
     final Rebuild rebuild,
     final String hoistInto,
@@ -10009,24 +9210,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final Set<String> written
   ) {
     final var toFq = to.getQualifiedName().toString();
-    // A setters strategy the bridge is told to take, rebuilding a side of the pair, with no setter
-    // for a property it writes would drop the value. That is refused as the runtime refuses it,
-    // before whether the bridge's package can call the no-argument constructor.
-    final var heldToSetters =
-      pairTarget != null && "SETTERS".equals(writeStrategy) && to.getKind() != ElementKind.RECORD;
-    if (
-      heldToSetters &&
-      rebuild.kind() == Rebuild.Kind.NONE &&
-      ElementFilter.constructorsIn(to.getEnclosedElements())
-        .stream()
-        .anyMatch(c -> c.getParameters().isEmpty())
-    ) {
-      for (final var f : toFields) {
-        if (!written.contains(f.name()) || setterName(to, f.name()) != null) continue;
-        error(annotationSite, settersDropMessage(annotationSite, pairTarget, to, f.name(), writeStrategy));
-        return null;
-      }
-    }
     final var names = new ArrayList<String>(toFields.size());
     for (final var f : toFields) names.add(f.name());
     declaredNames = names;
@@ -10154,7 +9337,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
                     to.getSimpleName().toString()
                   )
                 : pairTarget != null
-                  ? settersDropMessage(annotationSite, pairTarget, to, f.name(), heldToSetters ? writeStrategy : null)
+                  ? settersDropMessage(annotationSite, pairTarget, to, f.name())
                   : "@Bridge: " + toFq + " has a no-arg constructor but no setter for '" + f.name() + "'"
             );
             return null;
@@ -10173,11 +9356,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           // binds the overload that takes it; no runtime row can be typed to return it.
           final var choice = setterChoice(to, f.name());
           final var value = read.apply(f.name());
-          final var split = patchSplits.get(f.name());
-          if (split != null && choice.argument() != null) {
-            sb.append(splitWrite(split, setter, choice, to, f.name()));
-            continue;
-          }
           final var gives = transformed.contains(f.name()) ? transformGives.get(f.name()) : null;
           final var types = processingEnv.getTypeUtils();
           if (
@@ -10321,7 +9499,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         return wordsLast(sb, marks).append("return out; }").toString();
       }
       case NONE -> {
-        final var builderType = writeStrategy == null || "AUTO".equals(writeStrategy) ? usableBuilderType(to) : null;
+        final var builderType = usableBuilderType(to);
         if (builderType != null) {
           // A builder passed over for want of a member, with nothing else to build the class by,
           // is refused as the runtime writer refuses it, naming what the builder cannot take.
@@ -10346,27 +9524,21 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           rebuild.from() != null ? rebuild.from() : processingEnv.getElementUtils().getPackageOf(annotationSite);
         // A no-argument constructor that is neither public nor private is one a chain's generated
         // class, in another package, cannot call.
-        final var unreachable =
-          (writeStrategy == null || "AUTO".equals(writeStrategy)) &&
-          ElementFilter.constructorsIn(to.getEnclosedElements())
-            .stream()
-            .anyMatch(c -> c.getParameters().isEmpty() && hidden(c) && !callableFrom(c, from));
+        final var unreachable = ElementFilter.constructorsIn(to.getEnclosedElements())
+          .stream()
+          .anyMatch(c -> c.getParameters().isEmpty() && hidden(c) && !callableFrom(c, from));
         // A builder() or a constructor taking every field that is neither public nor private, in
         // another package than the generated class's, is one it cannot call.
-        final var auto = writeStrategy == null || "AUTO".equals(writeStrategy);
-        final var hiddenBuilder =
-          auto &&
-          ElementFilter.methodsIn(to.getEnclosedElements())
-            .stream()
-            .anyMatch(
-              m ->
-                m.getSimpleName().contentEquals("builder") &&
-                m.getParameters().isEmpty() &&
-                hidden(m) &&
-                !callableFrom(m, from)
-            );
+        final var hiddenBuilder = ElementFilter.methodsIn(to.getEnclosedElements())
+          .stream()
+          .anyMatch(
+            m ->
+              m.getSimpleName().contentEquals("builder") &&
+              m.getParameters().isEmpty() &&
+              hidden(m) &&
+              !callableFrom(m, from)
+          );
         final var hiddenFieldsConstructor =
-          auto &&
           !toFields.isEmpty() &&
           ElementFilter.constructorsIn(to.getEnclosedElements())
             .stream()
@@ -10379,7 +9551,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
               ? ledForTheLane(PairingMessages.noReachableBuilder(toFq))
               : hiddenFieldsConstructor
                 ? ledForTheLane(PairingMessages.noReachableFieldsConstructor(toFq))
-                : noStrategyMessage(annotationSite, toFq, writeStrategy)
+                : noStrategyMessage(toFq)
         );
         return null;
       }
@@ -10391,21 +9563,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * How the collections of one bridge's pair are tied to their owners: {@code target} the links of
-   * the target's collections, which forward and {@code into} write, and {@code source} those of the
-   * source's, which backward and {@code patchInto} write, by property; the constant each side's
-   * writes hand {@code ContainerCopy}, by property; the declarations of those constants; and the
-   * constant each direction points the elements of a value it builds back through, or null where it
-   * points none.
+   * How the collections the build of a pair writes are tied to their owner, as the runtime mapper
+   * decides it: the link of each, by property; the declarations of the constants they are handed
+   * as; the constant the build points the elements of a value it builds back through, or null where
+   * it points none; and whether the class lists the collections it writes.
    */
   private record PairLinks(
     Map<String, MirrorLinks.Link> target,
-    Map<String, MirrorLinks.Link> source,
-    Map<String, String> targetConstants,
-    Map<String, String> sourceConstants,
     List<String> declarations,
     String forwardPointBack,
-    String backwardPointBack,
     boolean collections
   ) {
     /** The adder each collection of a side is filled through, by property. */
@@ -10419,9 +9585,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /**
    * The {@link PairLinks} of the pair {@code source → target}, as the runtime mapper over the same
    * classes decides them, or null where a refusal was reported: an adder or remover the owner's
-   * methods leave undecided, or a {@code backReference} row no collection of the pair takes, that
-   * names a property of no owner's type, a property the element's conversion writes, or one with no
-   * setter that takes the owner.
+   * methods leave undecided.
    */
   private PairLinks pairLinks(
     final TypeElement source,
@@ -10431,86 +9595,41 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final Map<String, String> renames,
     final Set<String> drops,
     final Map<String, String> viaMappers,
-    final BridgeConfig cfg,
-    final Rebuild targetRebuild,
-    final Rebuild sourceRebuild
+    final Rebuild targetRebuild
   ) {
     final var forward = new LinkedHashMap<String, TypeMirror>();
-    final var backward = new LinkedHashMap<String, TypeMirror>();
     final var viaTargets = new HashSet<String>();
     for (final var sf : sourceFields) {
       if (drops.contains(sf.name())) continue;
       final var targetName = renames.getOrDefault(sf.name(), sf.name());
       if (!hasField(targetFields, targetName)) continue;
-      final var tf = fieldByName(targetFields, targetName);
       forward.put(targetName, sf.type());
-      backward.put(sf.name(), tf.type());
       if (viaMappers.containsKey(sf.name())) viaTargets.add(targetName);
     }
-    final var links = mirrorLinks();
-    final var targetLinks = links.of(target, forward, viaTargets, Map.of(), Map.of(), true);
-    final Map<String, MirrorLinks.Link> sourceLinks = Map.of();
-    for (final var side : List.of(targetLinks, sourceLinks)) {
-      for (final var link : side.values()) {
-        if (link.refusal() == null) continue;
-        error(source, link.refusal());
-        return null;
-      }
+    final var targetLinks = mirrorLinks().of(target, forward, viaTargets, Map.of(), Map.of(), true);
+    for (final var link : targetLinks.values()) {
+      if (link.refusal() == null) continue;
+      error(source, link.refusal());
+      return null;
     }
     // An adder or remover the owner's methods leave undecided is not used, in the runtime mapper's
-    // words, once where both directions write the same collection.
+    // words.
     final var warned = new LinkedHashSet<String>();
-    for (final var side : List.of(targetLinks, sourceLinks)) {
-      for (final var link : side.values()) warned.addAll(link.warnings());
-    }
+    for (final var link : targetLinks.values()) warned.addAll(link.warnings());
     for (final var warning : warned) processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING, warning, source);
-    for (final var link : targetLinks.values()) {
-      final var pointers = pointersAt(target, link);
-      if (pointers.isEmpty()) continue;
-      pointerTargets
-        .computeIfAbsent(
-          new TypePair(link.sent().getQualifiedName().toString(), link.element().getQualifiedName().toString()),
-          ignored -> new LinkedHashSet<>()
-        )
-        .addAll(pointers);
-    }
-    for (final var link : sourceLinks.values()) {
-      final var pointers = pointersAt(source, link);
-      if (pointers.isEmpty()) continue;
-      pointerSources
-        .computeIfAbsent(
-          new TypePair(link.element().getQualifiedName().toString(), link.sent().getQualifiedName().toString()),
-          ignored -> new LinkedHashSet<>()
-        )
-        .addAll(pointers);
-    }
     final var declarations = new ArrayList<String>();
-    final var targetConstants = constants(target, targetLinks, "INTO_LINKS_", declarations);
-    final var sourceConstants = constants(source, sourceLinks, "SOURCE_LINKS_", declarations);
-    final var forwardPointBack = pointBack(targetLinks, targetConstants, targetRebuild, "FORWARD_LINKS", declarations);
-    final String backwardPointBack = null;
+    final var forwardPointBack = pointBack(target, targetLinks, targetRebuild, declarations);
     // What explain() reports for each collection, as the runtime mapper over the same rows reports
-    // it: once where both directions write the same collection of the same class.
+    // it.
     final var nodes = new LinkedHashSet<String>();
-    for (final var side : List.of(Map.entry(target, targetLinks), Map.entry(source, sourceLinks))) {
-      for (final var link : side.getValue().values()) nodes.add(collectionNode(side.getKey(), link));
-    }
+    for (final var link : targetLinks.values()) nodes.add(collectionNode(target, link));
     if (!nodes.isEmpty()) declarations.add(
       "  static final java.util.List<io.github.eschizoid.telescope.introspection.OpticNode> COLLECTIONS =" +
         " java.util.List.of(" +
         String.join(", ", nodes) +
         ");"
     );
-    return new PairLinks(
-      targetLinks,
-      sourceLinks,
-      targetConstants,
-      sourceConstants,
-      declarations,
-      forwardPointBack,
-      backwardPointBack,
-      !nodes.isEmpty()
-    );
+    return new PairLinks(targetLinks, declarations, forwardPointBack, !nodes.isEmpty());
   }
 
   /**
@@ -10558,133 +9677,60 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Declares in {@code declarations} a {@code ContainerCopy.Links} constant, named {@code prefix}
-   * and the property, for each collection of {@code owner} whose elements {@code links} tie to it,
-   * and answers the constants by property.
+   * Declares in {@code declarations} the {@code ContainerCopy.Links} of each collection of {@code
+   * owner} whose elements the build points back at it, a collection tied to its owner by a
+   * back-reference that no adder of the rebuild sets, as {@code INTO_LINKS_} and the property, and
+   * the {@code FORWARD_LINKS} array of them; answers the array's name, or null where there is none.
    */
-  private Map<String, String> constants(
+  private String pointBack(
     final TypeElement owner,
     final Map<String, MirrorLinks.Link> links,
-    final String prefix,
+    final Rebuild rebuild,
     final List<String> declarations
   ) {
-    final var constants = new LinkedHashMap<String, String>();
     final var types = processingEnv.getTypeUtils();
     final var ownerFq = types.erasure(owner.asType()).toString();
-    for (final var link : links.values()) {
-      if (!link.ties()) continue;
-      final var name = prefix + link.property().toUpperCase(Locale.ROOT);
-      final var elementFq = types.erasure(link.element().asType()).toString();
-      final var held = ownerFq + "::" + getterName(owner, link.property(), propertyMember(owner, link.property()));
-      final var adder = link.adder() == null ? "null" : ownerFq + "::" + link.adder().getSimpleName();
-      final var remover = link.remover() == null ? "null" : ownerFq + "::" + link.remover().getSimpleName();
-      final var back = link.backReference().property();
-      final String expression;
-      if (link.mappedBy() != null) {
-        expression =
-          CONTAINER_COPY +
-          ".<" +
-          ownerFq +
-          ", " +
-          elementFq +
-          ">links(" +
-          ownerFq +
-          ".class, " +
-          literal(link.property()) +
-          ", " +
-          literal(link.mappedBy()) +
-          ", " +
-          held +
-          ", " +
-          adder +
-          ", " +
-          remover +
-          ", " +
-          (mirrorLinks().getterOf(link.element(), link.mappedBy()) ? backRead(elementFq, link.mappedBy()) : "null") +
-          ", " +
-          backWrite(elementFq, link.mappedBy()) +
-          ", null, null)";
-      } else {
-        expression =
-          CONTAINER_COPY +
-          ".<" +
-          ownerFq +
-          ", " +
-          elementFq +
-          ">links(" +
-          held +
-          ", " +
-          adder +
-          ", " +
-          remover +
-          ", " +
-          (back == null ? "null" : backRead(elementFq, back)) +
-          ", " +
-          (back == null ? "null" : backWrite(elementFq, back)) +
-          ")";
-      }
-      declarations.add("  private static final " + CONTAINER_COPY + ".Links " + name + " = " + expression + ";");
-      constants.put(link.property(), name);
-    }
-    return constants;
-  }
-
-  /**
-   * Declares the {@code ContainerCopy.Links[]} constant {@code name} a direction points the
-   * elements of each value it builds back through: each collection of the side with a
-   * back-reference that no adder of the rebuild sets. Null where there is none.
-   */
-  private static String pointBack(
-    final Map<String, MirrorLinks.Link> links,
-    final Map<String, String> constants,
-    final Rebuild rebuild,
-    final String name,
-    final List<String> declarations
-  ) {
     final var pointed = new ArrayList<String>();
     for (final var link : links.values()) {
-      final var points = link.backReference().property() != null;
+      final var back = link.backReference().property();
       final var adderSets = link.adder() != null && rebuild.kind() == Rebuild.Kind.SETTERS;
-      if (points && !adderSets) pointed.add(constants.get(link.property()) + ".withoutAdder()");
+      if (!link.ties() || back == null || adderSets) continue;
+      final var name = "INTO_LINKS_" + link.property().toUpperCase(Locale.ROOT);
+      final var elementFq = types.erasure(link.element().asType()).toString();
+      final var held = ownerFq + "::" + getterName(owner, link.property(), propertyMember(owner, link.property()));
+      final var head = CONTAINER_COPY + ".<" + ownerFq + ", " + elementFq + ">links(";
+      final var expression =
+        link.mappedBy() != null
+          ? head +
+            ownerFq +
+            ".class, " +
+            literal(link.property()) +
+            ", " +
+            literal(link.mappedBy()) +
+            ", " +
+            held +
+            ", " +
+            backWrite(elementFq, link.mappedBy()) +
+            ", null)"
+          : head + held + ", " + backWrite(elementFq, back) + ")";
+      declarations.add("  private static final " + CONTAINER_COPY + ".Links " + name + " = " + expression + ";");
+      pointed.add(name);
     }
     if (pointed.isEmpty()) return null;
     declarations.add(
       "  private static final " +
         CONTAINER_COPY +
-        ".Links[] " +
-        name +
-        " = new " +
+        ".Links[] FORWARD_LINKS = new " +
         CONTAINER_COPY +
         ".Links[] { " +
         String.join(", ", pointed) +
         " };"
     );
-    return name;
-  }
-
-  private static String backRead(final String elementFq, final String property) {
-    return elementFq + "::get" + capitalize(property);
+    return "FORWARD_LINKS";
   }
 
   private static String backWrite(final String elementFq, final String property) {
     return elementFq + "::set" + capitalize(property);
-  }
-
-  /**
-   * The properties of {@code link}'s converted elements whose type is exactly {@code owner}'s
-   * class, where the owner's adder or a declared back-reference points them at the owner; empty
-   * otherwise.
-   */
-  private List<String> pointersAt(final TypeElement owner, final MirrorLinks.Link link) {
-    if (!link.converted() || link.sent() == null) return List.of();
-    if (link.adder() == null && link.backReference().property() == null) return List.of();
-    final var types = processingEnv.getTypeUtils();
-    final var ownerType = types.erasure(owner.asType());
-    final var found = new ArrayList<String>();
-    for (final var property : mirrorProps().properties(link.element().asType())) {
-      if (types.isSameType(types.erasure(property.member()), ownerType)) found.add(property.name());
-    }
-    return found;
   }
 
   /** The collection links of this processing environment's classes. */
@@ -10701,9 +9747,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * {@code body}, a forward or backward method body, returning its value once {@code ContainerCopy}
-   * has pointed the elements of each collection {@code links} names back at it; {@code body} as it
-   * is where {@code links} is null.
+   * {@code body}, a forward method body, returning its value once {@code ContainerCopy} has pointed
+   * the elements of each collection {@code links} names back at it; {@code body} as it is where
+   * {@code links} is null.
    */
   private static String pointingBack(final String body, final String links) {
     if (links == null) return body;
@@ -10846,61 +9892,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The statement writing {@code split} through {@code setter}, whose chosen parameter is a
-   * primitive: the base's value where the partial slot is null, and otherwise the converted value,
-   * checked against its class where it is typed by its method's own variable, unless it is null.
-   */
-  private String splitWrite(
-    final PatchSplit split,
-    final String setter,
-    final MirrorSetters.SetterChoice choice,
-    final TypeElement owner,
-    final String property
-  ) {
-    final var parameter = choice.argument();
-    final var inferred = mirrorProps().mentionsTypeVariable(split.gives());
-    final var wrapper = boxedErasure(parameter);
-    final var converted = inferred
-      ? "(" +
-        wrapper +
-        ") " +
-        FIXED_CLASS +
-        ".result(__tv, " +
-        wrapper +
-        ".class, " +
-        processingEnv.getTypeUtils().erasure(owner.asType()) +
-        ".class, " +
-        literal(property) +
-        ")"
-      : "__tv";
-    return (
-      "if (" +
-      split.guard() +
-      " == null) { final " +
-      choice.argumentText() +
-      " __arg = " +
-      split.base() +
-      "; out." +
-      setter +
-      "(" +
-      choice.passed("__arg") +
-      "); } else { final " +
-      (inferred ? "Object" : split.gives().toString()) +
-      " __tv = " +
-      split.partial() +
-      "; if (__tv != null) { final " +
-      choice.argumentText() +
-      " __arg = " +
-      converted +
-      "; out." +
-      setter +
-      "(" +
-      choice.passed("__arg") +
-      "); } } "
-    );
-  }
-
-  /**
    * Whether a conversion result of type {@code gives} reaches the member parameter {@code
    * parameter} only through a check of its class: both name no type variable, the result is a
    * reference the parameter does not take as it is, and an instance of the result's erasure can be
@@ -10918,19 +9909,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var types = processingEnv.getTypeUtils();
     if (types.isAssignable(gives, parameter)) return false;
     return mayShareInstance(boxedErasure(parameter), types.erasure(gives)) && rules.argumentsFit(gives, parameter);
-  }
-
-  /**
-   * The check of a value read for a transform: the class the transform takes, as the cast after the
-   * check names it, what a call to {@code FixedClass.argument} takes after the value, and whether
-   * the cast is unchecked, which it is where that class is given type arguments.
-   */
-  private record ArgumentCheck(String type, String arguments, boolean unchecked) {}
-
-  /** {@code value}, checked as {@code check} says and cast to the class it names, or as it is. */
-  private static String checkedArgument(final ArgumentCheck check, final String value) {
-    if (check == null) return value;
-    return "((" + check.type() + ") " + FIXED_CLASS + ".argument(" + value + ", " + check.arguments() + "))";
   }
 
   /**
@@ -11249,61 +10227,32 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The refusal of a setters strategy the bridge of {@code source} and {@code target} rebuilds
-   * {@code side} with, which has no setter for {@code property}, in the runtime's words: {@code
-   * strategy} is {@code SETTERS} where the bridge is told to take it, and null where the shared
-   * order takes it.
+   * The refusal of the setters the class of {@code source} and {@code target} rebuilds {@code side}
+   * with, which have no setter for {@code property}, in the runtime's words.
    */
   private static String settersDropMessage(
     final TypeElement source,
     final TypeElement target,
     final TypeElement side,
-    final String property,
-    final String strategy
+    final String property
   ) {
     return PairingMessages.beanPropertyUnwritable(
       source.getSimpleName().toString(),
       target.getSimpleName().toString(),
       side.getSimpleName().toString(),
-      property,
-      strategy
+      property
     );
   }
 
-  /**
-   * Why no rung applied. A forced strategy names the one that was asked for and what to switch to;
-   * AUTO ran the whole ladder, so it names what any of them would have needed.
-   */
-  private static String noStrategyMessage(
-    final TypeElement annotationSite,
-    final String toFq,
-    final String writeStrategy
-  ) {
-    return switch (writeStrategy) {
-      case "CONSTRUCTOR" -> "@Bridge writeStrategy = CONSTRUCTOR on " +
-      annotationSite.getQualifiedName() +
-      " (target " +
-      toFq +
-      "): no constructor the bridge's package can call whose parameter names match the" +
-      " bridge fields. Switch to AUTO, BUILDER, or SETTERS, or add a name-matched constructor.";
-      case "BUILDER" -> "@Bridge writeStrategy = BUILDER on " +
-      annotationSite.getQualifiedName() +
-      " (target " +
-      toFq +
-      "): no static builder() method returning a builder class. Switch to AUTO," +
-      " CONSTRUCTOR, or SETTERS, or add a builder().";
-      case "SETTERS" -> "@Bridge writeStrategy = SETTERS on " +
-      annotationSite.getQualifiedName() +
-      " (target " +
-      toFq +
-      "): no no-arg constructor the bridge's package can call. Switch to AUTO," +
-      " CONSTRUCTOR, or BUILDER, or add a public no-arg constructor.";
-      default -> "@Bridge: " +
+  /** Why no rung of the shared order applied: what any of them would have needed. */
+  private static String noStrategyMessage(final String toFq) {
+    return (
+      "@Bridge: " +
       toFq +
       " has no usable construction strategy — needs a record canonical constructor, a" +
       " constructor whose parameter names match the fields, a static builder(), or a" +
-      " no-arg constructor with setters";
-    };
+      " no-arg constructor with setters"
+    );
   }
 
   // The named fields of a type: record components, or POJO getter-properties (getX/isX), in order.
@@ -11357,10 +10306,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * @param targetReads the same per target property
    * @param forwardCasts per target property, the class {@code forward} casts the value it writes
    *     to, where the type it reads is wider than the target's own
-   * @param backwardCasts the same per source property, for {@code backward} and {@code patch}
    * @param forwardChecks per target property whose class fixes the variable a value handed across
    *     unchanged is declared with, what {@code FixedClass.checked} takes after the value
-   * @param backwardChecks the same per source property, for {@code backward} and {@code patch}
    * @param rawAccess whether any property is read or written through a member of a class the bridge
    *     names raw whose type erasure changes, which javac reports as unchecked
    */
@@ -11370,9 +10317,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     Map<String, String> sourceReads,
     Map<String, String> targetReads,
     Map<String, String> forwardCasts,
-    Map<String, String> backwardCasts,
     Map<String, String> forwardChecks,
-    Map<String, String> backwardChecks,
     boolean rawAccess
   ) {
     /** {@code value}, cast to what {@code casts} names for {@code name}, or as is when nothing. */
@@ -11454,11 +10399,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var sourceReads = new HashMap<String, String>();
     final var targetReads = new HashMap<String, String>();
     final var forwardCasts = new HashMap<String, String>();
-    final var backwardCasts = new HashMap<String, String>();
     final var forwardChecks = new HashMap<String, String>();
-    final var backwardChecks = new HashMap<String, String>();
-    // The methods read and write every property of both sides, a dropped one included, which
-    // backward fills with a default and patch copies from base.
     boolean rawAccess = false;
     for (final var f : everySourceField) rawAccess |= !types.isSameType(asReachedThrough(source, f), f.type());
     for (final var f : targetFields) rawAccess |= !types.isSameType(asReachedThrough(target, f), f.type());
@@ -11512,18 +10453,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         if (same && !types.isAssignable(sourceRead, targetOwn)) {
           forwardCasts.put(tf.name(), types.erasure(targetOwn).toString());
         }
-        if (same && !types.isAssignable(sourceRead, sourceOwn)) {
-          backwardCasts.put(sf.name(), types.erasure(sourceOwn).toString());
-        }
         // A value handed across unchanged is checked against the class the side it lands on fixes
         // the variable to, as the runtime checks it; a container that cannot be shown to fit is
-        // refused, in either direction. A lenient bridge leaves properties unmatched, and checks
-        // the ones it pairs as a strict one does.
+        // refused.
         if (same) {
           // Each side as a member of its class, with the variables it passes through kept, so their
           // bounds say what it holds, as the runtime reads it. The declared type says whether the
           // value is copied across or shared, the type the runtime decides it from.
-          // A chain has no backward, so nothing is ever written into its source.
           final var intoTarget = rules.fixedFit(sourceDeclared, sf.type(), tf.type(), sf.name());
           if (intoTarget instanceof FixedFit.Refused<TypeMirror> forward) {
             error(
@@ -11546,9 +10482,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       sourceReads,
       targetReads,
       forwardCasts,
-      backwardCasts,
       forwardChecks,
-      backwardChecks,
       rawAccess
     );
   }
@@ -11681,10 +10615,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /**
    * Whether the bridge, emitted into {@code bridgePkg}, can name the declared type of every field
    * it reads, reporting the first it cannot. Each read is hoisted into a local declared with the
-   * field's own type: every source field for {@code forward}, and every target field for {@code
-   * backward} and {@code patch} except one a forward-only transform gives them nothing to read. A
-   * type the package cannot name makes that local, and with it the generated file, fail to compile
-   * whatever the field's plan would have been.
+   * field's own type: every source field for {@code forward}, and every target field it pairs with.
+   * A type the package cannot name makes that local, and with it the generated file, fail to
+   * compile whatever the field's plan would have been.
    */
   private boolean fieldTypesNameable(
     final TypeElement source,
@@ -11692,15 +10625,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final List<Field> sourceFields,
     final List<Field> targetFields,
     final Map<String, String> renames,
-    final Set<String> forwardOnlyTransforms,
     final String bridgePkg
   ) {
     for (final var sf : sourceFields) {
       final var sides = new ArrayList<TypeMirror>(2);
       sides.add(sf.type());
-      if (!forwardOnlyTransforms.contains(sf.name())) {
-        sides.add(fieldByName(targetFields, renames.getOrDefault(sf.name(), sf.name())).type());
-      }
+      sides.add(fieldByName(targetFields, renames.getOrDefault(sf.name(), sf.name())).type());
       for (final var type : sides) {
         final var hidden = unnameableErasure(type, bridgePkg);
         if (hidden == null) continue;
@@ -11745,12 +10675,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The derived getters of a pair nothing pairs with, which a strict bridge leaves out, once every
-   * other property of the pair has something to pair it with, as the shared spec decides for a
-   * strict mapper; null after refusing the first that has not by name: a target property no row
-   * writes, no {@code constant} or {@code compute} fills and no source property of its name pairs
-   * with, or a source property no row reads or drops and no target property of its name pairs with,
-   * where its class has a member to write it.
+   * The derived getters of a pair nothing pairs with, which the class leaves out, once every other
+   * property of the pair has something to pair it with, as the shared spec decides it; null after
+   * refusing the first that has not by name: a target property no row writes, no {@code constant}
+   * or {@code compute} fills and no source property of its name pairs with, or a source property no
+   * row reads or drops and no target property of its name pairs with, where its class has a member
+   * to write it.
    */
   private Unwritten paired(
     final TypeElement source,

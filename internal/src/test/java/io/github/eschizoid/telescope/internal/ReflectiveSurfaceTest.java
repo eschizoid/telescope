@@ -8,12 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.internal.pairing.BeanWriteStrategy;
 import java.lang.reflect.ParameterizedType;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import org.junit.jupiter.api.DisplayName;
@@ -223,93 +220,6 @@ class ReflectiveSurfaceTest {
       assertEquals("name", Reflective.BEANS.normalize("getName"));
       assertEquals("active", Reflective.BEANS.normalize("isActive"));
       assertEquals("URL", Reflective.BEANS.normalize("getURL"), "two-leading-caps rule keeps the name as-is");
-    }
-  }
-
-  @Nested
-  @DisplayName("beansWithHints — per-class hint + lazy default writer factory")
-  class HintAwareBean {
-
-    @Test
-    @DisplayName(
-      "hint map is consulted before falling through to autoWriter — wrapping HashMap records the" + " get() probe"
-    )
-    void hintMapIsConsultedBeforeAutoWriter() {
-      // The hint payload alone can't distinguish "hint fired" from "autoWriter happened to pick the
-      // same writer" — for SimpleBean both routes end at SettersWriter. Wrap the HashMap so we can
-      // observe the lookup directly: if the resolution path consults the hint map at all, our
-      // tracking get() runs and the sentinel flips.
-      final var consulted = new AtomicBoolean(false);
-      final var tracking = new HashMap<Class<?>, Beans.BeanWriter<?>>() {
-        @Override
-        public Beans.BeanWriter<?> get(final Object key) {
-          if (SimpleBean.class.equals(key)) consulted.set(true);
-          return super.get(key);
-        }
-      };
-      tracking.put(SimpleBean.class, Beans.settersWriter(SimpleBean.class));
-      final var refl = Reflective.beansWithHints(tracking, null, null);
-
-      final var built = (SimpleBean) refl.construct(SimpleBean.class, name ->
-        switch (name) {
-          case "name" -> "dave";
-          case "age" -> 19;
-          default -> null;
-        }
-      );
-
-      assertTrue(consulted.get(), "hint map must be consulted before fallthrough to autoWriter");
-      assertEquals("dave", built.getName());
-      assertEquals(19, built.getAge());
-    }
-
-    @Test
-    @DisplayName(
-      "default factory is consulted on every construct() call for unhinted classes (no per-class" +
-        " memoisation today)"
-    )
-    void defaultFactoryFiresOncePerConstructCall() {
-      // Pins the actual (non-memoised) resolution behaviour at the constructBeanWithHints call
-      // site: each construct() pass for an unhinted target consults the default factory fresh.
-      // If a future refactor adds caching here, this test fires — the change should be a
-      // deliberate decision, not silent drift. (The Beans.autoWriter ladder underneath does
-      // memoise per class on its own, so per-call factory invocation doesn't rebuild LMF sites
-      // every time — the cost is just the factory function call.)
-      final var factoryCalls = new int[] { 0 };
-      final var refl = Reflective.beansWithHints(new HashMap<>(), BeanWriteStrategy.SETTERS, cls -> {
-        factoryCalls[0]++;
-        return Beans.settersWriter(SimpleBean.class);
-      });
-
-      refl.construct(SimpleBean.class, name -> name.equals("name") ? "first" : 1);
-      refl.construct(SimpleBean.class, name -> name.equals("name") ? "second" : 2);
-
-      assertEquals(2, factoryCalls[0], "default factory fires once per construct() call for unhinted classes");
-    }
-
-    @Test
-    @DisplayName("a per-class hint takes precedence: the default factory is NOT consulted for a hinted" + " class")
-    void hintTakesPrecedenceOverDefaultFactory() {
-      // Resolution order is hint → default factory → autoWriter. When a hint exists for the target
-      // class, the default factory must be short-circuited entirely — not merely produce the same
-      // result. Pin the precedence with a factory that would throw if it were ever consulted for
-      // the hinted class, so a regression collapsing the two tiers fails loudly.
-      final var hints = new HashMap<Class<?>, Beans.BeanWriter<?>>();
-      hints.put(SimpleBean.class, Beans.settersWriter(SimpleBean.class));
-      final var refl = Reflective.beansWithHints(hints, BeanWriteStrategy.SETTERS, cls -> {
-        throw new AssertionError("default factory must not be consulted when a hint exists for " + cls);
-      });
-
-      final var built = (SimpleBean) refl.construct(SimpleBean.class, name ->
-        switch (name) {
-          case "name" -> "ivy";
-          case "age" -> 44;
-          default -> null;
-        }
-      );
-
-      assertEquals("ivy", built.getName());
-      assertEquals(44, built.getAge());
     }
   }
 

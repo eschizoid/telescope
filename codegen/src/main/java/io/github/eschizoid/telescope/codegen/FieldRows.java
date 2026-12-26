@@ -33,7 +33,6 @@ import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -97,12 +96,7 @@ final class FieldRows {
    * expression a {@code compute} row reading the source fills it with: a direct call on {@link
    * #SOURCE}, the source a generated {@code forward} is handed. {@code rowKinds} are the classes of
    * the rows the runtime builds from the same call, in order, and {@code rowAccessors} the accessor
-   * methods each names, as {@code source>target}; the generated provider records both. {@code
-   * beanStrategies} are the write strategies {@code writeBean} rows name, by the qualified name of
-   * the class each is keyed to, and {@code defaultStrategy} the one a {@code writeBeans} row names,
-   * or null. {@code backReferences} are the properties {@code backReference} rows name, by the
-   * qualified name of the element class each is keyed to, and {@code backReferenceTypes} the
-   * qualified name of the class each one's getter returns.
+   * methods each names, as {@code source>target}; the generated provider records both.
    */
   record Parsed(
     TypeElement source,
@@ -199,31 +193,6 @@ final class FieldRows {
    */
   static String serviceVariable(final TypeElement service, final Elements elements) {
     return "__svc_" + elements.getBinaryName(service).toString().replace('.', '_').replace('$', '_');
-  }
-
-  /** The qualified name of the type a row's service form takes a function of a value as. */
-  static final String SERVICE_CALL_FQN = "io.github.eschizoid.telescope.mapping.ServiceCall";
-
-  /** The qualified name of the type a row's service form takes a value asked of a service as. */
-  static final String SERVICE_SUPPLIER_FQN = "io.github.eschizoid.telescope.mapping.ServiceSupplier";
-
-  /**
-   * Whether parameter {@code index} of the row factory {@code row} takes a value asked of a
-   * service.
-   */
-  static boolean takesSupplier(final ExecutableElement row, final int index) {
-    return (
-      row.getParameters().get(index).asType() instanceof DeclaredType type &&
-      ((TypeElement) type.asElement()).getQualifiedName().contentEquals(SERVICE_SUPPLIER_FQN)
-    );
-  }
-
-  /** Whether parameter {@code index} of the row factory {@code row} takes a service form. */
-  static boolean takesService(final ExecutableElement row, final int index) {
-    if (row.getParameters().size() <= index) return false;
-    if (!(row.getParameters().get(index).asType() instanceof DeclaredType type)) return false;
-    final var name = ((TypeElement) type.asElement()).getQualifiedName();
-    return name.contentEquals(SERVICE_CALL_FQN) || name.contentEquals(SERVICE_SUPPLIER_FQN);
   }
 
   /** A class the reader writes beside the bridge, by qualified name, with its source. */
@@ -1932,27 +1901,6 @@ final class FieldRows {
     /** How many rows have been read, which is the place of the row being read. */
     private int order;
 
-    /** Whether the row being read is the inner row of a {@code when(...)}, which claims nothing. */
-    private boolean gating;
-
-    /** The target property the last constant or compute row read fills. */
-    private String lastFilled;
-
-    /** The classes a path of these rows steps through below its root, by qualified name. */
-    private final Set<String> pathIntermediates = new HashSet<>();
-
-    /** The refusal of each writeBean hint keyed to a class other than the pair's, by that class. */
-    private final Map<String, Refused> keyedElsewhere = new LinkedHashMap<>();
-
-    /** Records the classes {@code hops} steps through below its root. */
-    private void stepsThrough(final List<?> hops) {
-      for (final var hop : hops.subList(0, hops.size() - 1)) {
-        if (((Accessor) hop).type() instanceof DeclaredType declared) {
-          pathIntermediates.add(((TypeElement) declared.asElement()).getQualifiedName().toString());
-        }
-      }
-    }
-
     /** The field the rows are read from, as {@code Carrier.FIELD}, which a refusal names. */
     private final String fieldName;
 
@@ -3056,7 +3004,6 @@ final class FieldRows {
       }
       computedFrom.put(t.property(), valueText);
       places.put(t.property(), ChainWording.setWord(simple(target), t.method()));
-      lastFilled = t.property();
       rowKinds.add("ComputeFromSource");
       rowAccessors.add(">");
       return null;
@@ -3273,7 +3220,6 @@ final class FieldRows {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), valueText);
-      lastFilled = t.property();
       rowKinds.add("From");
       rowAccessors.add(">" + t.method() + mark);
       chain.add(new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.KEEP, null, t.method()));
@@ -3869,7 +3815,6 @@ final class FieldRows {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), (String) value);
-      lastFilled = t.property();
       rowKinds.add("To");
       rowAccessors.add(">" + methodName(tgtArg));
       chain.add(
@@ -4141,7 +4086,6 @@ final class FieldRows {
           "  }\n"
       );
       computedFrom.put(t.property(), defaultedOr(method + "(" + SOURCE + ")", helper));
-      lastFilled = t.property();
       rowKinds.add(kind);
       rowAccessors.add(accessors);
       chain.add(
@@ -4195,7 +4139,6 @@ final class FieldRows {
       );
       if (env.getElementUtils().getTypeElement(via) == null && trees.getTree(mapperField) != null) awaits.add(via);
       computedFrom.put(t.property(), defaultedOr(method + "(" + SOURCE + ")", helper));
-      lastFilled = t.property();
       rowKinds.add("From");
       rowAccessors.add(s.method() + ">" + t.method() + mark);
       chain.add(
@@ -4725,7 +4668,6 @@ final class FieldRows {
       }
       computedFrom.put(t.property(), value);
       places.put(t.property(), ChainWording.setWord(simple(target), t.method()));
-      lastFilled = t.property();
       rowKinds.add(supplier ? "Compute" : "ComputeFromSource");
       rowAccessors.add(">");
       services.add(
@@ -4786,7 +4728,6 @@ final class FieldRows {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       sourcePaths.add(written);
-      stepsThrough(hops);
       rowKinds.add("FromTelescopeTo");
       rowAccessors.add(named + ">" + t.method());
       return null;
@@ -5054,7 +4995,6 @@ final class FieldRows {
       }
       computedFrom.put(t.property(), value);
       places.put(t.property(), ChainWording.setWord(simple(target), t.method()));
-      lastFilled = t.property();
       rowKinds.add("ComputeFromSource");
       rowAccessors.add(">");
       return null;
@@ -5176,9 +5116,6 @@ final class FieldRows {
 
     private final Map<String, String> written = new LinkedHashMap<>();
     private final Map<String, Object> conversions = new LinkedHashMap<>();
-
-    /** The row that wrote each refused fan-out's second target, in the order they were met. */
-    private final Map<String, Tree> fannedOutAt = new LinkedHashMap<>();
 
     /** The accessor a row argument names on {@code side}, or the refusal. */
     private Object accessor(final ExpressionTree arg, final TypeElement side) {

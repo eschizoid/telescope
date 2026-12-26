@@ -10,7 +10,6 @@ import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
-import io.github.eschizoid.telescope.mapping.Mapping;
 import java.lang.System.Logger.Level;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -212,7 +211,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
      * sent, gives, as {@code Catalog::price}: on every change after {@code set}, and only into an
      * object a change makes after {@code setOnce}.
      */
-    public <S> Sourced<P, E, X> fromService(final Mapping.WithService<S, ? super P, ? extends X> method) {
+    public <S> Sourced<P, E, X> fromService(final MapChain.WithService<S, ? super P, ? extends X> method) {
       return chain.sourced(held(new ChainWord.Using(target, Objects.requireNonNull(method, "method"), false, null)));
     }
 
@@ -222,7 +221,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
      * a change makes after {@code setOnce}.
      */
     @SuppressWarnings("overloads")
-    public <S> Sourced<P, E, X> fromService(final Mapping.FromService<S, ? extends X> method) {
+    public <S> Sourced<P, E, X> fromService(final MapChain.FromService<S, ? extends X> method) {
       return chain.sourced(held(new ChainWord.Using(target, Objects.requireNonNull(method, "method"), true, null)));
     }
 
