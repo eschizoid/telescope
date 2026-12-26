@@ -146,13 +146,11 @@ Both write into an object you already hold. MapStruct marks a parameter `@Mappin
 ## Speed
 
 The generated code allocates what MapStruct allocates and takes 0.93 to 1.11 times its time on flat records and on a set
-or map of 100 (runs 51954194102, 51961239936, 51961248442). On nested and deep objects the same code swings from run to
-run, between about MapStruct's time and 1.8 times it, and a hand-written copy of the deep code swings with it (runs
-51956533745, 51961239936, 51961248442). The figures and the method are in
+or map of 100. On nested and deep objects the same code swings from run to run, between about MapStruct's time and 1.8
+times it, and a hand-written copy of the deep code swings with it. The figures and the method are in
 [the benchmark results](perf-mapstruct-comparison.md), measured on GitHub Actions against MapStruct 1.6.3 on JDK 25.
 
-Without the processor the mappers still run, at 1.1 to 2.3 times MapStruct's time (runs 51954194102, 51961239936,
-51961248442, 51956529872, 51956533745).
+Without the processor the mappers still run, at 1.1 to 2.3 times MapStruct's time.
 
 ## Which to pick
 
