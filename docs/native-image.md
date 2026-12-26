@@ -118,8 +118,8 @@ codegen navigators are the `SerializedLambda`-free alternatives that need no suc
   `Cannot read com.example.Line in a native image: ... Register com.example.Line for reflection`, never read as a class
   with no properties.
 - **Build-time init — `telescope-core`'s own `native-image.properties`.** The constants of generated code (a generated
-  class's `BRIDGE`, a `Telescope` built at its static init) land in the build-time image heap; native-image defaults
-  every class to run-time init, and a heap object of a run-time-init type is a hard error. telescope-core ships
+  class's `CODE`, a navigator's `Telescope` built at its static init) land in the build-time image heap; native-image
+  defaults every class to run-time init, and a heap object of a run-time-init type is a hard error. telescope-core ships
   `--initialize-at-build-time` for the telescope packages in its jar, so **adopters need no build args for telescope
   itself**. The demo's native build passes none for its own packages either.
 - **Generated `@FromMap` binder discovery — nothing to configure.** A runtime `fromMap` fills a component whose type has

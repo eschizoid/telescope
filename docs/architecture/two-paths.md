@@ -16,7 +16,7 @@ On first use the chain looks for code generated for it:
 
 1. It finds the static field of that class that holds it.
 2. It asks `MapperRegistry` for the `MapperProvider` the processor registered for that class and field, through
-   `ServiceLoader`. "Bridge" is the engine's word for a generated mapper.
+   `ServiceLoader`.
 3. It checks that the provider was generated from words of the same kinds. A provider generated from another version of
    the chain, left on the class path after the processor stopped running, is passed over.
 4. With a provider, a `map` chain runs a subclass of `Mapper` the provider builds, whose `map` is one call into the

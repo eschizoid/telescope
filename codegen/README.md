@@ -142,7 +142,7 @@ Company cleaned = normalize.apply(company);
 ```
 
 A navigator path and a hand-written path through the same components also fuse with each other. When any path goes
-through a bridge, `Telescope.all` applies the edits one after another instead.
+through a conversion, `Telescope.all` applies the edits one after another instead.
 
 `@BeanFocus` rebuilds a POJO through the first of these it offers: a static `builder()`, a public constructor whose
 parameter names match the properties, or a no-arg constructor with setters. The runtime `Telescope.ofBean` takes the

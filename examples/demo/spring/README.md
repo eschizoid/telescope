@@ -166,4 +166,4 @@ refused before the mapping, naming the field and where it is in the body.
   is coverage of telescope's runtime path over Hibernate's own classes, which the service's generated mappers never
   reach, over small entities of its own: a proxy unwrapped to its persistent class without loading it, a mapper over a
   loaded `PersistentSet` and `PersistentMap`, a value cycle across a `PersistentBag` back-edge, and a path that hops
-  from records to beans through a sealed bridge and narrows to one case.
+  from records to beans through a sealed conversion and narrows to one case.
