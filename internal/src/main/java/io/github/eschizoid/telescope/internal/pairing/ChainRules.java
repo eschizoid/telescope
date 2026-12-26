@@ -2109,7 +2109,7 @@ public final class ChainRules<T> {
       word,
       props.simpleName(source),
       read,
-      shown(sent.declared()),
+      shown(sent.member()),
       "takes",
       props.simpleName(mapperSource)
     );
@@ -2125,7 +2125,7 @@ public final class ChainRules<T> {
       word,
       props.simpleName(target),
       written,
-      filled == null ? "missing" : shown(filled.declared()),
+      filled == null ? "missing" : shown(filled.member()),
       "makes",
       props.simpleName(mapperTarget)
     );
@@ -2139,9 +2139,9 @@ public final class ChainRules<T> {
       field,
       word,
       props.simpleName(source) + "." + read,
-      shown(sent.declared()),
+      shown(sent.member()),
       props.simpleName(target) + "." + written,
-      shown(filled.declared()),
+      shown(filled.member()),
       kinds
     );
     // An element of no class of its own, a type variable or a wildcard the target gives, is not
@@ -2168,9 +2168,9 @@ public final class ChainRules<T> {
         field,
         word,
         props.simpleName(source) + "." + read,
-        shown(sent.declared()),
+        shown(sent.member()),
         props.simpleName(target) + "." + written,
-        shown(filled.declared()),
+        shown(filled.member()),
         line
       );
     }
@@ -2389,19 +2389,21 @@ public final class ChainRules<T> {
       field,
       props.simpleName(source),
       read,
-      shown(sent.declared()),
+      shown(sent.member()),
       "takes",
       props.simpleName(mapperSource)
     );
     final var filled = propertyOf(target, written);
     if (filled == null) return null;
     // A property the target types by a type variable may be given a narrower class by whoever
-    // names the target's type arguments, so no class the mapper makes is known to fit it.
-    if (props.isTypeVariable(filled.declared())) return ChainWording.variableTarget(
+    // names the target's type arguments, so no class the mapper makes is known to fit it. Its type
+    // is read as a member of the target, so a variable a superclass or an interface is given a
+    // class for is that class.
+    if (props.isTypeVariable(filled.member())) return ChainWording.variableTarget(
       field,
       props.simpleName(target),
       written,
-      shown(filled.declared()),
+      shown(filled.member()),
       props.simpleName(mapperTarget)
     );
     if (fits(props.boxed(mapperTarget), props.boxed(filled.member()))) return unvouched(
@@ -2428,7 +2430,7 @@ public final class ChainRules<T> {
       field,
       props.simpleName(target),
       written,
-      shown(filled.declared()),
+      shown(filled.member()),
       "makes",
       props.simpleName(mapperTarget)
     );
