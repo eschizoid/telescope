@@ -352,7 +352,7 @@ public record Reflective(
    * construct paths through the pre-resolved holder data. Both inputs are resolved by the caller in
    * {@code :core} (where {@code Telescope} is visible to unwrap holder constants); passing them
    * here keeps {@code :internal} compile-time-oblivious to {@code :core} — no callback, no global
-   * state, no static-init bridge.
+   * state, no static-init hook.
    *
    * <p>{@code holderConstructor} is the bound {@code construct(Function<String, Object>)} function
    * the holder emits; {@code holderReaders} is the {@code name -> Lens} table that bypasses {@link

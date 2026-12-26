@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.internal.pairing;
 
 /**
  * The outcome of {@link PairingRules#decidePair} for one (source type, target type) field pair —
- * the world-agnostic decision the runtime turns into an {@code Iso} and the bridge processor into
+ * the world-agnostic decision the runtime turns into an {@code Iso} and the processor into
  * generated code or a diagnostic (or a recursion). Exactly one decision per pair; {@link
  * Incompatible} carries the final diagnostic text so both worlds report identical messages.
  *

@@ -33,7 +33,7 @@ public final class FixedClass {
   }
 
   /**
-   * {@code value} itself, when it is null or an instance of {@code expected}: the check a bridge
+   * {@code value} itself, when it is null or an instance of {@code expected}: the check a generated class
    * makes of a conversion's result before it writes it through the member the property's type
    * chooses, which takes {@code expected}, where the conversion is typed wider than that.
    *
@@ -51,7 +51,7 @@ public final class FixedClass {
   }
 
   /**
-   * {@code value} itself, when it is null or an instance of {@code expected}: the check a bridge
+   * {@code value} itself, when it is null or an instance of {@code expected}: the check a generated class
    * makes of a value read from a property declared with a type variable before it hands it to a
    * conversion that takes {@code expected}, a class narrower than the variable's bound.
    *

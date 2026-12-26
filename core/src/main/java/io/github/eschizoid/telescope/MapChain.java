@@ -486,7 +486,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   private volatile Explaining.Runs runs;
   private volatile Explanation explanation;
   private volatile Explanation boundExplanation;
-  // The generated code's bridge, which holds the text of each lambda; null on the runtime path.
+  // The generated class, which holds the text of each lambda; null on the runtime path.
   private volatile MapperCode<?, ?> generatedFn;
 
   /**

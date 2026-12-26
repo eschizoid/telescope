@@ -57,7 +57,7 @@ public final class MetadataHolderProbe {
    * Telescope.lens} at codegen time, typed as {@link Object} here because {@code :internal} does
    * not see {@code Telescope}. The caller in {@code :core} casts to {@code Telescope} and reads its
    * underlying optic — keeping the cast on the side of the module that owns the type. No callback,
-   * no global state, no static-init bridge.
+   * no global state, no static-init hook.
    *
    * <p>The {@code constructor} field is always non-{@code null} when the holder is present — the
    * probe throws {@link IllegalStateException} if the holder is missing the required {@code

@@ -33,10 +33,10 @@ public interface MapperProvider {
    */
   String MAPPER_FIELD_CLASSES = "META-INF/telescope/mapper-field-classes";
 
-  /** The bridge's source type — the {@code A} in {@code Telescope<A, B>}. */
+  /** The source type — the {@code A} in {@code Telescope<A, B>}. */
   Class<?> sourceType();
 
-  /** The bridge's target type — the {@code B} in {@code Telescope<A, B>}. */
+  /** The target type — the {@code B} in {@code Telescope<A, B>}. */
   Class<?> targetType();
 
   /**
@@ -54,16 +54,16 @@ public interface MapperProvider {
   }
 
   /**
-   * For a bridge a field declared, the simple names of the classes of the rows its mapper call
-   * builds, in order; a factory handed other rows refuses the bridge, since it was generated from a
-   * different declaration. Empty for a bridge a class declared.
+   * For a mapper field, the simple names of the classes of the rows its mapper call
+   * builds, in order; a factory handed other rows refuses the generated class, since it was generated from a
+   * different declaration. Empty for a generated class a class declared.
    */
   default List<String> rowKinds() {
     return List.of();
   }
 
   /**
-   * For a bridge a field declared, the field's name, as {@code EDITS}; null for a bridge a class
+   * For a mapper field, the field's name, as {@code EDITS}; null for a generated class a class
    * declared, and for a private field, which the provider cannot read. With {@link
    * #declaringType()} it names the field in a refusal, and it names the container bean a starter
    * registers for the field.
@@ -73,8 +73,8 @@ public interface MapperProvider {
   }
 
   /**
-   * Whether the bridge was generated from a {@code map(...).to(...)} chain. A chain's bridge is
-   * found only by the chain it was generated from, never as the bridge of its pair for any other
+   * Whether the generated class was generated from a {@code map(...).to(...)} chain. A chain's generated class is
+   * found only by the chain it was generated from, never as the generated class of its pair for any other
    * mapper.
    */
   default boolean chain() {
@@ -90,7 +90,7 @@ public interface MapperProvider {
   }
 
   /**
-   * For a bridge a field declared, the field's raw type, {@code Mapper}, {@code MapChain} or {@code
+   * For a mapper field, the field's raw type, {@code Mapper}, {@code MapChain} or {@code
    * Updater}, whose type arguments are {@link #sourceType()} and {@link #targetType()}; null where
    * {@link #fieldName()} is.
    */
@@ -99,7 +99,7 @@ public interface MapperProvider {
   }
 
   /**
-   * For a bridge a field declared, the classes of service its rows call, their own and those of the
+   * For a mapper field, the classes of service its rows call, their own and those of the
    * mappers they convert through, each once, in the order the field's mapper lists them in {@code
    * services()}. Read without initialising the declaring class, so a container integration can
    * decide at build time which fields it binds. Empty where the rows call none.
@@ -109,7 +109,7 @@ public interface MapperProvider {
   }
 
   /**
-   * For a bridge a field declared, the mapper the field holds, read from the field directly, which
+   * For a mapper field, the mapper the field holds, read from the field directly, which
    * initialises the declaring class; null where {@link #fieldName()} is. A container integration
    * registers it as a bean, bound to the container's beans where its rows call a service.
    */
@@ -118,8 +118,8 @@ public interface MapperProvider {
   }
 
   /**
-   * For a bridge a field declared, the accessor methods each row of its mapper call names, as
-   * {@code source>target} with an empty side where a row names none, in order. Empty for a bridge a
+   * For a mapper field, the accessor methods each row of its mapper call names, as
+   * {@code source>target} with an empty side where a row names none, in order. Empty for a generated class a
    * class declared.
    */
   default List<String> rowAccessors() {

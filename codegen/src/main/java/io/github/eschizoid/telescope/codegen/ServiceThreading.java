@@ -10,28 +10,28 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Threads the services a generated bridge's rows call through the bridge's source: every static
- * method of the bridge takes them after its own parameters, every call to one of those methods, and
- * to a method of another bridge or service helper that takes services, hands them on by name, each
+ * Threads the services a generated class's rows call through the generated class's source: every static
+ * method of the generated class takes them after its own parameters, every call to one of those methods, and
+ * to a method of another generated class or service helper that takes services, hands them on by name, each
  * conversion of one element a container policy takes becomes a method building it over the
- * services, and the bridge's {@code MapperCode} holds them in final fields, with the {@code bind} and
+ * services, and the generated class's {@code MapperCode} holds them in final fields, with the {@code bind} and
  * {@code serviceNeeds} a mapper over it calls.
  *
- * <p>A service is passed by the same name in every bridge, {@link
+ * <p>A service is passed by the same name in every generated class, {@link
  * ChainReader#serviceVariable(javax.lang.model.element.TypeElement, javax.lang.model.util.Elements)},
- * so a bridge hands a bridge it calls the services that one takes without renaming them. The text
- * the processor writes for a bridge is regular: one member per line at two spaces, each parameter
+ * so a generated class hands a generated class it calls the services that one takes without renaming them. The text
+ * the processor writes for a generated class is regular: one member per line at two spaces, each parameter
  * declared {@code final}, and no other construct of the shapes matched here.
  */
 final class ServiceThreading {
 
   private ServiceThreading() {}
 
-  /** A service a bridge takes: its class's qualified name and the name it is passed by. */
+  /** A service a generated class takes: its class's qualified name and the name it is passed by. */
   record Service(String type, String variable) {}
 
   /**
-   * One need a bridge's {@code serviceNeeds()} lists, as Java source. A need with no row stands for
+   * One need a generated class's {@code serviceNeeds()} lists, as Java source. A need with no row stands for
    * every need of the generated class {@code serviceType} names, a mapper compiled apart, read from
    * its {@code CODE} as it runs, each in {@code in} unless it names a mapper of its own.
    */
@@ -68,15 +68,15 @@ final class ServiceThreading {
   );
 
   /**
-   * {@code text}, the source of the bridge {@code simple} in {@code pkg}, threaded with {@code
+   * {@code text}, the source of the generated class {@code simple} in {@code pkg}, threaded with {@code
    * services}; {@code callees} are the other classes whose methods take services, by qualified
-   * name, or by the name a helper is called by, and {@code needs} what the bridge's {@code
+   * name, or by the name a helper is called by, and {@code needs} what the generated class's {@code
    * MapperCode} lists.
    *
-   * <p>Every static method of the bridge, its nested classes' included, takes all of the bridge's
+   * <p>Every static method of the generated class, its nested classes' included, takes all of the generated class's
    * services, and every call or method reference to one hands them on, so nothing has to work out
-   * which method calls which: a bridge's services are those of everything it calls already. A class
-   * of another bridge is named by its simple name only from its own package.
+   * which method calls which: a generated class's services are those of everything it calls already. A class
+   * of another generated class is named by its simple name only from its own package.
    */
   static String thread(
     final String text,
@@ -108,7 +108,7 @@ final class ServiceThreading {
     // close.
     String nested = null;
     var depth = 0;
-    // How many parameters each method of the bridge declares, by class and name, so a method
+    // How many parameters each method of the generated class declares, by class and name, so a method
     // reference to it becomes a lambda of as many; -1 where the name is overloaded.
     final var arity = new HashMap<String, Integer>();
     for (var i = 0; i < lines.size(); i++) {
@@ -152,8 +152,8 @@ final class ServiceThreading {
   }
 
   /**
-   * Each public static method of the bridge as it was before it took services, refusing: code
-   * calling the bridge directly, as a class written against a bridge with no services does, then
+   * Each public static method of the generated class as it was before it took services, refusing: code
+   * calling the generated class directly, as a class written against a generated class with no services does, then
    * compiles and fails naming the row that needs a service. Read from the threaded declarations.
    */
   private static String refusing(final List<String> lines, final List<Service> services, final List<Need> needs) {
@@ -177,12 +177,12 @@ final class ServiceThreading {
     return out.toString();
   }
 
-  /** The refusal of a call on the bridge made without its services, naming the first row. */
+  /** The refusal of a call on the generated class made without its services, naming the first row. */
   private static String unbound(final List<Need> needs) {
     return unbound(needs.getFirst());
   }
 
-  /** The refusal of a call on the bridge made without the service {@code need} calls. */
+  /** The refusal of a call on the generated class made without the service {@code need} calls. */
   private static String unbound(final Need need) {
     return (
       (need.row() == null ? need.in() : need.row() + (need.in() == null ? "" : " in " + need.in())) +
@@ -232,7 +232,7 @@ final class ServiceThreading {
 
   /**
    * {@code text} with the services handed to every call of {@code methods} made without a
-   * qualifier, and every call of a callee's methods; a method reference to one of the bridge's
+   * qualifier, and every call of a callee's methods; a method reference to one of the generated class's
    * methods, of which {@code arity} holds how many parameters each declares, becomes a lambda
    * handing them on. String and character literals and comments are left alone.
    */
@@ -424,7 +424,7 @@ final class ServiceThreading {
   }
 
   /**
-   * {@code text} with the bridge's {@code MapperCode} class holding the services in final fields,
+   * {@code text} with the generated class's {@code MapperCode} class holding the services in final fields,
    * answering {@code serviceNeeds} and {@code bind}, and its constant built bound to none.
    */
   private static String boundFn(final String text, final List<Service> services, final List<Need> needs) {

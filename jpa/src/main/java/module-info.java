@@ -10,7 +10,7 @@
  *
  * <ul>
  *   <li>a {@code ContainerCopy.Policy} that shares a same-typed container the provider reports as
- *       not loaded, rather than copying it, so neither a mapper nor a generated bridge loads a lazy
+ *       not loaded, rather than copying it, so neither a mapper nor a generated class loads a lazy
  *       collection, or throws for one outside its session;
  *   <li>a {@code ProxyResolver} that resolves a Hibernate proxy to the entity class it stands for,
  *       so a lazy association is read, merged and written as its entity.

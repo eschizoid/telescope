@@ -12,7 +12,7 @@ import java.util.function.Function;
 /**
  * The runtime side of the conversions the shared pairing spec builds in between two scalars: the
  * {@code Iso} a property of one scalar takes into a property of another, each direction calling the
- * JDK method the generated bridge calls for the same pair, so both paths parse, write and widen a
+ * JDK method the generated class calls for the same pair, so both paths parse, write and widen a
  * value alike and fail on the same values with the same message.
  *
  * <p>A null converts to null, or to the default of a primitive it is written into, but in a chain,

@@ -165,7 +165,7 @@ public final class DeepMap {
   }
 
   /**
-   * Whether the words a provider's bridge was generated from differ from {@code kinds}. The kinds
+   * Whether the words a provider's generated class was generated from differ from {@code kinds}. The kinds
    * of the words are compared everywhere. The accessors each word names, and the properties a
    * source path steps through, are compared on the JVM, where reading them decodes each method
    * reference; inside a native image, which is built from one compilation and needs no such
@@ -184,7 +184,7 @@ public final class DeepMap {
 
   /**
    * Adds to {@code trail} the node of each row of {@code fn}'s own that calls a service, saying
-   * whether {@code fn} is bound, which every bridge but the one the provider holds is.
+   * whether {@code fn} is bound, which every generated class but the one the provider holds is.
    */
   private static void serviceNodes(
     final List<OpticNode> trail,
@@ -196,7 +196,7 @@ public final class DeepMap {
   }
 
   /**
-   * The needs of the mapper over {@code fn}, a generated bridge whose rows call services, named by
+   * The needs of the mapper over {@code fn}, a generated class whose rows call services, named by
    * the field its provider records, with {@code binder} building the copy bound to given ones.
    */
   private static ServiceNeeds generatedNeeds(
@@ -417,7 +417,7 @@ public final class DeepMap {
   /**
    * The conversion of a chain of {@code source} and {@code target} whose words are {@code steps},
    * bound to the services {@code services} holds, where it is not null; every pair below the
-   * chain's own converts by its names, never through a bridge of its own. Where {@code checks}, the
+   * chain's own converts by its names, never through a generated class of its own. Where {@code checks}, the
    * conversion built is the one {@code Mapper.check} runs.
    */
   @SuppressWarnings("unchecked")
@@ -643,10 +643,10 @@ public final class DeepMap {
    * reads the property on whatever class it is given and is kept as it is.
    *
    * <p>Any other path cannot be started again: one whose first step off its root value is a getter
-   * and setter pair, a conversion or a bridge, or one that writes the root value itself. Such a
+   * and setter pair, a conversion or a generated class, or one that writes the root value itself. Such a
    * path is kept when its root class is the target, and refused when its root class is neither a
    * supertype nor a subtype of the target. A path rooted at a supertype or subtype, or at a class
-   * that is unknown, as for a generated bridge, may still write the target correctly, since a
+   * that is unknown, as for a generated class, may still write the target correctly, since a
    * setter receives the target instance, so it is kept and each write's result is checked to be a
    * target instance or null. A {@code constant} that replaces the root value of a path with a known
    * root is checked once, here: its value must be a target instance or null. A check on the result
@@ -1275,7 +1275,7 @@ public final class DeepMap {
   /**
    * {@code refused} led by the property it refuses, {@code field 'items': }, where it refuses a
    * container class nothing can build for {@code componentName} and names no property yet, as the
-   * generated bridge names it; any other refusal as it is.
+   * generated class names it; any other refusal as it is.
    */
   private static IllegalStateException namedContainerRefusal(
     final IllegalStateException refused,
@@ -1289,7 +1289,7 @@ public final class DeepMap {
       !(message.contains(" has no no-argument constructor a rebuild can call") ||
         message.contains(" has no instance of its own"))
     ) return refused;
-    // An element is named by the property holding it, items for items[*], as the bridge names it.
+    // An element is named by the property holding it, items for items[*], as the generated class names it.
     final var bracket = componentName.indexOf('[');
     final var property = bracket < 0 ? componentName : componentName.substring(0, bracket);
     return new IllegalStateException("field '" + property + "': " + message, refused);
@@ -1472,7 +1472,7 @@ public final class DeepMap {
 
     // (a.2) Same-kind Collection / Map pair whose elements need no conversion, in one of two
     //       shapes. One declared type on both sides takes ContainerCopy.of, the shallow copy a
-    //       generated bridge makes too, so the target does not share the source's container. A
+    //       generated class makes too, so the target does not share the source's container. A
     //       pair written without type arguments on both sides, which is two classes declaring no
     //       type parameters that fix the same element types (`class ImageUrls extends
     //       ArrayList<ImageUrl>`), or a generic class or interface used raw on either side, is
@@ -1488,7 +1488,7 @@ public final class DeepMap {
     if (decision instanceof PairDecision.EnumByName) return enumByNameIso((Class<?>) srcType, (Class<?>) tgtType);
 
     // (a.1c) Two different scalars a built-in conversion takes between → parse, write as text, or
-    //        widen, each direction the JDK call the generated bridge makes for the pair.
+    //        widen, each direction the JDK call the generated class makes for the pair.
     if (decision instanceof PairDecision.BuiltIn<Type> d) {
       final var src = (Class<?>) srcType;
       final var tgt = (Class<?>) tgtType;
@@ -1528,7 +1528,7 @@ public final class DeepMap {
       return lazyCacheIso(cache, subKey, !cyclicPairs.contains(subKey), cache);
     }
 
-    // (c.1) Cross-paradigm Optional bridge — one side is Optional<X>, the other is a possibly-null
+    // (c.1) Cross-paradigm Optional conversion — one side is Optional<X>, the other is a possibly-null
     //       scalar/record/bean. Common case: record uses Optional<Address> while the JPA-mapped
     //       entity uses a nullable AddressEmbeddable. Lift the element conversion through
     //       Iso.liftOptionalToNullable so Optional.empty() ↔ null and Optional.of(x) ↔ to(x).
@@ -2002,7 +2002,7 @@ public final class DeepMap {
   ) {
     // Pre-resolve the holder data on the :core side (Telescope is visible here) and pass into
     // Reflective.structuralIso so :internal stays compile-time-oblivious to :core — no callback,
-    // no global state, no static-init bridge. holderReadersFor returns null when the holder is
+    // no global state, no static-init hook. holderReadersFor returns null when the holder is
     // missing OR doesn't cover every component; the Iso then falls back to the reflective read
     // path (matches the prior dispatch-shape invariant: one branch outside the Iso, not N
     // branches inside).

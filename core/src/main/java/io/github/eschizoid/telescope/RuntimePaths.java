@@ -65,8 +65,8 @@ final class RuntimePaths {
   record DeclaredChain(String name, Class<?> source, Class<?> target, int modifiers, MapChain<?, ?> chain) {}
 
   /**
-   * A field the processor recorded generating a bridge for: its name, the binary names of its pair
-   * and of the provider registering the bridge.
+   * A field the processor recorded generating a generated class for: its name, the binary names of its pair
+   * and of the provider registering the generated class.
    */
   record Recorded(String field, String source, String target, String provider) {}
 

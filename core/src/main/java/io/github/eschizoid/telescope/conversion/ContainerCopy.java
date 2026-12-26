@@ -665,7 +665,7 @@ public final class ContainerCopy {
    * registered {@link Policy} through {@code resolver} without reading it; null for a null
    * identifier, which clears the reference.
    *
-   * <p>Codegen-support seam: a generated bridge writes a reference sent by identifier through it,
+   * <p>Codegen-support seam: a generated class writes a reference sent by identifier through it,
    * as the runtime mapper does.
    *
    * @param resolver the service a reference is made through, as {@link Reference#resolver()} names
@@ -811,8 +811,8 @@ public final class ContainerCopy {
    * there with a {@link RefusedValueException}, as a value refused during the conversion is named,
    * with nothing converted again.
    *
-   * <p>Codegen-support seam: a generated bridge whose conversion makes a reference, itself or
-   * through a bridge it calls, opens one around its {@code forward}, as the runtime path does, and
+   * <p>Codegen-support seam: a generated class whose conversion makes a reference, itself or
+   * through a generated class it calls, opens one around its {@code forward}, as the runtime path does, and
    * its element loops enter each element's position:
    *
    * <pre>{@code
@@ -1060,7 +1060,7 @@ public final class ContainerCopy {
    * {@link #refusedAt} adds it. While the references of an edit are open, the property is where a
    * reference made inside the conversion was sent, as {@link References} records it.
    *
-   * <p>Codegen-support seam: a generated bridge converts each nested property through it, as the
+   * <p>Codegen-support seam: a generated class converts each nested property through it, as the
    * runtime path does.
    *
    * @param value the source's property value
@@ -1193,7 +1193,7 @@ public final class ContainerCopy {
    * properties are converted with no place of their own: a value refused as text is named by the
    * property the text names, after {@code property}.
    *
-   * <p>Codegen-support seam: a generated bridge names a refusal travelling out of a nested object
+   * <p>Codegen-support seam: a generated class names a refusal travelling out of a nested object
    * through it.
    *
    * @param failure the failure travelling out
@@ -1226,7 +1226,7 @@ public final class ContainerCopy {
    * A refusal of the value {@code refused} refuses, inside the element at {@code position} of a
    * list, or the value at key {@code position} of a map, to throw on in its place.
    *
-   * <p>Codegen-support seam: the element loop of a generated bridge names the element whose
+   * <p>Codegen-support seam: the element loop of a generated class names the element whose
    * conversion refused a value through it, as the runtime path does.
    *
    * @param refused the refusal travelling out

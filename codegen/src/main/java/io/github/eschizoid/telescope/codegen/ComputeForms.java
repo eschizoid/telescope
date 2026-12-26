@@ -12,7 +12,7 @@ import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Types;
 
 /**
- * What the bridge processor decides about a {@code compute} row's method reference, so it refuses
+ * What the processor decides about a {@code compute} row's method reference, so it refuses
  * the same rows in the same words as the runtime path.
  *
  * <p>Java binds a reference fitting both a supplier and a function of the source to the {@code

@@ -45,7 +45,7 @@ public class Mapper<A, B> implements Function<A, B> {
   // mapper, whose A→C projection has no single property table.
   private final List<OpticNode> explainTrail;
 
-  // Whether this mapper converts through a generated bridge, which a generated class may then
+  // Whether this mapper converts through a generated class, which a generated class may then
   // specialise.
   private final boolean generated;
 
@@ -107,7 +107,7 @@ public class Mapper<A, B> implements Function<A, B> {
    * the field's provider.
    *
    * @throws IllegalArgumentException if {@code grant} is not the one core hands out, or {@code
-   *     built} is not a mapper over a generated bridge
+   *     built} is not a mapper over a generated class
    */
   protected Mapper(final Mapper<A, B> built, final MapperGrant grant) {
     if (grant != MapperGrant.INSTANCE) throw new IllegalArgumentException(
@@ -273,8 +273,8 @@ public class Mapper<A, B> implements Function<A, B> {
   }
 
   /**
-   * <b>Module-internal seam — NOT public API.</b> A mapper over a generated bridge, whose {@code
-   * map} calls {@code bridge} directly, reporting {@code explainTrail}.
+   * <b>Module-internal seam — NOT public API.</b> A mapper over a generated class, whose {@code
+   * map} calls {@code generated class} directly, reporting {@code explainTrail}.
    */
   public static <A, B> Mapper<A, B> ofGenerated(
     final MapperCode<A, B> code,

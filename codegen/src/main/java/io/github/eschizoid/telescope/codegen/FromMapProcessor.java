@@ -322,7 +322,7 @@ public final class FromMapProcessor extends AbstractTelescopeProcessor {
    * Against a computing or concurrent map those reads can also disagree, which turns a value that
    * changed between them into a parse failure on a map nobody mutated incorrectly.
    *
-   * <p>The prefix is the one the bridge emitter uses for the same reason, and cannot collide: the
+   * <p>The prefix is the one the emitter of a chain's class uses for the same reason, and cannot collide: the
    * method has only {@code map} in scope.
    */
   private static String local(final String key) {
@@ -357,7 +357,7 @@ public final class FromMapProcessor extends AbstractTelescopeProcessor {
       out.println("  }");
       out.println();
       // Map.class is a raw Class<Map>; create wants Class<Map<String, Object>> — same unchecked
-      // bridge the runtime Telescope.fromMap makes.
+      // generated class the runtime Telescope.fromMap makes.
       out.println("  @java.lang.SuppressWarnings(\"unchecked\")");
       out.println("  public static final " + FORWARD_MAPPER + "<" + MAP_TYPE + ", " + ref + "> FROM_MAP =");
       out.println(

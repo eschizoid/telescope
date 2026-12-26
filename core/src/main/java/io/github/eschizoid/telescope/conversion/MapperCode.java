@@ -17,8 +17,8 @@ public interface MapperCode<A, B> {
   B forward(A source);
 
   /**
-   * Codegen-support seam: hands the bridge generated from a {@code map(...).to(...)} chain every
-   * step of the chain's {@code from} words, in order, when the chain is built; the bridge keeps the
+   * Codegen-support seam: hands the class generated from a {@code map(...).to(...)} chain every
+   * step of the chain's {@code from} words, in order, when the chain is built; the generated class keeps the
    * lambdas among them, which it calls. Nothing by default.
    *
    * @param functions the steps
@@ -26,7 +26,7 @@ public interface MapperCode<A, B> {
   default void withFunctions(final List<Object> functions) {}
 
   /**
-   * Codegen-support seam: the text of the lambda the bridge generated from a {@code
+   * Codegen-support seam: the text of the lambda the class generated from a {@code
    * map(...).to(...)} chain holds at {@code place} among every step of the chain's {@code from}
    * words, as the source writes it, for {@code explain()}; null where no lambda is there or no text
    * was kept, which is the default.
@@ -39,7 +39,7 @@ public interface MapperCode<A, B> {
   }
 
   /**
-   * Codegen-support seam: the places of its source the {@code map(...).to(...)} chain this bridge
+   * Codegen-support seam: the places of its source the {@code map(...).to(...)} chain this class
    * was generated from reads nowhere, as {@code Order.internalNote}, worked out by the processor,
    * which sees what a lambda reads, for {@code explain()}; null where it worked out none, which is
    * the default.
@@ -51,7 +51,7 @@ public interface MapperCode<A, B> {
   }
 
   /**
-   * Codegen-support seam: the methods the {@code map(...).to(...)} chain this bridge was generated
+   * Codegen-support seam: the methods the {@code map(...).to(...)} chain this generated class was generated
    * from hands the whole source to, as {@code Texts.greeting}, whose reads the processor cannot
    * see, for {@code explain()}; empty by default.
    *
@@ -63,7 +63,7 @@ public interface MapperCode<A, B> {
 
   /**
    * Codegen-support seam: the text the source writes for the value a {@code to} or an {@code
-   * orElse} of the chain this bridge was generated from was given, keyed as {@code to:shop} or
+   * orElse} of the chain this class was generated from was given, keyed as {@code to:shop} or
    * {@code orElse:customerName}, where it is a literal or a constant's name, for {@code explain()};
    * null by default.
    *
@@ -75,9 +75,9 @@ public interface MapperCode<A, B> {
   }
 
   /**
-   * Codegen-support seam: the services the rows this bridge was generated from call, their own and
-   * those of the bridges they convert through, in the order the field's mapper lists them in {@code
-   * services()}, one need per row calling one. A bridge whose rows call none answers an empty list,
+   * Codegen-support seam: the services the rows this class was generated from call, their own and
+   * those of the generated classes they convert through, in the order the field's mapper lists them in {@code
+   * services()}, one need per row calling one. A generated class whose rows call none answers an empty list,
    * which it does by default.
    */
   default List<ServiceNeeds.Need> serviceNeeds() {
@@ -85,19 +85,19 @@ public interface MapperCode<A, B> {
   }
 
   /**
-   * Codegen-support seam: this bridge bound to {@code services}, one value for each class of
+   * Codegen-support seam: this code bound to {@code services}, one value for each class of
    * service {@link #serviceNeeds()} names, in the order it first names them. Every operation of the
-   * bridge returned calls the generated methods with those services; the bridge this is called on
+   * generated class returned calls the generated methods with those services; the generated class this is called on
    * calls none and refuses each operation.
    *
-   * @throws UnsupportedOperationException by default, for a bridge whose rows call no service
+   * @throws UnsupportedOperationException by default, for a generated class whose rows call no service
    */
   default MapperCode<A, B> bind(final Object[] services) {
     throw new UnsupportedOperationException(getClass().getName() + " calls no service, so there is nothing to bind");
   }
 
   /**
-   * Codegen-support seam: how the bridge writes each collection of its pair, as the nodes {@code
+   * Codegen-support seam: how the class writes each collection of its pair, as the nodes {@code
    * explain()} reports for a mapper over the same rows. Empty by default.
    *
    * @return the nodes, one per collection

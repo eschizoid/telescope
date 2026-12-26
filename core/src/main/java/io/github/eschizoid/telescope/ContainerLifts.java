@@ -124,7 +124,7 @@ final class ContainerLifts {
 
   /**
    * The copy a container of one declared type on both sides takes, in both directions: {@link
-   * ContainerCopy#of} over the declared raw class, the copy a generated bridge makes too.
+   * ContainerCopy#of} over the declared raw class, the copy a generated class makes too.
    */
   private static Iso<?, ?> unchangedCopyIso(final Type type) {
     final var declared = rawClassOf(type);
@@ -364,7 +364,7 @@ final class ContainerLifts {
    * order into a refusal that says which element it was and what to do about it.
    *
    * <p>The catch is around the insert alone, which is the whole of the difference from wrapping the
-   * build. A cast from an element conversion, or from a bridge handing back the wrong type, is not
+   * build. A cast from an element conversion, or from a generated class handing back the wrong type, is not
    * an ordering problem and never reaches it.
    *
    * <p>It does not follow that everything reaching it is one. A container ordered by a comparator
@@ -586,7 +586,7 @@ final class ContainerLifts {
    * Whether an element declares itself comparable with things of its own kind.
    *
    * <p>Asked of the declared type argument rather than of a stack trace. An element typed {@code
-   * Comparable<SomethingElse>} fails in the synthetic bridge before its own method body runs, and
+   * Comparable<SomethingElse>} fails in the synthetic bridge method before its own method body runs, and
    * that is an ordering problem worth describing; one typed against its own kind has already said
    * it can be ordered, so a cast escaping it came from its own logic and is not ours to relabel.
    *
@@ -606,7 +606,7 @@ final class ContainerLifts {
    * casts it itself, so its faults are more often its own than not -- it stays with the refusal
    * because the cause is preserved either way, not because the reading is clearly right.
    *
-   * <p>The generated bridge answers the same question at compile time, of the declared element
+   * <p>The generated class answers the same question at compile time, of the declared element
    * class, with the same walk.
    */
   private static boolean orderedAgainstItsOwnKind(final Object element) {
@@ -768,7 +768,7 @@ final class ContainerLifts {
    * Whether a pair whose elements pass through unchanged is built by copy constructor where the
    * shared allocation rules can allocate nothing for a side. They allow it only where each side can
    * be built from the other, and neither is a side its builder makes, which is the condition the
-   * generated bridge copies inline under.
+   * generated class copies inline under.
    */
   private static boolean copiesBothWays(
     final Class<?> srcRaw,
@@ -833,7 +833,7 @@ final class ContainerLifts {
    * The allocator a lift fills for a container declared as {@code declared}, built as {@code kind}.
    *
    * <p>Which class is built, and through which call, is the shared allocation rules' decision, the
-   * same one the generated bridge renders as text. What is left here is making the call. A class
+   * same one the generated class renders as text. What is left here is making the call. A class
    * the shared table names, or a family default standing in for an interface or abstract type, is
    * written out by name: {@code java.base} constructors cannot be bound through {@code
    * LambdaMetafactory}, and a direct {@code new} needs no reachability metadata under native image.

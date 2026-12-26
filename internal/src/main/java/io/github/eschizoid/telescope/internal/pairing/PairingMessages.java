@@ -891,7 +891,7 @@ public final class PairingMessages {
    * A row whose target path starts at a class the mapper's target neither is, extends, nor is
    * extended by, and that cannot be started again at the target because its first step off the root
    * is not an accessor navigation: the path starts at a lens, reaches its first property through an
-   * iso or a bridge, or writes the root value itself. Such a path can never write the target.
+   * iso or a generated class, or writes the root value itself. Such a path can never write the target.
    */
   public static String targetPathNotOnTarget(
     final String source,
@@ -951,7 +951,7 @@ public final class PairingMessages {
   /**
    * A write through a row's target path, started at a supertype or subtype of the mapper's target
    * or at a class that is not known, that returned something other than a target instance or null:
-   * a lens setter, iso or bridge that built another class in place of the target it was given.
+   * a lens setter, iso or generated class that built another class in place of the target it was given.
    */
   public static String targetPathWroteOffTarget(
     final String source,

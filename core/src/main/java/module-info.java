@@ -61,7 +61,7 @@ module io.github.eschizoid.telescope {
   uses io.github.eschizoid.telescope.conversion.FromMapProvider;
 
   // A module that knows more about a container than core does, such as whether a persistence
-  // provider has loaded it, replaces how every mapper and bridge copies and refills one.
+  // provider has loaded it, replaces how every mapper and generated class copies and refills one.
   uses io.github.eschizoid.telescope.conversion.ContainerCopy.Policy;
 
   // A module that knows a persistence provider's proxies resolves one to the entity class it stands

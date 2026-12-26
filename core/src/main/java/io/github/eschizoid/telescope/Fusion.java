@@ -43,7 +43,7 @@ import java.util.function.Function;
  * <ul>
  *   <li>any edit that is not an {@link EditImpl} (a user-implemented {@code Edit}), or whose path
  *       carries no hop record ({@code iso} entry points, custom lenses) or an unfusible hop
- *       (runtime-checked navigation like {@code fieldByName}, {@code observe}, bridge hops);
+ *       (runtime-checked navigation like {@code fieldByName}, {@code observe});
  *   <li>one edit's path a strict prefix of another's (the deeper edit runs inside the shallower
  *       one's leaf — sequential order is observable);
  *   <li>a trie node branching on anything but same-owner, pairwise-distinct components — filter and
@@ -108,7 +108,7 @@ final class Fusion {
       // The three kinds below describe a segment without an identity fusion can share, so a path
       // carrying one is applied in sequence. OBSERVE runs a callback on the focus and keeps it;
       // BY_NAME reads a property by its name on whatever class the focus has; OPAQUE is any other
-      // segment, such as a one-sided iso or a bridge.
+      // segment, such as a one-sided iso.
       OBSERVE,
       BY_NAME,
       OPAQUE;
