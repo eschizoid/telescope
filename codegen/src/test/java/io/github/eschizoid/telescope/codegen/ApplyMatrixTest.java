@@ -473,9 +473,13 @@ class ApplyMatrixTest {
         scalar("mismatch", Kind.PRIMITIVE, "int", "Integer", "Money", "1", "9", "7", "5", "0", "1", "9", "7", "5"),
         "new Money(\"9\")"
       ),
-      "MMismatchByName.U: H.v is an int and S.v a Money\n" +
-        "  Write .set(H::getV).from(S::v, …), a static method of yours that takes a Money and gives an Integer, or" +
-        " take v out of S"
+      "MMismatchByName.U cannot write H.v: S.v is a Money, and H.v is an int\n" +
+        "\n" +
+        "    S.v  Money\n" +
+        "    H.v  int\n" +
+        "\n" +
+        "    Write  .set(H::getV).from(S::v, …)  a static method of yours that takes a Money and gives an Integer\n" +
+        "    or     take v out of S"
     ),
     refused(
       scalar(
@@ -494,8 +498,10 @@ class ApplyMatrixTest {
         "Money[c=t]",
         "Money[c=d]"
       ),
-      "MRecordByName.U: H.v is a Money, a record, and a change writes into the object it holds\n" +
-        "  Write set(H::getV).from(S::v), which hands the sent Money across, or take v out of S"
+      "MRecordByName.U cannot change H.v: Money is a record\n" +
+        "\n" +
+        "    Write  .set(H::getV).from(S::v)  which hands the sent Money across\n" +
+        "    or     take v out of S"
     ),
     // A matched element is changed in place, a new one added, and a replace removes one not
     // sent;
