@@ -7597,7 +7597,7 @@ final class FieldRows {
     return path == null ? null : trees.getElement(path);
   }
 
-  /** The property an accessor method reads, named as the verifier and the runtime name it. */
+  /** The property an accessor method reads, named as the runtime names it. */
   private static String property(final String method, final TypeElement side) {
     return side.getKind() == ElementKind.RECORD ? method : PropertyNames.property(method);
   }

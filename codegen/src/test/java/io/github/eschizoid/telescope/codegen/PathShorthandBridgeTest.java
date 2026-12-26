@@ -81,8 +81,8 @@ class PathShorthandBridgeTest {
       )
     );
     return ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
-      List.of("-Atelescope.verify=warn"),
+      List.<Processor>of(new BridgeProcessor()),
+      List.of(),
       sources.toArray(JavaFileObject[]::new)
     );
   }
@@ -293,13 +293,8 @@ class PathShorthandBridgeTest {
       )
     );
     return ProcessorHarness.compileFully(
-      List.<Processor>of(
-        new FocusProcessor(),
-        new BeanFocusProcessor(),
-        new BridgeProcessor(),
-        new MapperVerifierProcessor()
-      ),
-      List.of("-Atelescope.verify=warn"),
+      List.<Processor>of(new FocusProcessor(), new BeanFocusProcessor(), new BridgeProcessor()),
+      List.of(),
       sources.toArray(JavaFileObject[]::new)
     );
   }
@@ -527,8 +522,8 @@ class PathShorthandBridgeTest {
   }
 
   @Test
-  @DisplayName("a row with a path on each side compiles with nothing for the verifier to report")
-  void aPathOnEachSideLeavesTheVerifierSilent() {
+  @DisplayName("a row with a path on each side compiles with nothing to report")
+  void aPathOnEachSideCompilesSilently() {
     final var compiled = compiled(
       STATIC_PATH,
       "Order.class, Shipment.class",

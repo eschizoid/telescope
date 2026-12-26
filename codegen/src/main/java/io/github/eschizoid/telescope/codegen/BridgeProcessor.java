@@ -1318,8 +1318,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       bridgeNameOwner.clear();
       reachable.clear();
     }
-    // @Bridge stays unclaimed: the verifier reads it too, and javac withholds a claimed annotation
-    // from every processor that runs later, whatever order the build lists them in.
+    // @Bridge stays unclaimed: the navigator processors read it too, and javac withholds a claimed
+    // annotation from every processor that runs later, whatever order the build lists them in.
     return false;
   }
 
@@ -5188,7 +5188,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // target).
     if (carrierEl != null) {
       emitBridgeProvider(source, target, bridgeName, pkg, cfgForEmission, intoNames, intoStatements != null);
-      emitCarrierMarker(source, target, carrierEl, qualifiedBridge);
     }
 
     final var imports = new TreeSet<>(importsFor(fieldPlans));
@@ -12301,37 +12300,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * GeneratedNames#clashKey}, each with the field holding the chain and the class's simple name.
    */
   private final Map<String, String[]> chainClassNames = new HashMap<>();
-
-  /** The markers this compilation wrote, by name. */
-  private final Set<String> markersWritten = new HashSet<>();
-
-  /**
-   * Write the marker that tells a compilation with the carrier only on its class path that the pair
-   * of {@code source} and {@code target} has a bridge of its own ({@link CarrierMarkers}). It holds
-   * the bridge's name, which nothing reads; the marker's presence is the answer.
-   */
-  private void emitCarrierMarker(
-    final TypeElement source,
-    final TypeElement target,
-    final TypeElement carrier,
-    final String qualifiedBridge
-  ) {
-    final var elements = processingEnv.getElementUtils();
-    final var name = CarrierMarkers.relativeName(
-      elements.getBinaryName(source).toString(),
-      elements.getBinaryName(target).toString()
-    );
-    // Two chains of one pair write one marker, which says only that the pair has a mapper.
-    if (!markersWritten.add(name)) return;
-    try {
-      final var file = processingEnv.getFiler().createResource(StandardLocation.CLASS_OUTPUT, "", name, carrier);
-      try (final var out = new PrintWriter(file.openWriter())) {
-        out.println(qualifiedBridge);
-      }
-    } catch (final IOException e) {
-      error(carrier, "Failed to write " + name + ": " + e.getMessage());
-    }
-  }
 
   /**
    * How a provider in {@code pkg} names {@code type}, one of {@code named}: by its simple name,

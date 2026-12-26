@@ -9,8 +9,8 @@ import java.util.regex.Pattern;
 /**
  * The words a refusal of a mapper declared as a chain, {@code map(Source.class).to(Target.class)},
  * reads in: the first line names the field holding the chain, as {@code OrderMappers.RECEIPT}, and
- * says what is wrong, and the second, indented, says what to write. The runtime path, the processor
- * and the verifier all refuse in these words.
+ * says what is wrong, and the second, indented, says what to write. The runtime path and the
+ * processor both refuse in these words.
  */
 public final class ChainWording {
 

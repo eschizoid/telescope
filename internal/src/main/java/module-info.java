@@ -45,8 +45,8 @@ module io.github.eschizoid.telescope.internal {
     to io.github.eschizoid.telescope, io.github.eschizoid.telescope.jpa, io.github.eschizoid.telescope.jackson;
   exports io.github.eschizoid.telescope.internal.optics to io.github.eschizoid.telescope;
   exports io.github.eschizoid.telescope.internal.optics.collections to io.github.eschizoid.telescope;
-  // The shared pairing decision spec: the runtime (:core), the compile-time verifier (:codegen)
-  // and the JSON binder (telescope-jackson) consume one rule set, so their diagnostics cannot
+  // The shared pairing decision spec: the runtime (:core), the processors (:codegen) and the
+  // JSON binder (telescope-jackson) consume one rule set, so their diagnostics cannot
   // drift; both starters take the words of their refusals from it.
   exports io.github.eschizoid.telescope.internal.pairing
     to

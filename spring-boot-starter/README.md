@@ -357,11 +357,7 @@ Spring's jars are automatic modules, which declare no dependencies, so a `java -
 
 ## Configuration
 
-| Property                           | Default | Effect                                                                                 |
-| ---------------------------------- | ------- | -------------------------------------------------------------------------------------- |
-| `telescope.default-write-strategy` | none    | Bound by `TelescopeProperties`, but nothing reads it yet, so setting it has no effect. |
-
-The JVM switch `-Dtelescope.require-generated=true` is described under
+The starter reads no `telescope.*` property. The JVM switch `-Dtelescope.require-generated=true` is described under
 [Which path each field runs](#which-path-each-field-runs).
 
 ## Example application

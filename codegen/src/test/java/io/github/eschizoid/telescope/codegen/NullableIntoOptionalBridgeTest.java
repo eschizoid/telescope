@@ -27,7 +27,7 @@ class NullableIntoOptionalBridgeTest {
       "  public static final io.github.eschizoid.telescope.conversion.Mapper<Note, NoteView> M =" +
       " io.github.eschizoid.telescope.Telescope.mapperForward(Note.class, NoteView.class);\n";
     return ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
+      List.<Processor>of(new BridgeProcessor()),
       List.of(),
       ProcessorHarness.source("no.Author", "package no; public record Author(String name) {}"),
       ProcessorHarness.source("no.AuthorView", "package no; public record AuthorView(String name) {}"),

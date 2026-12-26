@@ -25,7 +25,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.BiFunction;
 
 /**
@@ -33,8 +32,8 @@ import java.util.function.BiFunction;
  * {@code toFormatted} and {@code toFormattedOneWay} for a date or a time, through a {@link
  * DateTimeFormatter}, and {@code toFormattedNumber} and {@code toFormattedNumberOneWay} for a
  * number, through a {@link DecimalFormat}. The runtime refuses a row when the mapper is built, and
- * the processor and the verifier refuse a row whose pattern is a constant at compile time, each
- * with the message this class gives, so all three accept and refuse the same rows.
+ * the processor refuses a row whose pattern is a constant at compile time, each with the message
+ * this class gives, so both accept and refuse the same rows.
  *
  * <p>A pattern is accepted when the JDK compiles it, when it formats each of a set of probe values
  * of the property's class, and, for a row that also converts back, when the text it writes for each
@@ -68,18 +67,6 @@ public final class TextFormats {
 
   /** The row that formats a number forward only. */
   public static final String TO_FORMATTED_NUMBER_ONE_WAY = "toFormattedNumberOneWay";
-
-  private static final Set<String> ROWS = Set.of(
-    TO_FORMATTED,
-    TO_FORMATTED_ONE_WAY,
-    TO_FORMATTED_NUMBER,
-    TO_FORMATTED_NUMBER_ONE_WAY
-  );
-
-  /** Whether {@code row} names one of the four formatted rows. */
-  public static boolean isFormattedRow(final String row) {
-    return ROWS.contains(row);
-  }
 
   /** Whether the formatted row {@code row} formats a number, rather than a date or a time. */
   public static boolean formatsNumber(final String row) {

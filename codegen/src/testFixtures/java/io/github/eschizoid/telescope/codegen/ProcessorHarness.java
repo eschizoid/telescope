@@ -89,7 +89,7 @@ public final class ProcessorHarness {
 
   /**
    * Same as {@link #compile(List, JavaFileObject...)} with extra compiler options appended — e.g.
-   * {@code -Atelescope.verify=warn} to exercise a processor's option handling.
+   * {@code -Xlint:-processing}, or a class path.
    */
   public static Compilation compile(
     final List<? extends Processor> processors,

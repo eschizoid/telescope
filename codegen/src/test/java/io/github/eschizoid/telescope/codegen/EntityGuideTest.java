@@ -194,11 +194,7 @@ class EntityGuideTest {
       assertTrue(guide.contains(line), () -> "guide no longer shows: " + line);
     }
     final var sources = ORDER_MODEL.toArray(JavaFileObject[]::new);
-    final var generated = ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
-      List.of(),
-      sources
-    );
+    final var generated = ProcessorHarness.compileFully(List.<Processor>of(new BridgeProcessor()), List.of(), sources);
     for (final var compilation : List.of(generated, ProcessorHarness.compileFully(List.of(), List.of(), sources))) {
       assertTrue(compilation.success(), () -> compilation.diagnostics().toString());
       try (final var loader = load(compilation)) {
@@ -524,7 +520,7 @@ class EntityGuideTest {
       "guide no longer adds the column"
     );
     final var broken = ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
+      List.<Processor>of(new BridgeProcessor()),
       List.of(),
       withTheColumn(UnaryOperator.identity())
     );
@@ -566,7 +562,7 @@ class EntityGuideTest {
     final var word = fenceAfter(guide, "If they may not, leave it empty on purpose").strip();
     assertEquals(".set(Order::getTrackingNumber).to(null)", word);
     final var fixed = ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
+      List.<Processor>of(new BridgeProcessor()),
       List.of(),
       withTheColumn(text -> {
         final var place = "    .to(null)\n    .each(Order::getLines, NEW_LINE);";
@@ -608,7 +604,7 @@ class EntityGuideTest {
   )
   void heroCompilesAndAgrees() throws Exception {
     final var generated = ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
+      List.<Processor>of(new BridgeProcessor()),
       List.of(),
       MODEL.toArray(JavaFileObject[]::new)
     );
@@ -801,11 +797,7 @@ class EntityGuideTest {
     }
     assertFalse(guide.contains("void addLine("), "guide's order adds its lines itself");
     final var sources = HERO_MODEL.toArray(JavaFileObject[]::new);
-    final var generated = ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
-      List.of(),
-      sources
-    );
+    final var generated = ProcessorHarness.compileFully(List.<Processor>of(new BridgeProcessor()), List.of(), sources);
     final var runtime = ProcessorHarness.compileFully(List.of(), List.of(), sources);
     final var outcomes = new ArrayList<String>();
     for (final var compilation : List.of(generated, runtime)) {

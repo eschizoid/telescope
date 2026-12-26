@@ -3,7 +3,6 @@ package io.github.eschizoid.telescope.codegen;
 import static io.github.eschizoid.telescope.codegen.ProcessorHarness.compileFully;
 import static io.github.eschizoid.telescope.codegen.ProcessorHarness.source;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,27 +11,23 @@ import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
-import java.util.Locale;
-import javax.tools.Diagnostic;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * Holds the compile-time verifier and mapper construction to one answer for a property one side
- * passes a type variable through to and the other side's class fixes: both build the mapper where
- * every value the sending side holds fits, or can be checked as it is written, and both refuse it
- * with the same message where a value given type arguments cannot be shown to fit. A mapper that
- * runs forward only owes nothing to the source.
+ * Holds mapper construction to one answer for a property one side passes a type variable through to
+ * and the other side's class fixes: it builds the mapper where every value the sending side holds
+ * fits, or can be checked as it is written, and refuses it with one message where a value given
+ * type arguments cannot be shown to fit. A mapper that runs forward only owes nothing to the
+ * source.
  *
- * <p>Each case compiles its sources once with the verifier reporting warnings, which leaves the
- * classes to run, then calls the holder's {@code build()}. Every case names its classes with a
- * prefix of its own, because one loader holds them all.
+ * <p>Each case compiles its sources once, then calls the holder's {@code build()}. Every case names
+ * its classes with a prefix of its own, because one loader holds them all.
  */
 class FixedVariableAgreementTest {
 
   private static final String PACKAGE = "io.github.eschizoid.telescope.codegen";
-  private static final String WARN = "-Atelescope.verify=warn";
 
   /**
    * Beans over a superclass whose {@code key} and {@code first} are type variables, and over one
@@ -157,57 +152,49 @@ class FixedVariableAgreementTest {
     }
     """;
 
-  private record Outcome(List<String> verifier, String construction, Object built) {}
+  private record Outcome(String construction, Object built) {}
 
   /**
-   * Compiles {@link #SHAPES} and a holder whose {@code build()} returns {@code call} with the
-   * verifier reporting warnings, defines what it compiled, and calls {@code build()}: the
-   * verifier's reports, and the message construction refused the mapper with, or what it built.
+   * Compiles {@link #SHAPES} and a holder whose {@code build()} returns {@code call}, defines what
+   * it compiled, and calls {@code build()}: the message construction refused the mapper with, or
+   * what it built.
    */
   private static Outcome outcome(final String prefix, final String call) {
     final var code = SHAPES + "class @@Holder { static Object build() { return " + call + "; } }\n";
     final var compilation = compileFully(
-      List.of(new MapperVerifierProcessor()),
-      List.of(WARN),
+      List.of(),
+      List.of(),
       source(PACKAGE + "." + prefix + "Holder", code.replace("@@", prefix))
     );
     assertTrue(compilation.success(), compilation::errorMessages);
-    final var reported = compilation
-      .diagnostics()
-      .stream()
-      .filter(d -> d.getKind() == Diagnostic.Kind.WARNING)
-      .map(d -> d.getMessage(Locale.ROOT))
-      .toList();
     final var holder = compilation.define(MethodHandles.lookup()).get(PACKAGE + "." + prefix + "Holder");
     try {
-      return new Outcome(reported, null, holder.getDeclaredMethod("build").invoke(null));
+      return new Outcome(null, holder.getDeclaredMethod("build").invoke(null));
     } catch (final InvocationTargetException e) {
-      return new Outcome(reported, e.getCause().getMessage(), null);
+      return new Outcome(e.getCause().getMessage(), null);
     } catch (final ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
   }
 
-  private static void assertBothRefuseWith(final String owed, final Outcome outcome) {
+  private static void assertRefusedWith(final String owed, final Outcome outcome) {
     assertNotNull(outcome.construction(), "construction built the mapper");
     assertEquals(owed, outcome.construction());
-    assertEquals(List.of(owed), outcome.verifier());
   }
 
-  private static void assertBothAccept(final Outcome outcome) {
+  private static void assertAccepted(final Outcome outcome) {
     assertNull(outcome.construction(), outcome::construction);
-    assertEquals(List.of(), outcome.verifier());
   }
 
   @Nested
-  @DisplayName("A value every value of the sending side fits, or that is checked as it is written, is accepted by both")
+  @DisplayName("A value every value of the sending side fits, or that is checked as it is written, is accepted")
   class Accepted {
 
     @Test
     @DisplayName("a variable the source passes through into a property the target fixes to String")
     void passedThroughIntoAFixedProperty() throws ReflectiveOperationException {
       final var outcome = outcome("FvA", "Telescope.mapper(@@Src.class, @@Tgt.class).forward(@@Samples.src())");
-      assertBothAccept(outcome);
+      assertAccepted(outcome);
       assertEquals("k", outcome.built().getClass().getMethod("getKey").invoke(outcome.built()));
       assertEquals("a", outcome.built().getClass().getMethod("getFirst").invoke(outcome.built()));
     }
@@ -215,13 +202,13 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("a variable bounded by Integer into a property the target fixes to Number")
     void boundedVariableIntoAWiderFixedProperty() {
-      assertBothAccept(outcome("FvC", "Telescope.mapper(@@Page.class, @@NumTgt.class)"));
+      assertAccepted(outcome("FvC", "Telescope.mapper(@@Page.class, @@NumTgt.class)"));
     }
 
     @Test
     @DisplayName("a list of a variable bounded by Integer into one fixed to Number, forward only")
     void boundedListForwardOnly() {
-      assertBothAccept(
+      assertAccepted(
         outcome(
           "FvD",
           "Telescope.mapperForward(@@PageList.class, @@NumList.class, " +
@@ -233,7 +220,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("a fixed list into a side passing its variable through, forward only")
     void fixedListIntoAPassingSideForwardOnly() {
-      assertBothAccept(
+      assertAccepted(
         outcome(
           "FvE",
           "Telescope.mapperForward(@@FixedList.class, @@PassingList.class, " +
@@ -245,7 +232,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("the pair as a nested pair, the source used raw")
     void nestedPair() {
-      assertBothAccept(outcome("FvF", "Telescope.mapper(@@Outer.class, @@OuterDto.class)"));
+      assertAccepted(outcome("FvF", "Telescope.mapper(@@Outer.class, @@OuterDto.class)"));
     }
 
     @Test
@@ -253,7 +240,7 @@ class FixedVariableAgreementTest {
       "a mutable box of a variable bounded by Integer into one the target holds through a wildcard, forward only"
     )
     void sharedBoxIntoAContainingWildcardForwardOnly() {
-      assertBothAccept(
+      assertAccepted(
         outcome(
           "FvG",
           "Telescope.mapperForward(@@BoxPage.class, @@BoxAny.class, " +
@@ -264,35 +251,33 @@ class FixedVariableAgreementTest {
   }
 
   @Test
-  @DisplayName("a row whose accessor names no property is refused by both, with one message")
-  void rowNamingNoPropertyIsRefusedByBoth() {
+  @DisplayName("a row whose accessor names no property is refused, with one message")
+  void rowNamingNoPropertyIsRefused() {
     final var outcome = outcome(
       "FlA",
       "Telescope.mapperForward(@@Tgt.class, @@Fluent.class, to(@@Tgt::getKey, @@Fluent::code))"
     );
     assertEquals("No getter for property 'code' on " + PACKAGE + ".FlAFluent", outcome.construction());
-    assertEquals(List.of(outcome.construction()), outcome.verifier());
   }
 
   @Test
-  @DisplayName("a row whose source accessor names no property is refused by both the same way")
-  void rowReadingNoSourcePropertyIsRefusedByBoth() {
+  @DisplayName("a row whose source accessor names no property is refused the same way")
+  void rowReadingNoSourcePropertyIsRefused() {
     final var outcome = outcome(
       "FlB",
       "Telescope.mapperForward(@@Fluent.class, @@NumTgt.class, to(@@Fluent::code, @@NumTgt::getFirst))"
     );
     assertEquals("No getter for property 'code' on " + PACKAGE + ".FlBFluent", outcome.construction());
-    assertEquals(List.of(outcome.construction()), outcome.verifier());
   }
 
   @Nested
-  @DisplayName("A pair read as declared whose two sides declare different types is refused by both, with one message")
+  @DisplayName("A pair read as declared whose two sides declare different types is refused, with one message")
   class DeclaredApart {
 
     @Test
     @DisplayName("a list of values that fit a variable against a list of anything")
     void boundedWildcardAgainstAnUnboundedOne() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.incompatibleShapes("items[*]", "? extends V", "?"),
         outcome("FdA", "Telescope.mapper(@@WSrc.class, @@WAny.class)")
       );
@@ -301,7 +286,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("a generic record's variable against a record's Integer")
     void recordVariableAgainstAFixedRecord() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.incompatibleShapes("v", "T", "java.lang.Integer"),
         outcome("FdB", "Telescope.mapper(@@Box.class, @@IntBox.class)")
       );
@@ -310,7 +295,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("a generic record's variable against the variable a bean's superclass declares")
     void recordVariableAgainstABeanSuperclassVariable() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.incompatibleShapes("first", "X", "V"),
         outcome("FdC", "Telescope.mapper(@@RSrc.class, @@Tgt.class)")
       );
@@ -319,7 +304,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("renaming rows that cross two of the superclass's variables")
     void renamingRowsAcrossVariables() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.incompatibleShapes("first → key", "V", "K"),
         outcome(
           "FdD",
@@ -332,7 +317,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("a getter a subclass overrides to return its own variable")
     void overridingGetter() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.incompatibleShapes("first", "X", "V"),
         outcome("FdE", "Telescope.mapper(@@OvSrc.class, @@Tgt.class)")
       );
@@ -341,7 +326,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("a getter a generic interface declares, implemented with a variable and with String")
     void genericInterfaceGetter() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.incompatibleShapes("id", "X", "java.lang.String"),
         outcome("FdF", "Telescope.mapper(@@ISrc.class, @@ITgt.class)")
       );
@@ -349,13 +334,13 @@ class FixedVariableAgreementTest {
   }
 
   @Nested
-  @DisplayName("A value given type arguments that cannot be shown to fit is refused by both, with one message")
+  @DisplayName("A value given type arguments that cannot be shown to fit is refused, with one message")
   class Refused {
 
     @Test
     @DisplayName("a List<X> into a list the target fixes to String")
     void passedThroughListIntoAFixedList() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.fixedArgumentsDoNotFit("items", "java.util.List<X>", "java.util.List<java.lang.String>"),
         outcome("FrA", "Telescope.mapper(@@PassingList.class, @@FixedList.class)")
       );
@@ -364,7 +349,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("a fixed list a two-way mapper writes back into a side passing its variable through")
     void fixedListWrittenBackIntoAPassingSide() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.fixedArgumentsDoNotFit(
           "items → items",
           "java.util.List<X>",
@@ -380,7 +365,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("a list fixed to Number written back into a list of a variable bounded by Integer")
     void numberListWrittenBackIntoABoundedList() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.fixedArgumentsDoNotFit("items", "java.util.List<java.lang.Number>", "java.util.List<T>"),
         outcome("FrC", "Telescope.mapper(@@PageList.class, @@NumList.class)")
       );
@@ -389,7 +374,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("the pair as a nested pair, the source used raw")
     void nestedPair() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.fixedArgumentsDoNotFit("items", "java.util.List<X>", "java.util.List<java.lang.String>"),
         outcome("FrD", "Telescope.mapper(@@ListOuter.class, @@ListOuterDto.class)")
       );
@@ -398,7 +383,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("a nested pair of generic classes given one type argument, whose target's class fixes the list")
     void nestedGenericPairGivenOneArgument() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.fixedArgumentsDoNotFit("items", "java.util.List<X>", "java.util.List<java.lang.String>"),
         outcome("FrF", "Telescope.mapper(@@GenOuter.class, @@GenOuterDto.class)")
       );
@@ -407,7 +392,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("a mutable box both sides hold, whose argument the target fixes wider")
     void sharedBoxIntoAWiderArgument() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.fixedArgumentsDoNotFit(
           "first",
           PACKAGE + ".FrHMBox<T>",
@@ -420,7 +405,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("a list handed across as the variable it fills, which no copy takes, held to its own argument")
     void listFillingAVariableIsShared() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.fixedArgumentsDoNotFit("first", "java.util.List<T>", "java.util.List<java.lang.Number>"),
         outcome("FrJ", "Telescope.mapper(@@HeldList.class, @@HeldNumList.class)")
       );
@@ -429,7 +414,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("a set whose copy can keep the source's comparator, named for that reason")
     void orderedCopy() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.orderedCopyArgumentDiffers("items", "java.util.Set<T>", "java.util.Set<java.lang.Number>"),
         outcome("FrK", "Telescope.mapper(@@PageSet.class, @@NumSet.class)")
       );
@@ -438,7 +423,7 @@ class FixedVariableAgreementTest {
     @Test
     @DisplayName("the same box forward only, through a row naming the property")
     void sharedBoxIntoAWiderArgumentForwardOnly() {
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.fixedArgumentsDoNotFit(
           "first → first",
           PACKAGE + ".FrIMBox<T>",
@@ -453,39 +438,16 @@ class FixedVariableAgreementTest {
     }
 
     @Test
-    @DisplayName("a map of a nested generic class, named alike on both paths")
+    @DisplayName("a map of a nested generic class, which the refusal names by its binary name")
     void mapOfANestedClass() {
       final var item = PACKAGE + ".FrGNest$Item";
-      assertBothRefuseWith(
+      assertRefusedWith(
         PairingMessages.fixedArgumentsDoNotFit(
           "m",
           "java.util.Map<java.lang.String, " + item + "<X>>",
           "java.util.Map<java.lang.String, " + item + "<java.lang.String>>"
         ),
         outcome("FrG", "Telescope.mapper(@@MSrc.class, @@MTgt.class)")
-      );
-    }
-
-    @Test
-    @DisplayName("under the default mode the verifier fails the build")
-    void defaultModeFailsTheBuild() {
-      final var compilation = compileFully(
-        List.of(new MapperVerifierProcessor()),
-        List.of(),
-        source(
-          PACKAGE + ".FrEHolder",
-          (
-            SHAPES +
-            "class @@Holder { static Object build() { return Telescope.mapper(@@PassingList.class, @@FixedList.class); } }\n"
-          ).replace("@@", "FrE")
-        )
-      );
-      assertFalse(compilation.success());
-      assertTrue(
-        compilation.hasError(
-          PairingMessages.fixedArgumentsDoNotFit("items", "java.util.List<X>", "java.util.List<java.lang.String>")
-        ),
-        compilation::errorMessages
       );
     }
   }

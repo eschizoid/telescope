@@ -6,9 +6,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * The text of the refusals of a {@code compute} row's function. The runtime mapper, the bridge
- * processor and the compile-time verifier all build them and are compared by equality, so each
- * names the pair, the property, the function and the fix in exactly these words.
+ * The text of the refusals of a {@code compute} row's function. The runtime mapper and the bridge
+ * processor both build them and are compared by equality, so each names the pair, the property, the
+ * function and the fix in exactly these words.
  */
 class ComputeMessagesTest {
 

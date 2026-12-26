@@ -44,8 +44,5 @@ dependencies {
     testImplementation(libs.junitJupiter)
     testRuntimeOnly(libs.junitPlatformLauncher)
     testImplementation("org.assertj:assertj-core:3.27.7")
-    // The verifier test compiles a broken mapper against these classes with the processor.
-    testImplementation(project(":codegen"))
-    testImplementation(testFixtures(project(":codegen")))
     testCompileOnly("com.fasterxml.jackson.core:jackson-annotations:2.23")
 }

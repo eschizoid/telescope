@@ -137,15 +137,15 @@ public final class DeepMap {
 
   /**
    * The shared pairing decision spec, adapted to the reflection world. Every per-pair conversion
-   * decision and every pairing diagnostic routes through this one rule set — the compile-time
-   * verifier consumes the same rules through a {@code TypeMirror} adapter, so what constructs here
-   * and what compiles there cannot drift.
+   * decision and every pairing diagnostic routes through this one rule set — the processors consume
+   * the same rules through a {@code TypeMirror} adapter, so what constructs here and what compiles
+   * there cannot drift.
    */
   static final ReflectionProps PROPS = new ReflectionProps();
 
   static final PairingRules<Type> PAIRING = new PairingRules<>(PROPS);
 
-  /** The shared walk of the pairs a mapper visits, which the compile-time verifier takes too. */
+  /** The shared walk of the pairs a mapper visits, which the processor takes too. */
   private static final PairWalk<Type> PAIR_WALK = new PairWalk<>(new ReflectionProps());
 
   // ---------- Package-private entries (called from Telescope.mapper and its siblings) ----------
@@ -3493,8 +3493,8 @@ public final class DeepMap {
   ) {
     // Every branch DECISION routes through the shared pairing spec — this method only maps each
     // decision to its runtime Iso. Branch rationale (kind discriminators, scalar exclusions,
-    // ordering) lives on PairingRules#decidePair, consumed identically by the compile-time
-    // verifier so what constructs here and what compiles there cannot drift.
+    // ordering) lives on PairingRules#decidePair, consumed identically by the processors so what
+    // constructs here and what compiles there cannot drift.
     final var decision = PAIRING.decidePair(srcType, tgtType, componentName, forwardOnly);
 
     // (a) Same type, and not a container the allocation table rebuilds → identity Iso. A

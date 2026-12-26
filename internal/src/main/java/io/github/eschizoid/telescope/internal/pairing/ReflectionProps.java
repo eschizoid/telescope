@@ -32,7 +32,7 @@ import java.util.stream.Stream;
 /**
  * The reflection-world {@link PropertySystem}: type handles are {@link Type}, class handles are
  * {@link Class}, and allocability probes the real intermediate allocator. Used by the runtime
- * mapper construction; the compile-time verifier supplies the {@code javax.lang.model} twin.
+ * mapper construction; the processors supply the {@code javax.lang.model} twin.
  */
 public final class ReflectionProps implements PropertySystem<Type> {
 

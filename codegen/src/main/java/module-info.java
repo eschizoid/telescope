@@ -12,8 +12,8 @@
 module io.github.eschizoid.telescope.codegen {
   requires transitive java.compiler;
   requires transitive io.github.eschizoid.telescope;
-  // The shared pairing decision spec (qualified-exported to this module) plus the javac tree API
-  // power MapperVerifierProcessor's compile-time replay of construction-time pairing decisions.
+  // The shared pairing decision spec, qualified-exported to this module, and the javac tree API the
+  // processors read a field's chain through.
   requires io.github.eschizoid.telescope.internal;
   requires jdk.compiler;
 
@@ -25,6 +25,5 @@ module io.github.eschizoid.telescope.codegen {
       io.github.eschizoid.telescope.codegen.BeanFocusProcessor,
       io.github.eschizoid.telescope.codegen.BridgeProcessor,
       io.github.eschizoid.telescope.codegen.FromMapProcessor,
-      io.github.eschizoid.telescope.codegen.FromJsonProcessor,
-      io.github.eschizoid.telescope.codegen.MapperVerifierProcessor;
+      io.github.eschizoid.telescope.codegen.FromJsonProcessor;
 }

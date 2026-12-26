@@ -30,9 +30,6 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.named<JavaCompile>("compileTestJava") {
-    // The test entities are JPA beans the verifier has nothing to say about, and Hibernate's own
-    // annotations are not on the processor path.
-    options.compilerArgs.add("-Atelescope.verify=off")
     options.compilerArgs.remove("-Werror")
 }
 

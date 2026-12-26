@@ -11,8 +11,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The type pairs a mapper visits, walked one way for the runtime mapper and the compile-time
- * verifier alike, so a row keyed to a pair the walk never reaches is refused by one rule on both.
+ * The type pairs a mapper visits, walked one way for the runtime mapper and the processor alike, so
+ * a row keyed to a pair the walk never reaches is refused by one rule on both.
  *
  * <p>The walk starts at the mapper's own pair. At a pair of records or beans it follows, in order,
  * each row keyed to the pair that passes a property through unchanged, then each target property no

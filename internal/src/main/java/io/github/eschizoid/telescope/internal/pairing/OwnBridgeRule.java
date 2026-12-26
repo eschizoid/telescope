@@ -10,8 +10,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Whether a nested pair converts through a bridge of its own or is walked, decided once for the
- * runtime mapper and the compile-time verifier alike.
+ * Whether a nested pair converts through a bridge of its own or is walked, as the runtime mapper
+ * decides it.
  *
  * <p>A nested pair converts through its own bridge, so that bridge's transforms, leniency, renames
  * and write strategy decide the pair's properties, unless the bridge would pass over something the

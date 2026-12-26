@@ -1,6 +1,12 @@
 # ADR-0012: Compile-time mapper verification via a shared pairing spec
 
-**Status:** Accepted · **Date:** 2026-06-30
+**Status:** Superseded · **Date:** 2026-06-30 (superseded 2026-12-25)
+
+> **Superseded (2026-12-25, 2.6.0).** `MapperVerifierProcessor`, `@UncheckedMapping` and the `telescope.verify` options
+> are removed. The calls the verifier read, `Telescope.mapper`, `mapperForward` and `map` with rows, are leaving with
+> the older mapper form; a chain, `map(A.class).to(B.class)`, `mapAll` or `apply(...).to(...)`, is refused at compile
+> time by the processor that generates it, and when it is first used on the runtime path. The shared pairing spec this
+> record introduced stays: the runtime and the processors decide every pair through it.
 
 ## Context
 

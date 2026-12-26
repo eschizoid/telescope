@@ -48,11 +48,11 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Direct contract tests for {@link PairingRules} — the shared pairing decision spec that both the
- * runtime mapper construction and the compile-time verifier delegate to. Pins the {@code
- * decidePair} branch ordering (the decision lattice), the container-view selection rules, the
- * reflectability exclusions, the same-kind discriminator axes, and the same-name field matching —
- * independently of either consumer, driving the type-pairing decisions through the reflection
- * world's {@link ReflectionProps}.
+ * runtime mapper construction and the processors delegate to. Pins the {@code decidePair} branch
+ * ordering (the decision lattice), the container-view selection rules, the reflectability
+ * exclusions, the same-kind discriminator axes, and the same-name field matching — independently of
+ * either consumer, driving the type-pairing decisions through the reflection world's {@link
+ * ReflectionProps}.
  */
 class PairingRulesTest {
 

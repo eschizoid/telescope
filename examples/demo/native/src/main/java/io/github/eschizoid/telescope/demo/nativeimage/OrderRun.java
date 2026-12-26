@@ -473,8 +473,7 @@ public final class OrderRun {
   }
 
   // Envelope declares its payload with a type variable, so each row reads it as the class its type
-  // argument names, which the mapper loads by name and checks each value against. The classes are
-  // passed as values so the compile-time verifier does not read the rows against the raw record.
+  // argument names, which the mapper loads by name and checks each value against.
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static void webhook() {
     final Class source = Envelope.class;
