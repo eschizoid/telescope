@@ -526,10 +526,32 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
     final PackageElement from
   ) {
     final var open = strategyFrom(type, properties, propertyType, hasSetters, null);
-    if (open.isPresent() || from == null) return open;
-    return strategyFrom(type, properties, propertyType, hasSetters, from).filter(
+    if (from == null) return open;
+    // The runtime writer offers setters only to a class with a setter, so a class with none falls
+    // to what only its package calls, as a class with no public way in does.
+    if (open.isPresent() && (open.get() != BeanWriteStrategy.SETTERS || hasAnySetter(type))) return open;
+    final var inPackage = strategyFrom(type, properties, propertyType, hasSetters, from).filter(
       strategy -> strategy != BeanWriteStrategy.SETTERS
     );
+    return inPackage.isPresent() ? inPackage : open;
+  }
+
+  /**
+   * Whether {@code type} has a public instance method of one parameter named as a setter, for any
+   * property or none, which is what the runtime writer asks before it offers setters.
+   */
+  protected boolean hasAnySetter(final TypeElement type) {
+    for (final var method : ElementFilter.methodsIn(processingEnv.getElementUtils().getAllMembers(type))) {
+      if (
+        method.getModifiers().contains(Modifier.PUBLIC) &&
+        !method.getModifiers().contains(Modifier.STATIC) &&
+        method.getParameters().size() == 1 &&
+        PropertyNames.afterSet(method.getSimpleName().toString()) != null
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

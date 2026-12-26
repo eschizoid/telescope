@@ -9,6 +9,7 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Locale;
 import javax.annotation.processing.Processor;
 import javax.tools.JavaFileObject;
 import org.junit.jupiter.api.DisplayName;
@@ -21,7 +22,8 @@ import org.junit.jupiter.api.Test;
  * processor in the words that say so, and built by its runtime path all the same: generated Java
  * can only call what Java can, and the runtime path may reach further, as far as the class's module
  * opens its package to telescope. The difference stays, since refusing at run time would refuse the
- * protected constructor a persistence provider needs.
+ * protected constructor a persistence provider needs. A protected member counts as a
+ * package-private one does, since its own package calls it too.
  */
 class ChainPackageMemberTest {
 
@@ -58,6 +60,28 @@ class ChainPackageMemberTest {
       public void setName(final String name) { this.name = name; }
     }
     """;
+
+  /**
+   * An entity's shape: a protected no-argument constructor for its persistence provider, a
+   * protected constructor taking its fields, and no setters.
+   */
+  private static final String ENTITY = """
+    package other;
+    public class Tgt {
+      private String name;
+      protected Tgt() {}
+      protected Tgt(final String name) { this.name = name; }
+      public String getName() { return name; }
+    }
+    """;
+
+  /** {@code shape}, a target declared above, with its package-private members made protected. */
+  private static String protectedOf(final String shape) {
+    return shape
+      .replace("\n  static Builder builder()", "\n  protected static Builder builder()")
+      .replace("\n  Tgt(final String name)", "\n  protected Tgt(final String name)")
+      .replace("\n  Tgt() {}", "\n  protected Tgt() {}");
+  }
 
   private static final JavaFileObject SOURCE = ProcessorHarness.source(
     "demo.Src",
@@ -143,19 +167,86 @@ class ChainPackageMemberTest {
   }
 
   @Test
+  @DisplayName("each, protected, builds the target from a chain in its package, on both paths, as package-private does")
+  void protectedInThePackage() throws Exception {
+    for (final var shape : List.of(BUILDER, FIELDS_CONSTRUCTOR, NO_ARGUMENT_CONSTRUCTOR)) {
+      final var target = protectedOf(shape);
+      assertTrue(target.contains("protected"), target);
+      assertEquals("x", mapped(compile(true, "other", target), "other", true));
+      assertEquals("x", mapped(compile(false, "other", target), "other", false));
+    }
+  }
+
+  @Test
   @DisplayName(
-    "from a chain in another package each is refused by the processor in its words, and built by the runtime path"
+    "an entity with protected constructors and no setters is built through the one taking its fields from a chain in" +
+      " its package, on both paths"
+  )
+  void entityInThePackage() throws Exception {
+    assertEquals("x", mapped(compile(true, "other", ENTITY), "other", true));
+    assertEquals("x", mapped(compile(false, "other", ENTITY), "other", false));
+  }
+
+  @Test
+  @DisplayName(
+    "from a chain in another package each, package-private or protected, is refused by the processor in its words," +
+      " and built by the runtime path"
   )
   void anotherPackage() throws Exception {
     final var refusals = List.of(
       List.of(BUILDER, "M.X: other.Tgt has no builder() a rebuild can call."),
       List.of(FIELDS_CONSTRUCTOR, "M.X: other.Tgt has no constructor taking its fields a rebuild can call."),
-      List.of(NO_ARGUMENT_CONSTRUCTOR, "other.Tgt has no no-argument constructor a rebuild can call.")
+      List.of(NO_ARGUMENT_CONSTRUCTOR, "other.Tgt has no no-argument constructor a rebuild can call."),
+      List.of(protectedOf(BUILDER), "M.X: other.Tgt has no builder() a rebuild can call."),
+      List.of(
+        protectedOf(FIELDS_CONSTRUCTOR),
+        "M.X: other.Tgt has no constructor taking its fields a rebuild can call."
+      ),
+      List.of(protectedOf(NO_ARGUMENT_CONSTRUCTOR), "other.Tgt has no no-argument constructor a rebuild can call."),
+      List.of(ENTITY, "other.Tgt has no no-argument constructor a rebuild can call.")
     );
     for (final var refusal : refusals) {
       final var processed = compile(true, "demo", refusal.get(0));
       assertTrue(processed.hasError(refusal.get(1)), processed::errorMessages);
+      assertTrue(
+        processed
+          .diagnostics()
+          .stream()
+          .noneMatch(d -> d.getMessage(Locale.ROOT).contains("no setters")),
+        processed::errorMessages
+      );
       assertEquals("x", mapped(compile(false, "demo", refusal.get(0)), "demo", false));
     }
+  }
+
+  @Test
+  @DisplayName(
+    "from a chain in another package declaring its source beside the target, the refusal names the member the chain's" +
+      " package cannot call"
+  )
+  void anotherPackageWithTheSourceBesideTheTarget() {
+    final var processed = ProcessorHarness.compileFully(
+      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
+      List.of("-parameters"),
+      ProcessorHarness.source("other.Tgt", protectedOf(FIELDS_CONSTRUCTOR)),
+      ProcessorHarness.source("other.Src", "package other;\npublic record Src(String name) {}\n"),
+      ProcessorHarness.source(
+        "demo.M",
+        "package demo;\nimport static io.github.eschizoid.telescope.Telescope.map;\n" +
+          "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
+          "public interface M {\n  Mapper<other.Src, other.Tgt> X = map(other.Src.class).to(other.Tgt.class);\n}\n"
+      )
+    );
+    assertTrue(
+      processed.hasError("M.X: other.Tgt has no constructor taking its fields a rebuild can call."),
+      processed::errorMessages
+    );
+    assertTrue(
+      processed
+        .diagnostics()
+        .stream()
+        .noneMatch(d -> d.getMessage(Locale.ROOT).contains("no setters")),
+      processed::errorMessages
+    );
   }
 }

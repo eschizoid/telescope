@@ -13245,10 +13245,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     Kind kind,
     ExecutableElement constructor,
     TypeElement builderType,
-    Map<String, ExecutableElement> adders
+    Map<String, ExecutableElement> adders,
+    PackageElement from
   ) {
     private Rebuild(final Kind kind, final ExecutableElement constructor, final TypeElement builderType) {
-      this(kind, constructor, builderType, Map.of());
+      this(kind, constructor, builderType, Map.of(), null);
+    }
+
+    /** A rebuild of no strategy, decided for generated code in {@code from}. */
+    private static Rebuild none(final PackageElement from) {
+      return new Rebuild(Kind.NONE, null, null, Map.of(), from);
     }
 
     /**
@@ -13256,7 +13262,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
      * setters rebuild; any other rebuild takes each collection whole.
      */
     Rebuild withAdders(final Map<String, ExecutableElement> chosen) {
-      return kind != Kind.SETTERS || chosen.isEmpty() ? this : new Rebuild(kind, constructor, builderType, chosen);
+      return kind != Kind.SETTERS || chosen.isEmpty()
+        ? this
+        : new Rebuild(kind, constructor, builderType, chosen, from);
     }
 
     private enum Kind {
@@ -13317,7 +13325,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         from
       ).orElse(null);
     };
-    if (strategy == null) return new Rebuild(Rebuild.Kind.NONE, null, null);
+    if (strategy == null) return Rebuild.none(from);
     return switch (strategy) {
       case BUILDER -> new Rebuild(Rebuild.Kind.BUILDER, null, builderType);
       case CONSTRUCTOR -> new Rebuild(Rebuild.Kind.CONSTRUCTOR, constructor, null);
@@ -13784,9 +13792,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           );
           return null;
         }
-        // The generated class stands in the package of the class declaring it; what only another
-        // package calls is refused for that, not for lacking a way in.
-        final var from = processingEnv.getElementUtils().getPackageOf(annotationSite);
+        // What only another package than the generated class's calls is refused for that, not for
+        // lacking a way in, judged from the package the rebuild was decided for.
+        final var from =
+          rebuild.from() != null ? rebuild.from() : processingEnv.getElementUtils().getPackageOf(annotationSite);
         // A no-argument constructor that is neither public nor private is one a chain's generated
         // class, in another package, cannot call.
         final var unreachable =
