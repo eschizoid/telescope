@@ -492,27 +492,11 @@ OrderMappers.RECEIPT: no case of PaymentView can take PayPal of Payment, since e
     Give one case of PaymentView only properties PayPal has
 ```
 
-**A case another mapper maps with words.** A mapper between two sealed interfaces converts each case by name, so
+**A case another mapper maps with words.** A mapper between two sealed interfaces converts each case by name, so a
 `CARD = map(Card.class).to(CardView.class).set(CardView::last4).from(Card::number, Masks::lastFour)` beside
-`PAYMENT = map(Payment.class).to(PaymentView.class)` would never run its words:
-
-```text
-PaymentMappers.PAYMENT: PaymentMappers.PAYMENT maps Card of Payment to CardView by name, and PaymentMappers.CARD maps Card too, with words PaymentMappers.PAYMENT does not run
-    Write a method whose switch hands each case of Payment to its own mapper, PaymentMappers.CARD for Card, or take the words off PaymentMappers.CARD
-```
-
-The method is plain Java, and the compiler checks the `switch` covers every case:
-
-```java
-static PaymentView view(final Payment payment) {
-  return switch (payment) {
-    case Card card -> CARD.map(card);
-    case PayPal payPal -> PAYPAL.map(payPal);
-  };
-}
-```
-
-A mapper of the case with no words converts it as by name does, and is no mistake.
+`PAYMENT = map(Payment.class).to(PaymentView.class)` would never run its words. The build refuses `PAYMENT`, naming both
+mappers: write a method of your own whose `switch` hands each case to its mapper, `case Card card -> CARD.map(card)`, or
+take the words off `CARD`. A mapper of the case with no words converts it as by name does, and is no mistake.
 
 **A field filled twice:**
 
