@@ -366,12 +366,11 @@ Company lowered = emails.update(company, String::toLowerCase);   // a new Compan
 - [Changing an object](docs/changing-an-object.md): `update`, `replace`, and what each refuses;
   [changing an entity](docs/changing-an-entity.md), the same on JPA.
 - [Every problem at once](docs/checking.md): `check`, for what a client sent, names every value it cannot take.
+- [Laws](docs/laws.md): every rule of `map` and `apply`, each in one sentence and one line of Java.
 - [MapStruct comparison](docs/mapstruct-comparison.md) and [migration](docs/mapstruct-migration.md).
 - [Codegen](docs/codegen.md), [introspection](docs/introspection.md), [POJOs](docs/pojos.md) and
   [native image](docs/native-image.md).
 - [`examples/demo/`](examples/demo/README.md): an order service on Spring Boot, on Quarkus and as a native image.
-- [Laws](docs/laws.md): every rule of `map` and `apply`, each in one sentence and one line of Java.
-- [Upgrading from 2.5.0](docs/upgrading-to-2.6.md).
 - [Design decisions](docs/adr/), one record each.
 
 ## License
