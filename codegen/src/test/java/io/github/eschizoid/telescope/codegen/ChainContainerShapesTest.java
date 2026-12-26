@@ -195,7 +195,7 @@ class ChainContainerShapesTest {
       "java.util.List<java.util.List<String>>",
       "java.util.List<java.util.List<LeafDto>>",
       (classes, column) -> list(list("a")),
-      refused("no rule turns one into the other")
+      refused("cannot fill items: nothing turns")
     ),
     of(
       "a lower-bounded element into a list class",
@@ -229,14 +229,14 @@ class ChainContainerShapesTest {
       "java.util.List<? super String>",
       "java.util.ArrayList<? super Integer>",
       (classes, column) -> list("a", "b"),
-      refused("no rule turns one into the other")
+      refused("cannot fill items: nothing turns")
     ),
     of(
       "a lower bound into an unbounded element",
       "java.util.List<? super String>",
       "java.util.ArrayList<?>",
       (classes, column) -> list("a", "b"),
-      refused("no rule turns one into the other")
+      refused("cannot fill items: nothing turns")
     ),
     new Case(
       "a sorted set class of an upper-bounded element into a sorted set",

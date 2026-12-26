@@ -205,7 +205,13 @@ public final class ChainRules<T> {
       if (!named.contains(constant) && !targetConstants.contains(constant)) missing.add(constant);
     }
     if (missing.isEmpty()) return null;
-    return ChainWording.constantsUnsaid(field, props.simpleName(source), props.simpleName(target), missing);
+    return ChainWording.constantsUnsaid(
+      field,
+      props.simpleName(source),
+      props.simpleName(target),
+      missing,
+      props.enumConstants(target)
+    );
   }
 
   /**
@@ -360,6 +366,7 @@ public final class ChainRules<T> {
     final var cases = new ArrayList<PairWalk.Pair<T>>();
     final String[] caseRefusal = { null };
     final String[] typesRefusal = { null };
+    final List<ChainWording.TypesAt> typesAt = new ArrayList<>(1);
     final String[] referenceRefusal = { null };
     final var walk = new PairWalk<>(props).walk(
       source,
@@ -410,8 +417,16 @@ public final class ChainRules<T> {
         }
 
         @Override
-        public void refused(final String refusal) {
-          if (typesRefusal[0] == null) typesRefusal[0] = refusal;
+        public void refused(
+          final String refusal,
+          final T s,
+          final Property<T> read,
+          final T t,
+          final Property<T> written
+        ) {
+          if (typesRefusal[0] != null) return;
+          typesRefusal[0] = refusal;
+          if (read != null) typesAt.add(typesAt(refusal, s, read, t, written, rootSource, rootTarget));
         }
 
         @Override
@@ -490,7 +505,10 @@ public final class ChainRules<T> {
     // words,
     // before either path builds anything.
     if (typesRefusal[0] != null) {
-      return new Checked<>(ChainWording.inChainWords(field, typesRefusal[0]), List.copyOf(cases));
+      return new Checked<>(
+        ChainWording.inChainWords(field, typesRefusal[0], typesAt.isEmpty() ? null : typesAt.getFirst()),
+        List.copyOf(cases)
+      );
     }
     if (referenceRefusal[0] != null) return new Checked<>(referenceRefusal[0], List.copyOf(cases));
     if (walk.open()) return new Checked<>(null, List.copyOf(cases));
@@ -577,6 +595,7 @@ public final class ChainRules<T> {
             props.simpleName(pair.target()),
             name,
             ChainWording.accessor(name, record, primitiveBoolean),
+            shown(property.declared()),
             top
           ),
           List.copyOf(cases)
@@ -811,21 +830,22 @@ public final class ChainRules<T> {
         property,
         fromName,
         toName,
+        pairSides(props.rawType(pair.source()), props.rawType(pair.target()), property),
         other,
         word,
         missing.isEmpty(),
-        false
+        false,
+        null
       );
     }
     if (missing.isEmpty()) return null;
     final var mapperField = ChainWording.mapperFieldFor(fromName);
     return ChainWording.enumUnsaid(
       field,
-      sourceOwner,
-      property,
       fromName,
       toName,
       missing,
+      props.enumConstants(props.rawType(to)),
       mapperField,
       word.apply(mapperField),
       held == Held.OPTIONAL ? "an Optional" : "the values of a map"
@@ -998,21 +1018,19 @@ public final class ChainRules<T> {
           many,
           written.member()
         );
-        return ChainWording.onCycle(
-          otherMappers(
-            field,
-            props.simpleName(sourceOwner),
-            props.simpleName(targetOwner),
-            read.name(),
-            props.simpleName(s),
-            props.simpleName(t),
-            other,
-            word,
-            false,
-            false
-          ),
-          "set(" + props.simpleName(t) + "::" + wayBack + ").to(null)",
-          lambda
+        return otherMappers(
+          field,
+          props.simpleName(sourceOwner),
+          props.simpleName(targetOwner),
+          read.name(),
+          props.simpleName(s),
+          props.simpleName(t),
+          pairSides(sourceOwner, targetOwner, read.name()),
+          other,
+          word,
+          false,
+          false,
+          new ChainWording.WayBack("set(" + props.simpleName(t) + "::" + wayBack + ").to(null)", lambda)
         );
       }
       final Function<String, String> said;
@@ -1028,10 +1046,12 @@ public final class ChainRules<T> {
         read.name(),
         props.simpleName(s),
         props.simpleName(t),
+        pairSides(sourceOwner, targetOwner, read.name()),
         other,
         said,
         byNamePasses && !below && !onCycle,
-        onCycle
+        onCycle,
+        null
       );
     }
     return otherMappers(
@@ -1041,10 +1061,12 @@ public final class ChainRules<T> {
       "?",
       props.simpleName(s),
       props.simpleName(t),
+      List.of(),
       other,
       null,
       false,
-      false
+      false,
+      null
     );
   }
 
@@ -1054,7 +1076,8 @@ public final class ChainRules<T> {
    * word that names a mapper, or null where none can be named: the word naming each mapper a field
    * holds, and, where {@code byNamePasses}, a mapper of the pair declared beside this one that maps
    * it by name. Where {@code qualified}, a mapper is named by its class and field wherever it is
-   * declared.
+   * declared. Where {@code wayBack} is not null, the pair is on a cycle through the chain's own
+   * pair, and each word comes with the way back it leaves empty.
    */
   private String otherMappers(
     final String field,
@@ -1063,13 +1086,13 @@ public final class ChainRules<T> {
     final String property,
     final String from,
     final String to,
+    final List<List<String>> sides,
     final List<Declared> others,
     final Function<String, String> word,
     final boolean byNamePasses,
-    final boolean qualified
+    final boolean qualified,
+    final ChainWording.WayBack wayBack
   ) {
-    // A mapper of another class is named with its class, as the chain's class reaches it.
-    final var ownClass = field.substring(0, field.indexOf('.') + 1);
     final var labels = new ArrayList<String>();
     final var words = new ArrayList<String>();
     final var taken = new HashSet<String>();
@@ -1088,39 +1111,33 @@ public final class ChainRules<T> {
       final var said = word.apply(named);
       if (said != null) words.add(said);
     }
-    String byName = null;
+    String byNameDeclaration = null;
+    String byNameWord = null;
     if (byNamePasses && word != null && !words.isEmpty()) {
       final var plain = ChainWording.mapperFieldFor(to);
       var name = plain;
-      for (var i = 2; taken.contains(name) || this.taken.test(name); i++) name = plain + "_BY_NAME" + (i == 2 ? "" : i);
-      byName =
-        "Mapper<" +
-        from +
-        ", " +
-        to +
-        "> " +
-        name +
-        " = map(" +
-        from +
-        ".class).to(" +
-        to +
-        ".class)\n  and name it in " +
-        word.apply(name);
+      // A field named as a class would shadow it where the declaration names the class.
+      final var classes = Set.of(from, to, sourceOwner, targetOwner);
+      for (var i = 2; taken.contains(name) || this.taken.test(name) || classes.contains(name); i++) {
+        name = plain + "_BY_NAME" + (i == 2 ? "" : i);
+      }
+      byNameDeclaration =
+        "Mapper<" + from + ", " + to + "> " + name + " = map(" + from + ".class).to(" + to + ".class)";
+      byNameWord = word.apply(name);
     }
-    final var refusal = ChainWording.otherMapper(
+    return ChainWording.otherMapper(
       field,
-      sourceOwner,
-      targetOwner,
       property,
       from,
       to,
+      sides,
       labels,
       words,
-      byName
+      byNameDeclaration,
+      byNameWord,
+      words.isEmpty() ? List.of() : declaredAfter,
+      wayBack
     );
-    return declaredAfter.isEmpty() || words.isEmpty()
-      ? refusal
-      : refusal + ChainWording.declaredAfter(declaredAfter, field.substring(ownClass.length()));
   }
 
   /**
@@ -1244,12 +1261,14 @@ public final class ChainRules<T> {
     if (named == null) {
       return ChainWording.otherMapper(
         field,
-        props.simpleName(sourceOwner),
-        props.simpleName(targetOwner),
         "?",
         props.simpleName(s),
         props.simpleName(t),
+        List.of(),
         labels,
+        List.of(),
+        null,
+        null,
         List.of(),
         null
       );
@@ -1876,15 +1895,11 @@ public final class ChainRules<T> {
     for (final var name : filledTargets) {
       if (seen.add(name)) continue;
       final var property = propertyOf(target, name);
-      final var primitiveBoolean =
-        property != null &&
-        props.isPrimitive(property.declared()) &&
-        props.simpleName(property.declared()).equals("boolean");
       return ChainWording.filledTwice(
         field,
         props.simpleName(target),
         name,
-        ChainWording.accessor(name, props.isRecordType(target), primitiveBoolean)
+        property == null ? "" : shown(property.declared())
       );
     }
     return null;
@@ -2218,8 +2233,51 @@ public final class ChainRules<T> {
     return view != null && view.elementType() != null;
   }
 
+  /**
+   * Where the types of {@code read} of {@code source} and {@code written} of {@code target} met,
+   * refused as {@code refusal}: at the chain's own pair where the two classes are {@code
+   * rootSource} and {@code rootTarget}, and at the elements of two containers where the refusal
+   * names the property's elements.
+   */
+  private ChainWording.TypesAt typesAt(
+    final String refusal,
+    final T source,
+    final Property<T> read,
+    final T target,
+    final Property<T> written,
+    final T rootSource,
+    final T rootTarget
+  ) {
+    final var primitiveBoolean =
+      props.isPrimitive(written.declared()) && props.simpleName(written.declared()).equals("boolean");
+    return new ChainWording.TypesAt(
+      props.simpleName(source),
+      read.name(),
+      props.simpleName(target),
+      written.name(),
+      shown(declaredOf(source, read)),
+      shown(declaredOf(target, written)),
+      read.reader(),
+      ChainWording.accessor(written.name(), props.isRecordType(target), primitiveBoolean),
+      props.sameType(props.rawType(source), rootSource) && props.sameType(props.rawType(target), rootTarget),
+      refusal.contains("'" + read.name() + "[*]")
+    );
+  }
+
+  /**
+   * The type {@code property} of {@code owner} is declared as in its class, read from the class
+   * itself: a walk may hand a property typed for the pair it met, where a type variable of a class
+   * used raw reads differently in each world.
+   */
+  private T declaredOf(final T owner, final Property<T> property) {
+    final var own = propertyOf(props.rawType(owner), property.name());
+    return own == null ? property.declared() : own.declared();
+  }
+
   /** {@code type} as a message shows it, by simple names, as {@code List<CartItem>}. */
   private String shown(final T type) {
+    // A type variable is shown by its name, as it is declared; its erasure would show its bound.
+    if (props.isTypeVariable(type)) return props.typeName(type);
     // A wildcard is shown with its bound, as it is declared; its erasure would show another type.
     if (props.isWildcard(type)) {
       final var lower = props.lowerBound(type);
@@ -2293,6 +2351,21 @@ public final class ChainRules<T> {
 
   private boolean fits(final T from, final T to) {
     return from != null && props.isAssignable(props.erasure(from), props.erasure(to));
+  }
+
+  /**
+   * The property {@code property} on each side of a pair of {@code sourceOwner} and {@code
+   * targetOwner}, as a refusal shows it: its place, as {@code Checkout.items}, and its declared
+   * type; or none where either class lacks it.
+   */
+  private List<List<String>> pairSides(final T sourceOwner, final T targetOwner, final String property) {
+    final var read = propertyOf(sourceOwner, property);
+    final var written = propertyOf(targetOwner, property);
+    if (read == null || written == null) return List.of();
+    return List.of(
+      List.of(props.simpleName(sourceOwner) + "." + property, shown(read.declared())),
+      List.of(props.simpleName(targetOwner) + "." + property, shown(written.declared()))
+    );
   }
 
   private Property<T> propertyOf(final T owner, final String name) {

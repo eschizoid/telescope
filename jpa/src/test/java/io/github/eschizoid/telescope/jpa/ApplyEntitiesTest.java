@@ -141,33 +141,49 @@ class ApplyEntitiesTest {
     "explain() shows a matching on a generated identifier and who sets the back-reference, the same on both paths"
   )
   void explainsTheKeyAndTheBackReference() {
-    final var fixtures = "io.github.eschizoid.telescope.jpa.fixtures.apply.";
-    final var generated = """
-      OrderMappers.ORDER_CHANGES  OrderChanges → Order  generated code, %1$sOrderMappers_ORDER_CHANGES
-        number         protect(Order::getNumber)
-        address        by name
-        customer       by name, a reference to Customer by id through EntityManager, no EntityManager bound
-        lines          each(Order::getLines, OrderMappers.ORDER_LINE)
-                         OrderMappers.ORDER_LINE  LineEdit → OrderLine  generated code, %1$sOrderMappers_ORDER_LINE
-                           id         matching(OrderLine::getId)
-                           sku        by name
-                           quantity   by name
-                           unitPrice  setOnce(OrderLine::getUnitPrice).using(Catalog::price), no Catalog bound
-                           order      set by Order.lines, to the Order holding it
-        never written  id, version""".formatted(fixtures);
-    assertEquals(generated, OrderMappers.ORDER_CHANGES.explain().toString());
+    final var changes = """
+      OrderMappers.ORDER_CHANGES changes an Order with an OrderChanges
+
+        FIELD        CHANGED BY
+        number       nothing, protected
+        address      OrderChanges.address, if sent
+        customer     OrderChanges.customer, as a Customer by its id, made by EntityManager with no query; \
+      no EntityManager handed over yet
+        lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update
+
+        NOT CHANGED  Order.id, Order.version
+        RUNS AS      generated code""";
+    final var line = """
+      OrderMappers.ORDER_LINE changes an OrderLine with a LineEdit
+
+        FIELD      CHANGED BY
+        id         finds the element: LineEdit.id; a LineEdit without one makes a new one
+        sku        LineEdit.sku, if sent
+        quantity   LineEdit.quantity, if sent
+        unitPrice  Catalog.price, asked for a new one only; no Catalog handed over yet
+        order      the Order holding it, set by Order.lines
+
+        RUNS AS    generated code""";
+    assertEquals(changes, OrderMappers.ORDER_CHANGES.explain().toString());
+    assertEquals(line, OrderMappers.ORDER_LINE.explain().toString());
     // The runtime path says the same of its own fields, but for how each runs. Inside a native
     // image a chain on the runtime path finds no field holding it, and names itself by its words.
-    final var howItRuns = "  (generated code, |at run time: ).*";
-    assertEquals(
-      generated.replaceAll(howItRuns, ""),
-      Runtime.ORDER_CHANGES.explain()
-        .toString()
-        .replace("Runtime.", "OrderMappers.")
-        .replace("apply(OrderChanges.class).to(Order.class)", "OrderMappers.ORDER_CHANGES")
-        .replace("apply(LineEdit.class).to(OrderLine.class)", "OrderMappers.ORDER_LINE")
-        .replaceAll(howItRuns, "")
-    );
+    final var howItRuns = "(?m)^  RUNS AS .*$";
+    for (final var pair : List.of(
+      List.of(changes, Runtime.ORDER_CHANGES.explain().toString()),
+      List.of(line, Runtime.ORDER_LINE.explain().toString())
+    )) {
+      assertEquals(
+        pair.get(0).replaceAll(howItRuns, ""),
+        pair
+          .get(1)
+          .replace("Runtime.", "OrderMappers.")
+          .replace("apply(OrderChanges.class).to(Order.class)", "OrderMappers.ORDER_CHANGES")
+          .replace("by apply(LineEdit.class).to(OrderLine.class)", "by ORDER_LINE")
+          .replace("apply(LineEdit.class).to(OrderLine.class)", "OrderMappers.ORDER_LINE")
+          .replaceAll(howItRuns, "")
+      );
+    }
   }
 
   @Test

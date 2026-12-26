@@ -106,8 +106,13 @@ class ChainRulesTest {
   @DisplayName("a target property nothing fills at the chain's own pair is refused, offering set")
   void unfilledAtTop() {
     assertEquals(
-      "Mappers.X: nothing fills Gift.note from Order\n  Add note to Order, or set(Gift::note).from(...)" +
-        "\n  To leave it empty on purpose: set(Gift::note).to(null)",
+      "Mappers.X cannot fill note: Order has no note\n" +
+        "\n" +
+        "    Order      has no note\n" +
+        "    Gift.note  String\n" +
+        "\n" +
+        "    Write  .set(Gift::note).from(…)   the property of Order that holds it\n" +
+        "    or     .set(Gift::note).to(null)  left empty on purpose",
       check(Order.class, Gift.class, List.of()).refusal()
     );
   }
@@ -128,7 +133,13 @@ class ChainRulesTest {
   @DisplayName("a target property nothing fills below the chain's own pair is refused, offering no set")
   void unfilledBelow() {
     assertEquals(
-      "Mappers.X: nothing fills Boxed.bin from Line\n  Add bin to Line, or remove bin from Boxed",
+      "Mappers.X cannot fill bin: Line has no bin\n" +
+        "\n" +
+        "    Line       has no bin\n" +
+        "    Boxed.bin  String\n" +
+        "\n" +
+        "    Write  String bin             in Line\n" +
+        "    or     take bin out of Boxed",
       check(Order.class, BoxList.class, List.of()).refusal()
     );
   }
@@ -176,11 +187,19 @@ class ChainRulesTest {
   void filledTwice() {
     assertNull(RULES.filledTwice("Mappers.X", Gift.class, List.of("number", "note")));
     assertEquals(
-      "Mappers.X: Gift.note is filled twice\n  Keep one set(Gift::note) or each(Gift::note, ...)",
+      "Mappers.X fills note twice\n" +
+        "\n" +
+        "    Gift.note  String  filled by two words\n" +
+        "\n" +
+        "    Write  one of the two",
       RULES.filledTwice("Mappers.X", Gift.class, List.of("note", "number", "note"))
     );
     assertEquals(
-      "Mappers.X: Summary.number is filled twice\n  Keep one set(Summary::getNumber) or each(Summary::getNumber, ...)",
+      "Mappers.X fills number twice\n" +
+        "\n" +
+        "    Summary.number  String  filled by two words\n" +
+        "\n" +
+        "    Write  one of the two",
       RULES.filledTwice("Mappers.X", Summary.class, List.of("number", "number"))
     );
   }

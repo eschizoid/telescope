@@ -150,7 +150,7 @@ class ChainColumnEdgesTest {
     // in the same class; the runtime path, which sees only the chain it builds, maps the pair by
     // name: the rule that a chain uses only the mappers it names is checked by the processor alone.
     final var owed = List.of(
-      "refused: M.QUIET: B.ad maps Ad to AdD by name, and M.UP maps them too, which this mapper does not name",
+      "refused: M.QUIET cannot choose how to fill ad: M.UP also maps Ad to AdD, and QUIET does not name it",
       "OD[n=n, ad=AdD[c=ROME]] BD[t=t, ad=AdD[c=rome]]"
     );
     final var orders = Map.of("quiet first", holder("M", QUIET, UP, LOUD), "quiet last", holder("M", UP, LOUD, QUIET));
@@ -345,7 +345,9 @@ class ChainColumnEdgesTest {
     return write.group(1);
   }
 
-  private static final Pattern NEVER_BACK = Pattern.compile("\\n\\s*or, where the data never leads back, ([^\\n]+)");
+  private static final Pattern NEVER_BACK = Pattern.compile(
+    "\\n\\s*or +\\.([^\\n]+?) {2,}where the data never leads back"
+  );
 
   @Test
   @DisplayName("a refusal naming a mapper on a cycle proposes, where the data never leads back, a lambda that maps")

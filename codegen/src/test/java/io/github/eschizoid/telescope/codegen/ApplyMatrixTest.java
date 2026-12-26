@@ -1151,7 +1151,7 @@ class ApplyMatrixTest {
     final var refusedAtCompile = new TreeMap<String, String>();
     for (final var diagnostic : processed.diagnostics()) {
       if (diagnostic.getKind() != Diagnostic.Kind.ERROR) continue;
-      final var message = diagnostic.getMessage(null).replace("\n    ", "\n  ");
+      final var message = diagnostic.getMessage(null).replace("\n  ", "\n");
       final var label = message.substring(0, message.indexOf(':'));
       assertTrue(label.startsWith("M") && label.endsWith(".U"), () -> "an error on a cell's field: " + message);
       refusedAtCompile.put(label.substring(1, label.length() - 2), message);

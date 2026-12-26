@@ -82,6 +82,16 @@ class LinesGuideTest {
   }
 
   @Test
+  @DisplayName("the guide prints what explain() says of both updaters, as a build with the processor runs them")
+  void theTablesAreWhatExplainSays() throws IOException {
+    for (final var updater : List.of(OrderMappers.ORDER_CHANGES, OrderMappers.ORDER_LINE)) {
+      // The page shows what a build with the processor prints, whichever way these tests compile.
+      final var said = updater.explain().toString().replaceAll("(?m)^(  RUNS AS +).*$", "$1generated code");
+      GuidePage.assertPrints(STEP, said);
+    }
+  }
+
+  @Test
   @DisplayName("the two refusals of what a client sent are the library's own words, and nothing is written")
   void theRefusalsAreTheLibrarysWords() throws IOException {
     final var changes = OrderMappers.ORDER_CHANGES.with(new Catalog());

@@ -299,7 +299,7 @@ class FromAgainstByNameTest {
         final var file = matched.group(1);
         final var message =
           (matched.group(2) == null ? "" : "GENERATED CODE: ") +
-          diagnostic.getMessage(Locale.ROOT).replace("\n    ", "\n  ");
+          diagnostic.getMessage(Locale.ROOT).replace("\n  ", "\n");
         refusedAtCompile.merge(file, message, (x, y) -> x);
         left.add(file);
       }

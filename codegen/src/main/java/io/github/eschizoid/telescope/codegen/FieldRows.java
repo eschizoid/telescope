@@ -1600,10 +1600,17 @@ final class FieldRows {
     final var written = word.getArguments().getFirst();
     if (!(written instanceof MemberReferenceTree targetRef)) return null;
     if (!isProperty(props, target, propertyNamed(unit, written, target))) {
-      final var accessor = target.getSimpleName() + "::" + targetRef.getName();
       return new Refused(
         written,
-        ChainWording.notAProperty(fieldName, "set(" + accessor + ")", accessor, target.getSimpleName().toString())
+        ChainWording.notAProperty(
+          fieldName,
+          "set",
+          targetRef.getName().toString(),
+          target.getSimpleName().toString(),
+          propertyNames(props, target),
+          target.getKind() == ElementKind.RECORD,
+          ".set(" + target.getSimpleName() + "::" + ChainWording.UNKNOWN + ")"
+        )
       );
     }
     final var args = filler.getArguments();
@@ -1616,11 +1623,25 @@ final class FieldRows {
       return null;
     }
     if (isProperty(props, source, propertyNamed(unit, step, source))) return null;
-    final var accessor = source.getSimpleName() + "::" + step.getName();
     return new Refused(
       step,
-      ChainWording.notAProperty(fieldName, "from(" + accessor + ", ...)", accessor, source.getSimpleName().toString())
+      ChainWording.notAProperty(
+        fieldName,
+        "read",
+        step.getName().toString(),
+        source.getSimpleName().toString(),
+        propertyNames(props, source),
+        source.getKind() == ElementKind.RECORD,
+        ".from(" + source.getSimpleName() + "::" + ChainWording.UNKNOWN + ", " + ChainWording.UNKNOWN + ")"
+      )
     );
+  }
+
+  /** The names of {@code owner}'s properties. */
+  private static List<String> propertyNames(final MirrorProps props, final TypeElement owner) {
+    final var names = new ArrayList<String>();
+    for (final var property : props.properties(owner.asType())) names.add(property.name());
+    return names;
   }
 
   /** Whether {@code owner} has a property named {@code name}. */
@@ -3140,18 +3161,22 @@ final class FieldRows {
             source.asType(),
             name
           );
+          final var head = "." + ChainWording.setWord(simple(target), methodOf(tgtArg)) + ".from(";
           return new Refused(
             reference,
             ChainWording.stepReadsTarget(
               fieldName,
-              "from(" + written.getFirst() + ")",
+              filledName(tgtArg),
+              written.getFirst(),
               simple(target),
               simple(source),
-              read == null ? null : "from(" + simple(source) + "::" + name + ")"
+              head + String.join(", ", written) + ")",
+              read == null ? null : head + simple(source) + "::" + name + ")",
+              head + simple(source) + "::" + ChainWording.UNKNOWN + ")"
             )
           );
         }
-        return new Refused(reference, wrongStep(owner, written, i, plain(given)));
+        return new Refused(reference, wrongStep(owner, written, i, plain(given), tgtArg));
       }
       return orElseMistake(orElse, tgtArg);
     }
@@ -3246,7 +3271,8 @@ final class FieldRows {
       final TypeElement owner,
       final List<String> written,
       final int at,
-      final TypeMirror given
+      final TypeMirror given,
+      final ExpressionTree tgtArg
     ) {
       final var types = env.getTypeUtils();
       final var props = new MirrorProps(types, env.getElementUtils());
@@ -3262,29 +3288,40 @@ final class FieldRows {
           if (types.isAssignable(types.erasure(held), types.erasure(owner.asType()))) leading.add(property);
         }
       }
-      final var step = written.get(at);
-      final String fix;
+      final var taken = owner.getSimpleName().toString();
+      final var fixed = new ArrayList<>(written);
+      final String note;
       if (leading.size() == 1) {
-        final var fixed = new ArrayList<>(written);
         fixed.add(at, givenName + "::" + leading.getFirst().reader());
-        fix = ChainWording.writeLine("from(" + String.join(", ", fixed) + ")");
+        note = "";
       } else if (leading.size() > 1) {
-        fix = ChainWording.stepAmong(
-          step,
-          owner.getSimpleName().toString(),
-          givenName,
-          leading.stream().map(Property::name).toList()
-        );
+        fixed.add(at, givenName + "::" + ChainWording.UNKNOWN);
+        note = ChainWording.stepAmong(taken, givenName, leading.stream().map(Property::name).toList());
       } else {
-        fix = ChainWording.stepFromNothing(step, owner.getSimpleName().toString(), givenName);
+        fixed.add(at, ChainWording.UNKNOWN);
+        note = ChainWording.stepFromNothing(taken, givenName);
       }
+      final var head = "." + ChainWording.setWord(simple(target), methodOf(tgtArg)) + ".from(";
       return ChainWording.stepNotTaking(
         fieldName,
-        step,
-        at == 0 ? null : written.get(at - 1),
-        ChainWording.withArticle(givenName),
-        fix
+        filledName(tgtArg),
+        written.get(at),
+        taken,
+        givenName,
+        head + String.join(", ", written) + ")",
+        head + String.join(", ", fixed) + ")",
+        note
       );
+    }
+
+    /** The method {@code tgtArg}, a target accessor, names, as written after {@code ::}. */
+    private static String methodOf(final ExpressionTree tgtArg) {
+      return tgtArg instanceof MemberReferenceTree reference ? reference.getName().toString() : tgtArg.toString();
+    }
+
+    /** The property of the target {@code tgtArg} names, or the accessor as written. */
+    private String filledName(final ExpressionTree tgtArg) {
+      return accessor(tgtArg, target) instanceof Accessor t ? t.property() : methodOf(tgtArg);
     }
 
     /**
@@ -3307,11 +3344,16 @@ final class FieldRows {
       if (mentionsVariable(held) || types.isAssignable(given, held)) return null;
       final var givenName =
         given instanceof DeclaredType declared ? declared.asElement().getSimpleName().toString() : given.toString();
-      final var heldName =
-        held instanceof DeclaredType declared ? declared.asElement().getSimpleName().toString() : held.toString();
       return new Refused(
         arg,
-        ChainWording.orElseNotHeld(fieldName, "orElse(" + arg + ")", givenName, t.property(), heldName)
+        ChainWording.orElseNotHeld(
+          fieldName,
+          "orElse(" + arg + ")",
+          givenName,
+          simple(target),
+          t.property(),
+          ChainWording.simpleNames(t.type().toString())
+        )
       );
     }
 

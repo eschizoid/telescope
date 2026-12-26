@@ -142,13 +142,25 @@ final class ChainColumn {
       "(?:, below \\w+)?: (Mapper<[^\\n]+?);(?:\\n\\s*Then write in \\w+: ([^\\n]+))?"
   );
 
+  /**
+   * The refusal of a pair on a cycle: the chain, the word naming the mapper of the pair, the word
+   * leaving the way back empty in that mapper, and the mapper.
+   */
   private static final Pattern WAY_BACK = Pattern.compile(
-    "(\\w+)\\.(\\w+): [^\\n]*? which this mapper does not name\\s+Write ([^\\n]+?) in ([\\w.$]+) to leave the way" +
-      " back empty, and name it: ([^\\n]+?),?\\n[\\s\\S]*"
+    "(\\w+)\\.(\\w+) cannot choose how to [^\\n]*? does not name (?:it|them)[\\s\\S]*?\\n\\s*Write +\\.([^\\n]+?)" +
+      "(?: {2,}[^\\n]*)?\\n\\s*with +\\.([^\\n]+?) {2,}in ([\\w.$]+), so it leads back[\\s\\S]*"
   );
-  private static final Pattern MOVE_BEFORE = Pattern.compile("\\n\\s*and move (\\w+) before (\\w+)");
+
+  /** A side of a refusal naming a mapper declared after the chain, and the chain. */
+  private static final Pattern MOVE_BEFORE = Pattern.compile("\\n\\s*(\\w+) {2,}declared after (\\w+)");
+
+  /**
+   * The refusal of a pair another mapper maps, which the chain does not name: the chain, and the
+   * word.
+   */
   private static final Pattern UNNAMED = Pattern.compile(
-    "(\\w+)\\.(\\w+): [^\\n]*? which this mapper does not name\\s+Write ([^\\n]+?) to convert it through"
+    "(\\w+)\\.(\\w+) cannot choose how to [^\\n]*? does not name (?:it|them)[\\s\\S]*?\\n\\s*Write +\\.([^\\n]+?)" +
+      "(?: {2,}[^\\n]*)?(?=\\n|$)"
   );
 
   private ChainColumn() {}
@@ -208,18 +220,18 @@ final class ChainColumn {
       // the chain then names, that mapper moved before the chain where the refusal says so.
       final var back = wayBack(processed, said);
       if (back != null) {
-        final var mapper = back.group(4).contains(".") ? back.group(4) : back.group(1) + "." + back.group(4);
-        final var emptying = back.group(3).strip();
+        final var mapper = back.group(5).contains(".") ? back.group(5) : back.group(1) + "." + back.group(5);
+        final var emptying = back.group(4).strip();
         // A property the mapper fills with a word of its own is not left empty there as well; the
         // chain names the mapper still, as the refusal's first word says.
         var next = said.writes(mapper, emptying.substring(0, emptying.indexOf(')') + 1))
           ? said
           : said.with(mapper, "\n    ." + emptying);
-        if (next != null) next = next.with(back.group(1) + "." + back.group(2), "\n    ." + back.group(5).strip());
+        if (next != null) next = next.with(back.group(1) + "." + back.group(2), "\n    ." + back.group(3).strip());
         final var move = MOVE_BEFORE.matcher(back.group());
         if (next != null && move.find()) next = next.moveBefore(back.group(1), move.group(1), move.group(2));
         if (next == null) break;
-        named.add(back.group(5).strip());
+        named.add(back.group(3).strip());
         said = next;
         continue;
       }
@@ -320,10 +332,11 @@ final class ChainColumn {
 
   /**
    * How a refusal names the chain it refuses, once for each chain it passes through on the way: by
-   * the field holding it, {@code OrderMappers.RECEIPT: }, or by its words where no field is known.
+   * the field holding it, {@code OrderMappers.RECEIPT: }, or by its words where no field is known;
+   * or, once, before what the chain cannot do, {@code OrderMappers.RECEIPT cannot fill}.
    */
   private static final String LEAD =
-    "(?:(?:[A-Za-z_$][\\w$]*\\.[A-Za-z_$][\\w$]*|(?:map|apply)\\([\\w$.]+\\.class\\)\\.to\\([\\w$.]+\\.class\\)): )+";
+    "(?:(?:[A-Za-z_$][\\w$]*\\.[A-Za-z_$][\\w$]*|(?:map|apply)\\([\\w$.]+\\.class\\)\\.to\\([\\w$.]+\\.class\\))(?:: | (?=(?:cannot|fills|does not) )))+";
 
   private static final Pattern FIELD_LED = Pattern.compile("^" + LEAD);
 
@@ -488,8 +501,14 @@ final class ChainColumn {
   }
 
   private static boolean unfilled(final String answer) {
-    return answer.startsWith(REFUSED) && answer.contains("nothing fills");
+    return answer.startsWith(REFUSED) && NOTHING_FILLS.matcher(answer).find();
   }
+
+  /**
+   * How a refusal of a target property nothing fills says so: {@code cannot fill giftNote: Order
+   * has no giftNote}.
+   */
+  private static final Pattern NOTHING_FILLS = Pattern.compile(" cannot fill ([\\w$]+): [\\w$.]+ has no \\1\\b");
 
   /** {@code said} with every {@code from} prefix written as {@code to}, for the runtime column. */
   private static ChainForm.Said respell(final ChainForm.Said said, final String from, final String to) {

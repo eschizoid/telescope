@@ -4,7 +4,6 @@ import io.github.eschizoid.telescope.Telescope.Accessor;
 import io.github.eschizoid.telescope.Telescope.MapAccessor;
 import io.github.eschizoid.telescope.conversion.ApplyCode;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
-import io.github.eschizoid.telescope.conversion.Changes;
 import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
@@ -566,7 +565,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     Objects.requireNonNull(held, "held");
     requireBound();
     if (sent == null) return held;
-    Changes.change(writes -> code().prepare(held, sent, true, values(), writes));
+    code().change(held, sent, true, values());
     return held;
   }
 
@@ -575,7 +574,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     Objects.requireNonNull(held, "held");
     Objects.requireNonNull(sent, "sent");
     requireBound();
-    Changes.change(writes -> code().prepare(held, sent, false, values(), writes));
+    code().change(held, sent, false, values());
     return held;
   }
 

@@ -46,6 +46,16 @@ public interface ApplyCode<P, E> {
    */
   void prepare(E held, P sent, boolean update, Object[] services, Writes writes);
 
+  /**
+   * Makes the change of {@code sent} into {@code held}, an {@code update} where {@code update},
+   * else a {@code replace}: worked out whole by {@link #prepare}, and written only where nothing
+   * was refused. Generated code whose change copies sent values only overrides it, working the
+   * change out with nothing to gather and leaving any refusal to {@link #prepare}.
+   */
+  default void change(final E held, final P sent, final boolean update, final Object[] services) {
+    Changes.change(writes -> prepare(held, sent, update, services, writes));
+  }
+
   /** Whether the mapper has a {@code matching}, which {@link #key} and {@link #heldKey} read. */
   boolean keyed();
 

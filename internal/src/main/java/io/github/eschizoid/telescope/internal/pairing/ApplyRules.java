@@ -623,11 +623,14 @@ public final class ApplyRules<T> {
       if (!heldProps.containsKey(name)) refusals.add(
         ChainWording.notAProperty(
           field,
+          word.kind() == Kind.EACH ? "change" : "set",
+          word.written().substring(word.written().indexOf("::") + 2),
+          heldName,
+          new ArrayList<>(heldProps.keySet()),
+          props.isRecordType(held),
           word.kind() == Kind.EACH
-            ? "each(" + word.written() + ", " + word.mapper() + ")"
-            : "set(" + word.written() + ")",
-          word.written(),
-          heldName
+            ? ".each(" + heldName + "::" + ChainWording.UNKNOWN + ", " + word.mapper() + ")"
+            : ".set(" + heldName + "::" + ChainWording.UNKNOWN + ")"
         )
       );
     }

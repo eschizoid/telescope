@@ -53,7 +53,6 @@ interface ReceiptMapper {
 
   @SubclassMapping(source = Card.class, target = CardView.class)
   @SubclassMapping(source = PayPal.class, target = PayPalView.class)
-  @BeanMapping(subclassExhaustiveStrategy = SubclassExhaustiveStrategy.RUNTIME_EXCEPTION)
   PaymentView toView(Payment payment);
 }
 ```
@@ -71,8 +70,8 @@ Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
 - `expression = "java(order.total())"` becomes `from(Order::total)`. MapStruct does not check an expression, so a
   mistake in it shows up as an error in the code MapStruct generates. A method reference is checked where you wrote it.
 - The payments need nothing. `Payment` and `PaymentView` are sealed, so each case of one becomes the case of the other
-  whose fields it has. MapStruct asks for a `@SubclassMapping` per case, and because `PaymentView` is an interface it
-  also needs a strategy for a case nobody listed.
+  whose fields it has. MapStruct asks for a `@SubclassMapping` per case. Because `PaymentView` is an interface, a third
+  case nobody listed stops MapStruct's build, as a case no view takes stops telescope's.
 
 ## An item priced by a bean, and the order that holds it
 
@@ -209,6 +208,20 @@ final class Notes {
   }
 }
 ```
+
+## The README's shop, word for word
+
+| MapStruct                                                        | telescope                                                                              |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `@Mapping(target = "customerName", source = "customer.name")`    | `.set(Receipt::customerName).from(Order::getCustomer, Customer::getName)`              |
+| `defaultValue = "walk-in"`                                       | `.orElse("walk-in")`                                                                   |
+| `@Mapping(target = "total", expression = "java(order.total())")` | `.set(Receipt::total).from(Order::total)`                                              |
+| `dateFormat = "dd/MM/yyyy"`                                      | `.from(Shipment::shippedOn, DAY::format)`                                              |
+| `@Mapper(uses = ItemMapper.class)`                               | `.each(Order::getItems, ITEM)`                                                         |
+| an abstract mapper with the catalog injected                     | `.set(Item::getPrice).using(Catalog::price)`                                           |
+| `@ValueMapping(source = "ARCHIVED", target = "CLOSED")`          | `.set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED)`                        |
+| `@SubclassMapping` for each payment                              | nothing: the cases of a sealed interface match by their fields                         |
+| `@MappingTarget` to update an entity you already hold            | `ORDER_CHANGES.update(order, changes)`, in [changing an object](changing-an-object.md) |
 
 ## Word for word
 

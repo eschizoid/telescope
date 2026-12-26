@@ -439,27 +439,19 @@ class ApplyGuaranteesTest {
 
   @Test
   @DisplayName(
-    "explain() says which path runs, and each service the updater calls, its own and its elements', bound or not"
+    "explain() says which path runs, and each service the updater calls, bound or not, the same on both paths"
   )
   void explainSaysWhatRunsAndWhatIsCalled() {
     final var runtime = ApplyColumns.run(columns.runtime, "g.Model", "explained");
     final var generated = ApplyColumns.run(columns.generated, "g.Model", "explained");
     final var parts = runtime.split("\n--\n");
-    assertTrue(
-      parts[0].startsWith("Mappers.PRICED  Sent → Held  at run time: telescope-codegen did not compile g.Mappers\n"),
-      runtime
-    );
-    assertTrue(parts[0].contains("set(Held::getName).using(Clock::now), no Clock bound"), runtime);
-    assertTrue(parts[0].contains("setOnce(Line::getPrice).using(Catalog::price), no Catalog bound"), runtime);
-    assertTrue(parts[1].contains("set(Held::getName).using(Clock::now), Clock bound"), runtime);
-    assertTrue(parts[1].contains("setOnce(Line::getPrice).using(Catalog::price), Catalog bound"), runtime);
+    assertTrue(parts[0].startsWith("Mappers.PRICED changes a Held with a Sent\n"), runtime);
+    assertTrue(parts[0].contains("Clock.now, asked for each Sent; no Clock handed over yet\n"), runtime);
+    assertTrue(parts[1].contains("Clock.now, asked for each Sent\n"), runtime);
+    assertEquals(parts[0].replace("; no Clock handed over yet", ""), parts[1]);
     assertEquals(
-      parts[0].replace("no Clock bound", "Clock bound").replace("no Catalog bound", "Catalog bound"),
-      parts[1]
-    );
-    assertEquals(
-      runtime.replaceAll("  at run time: telescope-codegen did not compile g.Mappers", "  generated code, g.Mappers_X"),
-      generated.replaceAll("  generated code, g\\.Mappers_\\w+", "  generated code, g.Mappers_X")
+      runtime.replace("at run time: telescope-codegen did not compile g.Mappers", "generated code"),
+      generated
     );
   }
 

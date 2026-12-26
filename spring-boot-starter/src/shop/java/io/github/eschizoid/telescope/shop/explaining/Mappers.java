@@ -17,7 +17,7 @@ public interface Mappers {
     .from(Order::placedOn, LocalDate::parse)
     .set(Receipt::shop)
     .to("Pens & Co")
-    .set(Receipt::label)
-    .from(o -> o.number() + "/" + o.lines().size())
-    .each(Receipt::lines, LINE);
+    .each(Receipt::lines, LINE)
+    .set(Receipt::giftNote)
+    .to(null);
 }

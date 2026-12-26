@@ -1005,6 +1005,13 @@ public final class ContainerCopy {
   }
 
   /**
+   * Whether a container policy is registered that a change of a collection's elements is told to.
+   */
+  static boolean tracksChanges() {
+    return POLICY != STANDARD;
+  }
+
+  /**
    * Tells the container policy that a change wrote collection {@code property} of {@code owner},
    * which holds {@code collection}: its members where {@code members}, and the state of each of
    * {@code inPlace}, elements it wrote into. A persistence module increments the owner's version

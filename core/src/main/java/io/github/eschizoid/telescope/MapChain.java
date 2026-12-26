@@ -914,9 +914,10 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     fn.withFunctions(steps);
     generatedFn = fn;
     final var name = field != null && caller != null ? caller.getSimpleName() + "." + field : unheldName();
-    return DeepMap.declaredForwardMapper(declaration, source, target, new MapStep[0], services ->
-      checkConversion(name, services)
-    );
+    // A chain of one enum into another checks through map: a constant has no places to check.
+    final Function<Map<Class<?>, Object>, Function<A, B>> checker =
+      source.isEnum() && target.isEnum() ? null : services -> checkConversion(name, services);
+    return DeepMap.declaredForwardMapper(declaration, source, target, new MapStep[0], checker);
   }
 
   /**
@@ -1334,7 +1335,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       ranAt(node);
       return DeepMap.resolveChainMapper(source, target, all, rows(name, true), node, name);
     } catch (final IllegalStateException | IllegalArgumentException refused) {
-      if (refused.getMessage() == null || refused.getMessage().startsWith(name + ": ")) throw refused;
+      if (refused.getMessage() == null || ChainWording.ledBy(name, refused.getMessage())) throw refused;
       throw new IllegalStateException(ChainWording.inChainWords(name, refused.getMessage()), refused);
     }
   }
@@ -1925,9 +1926,16 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     if (word instanceof ChainWord.EachOf || LambdaIntrospection.isLambda(word.target())) return;
     final var written = LambdaIntrospection.methodNameOf(word.target());
     if (!isProperty(target, property(word.target(), target))) {
-      final var accessor = target.getSimpleName() + "::" + written;
       throw new IllegalStateException(
-        ChainWording.notAProperty(name, "set(" + accessor + ")", accessor, target.getSimpleName())
+        ChainWording.notAProperty(
+          name,
+          "set",
+          written,
+          target.getSimpleName(),
+          propertyNames(target),
+          target.isRecord(),
+          ".set(" + target.getSimpleName() + "::" + ChainWording.UNKNOWN + ")"
+        )
       );
     }
     if (
@@ -1936,11 +1944,25 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       !LambdaIntrospection.isLambda(through.step())
     ) {
       if (isProperty(source, property(through.step(), source))) return;
-      final var accessor = source.getSimpleName() + "::" + LambdaIntrospection.methodNameOf(through.step());
       throw new IllegalStateException(
-        ChainWording.notAProperty(name, "from(" + accessor + ", ...)", accessor, source.getSimpleName())
+        ChainWording.notAProperty(
+          name,
+          "read",
+          LambdaIntrospection.methodNameOf(through.step()),
+          source.getSimpleName(),
+          propertyNames(source),
+          source.isRecord(),
+          ".from(" + source.getSimpleName() + "::" + ChainWording.UNKNOWN + ", " + ChainWording.UNKNOWN + ")"
+        )
       );
     }
+  }
+
+  /** The names of {@code owner}'s properties. */
+  private static List<String> propertyNames(final Class<?> owner) {
+    final var names = new ArrayList<String>();
+    for (final var property : PROPS.properties(owner)) names.add(property.name());
+    return names;
   }
 
   /** Whether {@code owner} has a property named {@code name}. */

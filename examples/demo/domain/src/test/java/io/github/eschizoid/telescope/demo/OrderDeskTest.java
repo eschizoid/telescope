@@ -300,6 +300,6 @@ class OrderDeskTest {
   @DisplayName("explain says the public mapper runs the code generated for it")
   void explainSaysTheGeneratedCodeRuns() {
     assertThat(OrderMappers.DTO.explain().generated()).isTrue();
-    assertThat(OrderMappers.DTO.explain().toString()).contains("OrderMappers_DTO");
+    assertThat(OrderMappers.DTO.explain().toString()).endsWith("\n  RUNS AS               generated code");
   }
 }

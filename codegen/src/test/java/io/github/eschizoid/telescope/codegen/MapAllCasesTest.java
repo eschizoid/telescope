@@ -96,9 +96,9 @@ class MapAllCasesTest {
         "b8",
         "an array by name, refused by its own rule",
         Said.REFUSED,
-        "ad is an Ad[] in the source and an AdD[] in the target",
+        "cannot fill ad: nothing turns an Ad[] into an AdD[]",
         Said.REFUSED,
-        "ad is an Ad[] in the source and an AdD[] in the target"
+        "cannot fill ad: nothing turns an Ad[] into an AdD[]"
       ),
       Arguments.of(
         "b9",
@@ -184,9 +184,9 @@ class MapAllCasesTest {
         "e3",
         "a wildcard list, refused by its own rule",
         Said.REFUSED,
-        "is a ? extends Ad in the source",
+        "nothing turns a ? extends Ad into an AdD",
         Said.REFUSED,
-        "is a ? extends Ad in the source"
+        "nothing turns a ? extends Ad into an AdD"
       ),
       Arguments.of("g1", "a chain built in a method", Said.WARNED, "", Said.WARNED, ""),
       Arguments.of("h1", "a cast on the parameter", Said.READ, "T[v=xi]", Said.WARNED, ""),

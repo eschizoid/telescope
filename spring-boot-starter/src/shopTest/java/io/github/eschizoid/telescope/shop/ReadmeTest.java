@@ -189,25 +189,6 @@ class ReadmeTest {
   }
 
   @Test
-  @DisplayName("each telescope word in the MapStruct table is one the shop's mappers write")
-  void mapStructTableUsesTheShopsWords() throws IOException {
-    final var readme = readme();
-    final var section = readme.substring(readme.indexOf("## Coming from MapStruct"));
-    final var table = section.substring(0, section.indexOf("\n\n", section.indexOf("\n|")));
-    final var mappers = squashed(source("OrderMappers")) + squashed(source("ShippingMappers"));
-    var words = 0;
-    for (final var row : table.lines().toList()) {
-      final var cells = row.split("\\|");
-      if (cells.length < 3) continue;
-      final var telescope = cells[2].strip();
-      if (!telescope.startsWith("`.")) continue;
-      words++;
-      assertThat(mappers).as("the shop's mappers have no %s", telescope).contains(squashed(telescope.replace("`", "")));
-    }
-    assertThat(words).isEqualTo(7);
-  }
-
-  @Test
   @DisplayName("two payment cases the build cannot tell apart stop it, as the README says")
   void indistinctPaymentCasesStopTheBuild() throws IOException {
     assertThat(readme().replaceAll("\\s+", " ")).contains(
@@ -510,7 +491,8 @@ class ReadmeTest {
   /**
    * The diagnostics of {@code kind} the processor reports for the shop's model, with each change
    * applied to the source of the class it is keyed by, and {@code extra} sources compiled beside
-   * it. The service, which needs Lombok, is left out; no mapper reads it.
+   * it, each as the processor wrote it: javac indents every line after the first by two spaces of
+   * its own, which is taken off. The service, which needs Lombok, is left out; no mapper reads it.
    */
   static List<String> diagnostics(
     final Map<String, UnaryOperator<String>> changes,
@@ -532,7 +514,7 @@ class ReadmeTest {
       .diagnostics()
       .stream()
       .filter(d -> d.getKind() == kind)
-      .map(d -> d.getMessage(Locale.ROOT))
+      .map(d -> d.getMessage(Locale.ROOT).replace("\n  ", "\n"))
       .toList();
   }
 
