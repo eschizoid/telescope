@@ -207,32 +207,6 @@ final class FieldRows {
   record PathToPath(SourcePath read, TargetPath written) {}
 
   /**
-   * The predicate a {@code when(...)} row gates its inner row on, and what a failure of it names:
-   * {@code predicate} is a {@code Predicate} written as Java, a {@code static final} field holding
-   * one when {@code held}, and otherwise a method reference that takes a cast to the type it tests;
-   * {@code inner} the class of the row the runtime builds for the inner row, and {@code
-   * sourceField} the method name of the source accessor it names, or null. A gated row's target
-   * property is the key of {@link Parsed#gatedTargets}, and a gated path's place among the rows the
-   * key of {@link Parsed#gatedPaths}.
-   */
-  record Gate(String predicate, boolean held, String inner, String sourceField, boolean served) {
-    Gate(final String predicate, final boolean held, final String inner, final String sourceField) {
-      this(predicate, held, inner, sourceField, false);
-    }
-
-    /** The Java expression testing {@code value}, of type {@code type}. */
-    String test(final String type, final String value) {
-      if (served) return "((java.lang.Boolean) " + predicate.replace(SERVED_VALUE, value) + ")";
-      return held
-        ? predicate + ".test(" + value + ")"
-        : "((java.util.function.Predicate<? super " + type + ">) " + predicate + ").test(" + value + ")";
-    }
-  }
-
-  /** Where the value a service predicate tests stands in its expression. */
-  private static final String SERVED_VALUE = "$value$";
-
-  /**
    * A row calling a service: the service's class and the row as it is written, as {@code
    * compute(OrderLine::getUnitPrice, service(Catalog::price))}, in the words the runtime path names
    * it by.
