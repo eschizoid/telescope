@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.codegen.ProcessorHarness.Compilation;
 import java.lang.invoke.MethodHandles;
-import java.util.List;
 import javax.tools.JavaFileObject;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -177,35 +176,5 @@ class GenericNavigatorTest {
       )
     );
     assertEquals("aBdeFgh", run(compilation, "GncCaller"));
-  }
-
-  @Test
-  @DisplayName("a bridge hop to a generic target compiles with no warning, navigable or not")
-  void aBridgeHopToAGenericTargetCompilesWithNoWarning() throws ReflectiveOperationException {
-    final var bridge = "@io.github.eschizoid.telescope.annotations.Bridge(";
-    final var compilation = NavigatorCompiler.warningFree(
-      List.of(new FocusProcessor(), new BridgeProcessor()),
-      source("GnhSrc", FOCUS + bridge + "GnhDst.class)\npublic record GnhSrc(String name) {}\n"),
-      source("GnhDst", FOCUS + "public record GnhDst<Y>(String name) {}\n"),
-      source("GnhOther", FOCUS + bridge + "GnhEnd.class)\npublic record GnhOther(String name) {}\n"),
-      source("GnhEnd", "public record GnhEnd<Y>(String name) {}\n"),
-      source("GnhGeneric", FOCUS + bridge + "GnhFlat.class)\npublic record GnhGeneric<X>(String name) {}\n"),
-      source("GnhFlat", "public record GnhFlat(String name) {}\n"),
-      source(
-        "GnhCaller",
-        IMPORTS +
-          "@SuppressWarnings({\"rawtypes\", \"unchecked\"})\n" +
-          "public class GnhCaller {\n" +
-          "  public static String run() {\n" +
-          "    final Telescope<GnhSrc, String> viaNavigator = GnhSrcTelescope.of().asGnhDst().name();\n" +
-          "    final Telescope<GnhOther, GnhEnd> terminal = GnhOtherTelescope.of().asGnhEnd();\n" +
-          "    final Telescope<GnhGeneric, GnhFlat> fromGeneric = GnhGenericTelescope.of().asGnhFlat();\n" +
-          "    return viaNavigator.read(new GnhSrc(\"a\")) + terminal.read(new GnhOther(\"b\")).name()\n" +
-          "      + fromGeneric.read(new GnhGeneric<String>(\"c\")).name();\n" +
-          "  }\n" +
-          "}\n"
-      )
-    );
-    assertEquals("abc", run(compilation, "GnhCaller"));
   }
 }

@@ -25,7 +25,6 @@ import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
-import io.github.eschizoid.telescope.internal.pairing.MergeReaders;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.Property;
@@ -71,8 +70,7 @@ import javax.lang.model.util.Elements;
 /**
  * Reads the rows of a {@code @Bridge} field's {@code Telescope.mapper(...)} or {@code
  * Telescope.mapperForward(...)} initializer into the configuration the bridge emitter takes for a
- * pair, and those of a {@code Telescope.merge(...)} initializer into the rows its bridge is written
- * from. A row the generated bridge cannot express is refused by name, on the row.
+ * pair. A row the generated bridge cannot express is refused by name, on the row.
  *
  * <p>The rows are read during a processing round, when the bridge can still be written. The tree
  * API resolves a method reference there by attributing the expression on demand, so a row names the
@@ -96,8 +94,7 @@ final class FieldRows {
   private static final String MAPPING_FQN = "io.github.eschizoid.telescope.mapping.Mapping";
   private static final Set<String> HINTS = Set.of("writeBean", "writeBeans");
   private static final String BRIDGE_FQN = "io.github.eschizoid.telescope.annotations.Bridge";
-  private static final Set<String> FACTORIES = Set.of("mapper", "mapperForward", "merge");
-  private static final String MERGE_STEP_FQN = "io.github.eschizoid.telescope.mapping.MergeStep";
+  private static final Set<String> FACTORIES = Set.of("mapper", "mapperForward");
   private static final Set<String> DISPATCHING = Set.of("mapper", "mapperForward");
   private static final Set<String> ROW_FACTORIES = Set.of(
     "to",
@@ -120,38 +117,7 @@ final class FieldRows {
   );
 
   /** What the reader found for a field. */
-  sealed interface Result permits Parsed, Merged, Refused {}
-
-  /**
-   * The rows of a {@code Telescope.merge(...)} initializer building {@code target} from several
-   * sources: each row, in order, and the classes of the sources, in the order the rows first name
-   * them, which the generated {@code forward} takes as its parameters. {@code rowKinds} and {@code
-   * rowAccessors} are what the generated provider records, as a mapper's are.
-   */
-  record Merged(
-    TypeElement target,
-    List<MergeRow> rows,
-    List<TypeElement> sources,
-    List<String> rowKinds,
-    List<String> rowAccessors
-  ) implements Result {}
-
-  /**
-   * One merge row, at {@code index} among the rows: {@code from(Source::read, Target::written)},
-   * naming its source class, the method it reads and the target property it writes, or {@code
-   * auto(Source.class)}, naming its source class alone, with a null {@code read} and {@code
-   * written}. {@code sourceType} is the source class as the row gives it: with the type arguments a
-   * {@code from} row's reference carries, as {@code Box<String>} for {@code Box<String>::value},
-   * and erased for an {@code auto} row. {@code at} is the tree a refusal of the row is reported on.
-   */
-  record MergeRow(
-    int index,
-    TypeElement source,
-    TypeMirror sourceType,
-    ExecutableElement read,
-    String written,
-    Tree at
-  ) {}
+  sealed interface Result permits Parsed, Refused {}
 
   /**
    * The configuration a field's rows declare. {@code classes} are the converter and supplier
@@ -2195,12 +2161,11 @@ final class FieldRows {
         variable.getInitializer() == null ? variable : variable.getInitializer(),
         "@Bridge field " +
           fieldName +
-          " must be initialised by a Telescope.mapper(...), Telescope.mapperForward(...) or Telescope.merge(...)" +
+          " must be initialised by a Telescope.mapper(...) or Telescope.mapperForward(...)" +
           " call written in place, whose rows the processor compiles into the bridge"
       );
     }
     final var call = (MethodInvocationTree) variable.getInitializer();
-    if (factory.equals("merge")) return merged(unit, call, fieldName);
     final var strict = factory.equals("mapper");
     final var args = call.getArguments();
     final var source = args.size() < 2 ? null : classLiteral(unit, args.get(0));
@@ -2223,102 +2188,6 @@ final class FieldRows {
     final var offThePair = rows.hintsOffThePair();
     if (offThePair != null) return offThePair;
     return rows.parsed();
-  }
-
-  /**
-   * The rows of a {@code Telescope.merge(Target.class, rows...)} call written in place: each a
-   * {@code MergeStep.from} of two method references or an {@code auto} of a class literal, into a
-   * public record. Every other row, and every other target, is refused by name.
-   */
-  private Result merged(final CompilationUnitTree unit, final MethodInvocationTree call, final String fieldName) {
-    final var args = call.getArguments();
-    final var target = args.isEmpty() ? null : classLiteral(unit, args.getFirst());
-    if (target == null) {
-      return new Refused(call, "@Bridge field " + fieldName + " must name its target class as a class literal");
-    }
-    if (target.getKind() != ElementKind.RECORD || !target.getModifiers().contains(Modifier.PUBLIC)) {
-      return new Refused(
-        args.getFirst(),
-        "a @Bridge merge builds a public record, and " +
-          target.getSimpleName() +
-          " is not one; build this mapper without @Bridge to run it on the runtime path"
-      );
-    }
-    final var rows = new ArrayList<MergeRow>();
-    final var sources = new LinkedHashSet<TypeElement>();
-    final var kinds = new ArrayList<String>();
-    final var accessors = new ArrayList<String>();
-    for (var i = 1; i < args.size(); i++) {
-      final var index = i - 1;
-      final var arg = args.get(i);
-      if (
-        !(arg instanceof MethodInvocationTree row) ||
-        !(elementAt(unit, row.getMethodSelect()) instanceof ExecutableElement step) ||
-        !(step.getEnclosingElement() instanceof TypeElement owner) ||
-        !owner.getQualifiedName().contentEquals(MERGE_STEP_FQN)
-      ) {
-        return new Refused(
-          arg,
-          "a @Bridge merge compiles only rows written in place as MergeStep.from(Source::property," +
-            " Target::property) or MergeStep.auto(Source.class)"
-        );
-      }
-      final var rowArgs = row.getArguments();
-      if (step.getSimpleName().contentEquals("auto")) {
-        final var source = classLiteral(unit, rowArgs.getFirst());
-        if (source == null) {
-          return new Refused(
-            rowArgs.getFirst(),
-            "a @Bridge merge compiles auto(...) of a class literal, as Customer.class"
-          );
-        }
-        sources.add(source);
-        rows.add(new MergeRow(index, source, env.getTypeUtils().erasure(source.asType()), null, null, row));
-        kinds.add("AutoSameName");
-        accessors.add(env.getElementUtils().getBinaryName(source) + ">");
-        continue;
-      }
-      for (final var reference : rowArgs) {
-        if (!(reference instanceof MemberReferenceTree)) {
-          return new Refused(
-            reference,
-            "a @Bridge merge compiles from(...) of two method references, as from(Customer::name, Profile::name)," +
-              " so both paths read the same accessor"
-          );
-        }
-      }
-      final var read = trees.getElement(TreePath.getPath(unit, rowArgs.get(0)));
-      final var written = trees.getElement(TreePath.getPath(unit, rowArgs.get(1)));
-      if (!(read instanceof ExecutableElement reader) || !(written instanceof ExecutableElement writer)) {
-        return Refused.javacReports(row);
-      }
-      // The reader names the source the row reads only when it is an accessor of it: an unbound
-      // reference to an instance method, which reads the value it is handed as the method's
-      // receiver and so takes no argument.
-      final var qualifier = elementAt(unit, ((MemberReferenceTree) rowArgs.get(0)).getQualifierExpression());
-      final var notAnAccessor = MergeReaders.refusal(
-        index,
-        reader.getEnclosingElement().getSimpleName().toString(),
-        reader.getSimpleName().toString(),
-        qualifier instanceof TypeElement && !reader.getModifiers().contains(Modifier.STATIC)
-      );
-      if (notAnAccessor != null) return new Refused(rowArgs.get(0), notAnAccessor);
-      final var source = (TypeElement) qualifier;
-      sources.add(source);
-      // The reference is typed as an Accessor<S, X>, whose S is the source with the type arguments
-      // the reference gives it.
-      final var typed = trees.getTypeMirror(TreePath.getPath(unit, rowArgs.get(0)));
-      final var sourceType =
-        typed instanceof DeclaredType accessor &&
-        accessor.getTypeArguments().size() == 2 &&
-        accessor.getTypeArguments().getFirst() instanceof DeclaredType given
-          ? given
-          : source.asType();
-      rows.add(new MergeRow(index, source, sourceType, reader, writer.getSimpleName().toString(), row));
-      kinds.add("FromInferred");
-      accessors.add(reader.getSimpleName() + ">" + writer.getSimpleName());
-    }
-    return new Merged(target, List.copyOf(rows), List.copyOf(sources), List.copyOf(kinds), List.copyOf(accessors));
   }
 
   /**

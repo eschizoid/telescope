@@ -1,7 +1,6 @@
 package io.github.eschizoid.telescope.spring;
 
 import io.github.eschizoid.telescope.MapChain;
-import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
@@ -86,9 +85,7 @@ public final class TelescopeBridgeFields
     for (final var named : beanNames(BridgeRegistry.fields(loader), registry).entrySet()) {
       final var provider = named.getKey();
       final var name = named.getValue();
-      final var from =
-        provider.sourceType() == Sources.class ? "merged sources" : provider.sourceType().getSimpleName();
-      lines.append("\n  ").append(name).append(" (").append(from);
+      lines.append("\n  ").append(name).append(" (").append(provider.sourceType().getSimpleName());
       lines.append(" → ").append(provider.targetType().getSimpleName()).append(')');
       for (final var service : provider.services()) lines.append(", bound to ").append(service.getSimpleName());
       final var definition = new RootBeanDefinition(TelescopeBridgeFields.class);

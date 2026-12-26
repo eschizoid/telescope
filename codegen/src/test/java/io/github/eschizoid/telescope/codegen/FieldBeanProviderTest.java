@@ -68,49 +68,6 @@ class FieldBeanProviderTest {
     assertFalse(hidden.contains("Mappers.HIDDEN"), hidden);
   }
 
-  @Test
-  @DisplayName("the provider of a merge field names the field, as every field provider does")
-  void mergeFieldIsNamed() {
-    final var compilation = ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor()),
-      List.of(),
-      ProcessorHarness.source("fm.Customer", "package fm; public record Customer(String id, String name) {}"),
-      ProcessorHarness.source("fm.Audit", "package fm; public record Audit(String by) {}"),
-      ProcessorHarness.source("fm.Profile", "package fm; public record Profile(String id, String name, String by) {}"),
-      ProcessorHarness.source(
-        "fm.Mappers",
-        """
-        package fm;
-
-        import static io.github.eschizoid.telescope.mapping.MergeStep.auto;
-        import static io.github.eschizoid.telescope.mapping.MergeStep.from;
-
-        import io.github.eschizoid.telescope.Sources;
-        import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.annotations.Bridge;
-        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
-        import io.github.eschizoid.telescope.conversion.Mapper;
-
-        public final class Mappers {
-          private Mappers() {}
-
-          @Bridge
-          static final Mapper<Sources, Profile> PROFILE = Telescope.merge(
-            Profile.class,
-            auto(Customer.class),
-            from(Audit::by, Profile::by)
-          );
-        }
-        """
-      )
-    );
-    final var provider = compilation.generated().get("fm.SourcesToProfileBridgeProvider");
-    assertTrue(compilation.success(), () -> compilation.diagnostics() + "\n" + provider);
-    assertTrue(provider.contains("return \"PROFILE\";"), provider);
-    assertTrue(provider.contains("return io.github.eschizoid.telescope.conversion.Mapper.class;"), provider);
-    assertTrue(provider.contains("return fm.Mappers.PROFILE;"), provider);
-  }
-
   @ParameterizedTest(name = "{0}")
   @ValueSource(strings = { "@Deprecated", "@Deprecated(forRemoval = true)" })
   @DisplayName("the provider of a deprecated field reads it without a warning, under -Xlint:all -Werror")

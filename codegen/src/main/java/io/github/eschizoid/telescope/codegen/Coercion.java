@@ -56,12 +56,6 @@ sealed interface Coercion
     return Optional.empty();
   }
 
-  /** Simple name of a fully-qualified name (the segment after the last dot). */
-  static String simple(final String fqn) {
-    final var dot = fqn.lastIndexOf('.');
-    return dot < 0 ? fqn : fqn.substring(dot + 1);
-  }
-
   /**
    * A generated lambda parameter name, scoped by {@code depth} so nested containers don't shadow
    * each other. The {@code __} prefix (avoiding any user identifier) lives here, in one place,

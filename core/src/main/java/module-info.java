@@ -30,8 +30,6 @@
  *       io.github.eschizoid.telescope.mapping.Mapping}); sealed {@link
  *       io.github.eschizoid.telescope.mapping.MapExtractStep} backing {@link
  *       io.github.eschizoid.telescope.Telescope#fromMap} for untyped sources; {@link
- *       io.github.eschizoid.telescope.mapping.MergeStep} backing {@link
- *       io.github.eschizoid.telescope.Telescope#merge}; {@link
  *       io.github.eschizoid.telescope.mapping.WriteHint} / {@link
  *       io.github.eschizoid.telescope.mapping.NullHint} hints.
  *   <li>{@link io.github.eschizoid.telescope.effects} — {@link

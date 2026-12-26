@@ -101,7 +101,7 @@ class ChainPackageMemberTest {
 
   private static ProcessorHarness.Compilation compile(final boolean processed, final String pkg, final String target) {
     return ProcessorHarness.compileFully(
-      processed ? List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()) : List.of(),
+      processed ? List.<Processor>of(new BridgeProcessor()) : List.of(),
       List.of("-parameters"),
       SOURCE,
       ProcessorHarness.source("other.Tgt", target),
@@ -226,7 +226,7 @@ class ChainPackageMemberTest {
   )
   void anotherPackageWithTheSourceBesideTheTarget() {
     final var processed = ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
+      List.<Processor>of(new BridgeProcessor()),
       List.of("-parameters"),
       ProcessorHarness.source("other.Tgt", protectedOf(FIELDS_CONSTRUCTOR)),
       ProcessorHarness.source("other.Src", "package other;\npublic record Src(String name) {}\n"),

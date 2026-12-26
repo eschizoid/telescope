@@ -4,7 +4,6 @@ import static io.github.eschizoid.telescope.mapping.Mapping.drop;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static io.github.eschizoid.telescope.mapping.Mapping.toOneWay;
 import static io.github.eschizoid.telescope.mapping.Mapping.via;
-import static io.github.eschizoid.telescope.mapping.MergeStep.from;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
@@ -182,20 +181,5 @@ class InheritedAccessorRowTest {
   void dropRowWithAnInheritedSourceGetter() {
     final var mapper = Telescope.mapperForward(RowNamedSub.class, RowUncoded.class, drop(RowNamedSub::getCode));
     assertEquals(new RowUncoded("ann", "t"), mapper.map(sub("ann", "k1", "t")));
-  }
-
-  @Test
-  @DisplayName("merge from(src, tgt) with an inherited source getter reads the source bound under its own class")
-  void mergeStepWithAnInheritedSourceGetter() {
-    final var mapper = Telescope.merge(
-      RowFlat.class,
-      from(RowNamedSub::getName, RowFlat::name),
-      from(RowNamedSub::getCode, RowFlat::code),
-      from(RowRenamed::tag, RowFlat::tag)
-    );
-    assertEquals(
-      new RowFlat("ann", "k1", "u"),
-      mapper.map(Sources.of(sub("ann", "k1", "t"), new RowRenamed("x", "y", "u")))
-    );
   }
 }

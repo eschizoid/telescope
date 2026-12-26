@@ -279,6 +279,9 @@ the existing emitter without a second one.
 > which the runtime builds a merge for and then cannot construct, are refused by name. A merge stays forward only on
 > both paths.
 
+> **Superseded (2026-12-25, 2.6.0).** `Telescope.merge`, `MergeStep` and `Sources` are removed on both paths. A service
+> that builds from several sources maps a record holding them with a `map(...).to(...)` chain.
+
 ### Amendments to ADR-0018
 
 - **Step 3** (conversion on a renamed field) is answered by a converting `to` row: the row names both properties and the

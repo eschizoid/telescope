@@ -74,7 +74,6 @@
  * <p>For untyped sources, {@link io.github.eschizoid.telescope.mapping.MapExtractStep} is the
  * sibling sealed interface backing {@link io.github.eschizoid.telescope.Telescope#fromMap} — {@code
  * MapExtractStep.extract(key, accessor, converter)} rows convert a {@code Map<String, Object>} into
- * a typed target. For N-source assembly, {@link io.github.eschizoid.telescope.mapping.MergeStep}
- * backs {@link io.github.eschizoid.telescope.Telescope#merge}.
+ * a typed target.
  */
 package io.github.eschizoid.telescope.mapping;

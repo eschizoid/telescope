@@ -10,7 +10,6 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -238,10 +237,6 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
    * generated file does not compile — and javac reports it against the generated source, which the
    * author never wrote. A property matching a forwarder that takes arguments is fine: those
    * overload cleanly.
-   *
-   * <p>A navigator for a type that also carries {@code @Bridge} declares one more zero-argument
-   * method, {@code as<Target>()}, whose name depends on that target. It cannot live in this set, so
-   * callers pass it through {@code alsoReserved}.
    */
   private static final Set<String> RESERVED_NAVIGATOR_METHODS = Set.of("of", "get", "explain");
 
@@ -273,16 +268,15 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
    * Reports any property whose name would collide with a method the navigator declares for itself,
    * and answers whether emission should be abandoned for this type. Callers check before writing
    * the navigator: emitting it anyway leaves the author with a javac error inside a file they
-   * cannot edit. {@code alsoReserved} carries the names that depend on the type being emitted.
+   * cannot edit.
    */
   protected boolean hasReservedPropertyName(
     final Element site,
     final String triggerLabel,
-    final List<String> propertyNames,
-    final Set<String> alsoReserved
+    final List<String> propertyNames
   ) {
     for (final var name : propertyNames) {
-      if (RESERVED_NAVIGATOR_METHODS.contains(name) || alsoReserved.contains(name)) {
+      if (RESERVED_NAVIGATOR_METHODS.contains(name)) {
         error(
           site,
           triggerLabel +
@@ -838,127 +832,11 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
   }
 
   /**
-   * The fully-qualified name of the {@code @Bridge} target on {@code source}, or {@code null} if
-   * {@code source} doesn't carry an {@code @Bridge} annotation. Drives the "bridge hop" emission on
-   * a Path navigator — if the type also carries {@code @Focus} or {@code @BeanFocus}, the navigator
-   * gains an {@code as<Target>()} method that chains the generated {@code <Source>Bridge.BRIDGE}
-   * constant.
-   */
-  protected String bridgeTargetFqn(final TypeElement source) {
-    final var annotated = annotatedBridgeTargetFqn(source);
-    if (annotated != null) return annotated;
-    final var declared = fieldBridges.get(source.getQualifiedName().toString());
-    return declared == null || declared.isEmpty() ? null : declared.keySet().iterator().next();
-  }
-
-  /** The target a {@code @Bridge} on {@code source} itself names, or null. */
-  private String annotatedBridgeTargetFqn(final TypeElement source) {
-    final var anno = processingEnv.getElementUtils().getTypeElement("io.github.eschizoid.telescope.annotations.Bridge");
-    if (anno == null) return null;
-    for (final var am : source.getAnnotationMirrors()) {
-      if (!am.getAnnotationType().asElement().equals(anno)) continue;
-      for (final var entry : am.getElementValues().entrySet()) {
-        if (entry.getKey().getSimpleName().contentEquals("value")) {
-          final var value = (TypeMirror) entry.getValue().getValue();
-          if (value.getKind() == TypeKind.DECLARED) {
-            return ((TypeElement) ((DeclaredType) value).asElement()).getQualifiedName().toString();
-          }
-        }
-      }
-    }
-    return null;
-  }
-
-  /**
-   * The bridges {@code @Bridge} fields declare, by the qualified name of their source, then of
-   * their target, to the qualified name of the bridge. A field's bridge is its pair's own bridge,
-   * so a navigator of the source hops through it as it hops through a bridge its own
-   * {@code @Bridge} declares. Accumulated across rounds, since a navigator may be written in a
-   * later round than the field is read.
-   */
-  private final Map<String, Map<String, String>> fieldBridges = new HashMap<>();
-
-  /**
-   * Records the pair of each {@code @Bridge} field of this round, read from the class literals its
-   * mapper call names. Without the javac tree API no field's call can be read, and nothing is
-   * recorded.
-   */
-  protected final void readFieldBridges(final RoundEnvironment roundEnv) {
-    final var anno = processingEnv.getElementUtils().getTypeElement("io.github.eschizoid.telescope.annotations.Bridge");
-    if (anno == null) return;
-    final Trees trees;
-    try {
-      trees = Trees.instance(processingEnv);
-    } catch (final IllegalArgumentException e) {
-      return;
-    }
-    final var rows = new FieldRows(processingEnv, trees);
-    for (final var element : roundEnv.getElementsAnnotatedWith(anno)) {
-      if (!(element instanceof VariableElement field) || element.getKind() != ElementKind.FIELD) continue;
-      final var call = rows.initializerCall(field);
-      final var path = trees.getPath(field);
-      if (call == null || path == null || call.getArguments().size() < 2) continue;
-      final var unit = path.getCompilationUnit();
-      final var owner = (TypeElement) field.getEnclosingElement();
-      // Resolved by name: attributing the call would resolve its accessor references too, which
-      // reports an error for a getter Lombok has not written yet.
-      final var source = rows.classLiteralByName(unit, call.getArguments().get(0), owner);
-      final var target = rows.classLiteralByName(unit, call.getArguments().get(1), owner);
-      if (source == null || target == null) continue;
-      final var pkg = processingEnv.getElementUtils().getPackageOf(owner).getQualifiedName().toString();
-      fieldBridges
-        .computeIfAbsent(source.getQualifiedName().toString(), unused -> new LinkedHashMap<>())
-        .putIfAbsent(
-          target.getQualifiedName().toString(),
-          (pkg.isEmpty() ? "" : pkg + ".") + FieldRows.bridgeSimpleName(source, target)
-        );
-    }
-  }
-
-  /**
-   * The {@code @Bridge} target of {@code source} as a type, or an empty list when it has none: the
-   * type a navigator's bridge hop would descend into.
-   */
-  protected final List<TypeMirror> bridgeTargetTypes(final TypeElement source) {
-    final var fqn = bridgeTargetFqn(source);
-    final var target = fqn == null ? null : processingEnv.getElementUtils().getTypeElement(fqn);
-    return target == null ? List.of() : List.of(target.asType());
-  }
-
-  /**
-   * Whether the type named by {@code qualifiedName} is itself navigable — i.e. has a generated
-   * {@code <X>Telescope<R>} via {@code @Focus} (on records), {@code @BeanFocus} (on classes), or
-   * one of the Lombok bean annotations ({@code @lombok.Data} / {@code @lombok.Value} /
-   * {@code @lombok.Builder}) when the {@code telescope-lombok} module is on the processor path.
-   * Drives the bridge hop's return type: navigable target → {@code <Target>Telescope<R>}; otherwise
-   * terminal {@code Telescope<R, Target>}. A target whose navigator is not {@linkplain
-   * #navigatorWrittenInTime written in time} to be named is not navigable here, whichever
-   * annotation it carries. Lombok annotations are looked up by string FQN so this module incurs no
-   * compile-time Lombok dependency.
-   */
-  protected boolean isNavigablePath(final String qualifiedName) {
-    final var elements = processingEnv.getElementUtils();
-    final var element = elements.getTypeElement(qualifiedName);
-    if (element == null) return false;
-    if (!navigatorWrittenInTime(element)) return false;
-    if (element.getKind() == ElementKind.RECORD) {
-      return hasAnnotation(element, "io.github.eschizoid.telescope.annotations.Focus");
-    }
-    if (element.getKind() == ElementKind.CLASS) {
-      if (hasAnnotation(element, "io.github.eschizoid.telescope.annotations.BeanFocus")) return true;
-      for (final var fqn : LOMBOK_BEAN_ANNOTATIONS) {
-        if (hasAnnotation(element, fqn)) return true;
-      }
-    }
-    return false;
-  }
-
-  /**
    * Lombok annotations that the {@code telescope-lombok} processor treats as bean-style triggers.
    * Kept here as bare strings (looked up reflectively via {@link
    * javax.lang.model.util.Elements#getTypeElement}) so this module — and its consumers — never gain
-   * a hard Lombok dependency. {@link #isNavigablePath} consults this set to recognise that a
-   * Lombok-annotated sub-component has its own generated Path.
+   * a hard Lombok dependency. {@link #carriesLombokBeanTrigger} consults this set to recognise a
+   * Lombok-annotated class that has its own generated navigator.
    */
   protected static final Set<String> LOMBOK_BEAN_ANNOTATIONS = Set.of("lombok.Data", "lombok.Value", "lombok.Builder");
 
@@ -981,13 +859,11 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
   private MirrorProps mirrorProps;
 
   /**
-   * Records whether {@code roundEnv} is the final round, and the pairs its {@code @Bridge} fields
-   * declare. A processor that writes bean navigators calls this at the start of every round; one
-   * that does not is treated as never being in it.
+   * Records whether {@code roundEnv} is the final round. A processor that writes bean navigators
+   * calls this at the start of every round; one that does not is treated as never being in it.
    */
   protected final void enterRound(final RoundEnvironment roundEnv) {
     inFinalRound = roundEnv.processingOver();
-    readFieldBridges(roundEnv);
   }
 
   /**
@@ -1052,9 +928,8 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
   /**
    * Whether a navigator with hops to {@code hopTypes} would descend into a type whose navigator
    * telescope-lombok's processor may still take on — a property's type, a container property's
-   * element type, or a bridge hop's target. Emitting the navigator now would decide that hop before
-   * the answer is known, so the caller holds the navigator back one round, after which the answer
-   * is settled.
+   * element type. Emitting the navigator now would decide that hop before the answer is known, so
+   * the caller holds the navigator back one round, after which the answer is settled.
    */
   protected final boolean awaitsLombokTarget(final List<TypeMirror> hopTypes) {
     final var elements = processingEnv.getElementUtils();
@@ -1157,14 +1032,6 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
   }
 
   /**
-   * The simple name of a fully-qualified type — the part after the last {@code .} (or the whole
-   * name).
-   */
-  protected static String simpleNameOf(final String qualifiedName) {
-    return Coercion.simple(qualifiedName);
-  }
-
-  /**
    * Flatten the enclosing-class hierarchy of {@code element} into a single concatenated base name.
    * For a top-level class {@code Foo} returns {@code "Foo"}; for a nested class {@code Outer.Inner}
    * returns {@code "OuterInner"}; for double-nested {@code A.B.C} returns {@code "ABC"}. Used to
@@ -1196,44 +1063,6 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
       enclosing = enclosing.getEnclosingElement();
     }
     return sb.toString();
-  }
-
-  /**
-   * Emit a bridge hop method on a Path navigator: {@code as<TargetSimpleName>()} that chains the
-   * generated {@code <SourceSimpleName>Bridge.BRIDGE} constant onto the current path. The return
-   * type is the target's Path when navigable, else a terminal Telescope. Bridge constant is
-   * referenced by simple name because {@code @Bridge} always emits the bridge class in the source's
-   * package — the same package as the navigator.
-   */
-  protected void emitBridgeHop(
-    final PrintWriter out,
-    final TypeElement source,
-    final String sourceSimpleName,
-    final String targetFqn
-  ) {
-    final var targetSimple = simpleNameOf(targetFqn);
-    final var declared = fieldBridges.getOrDefault(source.getQualifiedName().toString(), Map.of()).get(targetFqn);
-    // A bridge a field declares lives beside the field's class, so it is named in full.
-    final var bridgeName =
-      annotatedBridgeTargetFqn(source) == null && declared != null ? declared : sourceSimpleName + "Bridge";
-    final var methodName = "as" + targetSimple;
-    // Record the cross-paradigm conversion as a Bridge hop in the introspection trail.
-    final var bridgeHop = ".hop(new OpticNode.Bridge(\"" + targetSimple + "\"))";
-    if (isNavigablePath(targetFqn)) {
-      out.println("  public " + targetFqn + "Telescope<R> " + methodName + "() {");
-      out.println(
-        "    return new " + targetFqn + "Telescope<>(path.then(" + bridgeName + ".BRIDGE)" + bridgeHop + ");"
-      );
-      out.println("  }");
-    } else {
-      // The bridge names the target raw, so a terminal hop's declared type does too.
-      final var target = processingEnv.getElementUtils().getTypeElement(targetFqn);
-      out.print(rawTypesSuppression(target != null && !target.getTypeParameters().isEmpty(), "  "));
-      out.println("  public Telescope<R, " + targetFqn + "> " + methodName + "() {");
-      out.println("    return path.then(" + bridgeName + ".BRIDGE)" + bridgeHop + ";");
-      out.println("  }");
-    }
-    out.println();
   }
 
   /**
@@ -1381,9 +1210,9 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
 
   /**
    * Emit the standard header members of a generated {@code <X>Telescope<R>} class: the private
-   * {@code path} field, a public constructor (so navigators in <em>other</em> packages — bridge
-   * hops, sub-navigators on records whose targets live in foreign packages — can still construct
-   * one), an {@code of()} static factory (symmetric with runtime {@link
+   * {@code path} field, a public constructor (so navigators in <em>other</em> packages — the
+   * sub-navigators of properties whose types live in foreign packages — can still construct one),
+   * an {@code of()} static factory (symmetric with runtime {@link
    * io.github.eschizoid.telescope.Telescope#of(Class)} — the navigator's name already names the
    * type, so no class argument is needed), and a {@code get()} accessor. Used by every
    * navigator-emitting processor (records via {@link FocusProcessor} and beans via {@link
@@ -1650,9 +1479,7 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
       error(pojo, triggerLabel + ": " + pojo.getQualifiedName() + " has no readable properties (getX()/isX())");
       return;
     }
-    final var hopTarget = bridgeTargetFqn(pojo);
-    final var reservedHop = hopTarget == null ? Set.<String>of() : Set.of("as" + simpleNameOf(hopTarget));
-    if (hasReservedPropertyName(pojo, triggerLabel, props.stream().map(Prop::name).toList(), reservedHop)) return;
+    if (hasReservedPropertyName(pojo, triggerLabel, props.stream().map(Prop::name).toList())) return;
     // Both artifacts are rejected together, before either is written: a property that cannot be
     // emitted as a typed constant also cannot be named in the navigator's type parameters, so
     // emitting the navigator anyway hands the author a javac error inside a file they never wrote.
@@ -1696,8 +1523,6 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
         for (var i = 0; i < props.size(); i++) {
           emitBeanPropertyMethod(out, owner, props, rebuild, i, navigableAnnotations);
         }
-        final var bridgeTarget = bridgeTargetFqn(pojo);
-        if (bridgeTarget != null) emitBridgeHop(out, pojo, pojoName, bridgeTarget);
         emitTelescopeForwarders(out, pojoName, owner.suppression("  "));
       }
     );

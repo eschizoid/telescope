@@ -3,11 +3,9 @@ package io.github.eschizoid.telescope.jpa;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.ProxyResolver;
 import io.github.eschizoid.telescope.internal.Beans;
@@ -120,12 +118,11 @@ class WithoutTheModuleTest {
   }
 
   @Test
-  @DisplayName("a proxy is read as its own proxy class, so a merge source of it is not filed under its entity")
+  @DisplayName("a proxy is read as its own proxy class")
   void aProxyIsItsOwnClass() {
     library.inSession(session -> {
       final var proxy = session.getReference(Author.class, authorId);
       assertEquals(proxy.getClass(), Beans.persistentClassOf(proxy));
-      assertNull(Sources.of(proxy).byClass(Author.class));
       return null;
     });
   }

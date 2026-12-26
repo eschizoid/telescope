@@ -6,10 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.jpa.fixtures.Author;
@@ -103,13 +101,11 @@ class HibernateProxiesTest {
   }
 
   @Test
-  @DisplayName("is what core keys a proxy on: its caches, a merge source and a bean path read it as its entity")
+  @DisplayName("is what core keys a proxy on: its caches and a bean path read it as its entity")
   void coreReadsAProxyAsItsEntity() {
     library.inSession(session -> {
       final var proxy = session.getReference(Author.class, authorId);
       assertEquals(Author.class, Beans.persistentClassOf(proxy));
-      assertSame(proxy, Sources.of(proxy).byClass(Author.class));
-      assertSame(proxy, Sources.builder().with(proxy).build().byClass(Author.class));
       assertFalse(Hibernate.isInitialized(proxy));
       assertEquals("author 0", Telescope.ofBean(Author.class).field(Author::getName).read(proxy));
       return null;

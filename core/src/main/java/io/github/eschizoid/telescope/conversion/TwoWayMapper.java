@@ -117,9 +117,8 @@ public class TwoWayMapper<A, B> {
   private static final Object UNSET = new Object();
 
   private static final String UNSUPPORTED =
-    "This mapper does not support %s: Telescope.merge produces a forward-only mapper (the " +
-    "multi-source case has no general inverse), and a lift* mapper's root is a container with no " +
-    "fields to overlay. Use forward(...) instead.";
+    "This mapper does not support %s: a lift* mapper's root is a container with no fields to " +
+    "overlay. Use forward(...) instead.";
   // Folded hook chains — null = no hook. Composed by repeated calls to before*/after*. Each side
   // is a single Function/BiFunction reference at call time so HotSpot stays monomorphic regardless
   // of chain depth (avoids the megamorphic Iso.of cliff that the per-hook-Iso composition shape
@@ -704,10 +703,10 @@ public class TwoWayMapper<A, B> {
    * case converted through its own {@code @Bridge} is patched by that bridge's {@code patch}.
    *
    * @return a new {@code A}, or {@code null} when {@code base} is null
-   * @throws UnsupportedOperationException if the mapper came from {@code Telescope.merge} or from
-   *     one of the {@code lift*} methods, neither of which has fields to overlay, or if {@code A}
-   *     is an enum or a class no write strategy can build, such as an interface that is not sealed
-   *     or an abstract class without a static {@code builder()}
+   * @throws UnsupportedOperationException if the mapper came from one of the {@code lift*} methods,
+   *     which has no fields to overlay, or if {@code A} is an enum or a class no write strategy can
+   *     build, such as an interface that is not sealed or an abstract class without a static {@code
+   *     builder()}
    */
   @SuppressWarnings("unchecked")
   public A patch(final A base, final B partial) {

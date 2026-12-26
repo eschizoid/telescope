@@ -208,9 +208,9 @@ reads, each object read once, and direct calls to each class's accessors and wri
 the way as the runtime does. A row with a path on both sides reads through the one and writes through the other in each
 direction the mapper converts, after the other paths through the same first property in the order the rows came, and
 takes no part in `patch`, on both paths. Its two paths end at a property of one type, or the row is refused by name. A
-path held in a variable, a step other than `field` (`filter`, `then`, `fieldByName`, a navigator's container step or
-bridge hop) and a lambda step are refused on the row by name. A mapper that writes through a path refuses one through a
-class no write strategy builds, on both paths in the same words.
+path held in a variable, a step other than `field` (`filter`, `then`, `fieldByName`, a navigator's container step) and a
+lambda step are refused on the row by name. A mapper that writes through a path refuses one through a class no write
+strategy builds, on both paths in the same words.
 
 <sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `to(Telescope, Accessor)`
 (javadoc: 'Closes MapStruct's @Mapping(source = "a.b.c", target = "flat")'), `to(Telescope, Telescope)` (both nested),
@@ -241,59 +241,29 @@ target built from several sources
 **telescope:**
 
 ```java
-import static io.github.eschizoid.telescope.mapping.MergeStep.auto;
-import static io.github.eschizoid.telescope.mapping.MergeStep.from;
+record Billing(Order order, Seller seller, Totals totals) {}
 
-Mapper<Sources, Profile> mapper = Telescope.merge(
-  Profile.class,
-  auto(Customer.class), // backfill same-name fields from Customer
-  from(Audit::createdBy, Profile::createdBy), // source slot inferred from the accessor's class
-  from(Audit::createdAt, Profile::createdAt)
-);
+Mapper<Billing, InvoiceDto> INVOICE = mapAll(Billing.class)
+  .to(InvoiceDto.class)
+  .set(InvoiceDto::number)
+  .from(Billing::order, Order::getNumber)
+  .set(InvoiceDto::billTo)
+  .from(Billing::order, Order::getCustomer, Customer::getName)
+  .set(InvoiceDto::sellerVatId)
+  .from(Billing::seller, Seller::sellerVatId)
+  .set(InvoiceDto::total)
+  .from(Billing::totals, Totals::total);
 
-Profile p = mapper.map(Sources.of(customer, audit)); // any arity, no per-arity overloads
+InvoiceDto invoice = INVOICE.map(new Billing(order, seller, totals));
 ```
 
-The use case is covered by Telescope.merge + a Sources bag, including per-source auto() same-name backfill and arbitrary
-arity. Genuine limitations vs MapStruct's typed method signature: (1) the call boundary is
-mapper.forward(Sources.of(...)) — a missing/wrong source class is caught at forward time (IllegalStateException), not at
-compile time like toDto(Customer, Address); (2) each source must have a distinct runtime class — two same-typed sources
-(MapStruct disambiguates by parameter name) require pre-aggregating into a holder record; (3) forward-only:
-backward()/patch() throw (MapStruct multi-source is also inherently one-way, so this is minor).
+A mapper reads one source. The service that has several gathers them into a record of its own and maps that, as above,
+so each line of the target says which source it reads, and the compiler checks every step; or it names a method that
+takes the source and asks the other object, with `using`. Against MapStruct's typed method signature, the record is one
+more declaration, and the call site builds it.
 
-**Generated path:** partial, and closer to MapStruct's typed signature than the runtime. A `@Bridge` field initialised
-by the `Telescope.merge(...)` call above written in place compiles into a bridge with a typed
-`forward(Customer customer, Audit audit)`, its parameters in the order the rows first name their classes, and a
-`forward(Sources)` the field's mapper calls, so `forward(Sources.of(customer, audit))` builds the same target on both
-paths. Each component is decided as the runtime decides it: a `from` row binds the component it names, and an `auto` row
-each component of a name its source has that no row before it binds, so where two sources carry one name the first
-`auto` fills it. Two rows binding one component, a row naming no component and an `auto` match of two types are refused
-when the field is compiled, in the words the runtime refuses them with when the mapper is built, as is a `from` row
-reading through anything but an accessor of a source class (a static method taking the source, or a method of another
-object), which names no source the bag holds; a missing source fails `forward` in the runtime's words, at the same
-component. The generated path's own limits: the target is a public record declaring no type parameters, a bean target is
-refused by name, and so are a primitive component no row binds and a `from` row reading a type its component does not
-hold (possible when javac infers the row's shared type as a supertype of both), each of which the runtime path accepts
-and then fails to construct on every `forward`, the second with "Failed to construct". Like the runtime merge, it is
-forward only.
-
-<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/Telescope.java, `merge(Class, MergeStep...)` and its
-javadoc, including the 'Distinct runtime classes' and 'Backward is unsupported' paragraphs;
-core/src/main/java/io/github/eschizoid/telescope/mapping/MergeStep.java, `from(Accessor, Accessor)` (class-inferred
-rows) and `auto(Class)` (same-name backfill); core/src/test/java/io/github/eschizoid/telescope/MergeTest.java, the tests
-'forward assembles a target from two sources, class inference picks each slot', '3-source forward — same factory shape,
-just more rows', '5-source forward — same factory, 5 sources, 5 rows', and 'forward called with a Sources bag missing
-one of the row source classes throws naming the class' (IllegalStateException at forward time);
-codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java, `merged` (the rows a merge field compiles);
-codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java, `emitMerge` (each component decided as
-the runtime merge decides it);
-internal/src/main/java/io/github/eschizoid/telescope/internal/pairing/PairingMessages.java, the `merge*` messages both
-paths refuse and fail with; codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the
-test 'a merge on a @Bridge field builds the same target on both paths, typed or from the bag, and refuses alike';
-codegen/src/test/java/io/github/eschizoid/telescope/codegen/BridgeFieldTest.java, the tests 'a merge field's mapper runs
-its generated bridge forward, and refuses backward as the runtime does' and 'a merge field the generated bridge cannot
-build is refused by name'; benchmarks/src/jmh/java/io/github/eschizoid/telescope/benchmarks/MergeBenchmark.java,
-`bridgeField` and `bridgeTyped` against `handBag` and `handMerge`</sub>
+<sub>Evidence: examples/demo/domain/src/main/java/io/github/eschizoid/telescope/demo/order/OrderMappers.java, `INVOICE`;
+examples/demo/domain/src/test/java/io/github/eschizoid/telescope/demo/OrderDeskTest.java</sub>
 
 ## Conversions
 

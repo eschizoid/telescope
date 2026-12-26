@@ -104,7 +104,7 @@ public sealed interface OpticNode {
   /** A sealed-type narrowing — {@code .as(Dog.class)} → {@code Narrow("Dog")}. */
   record Narrow(String targetType) implements Hop {}
 
-  /** A cross-paradigm bridge hop — {@code .asUserDto()} → {@code Bridge("UserDto")}. */
+  /** A bridge composed into a path, recorded as {@code Bridge("UserDto")} through {@code hop}. */
   record Bridge(String targetType) implements Hop {}
 
   // ---- Mapping rows --------------------------------------------------------------------------

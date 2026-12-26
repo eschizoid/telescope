@@ -42,12 +42,12 @@ public final class BridgeRegistry {
   /**
    * The system property that, set to {@code true} on the JVM, refuses every mapper field that would
    * run on the runtime path: a {@code static} field whose own initializer calls {@code
-   * Telescope.mapper}, {@code mapperForward}, {@code edits} or {@code merge} and for which no
-   * bridge generated from its rows is found, with or without {@code @Bridge}. The field's class
-   * then fails to initialise with an {@link IllegalStateException} naming the field, the pair and
-   * the fix. A mapper built in a method, or a field filled through a helper method, is not seen and
-   * never refused. Inside a native image a field is refused only when the processor's record names
-   * its pair and no provider is found for it.
+   * Telescope.mapper} or {@code mapperForward} and for which no bridge generated from its rows is
+   * found, with or without {@code @Bridge}. The field's class then fails to initialise with an
+   * {@link IllegalStateException} naming the field, the pair and the fix. A mapper built in a
+   * method, or a field filled through a helper method, is not seen and never refused. Inside a
+   * native image a field is refused only when the processor's record names its pair and no provider
+   * is found for it.
    */
   public static final String REQUIRE_GENERATED = PairingMessages.REQUIRE_GENERATED;
 

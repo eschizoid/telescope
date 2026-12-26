@@ -431,16 +431,6 @@ class PathShorthandBridgeTest {
   }
 
   @Test
-  @DisplayName("a navigator's bridge hop is refused by name, as a call that reads no property")
-  void aNavigatorBridgeHopIsRefused() {
-    final var refused = navigated(
-      "Trip.class, Flat.class",
-      "to(TripTelescope.of().stop().asPlace().city(), Flat::city)"
-    );
-    assertTrue(refused.hasError("asPlace(...) in a path has no generated form"), refused::errorMessages);
-  }
-
-  @Test
   @DisplayName("a call taking nothing past an array leaves the row unread, so javac's error is the only one")
   void aStepPastAnArrayIsReportedByJavacAlone() {
     final var refused = navigated(

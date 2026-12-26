@@ -71,32 +71,6 @@ wrapped Telescope at any intermediate hop. So
 `CompanyTelescope.of().teams().each().users().each().updateAsync(company, svc::lookup, pool)` returns a
 `CompletableFuture<Company>` directly, with the effect threaded through the generated chain.
 
-**Bridge hops — conversion as a navigator step.** If a type carries both `@Focus`/`@BeanFocus` (so it has a `*Telescope`
-navigator) and `@Bridge(Target.class)` (so it has a `*Bridge.BRIDGE`), the navigator gains a fluent **`as<Target>()`**
-method that chains the bridge in. The navigator becomes a single compile-checked surface for _both_ navigation _and_
-conversion, crossing paradigms naturally (record↔record, record↔POJO, POJO↔POJO):
-
-```java
-@Focus
-@Bridge(UserDto.class)
-record UserEntity(String id, String email) {}
-
-@Focus
-record UserDto(String id, String email) {}
-
-// Navigate through the bridge into a target field, then update. The conversion round-trips, so the
-// result is a new UserEntity:
-final UserEntity lowered = UserEntityTelescope.of()
-  .asUserDto() // → UserDtoTelescope<UserEntity>
-  .email() // → Telescope<UserEntity, String>
-  .update(entity, String::toLowerCase);
-```
-
-The return type degrades to a terminal `Telescope<R, Target>` when the target isn't itself annotated (so there's no
-`<Target>Telescope` navigator to chain into). The reverse direction has no navigator-level hop yet — build it from the
-bridge function: `Telescope.of(Target.class).as(SourceBridge.BRIDGE_FN::backward, SourceBridge.BRIDGE_FN::forward)`, or
-annotate the target with its own `@Bridge`.
-
 Gradle wiring:
 
 ```kotlin
@@ -181,9 +155,8 @@ which refuses, so code calling the bridge directly still compiles and fails nami
 holds the services in final fields and answers `bind(services)` with a copy over the ones given, which `with(...)` on
 the field's mapper calls; the provider records its services. A service field is declared package-private or wider, since
 a starter binds it to the container's beans through its provider. The bridge's `BRIDGE` constant is bound to no service,
-so a navigator's hop through it, `as<Target>()` on the source's navigator, and any other read through the constant
-refuse with an `IllegalStateException` naming a row that calls the service missing. Convert through the field's bound
-mapper instead, or through `asTelescope()` on it.
+so a read through the constant refuse with an `IllegalStateException` naming a row that calls the service missing.
+Convert through the field's bound mapper instead, or through `asTelescope()` on it.
 
 The provider of every field but a `private` one records the field's name and its type and reads its value, so both
 starters register each such field as a bean of the field's own type without reading the field reflectively.
@@ -240,7 +213,7 @@ which path runs:
 
 `@Bridge` is kept at run time for this. The factory reads the static fields of the class whose static initialiser called
 it, once, only after it has found no generated bridge, to tell a `@Bridge` field from a plain one. Only a field whose
-own initializer calls `Telescope.mapper`, `mapperForward` or `merge` is seen: a field filled through a helper method,
+own initializer calls `Telescope.mapper` or `mapperForward` is seen: a field filled through a helper method,
 `static final TwoWayMapper<Order, OrderDto> DTO = make();`, has the helper as the factory's caller, and is neither
 warned on nor refused. The field is found by its type and its pair, so a static initialiser's other call for a pair one
 of the class's mapper fields declares, such as

@@ -30,7 +30,7 @@ native-image is what we verify. Each step prints `PASS` / `FAIL` and the process
 | Import trace                               | a runtime `Telescope.fromMap(...)` finding each line's generated binder through its `ServiceLoader` entry     |
 | Partner JSON                               | the binder `@FromJson` generates, checked against the runtime `JsonBinder` building each record reflectively  |
 | Carrier scan                               | a generated `@FromJson` binder over a record with no reflection registration at all                           |
-| Invoice                                    | the generated bridge of a `@Bridge` `merge` field                                                             |
+| Invoice                                    | a generated chain over one record holding the order, the seller and the totals                                |
 | Orders waiting to ship                     | LMF-dispatched bean getter `Function` (`ofBean(...).field(getter).read()`, the `Beans` read path)             |
 | Navigator read and update                  | `OrderDtoTelescope.of().shipping().trackingNumber()`, with the navigator in `serialization-config.json`       |
 | Carrier's city in capitals                 | `SerializedLambda` method-reference decode + LMF record reader + cached canonical-ctor `MethodHandle`         |
