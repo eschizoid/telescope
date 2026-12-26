@@ -483,7 +483,9 @@ public final class ContainerCopy {
     for (final var annotation : annotations) {
       if (!annotation.annotationType().getName().equals(ONE_TO_MANY)) continue;
       try {
-        // The persistence API is not linked, so its one attribute this reads is reached by name.
+        // The persistence API is not linked, so its one attribute this reads is reached by name,
+        // and a named module calls it only once it reads the API's module.
+        ContainerCopy.class.getModule().addReads(annotation.annotationType().getModule());
         final var named = annotation.annotationType().getMethod("mappedBy").invoke(annotation);
         return named instanceof String text && !text.isEmpty() ? text : null;
       } catch (final ReflectiveOperationException unread) {
