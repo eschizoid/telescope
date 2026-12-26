@@ -601,61 +601,88 @@ final class FieldRows {
   }
 
   /**
-   * The first class with a supertype the compilation does not have yet that a {@code @Bridge} field
-   * declared in {@code outermost}, a top-level class, or in a class nested in it reaches ({@link
-   * #unwrittenSupertype}), or null where none does. Reading one field's rows can type the
-   * initializers of the others in its class, and javac keeps an error it reports then, so the
-   * fields of such a class are read together, once nothing they reach is missing.
+   * What keeps a {@code @Bridge} field or a chain from being read: a type the compilation does not
+   * have, which {@code declaring} names as a supertype, where {@code property} is null, or as the
+   * type of its property or method {@code property}. {@code awaited} where a source of this
+   * compilation names it: javac enters the sources again each round, so a later round may supply
+   * the type. A class file's missing type stays missing for the whole compilation once javac has
+   * read the class, whatever a later round writes.
    */
-  TypeElement classUnwrittenSupertype(final TypeElement outermost) {
+  record Unread(TypeElement declaring, String property, TypeMirror missing, boolean awaited) {}
+
+  /** Whether a field is read in this round, waits for a later one, or is never read. */
+  enum Ready {
+    NOW,
+    LATER,
+    NEVER,
+  }
+
+  /**
+   * What keeps a {@code @Bridge} field, a {@code map} chain or an {@code apply} chain declared in
+   * {@code outermost}, a top-level class, or in a class nested in it, from being read ({@link
+   * #unread}), one a later round may supply first, or null where nothing does. Reading one field's
+   * rows can type the initializers of the others in its class, and javac keeps an error it reports
+   * then, so the fields of such a class are read together, once nothing they reach is missing.
+   */
+  Unread classUnread(final TypeElement outermost) {
     final var pending = new ArrayList<TypeElement>(List.of(outermost));
+    Unread lacking = null;
     while (!pending.isEmpty()) {
       final var type = pending.removeLast();
       pending.addAll(ElementFilter.typesIn(type.getEnclosedElements()));
       for (final var declared : ElementFilter.fieldsIn(type.getEnclosedElements())) {
-        if (!(trees.getTree(declared) instanceof VariableTree tree) || !bridgeAnnotated(tree)) continue;
-        final var reached = unwrittenSupertype(declared, initializerCall(declared));
-        if (reached != null) return reached;
+        if (!(trees.getTree(declared) instanceof VariableTree tree)) continue;
+        if (!bridgeAnnotated(tree) && chainSides(declared).isEmpty() && applySides(tree.getInitializer()) == null) {
+          continue;
+        }
+        final var reached = unread(declared, initializerCall(declared));
+        if (reached != null && reached.awaited()) return reached;
+        if (lacking == null) lacking = reached;
       }
     }
-    return null;
+    return lacking;
   }
 
   /**
-   * The first class with a supertype, at any depth, that the compilation does not have yet, as one
-   * a later round writes, that {@code initializer}, the call initialising {@code field}, reaches,
-   * or null where it reaches none: a class enclosing the field, whose inherited member types the
-   * rows may name; a class the call names as a literal or as a method reference's qualifier, whose
-   * inherited properties the bridge pairs and whose inherited methods a converter may call; a class
-   * a referenced method returns, or a type argument of it, whose inherited accessors a path's next
-   * step may read; or a class of a pair the bridge walks below the call's own pair, through
-   * properties and containers, whose inherited properties that pair's bridge pairs. Such a class
-   * lacks every member it inherits through the missing supertype, and javac reports an error it
-   * meets while typing a row against it even after the supertype is written.
+   * What keeps {@code initializer}, the call initialising {@code field}, from being read, or null
+   * where nothing does. A type a source of this compilation names but the compilation does not have
+   * yet, as one a later round writes, keeps it wherever the call reaches it: as a supertype, at any
+   * depth, of a class enclosing the field, whose inherited member types the rows may name; of a
+   * class the call names as a literal or as a method reference's qualifier, whose inherited
+   * properties the mapper pairs and whose inherited methods a converter may call; of a class a
+   * referenced method returns, or a type argument of it, whose inherited accessors a path's next
+   * step may read; or of a class of a pair the mapper walks below the call's own pair, through
+   * properties, containers and the cases of sealed types ({@link #walkReachesUnread}), whose
+   * inherited properties that pair's mapper pairs; of a case a sealed type permits, which decides
+   * the case a value converts to; of a class nested in a class of a pair, or returned by a static
+   * method of it taking nothing, as a builder, whose members decide how the class is written; and
+   * as the type of a property the mapper pairs or of a method a reference names. Such a class lacks
+   * every member it inherits through the missing supertype, and javac reports an error it meets
+   * while typing a row against it even after the supertype is written.
+   *
+   * <p>A type a class file names stays missing, so it keeps the call only where the mapper reads
+   * what depends on it: a supertype of a class whose properties the mapper pairs, or of a method
+   * reference's qualifier that lacks the method named, which it may inherit through the missing
+   * supertype; and the type of a property the mapper pairs. A class passed across unchanged, or a
+   * method its class declares, reads nothing through it.
    *
    * <p>The classes are looked up by name, so nothing is attributed; a name the lookup is not
    * certain of reaches none.
    */
-  TypeElement unwrittenSupertype(final VariableElement field, final MethodInvocationTree initializer) {
+  Unread unread(final VariableElement field, final MethodInvocationTree initializer) {
     final var enclosing = (TypeElement) field.getEnclosingElement();
     for (Element at = enclosing; at instanceof TypeElement type; at = type.getEnclosingElement()) {
-      if (ScopedTypes.incomplete(type)) return type;
+      final var awaited = awaitedSupertype(type);
+      if (awaited != null) return awaited;
     }
     if (initializer == null) return null;
     final var unit = trees.getPath(field).getCompilationUnit();
-    final var reached = new TypeElement[1];
+    final var reached = new Unread[1];
     new TreeScanner<Void, Void>() {
       @Override
       public Void visitMemberReference(final MemberReferenceTree node, final Void unused) {
         final var named = scopedType(unit, node.getQualifierExpression(), enclosing);
-        if (named != null && reached[0] == null) {
-          if (ScopedTypes.incomplete(named)) reached[0] = named;
-          for (final var method : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(named))) {
-            if (reached[0] == null && method.getSimpleName().contentEquals(node.getName())) {
-              reached[0] = incompleteIn(method.getReturnType());
-            }
-          }
-        }
+        if (named != null && reached[0] == null) reached[0] = referenceUnread(named, node);
         return super.visitMemberReference(node, unused);
       }
 
@@ -663,37 +690,90 @@ final class FieldRows {
       public Void visitMemberSelect(final MemberSelectTree node, final Void unused) {
         if (node.getIdentifier().contentEquals("class")) {
           final var named = scopedType(unit, node.getExpression(), enclosing);
-          if (reached[0] == null && named != null && ScopedTypes.incomplete(named)) reached[0] = named;
+          if (reached[0] == null && named != null) reached[0] = awaitedSupertype(named);
         }
         return super.visitMemberSelect(node, unused);
       }
     }
       .scan(initializer, null);
-    return reached[0] != null ? reached[0] : walkReachesIncomplete(unit, initializer, enclosing);
+    if (reached[0] != null) return reached[0];
+    final var chain = chainSides(field);
+    final var apply = applySides(initializer);
+    final List<? extends ExpressionTree> sides =
+      chain.size() == 2 ? chain : apply != null ? apply : initializer.getArguments();
+    return walkReachesUnread(unit, sides, enclosing);
   }
 
   /**
-   * The class with a supertype the compilation does not have yet that the bridge of {@code
-   * initializer} walks to, from the pair its first two arguments name as class literals, which the
-   * caller has found complete, as a property's type or a type argument of it; or null. The walk is
-   * the shared {@link PairWalk} with no rows, which follows same-named properties, containers and
-   * optionals; a property a row pairs under another name is reached by the referenced method's
-   * return instead. Each property's type is checked before the walk decides where the property
-   * leads, and the walk stops at the first that reaches such a class: deciding a pair makes type
-   * checks on the class's erasure, which javac keeps from one round into the next, so a subtype
-   * check made on it once the supertype exists would still fail. The walk visits each pair once, so
-   * it ends on a recursive type.
+   * The class literals {@code apply(...)} and its {@code to(...)} name, where {@code initializer}
+   * is an {@code apply} chain, or null.
    */
-  private TypeElement walkReachesIncomplete(
+  private static List<ExpressionTree> applySides(final ExpressionTree initializer) {
+    final var calls = initializer == null ? null : ApplyWords.calls(initializer);
+    if (calls == null) return null;
+    return List.of(calls.get(0).getArguments().getFirst(), calls.get(1).getArguments().getFirst());
+  }
+
+  /**
+   * What keeps a method reference qualified by {@code named} from being read: a supertype of {@code
+   * named} a later round may write, which may bring the method; the type a method of that name
+   * returns, where a later round may write it or a supertype of it, whose members a next step may
+   * read; or, where {@code named} has no method of that name, a supertype of it that stays missing,
+   * through which it may inherit one. Null where none does.
+   */
+  private Unread referenceUnread(final TypeElement named, final MemberReferenceTree node) {
+    final var awaited = awaitedSupertype(named);
+    if (awaited != null) return awaited;
+    if (node.getMode() == MemberReferenceTree.ReferenceMode.NEW) return null;
+    var found = false;
+    for (final var method : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(named))) {
+      if (!method.getSimpleName().contentEquals(node.getName())) continue;
+      found = true;
+      final var declaring = (TypeElement) method.getEnclosingElement();
+      final var returned = typeUnread(
+        method.getReturnType(),
+        declaring,
+        "method " + method.getSimpleName(),
+        fromSource(declaring)
+      );
+      if (returned != null && returned.awaited()) return returned;
+    }
+    return found ? null : lackedSupertype(named);
+  }
+
+  /**
+   * What keeps a mapper from being read on the walk of the pair the first two of {@code args} name
+   * as class literals, or null. A class of the pair, or of a pair below it whose properties the
+   * mapper pairs, with a supertype that stays missing keeps it; so does a property it pairs whose
+   * type, or a type argument of it at any depth, the compilation does not have, or has with a
+   * supertype a later round may write ({@link #typeUnread}); so does a case of a sealed type it
+   * meets ({@link #cases}), whose every case is walked against every case of the other side, and
+   * what decides how a class of a pair is written ({@link #buildUnread}). The walk is the shared
+   * {@link PairWalk} with no rows, which follows same-named properties, containers and optionals; a
+   * property a row pairs under another name is reached by the referenced method's return instead.
+   * Each property's type is checked before the walk decides where the property leads, and the walk
+   * stops at the first that keeps it: deciding a pair makes type checks on the class's erasure,
+   * which javac keeps from one round into the next, so a subtype check made on it once the
+   * supertype exists would still fail. The walk visits each pair once, so it ends on a recursive
+   * type.
+   */
+  private Unread walkReachesUnread(
     final CompilationUnitTree unit,
-    final MethodInvocationTree initializer,
+    final List<? extends ExpressionTree> args,
     final TypeElement enclosing
   ) {
-    final var args = initializer.getArguments();
     if (args.size() < 2) return null;
     final var source = literalClass(unit, args.get(0), enclosing);
     final var target = literalClass(unit, args.get(1), enclosing);
     if (source == null || target == null) return null;
+    final var lacked = lackedSupertype(source);
+    if (lacked != null) return lacked;
+    final var lackedTarget = lackedSupertype(target);
+    if (lackedTarget != null) return lackedTarget;
+    for (final var side : List.of(source, target)) {
+      final var building = buildUnread(side);
+      if (building != null) return building;
+    }
     final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
     try {
       new PairWalk<>(props).walk(
@@ -708,49 +788,184 @@ final class FieldRows {
             final TypeMirror t,
             final List<PairWalk.Pair<TypeMirror>> around
           ) {
+            for (final var side : List.of(s, t)) {
+              if (env.getTypeUtils().asElement(side) instanceof TypeElement type) {
+                final var lacking = lackedSupertype(type);
+                if (lacking != null) throw new UnreadReached(lacking);
+                final var building = buildUnread(type);
+                if (building != null) throw new UnreadReached(building);
+              }
+            }
             return false;
           }
 
           @Override
           public List<PairWalk.Pair<TypeMirror>> casePairs(final TypeMirror sourceRoot, final TypeMirror targetRoot) {
-            return null;
+            final var sourceCases = cases(sourceRoot);
+            final var targetCases = cases(targetRoot);
+            final var pairs = new ArrayList<PairWalk.Pair<TypeMirror>>();
+            for (final var sourceCase : sourceCases) {
+              for (final var targetCase : targetCases) pairs.add(new PairWalk.Pair<>(sourceCase, targetCase));
+            }
+            return pairs;
           }
 
           @Override
           public void fills(final TypeMirror s, final TypeMirror t, final String sourceName, final String targetName) {
-            final var reached = propertyIncompleteIn(props, s, sourceName);
-            if (reached != null) throw new IncompleteReached(reached);
-            final var written = propertyIncompleteIn(props, t, targetName);
-            if (written != null) throw new IncompleteReached(written);
+            final var reached = propertyUnread(props, s, sourceName);
+            if (reached != null) throw new UnreadReached(reached);
+            final var written = propertyUnread(props, t, targetName);
+            if (written != null) throw new UnreadReached(written);
           }
         }
       );
-    } catch (final IncompleteReached reached) {
-      return reached.type;
+    } catch (final UnreadReached reached) {
+      return reached.unread;
     }
     return null;
   }
 
   /**
-   * The incomplete class the type of the property {@code name} of {@code owner} reaches, or null.
+   * The cases the sealed type {@code root} permits, once each is known to have every supertype a
+   * later round may write: which case a value converts to, and what each case inherits, are decided
+   * by members a missing supertype would bring. A case with such a supertype ends the walk.
    */
-  private static TypeElement propertyIncompleteIn(final MirrorProps props, final TypeMirror owner, final String name) {
-    for (final var property : props.properties(owner)) {
-      if (property.name().equals(name)) return incompleteIn(property.declared());
+  private List<TypeMirror> cases(final TypeMirror root) {
+    final var cases = new ArrayList<TypeMirror>();
+    if (!(env.getTypeUtils().asElement(root) instanceof TypeElement sealed)) return cases;
+    for (final var permitted : sealed.getPermittedSubclasses()) {
+      if (!(env.getTypeUtils().asElement(permitted) instanceof TypeElement type)) continue;
+      final var awaited = awaitedSupertype(type);
+      if (awaited != null) throw new UnreadReached(awaited);
+      cases.add(env.getTypeUtils().erasure(permitted));
+    }
+    return cases;
+  }
+
+  /**
+   * What keeps the way {@code type} is written from being decided, or null: a supertype a later
+   * round may write of a class nested in it, or of the class a static method of it taking nothing
+   * returns, as a builder's. The builder's members decide whether the builder, a constructor or the
+   * setters write the class.
+   */
+  private Unread buildUnread(final TypeElement type) {
+    for (final var nested : ElementFilter.typesIn(type.getEnclosedElements())) {
+      final var awaited = awaitedSupertype(nested);
+      if (awaited != null) return awaited;
+    }
+    for (final var method : ElementFilter.methodsIn(type.getEnclosedElements())) {
+      if (!method.getModifiers().contains(Modifier.STATIC) || !method.getParameters().isEmpty()) continue;
+      final var awaited = awaitedIn(method.getReturnType());
+      if (awaited != null) return awaited;
     }
     return null;
   }
 
-  /** Ends a pair walk at the first property whose type reaches an incomplete class. */
-  private static final class IncompleteReached extends RuntimeException {
+  /**
+   * What keeps the property {@code name} of {@code owner} from being read ({@link #typeUnread}), by
+   * its type as a member of {@code owner}, which a supertype's type argument fills in, and as
+   * declared; or null.
+   */
+  private Unread propertyUnread(final MirrorProps props, final TypeMirror owner, final String name) {
+    if (!(env.getTypeUtils().asElement(owner) instanceof TypeElement type)) return null;
+    for (final var property : props.properties(owner)) {
+      if (!property.name().equals(name)) continue;
+      final var asMember = typeUnread(property.member(), type, name, fromSource(type));
+      return asMember != null ? asMember : typeUnread(property.declared(), type, name, fromSource(type));
+    }
+    return null;
+  }
+
+  /**
+   * What keeps {@code type}, the type of {@code owner}'s property or method {@code member}, from
+   * being read: the type, or a type argument or component of it at any depth, where the compilation
+   * does not have it, awaited where {@code owner} is a source's; or a supertype of its class, or of
+   * a type argument's, that a later round may write. Null where nothing does.
+   */
+  private Unread typeUnread(
+    final TypeMirror type,
+    final TypeElement owner,
+    final String member,
+    final boolean ownerFromSource
+  ) {
+    final var missing = missingIn(type);
+    if (missing != null) return new Unread(owner, member, missing, ownerFromSource);
+    return awaitedIn(type);
+  }
+
+  /**
+   * {@code type}, or a type argument, bound or component of it at any depth, of a class the
+   * compilation does not have; or null.
+   */
+  private static TypeMirror missingIn(final TypeMirror type) {
+    if (type == null) return null;
+    return switch (type.getKind()) {
+      case ERROR -> type;
+      case ARRAY -> missingIn(((ArrayType) type).getComponentType());
+      case WILDCARD -> {
+        final var wildcard = (WildcardType) type;
+        final var upper = missingIn(wildcard.getExtendsBound());
+        yield upper != null ? upper : missingIn(wildcard.getSuperBound());
+      }
+      case DECLARED -> {
+        for (final var argument : ((DeclaredType) type).getTypeArguments()) {
+          final var found = missingIn(argument);
+          if (found != null) yield found;
+        }
+        yield null;
+      }
+      default -> null;
+    };
+  }
+
+  /**
+   * A supertype a later round may write of {@code type}'s class, or of the class of a type argument
+   * of it at any depth ({@link #awaitedSupertype}), or null.
+   */
+  private Unread awaitedIn(final TypeMirror type) {
+    if (!(type instanceof DeclaredType declared)) return null;
+    final var awaited = awaitedSupertype((TypeElement) declared.asElement());
+    if (awaited != null) return awaited;
+    for (final var argument : declared.getTypeArguments()) {
+      final var found = awaitedIn(argument);
+      if (found != null) return found;
+    }
+    return null;
+  }
+
+  /**
+   * A supertype of {@code type}, at any depth, that the compilation does not have yet and that a
+   * source of it declares, so a later round may write it; or null.
+   */
+  private Unread awaitedSupertype(final TypeElement type) {
+    final var missing = ScopedTypes.missing(type, this::fromSource);
+    return missing == null ? null : new Unread(missing.declaring(), null, missing.supertype(), true);
+  }
+
+  /**
+   * A supertype of {@code type}, at any depth, that a class file declares and the compilation does
+   * not have, which stays missing; or null.
+   */
+  private Unread lackedSupertype(final TypeElement type) {
+    final var missing = ScopedTypes.missing(type, declaring -> !fromSource(declaring));
+    return missing == null ? null : new Unread(missing.declaring(), null, missing.supertype(), false);
+  }
+
+  /** Whether a source of this compilation declares {@code type}, as opposed to a class file. */
+  private boolean fromSource(final TypeElement type) {
+    return trees.getTree(type) != null;
+  }
+
+  /** Ends a pair walk at the first class or property that keeps the mapper from being read. */
+  private static final class UnreadReached extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
 
-    private final transient TypeElement type;
+    private final transient Unread unread;
 
-    private IncompleteReached(final TypeElement type) {
+    private UnreadReached(final Unread unread) {
       super(null, null, false, false);
-      this.type = type;
+      this.unread = unread;
     }
   }
 
@@ -762,21 +977,6 @@ final class FieldRows {
   ) {
     if (!(arg instanceof MemberSelectTree literal) || !literal.getIdentifier().contentEquals("class")) return null;
     return scopedType(unit, literal.getExpression(), enclosing);
-  }
-
-  /**
-   * {@code type}'s class, or that of a type argument of it at any depth, where it has a supertype
-   * the compilation does not have yet; or null.
-   */
-  private static TypeElement incompleteIn(final TypeMirror type) {
-    if (!(type instanceof DeclaredType declared)) return null;
-    final var element = (TypeElement) declared.asElement();
-    if (ScopedTypes.incomplete(element)) return element;
-    for (final var argument : declared.getTypeArguments()) {
-      final var found = incompleteIn(argument);
-      if (found != null) return found;
-    }
-    return null;
   }
 
   /**
@@ -1375,6 +1575,17 @@ final class FieldRows {
       final var refused = constantChain(unit, chain, constantAt, rows, props, fieldName);
       if (refused != null) return refused;
       if (rows.constants != null) return rows.parsed();
+    }
+    // A class nothing can make is the mistake whatever its words name, so it is refused before
+    // them, as the runtime path refuses it.
+    final var unmade =
+      target.getKind() == ElementKind.INTERFACE
+        ? (target.getModifiers().contains(Modifier.SEALED) ? null : "an interface")
+        : target.getKind() == ElementKind.CLASS && target.getModifiers().contains(Modifier.ABSTRACT)
+          ? "abstract"
+          : null;
+    if (unmade != null) {
+      return new Refused(chain.to(), ChainWording.cannotMake(fieldName, target.getSimpleName().toString(), unmade));
     }
     final var twice = new ChainRules<>(props).filledTwice(fieldName, target.asType(), filled);
     if (twice != null) return new Refused(chain.to(), twice);
@@ -3246,7 +3457,10 @@ final class FieldRows {
      * A {@code from} whose steps are not all properties, filling the target property {@code tgtArg}
      * names: a static method of the generated mapper calling each step on what the one before gave,
      * directly, and giving null where a step gave null, then passing the value through {@code
-     * helper}, the word's orElse, where it has one.
+     * helper}, the word's orElse, where it has one. Where the generated mapper's package cannot
+     * name the property's type, no method can return it, so the same calls are written in place as
+     * a block giving the value, and a step's value that package cannot name is held in a local
+     * whose type is inferred, as Java written there by hand would hold it.
      */
     private Refused stepsCalled(
       final MethodInvocationTree word,
@@ -3273,6 +3487,8 @@ final class FieldRows {
         emptyAnswered && t.type().getKind().isPrimitive()
           ? env.getTypeUtils().boxedClass((PrimitiveType) t.type()).asType()
           : t.type();
+      final var inPlace = !accessible(returned);
+      final var give = inPlace ? "yield " : "return ";
       var value = SOURCE;
       for (var i = 0; i < args.size(); i++) {
         final var step = chainStep(args.get(i), value, written);
@@ -3282,23 +3498,26 @@ final class FieldRows {
           if (emptyAnswered) {
             body
               .append("    final ")
-              .append(typeText(lastGives))
+              .append(localType(lastGives))
               .append(" __last = ")
               .append(call)
-              .append(";\n    if (__last == null || __last.isEmpty()) return null;\n");
+              .append(";\n    if (__last == null || __last.isEmpty()) ")
+              .append(give)
+              .append("null;\n");
             body
-              .append("    return ")
+              .append("    ")
+              .append(give)
               .append(conversion == null ? "__last" : conversion.formatted("__last"))
               .append(";\n");
             break;
           }
-          body.append("    return ").append(conversion == null ? call : conversion.formatted(call)).append(";\n");
+          body.append("    ").append(give).append(conversion == null ? call : conversion.formatted(call)).append(";\n");
           break;
         }
         final var local = "__s" + (i + 1);
         body
           .append("    final ")
-          .append(typeText(stepGives(args.get(i))))
+          .append(localType(stepGives(args.get(i))))
           .append(' ')
           .append(local)
           .append(" = ")
@@ -3306,10 +3525,12 @@ final class FieldRows {
           .append(";\n")
           .append("    if (")
           .append(local)
-          .append(" == null) return null;\n");
+          .append(" == null) ")
+          .append(give)
+          .append("null;\n");
         value = local;
       }
-      chainMethods.add(
+      if (!inPlace) chainMethods.add(
         (conversion == null ? "" : "  @SuppressWarnings(\"unchecked\")\n") +
           "  private static " +
           typeText(returned) +
@@ -3323,7 +3544,7 @@ final class FieldRows {
           body +
           "  }\n"
       );
-      final var called = method + "(" + SOURCE + ")";
+      final var called = inPlace ? "switch (0) { default -> {\n" + body + "    } }" : method + "(" + SOURCE + ")";
       final var filled = defaultedOr(called, helper);
       final var into = writtenPrimitive(t);
       final var valueText = into != null ? intoPrimitive(filled, t, readField(args.getFirst(), t), into) : filled;
@@ -3657,6 +3878,22 @@ final class FieldRows {
       };
     }
 
+    /**
+     * Whether code in the generated mapper's package can name the class {@code type} erases to:
+     * {@link #reachable} asked of the erasure, so a type variable is asked of its bound.
+     */
+    private boolean accessible(final TypeMirror type) {
+      return type.getKind().isPrimitive() || reachable(env.getTypeUtils().erasure(type));
+    }
+
+    /**
+     * The type a local of the generated mapper holding a value of {@code type} is declared with:
+     * {@link #typeText}, or {@code var} where the generated mapper's package cannot name the class.
+     */
+    private String localType(final TypeMirror type) {
+      return accessible(type) ? typeText(type) : "var";
+    }
+
     /** {@code called}, passed through {@code helper} where it is not null. */
     private static String defaultedOr(final String called, final String helper) {
       return helper == null ? called : helper + "(" + called + ")";
@@ -3788,6 +4025,9 @@ final class FieldRows {
      * which gives the value it is handed, or the orElse's value where that is null; or the refusal.
      * A value is written as it is: a literal, an enum constant or a {@code static final} field the
      * generated mapper can reach. A supplier is called directly, and only where the value is null.
+     * Where the generated mapper's package cannot name the property's type, the method takes and
+     * gives a type variable of its own, which each call infers from the value it is handed, so
+     * nothing names the type.
      */
     private Object orElseHelper(final MethodInvocationTree orElse, final ExpressionTree tgtArg) {
       final var tgt = accessor(tgtArg, target);
@@ -3819,6 +4059,19 @@ final class FieldRows {
         fallback = (String) value;
       }
       final var method = "__orElse_" + t.property();
+      if (!accessible(t.type())) {
+        chainMethods.add(
+          "  @SuppressWarnings(\"unchecked\")\n" +
+            "  private static <V> V " +
+            method +
+            "(final V value) {\n" +
+            "    return value != null ? value : (V) (Object) " +
+            fallback +
+            ";\n" +
+            "  }\n"
+        );
+        return method;
+      }
       final var type = typeText(t.type());
       chainMethods.add(
         "  private static " +

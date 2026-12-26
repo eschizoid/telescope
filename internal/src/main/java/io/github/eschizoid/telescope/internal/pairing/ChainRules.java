@@ -1537,13 +1537,14 @@ public final class ChainRules<T> {
         )
       );
     }
+    // The property is shown as declared: an int property is an int, though it is checked boxed.
     return new Refused(
       ChainWording.fromUnconverted(
         field,
         word,
         shown(given),
         property,
-        shown(held),
+        shown(bounds.isEmpty() ? holds : held),
         proposal(word, source, steps, given, held, property)
       )
     );
@@ -1945,6 +1946,13 @@ public final class ChainRules<T> {
 
   /** {@code type} as a message shows it, by simple names, as {@code List<CartItem>}. */
   private String shown(final T type) {
+    // A wildcard is shown with its bound, as it is declared; its erasure would show another type.
+    if (props.isWildcard(type)) {
+      final var lower = props.lowerBound(type);
+      if (lower != null) return "? super " + shown(lower);
+      final var upper = props.upperBound(type);
+      return upper == null ? "?" : "? extends " + shown(upper);
+    }
     if (props.isArrayType(type)) return shown(props.componentType(type)) + "[]";
     final var arguments = props.typeArguments(type);
     if (arguments.isEmpty()) return props.simpleName(props.rawType(type));

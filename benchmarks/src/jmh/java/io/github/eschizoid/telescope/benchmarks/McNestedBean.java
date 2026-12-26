@@ -1,14 +1,9 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
-
 /**
- * Nested-tier outer POJO. One level of nesting: an {@code id} / {@code email} pair plus a nested
- * {@link McAddressBean}. {@code @Bridge(McNestedRec.class)} drives the codegen path — the
- * {@code @Bridge} processor recurses through the {@code address} component and emits a paired
- * {@code McAddressBean ↔ McAddressRec} bridge automatically.
+ * Nested-tier outer bean: an {@code id} and an {@code email} and a nested {@link McAddressBean}.
+ * Mirror of {@link McNestedRec}.
  */
-@Bridge(McNestedRec.class)
 public class McNestedBean {
 
   private Long id;

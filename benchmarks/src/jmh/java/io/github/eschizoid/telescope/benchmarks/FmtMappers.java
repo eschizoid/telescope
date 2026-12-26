@@ -1,34 +1,55 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import static io.github.eschizoid.telescope.Telescope.mapper;
-import static io.github.eschizoid.telescope.mapping.Mapping.toFormatted;
-import static io.github.eschizoid.telescope.mapping.Mapping.toFormattedNumber;
+import static io.github.eschizoid.telescope.Telescope.map;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.time.format.DateTimeFormatter;
 
 /**
- * The generated mappers {@link FormattedRowBenchmark} declares on fields: one formatting a date and
- * an amount through a pattern each, and the control copying the same shape held as text.
+ * The chain {@link FormatBenchmark} measures, writing a date through a {@link DateTimeFormatter}
+ * constant and an amount through a static method, whose code telescope-codegen writes.
  */
-public final class FmtMappers {
+public interface FmtMappers {
+  /** The date pattern every row formats in. */
+  String DATE_PATTERN = "dd.MM.yyyy";
 
-  private FmtMappers() {}
+  /** The number pattern every row formats in. */
+  String AMOUNT_PATTERN = "$#,##0.00";
 
-  /** The date pattern every variant of the benchmark formats in. */
-  public static final String DATE = "dd.MM.yyyy";
+  /** Safe to share between threads, so a chain may call it as a constant. */
+  DateTimeFormatter DATE = DateTimeFormatter.ofPattern(DATE_PATTERN);
 
-  /** The number pattern every variant of the benchmark formats in. */
-  public static final String AMOUNT = "$#,##0.00";
+  Mapper<FmtOrder, FmtOrderDto> DTO = map(FmtOrder.class)
+    .to(FmtOrderDto.class)
+    .set(FmtOrderDto::shipDate)
+    .from(FmtOrder::shipDate, DATE::format)
+    .set(FmtOrderDto::total)
+    .from(FmtOrder::total, FmtMappers::amount);
 
-  @Bridge
-  public static final TwoWayMapper<FmtOrder, FmtOrderDto> DTO = mapper(
-    FmtOrder.class,
-    FmtOrderDto.class,
-    toFormatted(FmtOrder::shipDate, FmtOrderDto::shipDate, DATE),
-    toFormattedNumber(FmtOrder::total, FmtOrderDto::total, AMOUNT)
-  );
+  /**
+   * {@code amount} written in {@link #AMOUNT_PATTERN}. A {@link DecimalFormat} keeps state while it
+   * formats, so each call makes its own, as MapStruct's {@code numberFormat} does.
+   */
+  static String amount(final BigDecimal amount) {
+    final var format = new DecimalFormat(AMOUNT_PATTERN);
+    format.setParseBigDecimal(true);
+    return format.format(amount);
+  }
 
-  @Bridge
-  public static final TwoWayMapper<FmtPlain, FmtOrderDto> PLAIN = mapper(FmtPlain.class, FmtOrderDto.class);
+  /**
+   * The same chain in a nested class, for which no code is written, so it runs on the runtime path.
+   */
+  final class Runtime {
+
+    private Runtime() {}
+
+    public static final Mapper<FmtOrder, FmtOrderDto> DTO = map(FmtOrder.class)
+      .to(FmtOrderDto.class)
+      .set(FmtOrderDto::shipDate)
+      .from(FmtOrder::shipDate, DATE::format)
+      .set(FmtOrderDto::total)
+      .from(FmtOrder::total, FmtMappers::amount);
+  }
 }

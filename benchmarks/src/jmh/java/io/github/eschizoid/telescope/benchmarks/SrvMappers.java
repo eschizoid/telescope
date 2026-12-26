@@ -1,34 +1,38 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import static io.github.eschizoid.telescope.Telescope.mapperForward;
-import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-import static io.github.eschizoid.telescope.mapping.Mapping.service;
+import static io.github.eschizoid.telescope.Telescope.map;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.Mapper;
 
 /**
- * The generated mappers {@link ServiceRowBenchmark} declares on fields: a row calling a static
- * method, the same row calling a service, and the pair with nothing computed.
+ * The chains {@link ServiceBenchmark} measures, whose code telescope-codegen writes: one filling a
+ * property from a static method taking the source, and one filling it from a method of a bean the
+ * mapper is bound to.
  */
-public final class SrvMappers {
+public interface SrvMappers {
+  Mapper<SrvPerson, SrvCard> STATIC = map(SrvPerson.class).to(SrvCard.class).set(SrvCard::full).from(SrvNames::full);
 
-  private SrvMappers() {}
+  Mapper<SrvPerson, SrvServedCard> SERVED = map(SrvPerson.class)
+    .to(SrvServedCard.class)
+    .set(SrvServedCard::full)
+    .using(SrvNamer::full);
 
-  @Bridge
-  public static final Mapper<SrvPerson, SrvCard> STATIC = mapperForward(
-    SrvPerson.class,
-    SrvCard.class,
-    compute(SrvCard::full, SrvNames::full)
-  );
+  /**
+   * The same chains in a nested class, for which no code is written, so they run on the runtime
+   * path.
+   */
+  final class Runtime {
 
-  @Bridge
-  public static final Mapper<SrvPerson, SrvServedCard> SERVED = mapperForward(
-    SrvPerson.class,
-    SrvServedCard.class,
-    compute(SrvServedCard::full, service(SrvNamer::full))
-  );
+    private Runtime() {}
 
-  @Bridge
-  public static final Mapper<SrvPerson, SrvPlain> PLAIN = mapperForward(SrvPerson.class, SrvPlain.class);
+    public static final Mapper<SrvPerson, SrvCard> STATIC = map(SrvPerson.class)
+      .to(SrvCard.class)
+      .set(SrvCard::full)
+      .from(SrvNames::full);
+
+    public static final Mapper<SrvPerson, SrvServedCard> SERVED = map(SrvPerson.class)
+      .to(SrvServedCard.class)
+      .set(SrvServedCard::full)
+      .using(SrvNamer::full);
+  }
 }

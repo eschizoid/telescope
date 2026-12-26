@@ -164,11 +164,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   private final Set<String> fieldCarriers = new HashSet<>();
 
   /**
-   * For each top-level class whose {@code @Bridge} fields this round has met, by qualified name,
-   * the first class with a supertype the compilation does not have yet that one of them reaches, or
-   * empty where none does. Decided once per class each round.
+   * For each top-level class whose {@code @Bridge} fields and chains this round has met, by
+   * qualified name, what keeps them from being read ({@link FieldRows#classUnread}), or empty where
+   * nothing does. Decided once per class each round.
    */
-  private final Map<String, Optional<TypeElement>> unwrittenSupertypes = new HashMap<>();
+  private final Map<String, Optional<FieldRows.Unread>> unwrittenSupertypes = new HashMap<>();
 
   /**
    * Refuses, in each class declaring a {@code @Bridge} field within {@code analysed}, every call
@@ -995,7 +995,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var owner = (TypeElement) element.getEnclosingElement();
       final var key = owner.getQualifiedName() + "#" + element.getSimpleName();
       if (!chainFields.contains(key) || refusedSteps.contains(key)) continue;
-      final var refused = new FieldRows(processingEnv, stepTrees).unknownSteps(
+      // A class whose supertype a later round writes lacks every method it inherits through it, so
+      // its steps are named once the supertype exists, or not at all where it never does.
+      final var stepRows = new FieldRows(processingEnv, stepTrees);
+      if (stepRows.classUnread(outermost(owner)) != null) continue;
+      final var refused = stepRows.unknownSteps(
         (VariableElement) element,
         owner.getSimpleName() + "." + element.getSimpleName()
       );
@@ -1537,6 +1541,68 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /** Whether {@link #process} has been called in this compilation. */
   private boolean called;
 
+  /**
+   * Whether {@code field}, a {@code @Bridge} field or a chain declared in {@code carrier}, is read
+   * in this round, judged by what keeps the fields of its outermost class from being read ({@link
+   * FieldRows#classUnread}). Before the final round, a field of a class with a field reaching a
+   * type a later round may write waits for it: read before then, a class lacks every member it
+   * inherits through a missing supertype, and a property of a missing type has none to read. A
+   * field reaching a type that stays missing, as one a class file names does, is refused by name,
+   * and so, in the final round, is one reaching a type still missing, except a supertype a source
+   * names: javac reports that one as not found, a class written in the final round included, since
+   * no source entered before then can name one as a supertype. A field beside a refused one is not
+   * read either.
+   */
+  private FieldRows.Ready readiness(
+    final VariableElement field,
+    final TypeElement carrier,
+    final FieldRows rows,
+    final boolean last,
+    final boolean chained
+  ) {
+    final var outermost = outermost(carrier);
+    final var reached = unwrittenSupertypes.computeIfAbsent(outermost.getQualifiedName().toString(), unused ->
+      Optional.ofNullable(rows.classUnread(outermost))
+    );
+    if (reached.isEmpty()) return FieldRows.Ready.NOW;
+    if (!last && reached.get().awaited()) return FieldRows.Ready.LATER;
+    final var own = rows.unread(field, rows.initializerCall(field));
+    if (own == null || (own.awaited() && own.property() == null)) return FieldRows.Ready.NEVER;
+    final var label = (chained ? "" : "@Bridge field ") + carrier.getSimpleName() + "." + field.getSimpleName();
+    final var declaring = own.declaring().getQualifiedName();
+    final var generated = chained ? "mapper" : "bridge";
+    error(
+      field,
+      own.property() == null
+        ? label +
+          " reaches " +
+          declaring +
+          ", whose supertype " +
+          own.missing() +
+          " is not on the class path, so the processor cannot read what " +
+          declaring +
+          " inherits and generates no " +
+          generated +
+          "; put " +
+          own.missing() +
+          " on the class path"
+        : label +
+          " reaches " +
+          declaring +
+          ", whose " +
+          own.property() +
+          " is a " +
+          own.missing() +
+          ", a class neither the sources nor the class path declare, so the processor cannot read it and" +
+          " generates no " +
+          generated +
+          "; declare " +
+          own.missing() +
+          " or put it on the class path"
+    );
+    return FieldRows.Ready.NEVER;
+  }
+
   /** Writes the code of the mappers declared by {@code apply(...).to(...)}. */
   private ApplyEmitter applyEmitter;
 
@@ -1544,6 +1610,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (applyEmitter == null) applyEmitter = new ApplyEmitter(
       processingEnv,
       this::carriesLombokTrigger,
+      (field, last) ->
+        readiness(
+          field,
+          (TypeElement) field.getEnclosingElement(),
+          new FieldRows(processingEnv, Trees.instance(processingEnv)),
+          last,
+          true
+        ),
       bridgeProviders,
       this::recordBridgeField
     );
@@ -1880,46 +1954,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       fieldRetries.add(key);
       return;
     }
-    // A field reaching a class whose supertype a later round writes, or declared in a class with
-    // such a field, is read once the supertype exists: read before then, the class lacks every
-    // member it inherits through it. A field still waiting in the final round is left unread. Where
-    // a class of this compilation's sources declares the missing supertype, javac reports it as not
-    // found, a class written in the final round included, since no source entered before then can
-    // name one as a supertype; where a class file declares it, javac reports it only where code
-    // uses
-    // a member it would bring, so the field is refused here.
-    final var outermost = outermost(carrier);
-    final var reached = unwrittenSupertypes.computeIfAbsent(outermost.getQualifiedName().toString(), unused ->
-      Optional.ofNullable(rows.classUnwrittenSupertype(outermost))
-    );
-    if (reached.isPresent()) {
-      if (!roundEnv.processingOver()) fieldRetries.add(key);
-      else {
-        final var own = rows.unwrittenSupertype(field, initializer);
-        final var missing = ScopedTypes.missing(own != null ? own : reached.get());
-        if (missing != null && trees.getTree(missing.declaring()) == null) {
-          final var declaring = missing.declaring().getQualifiedName();
-          processingEnv
-            .getMessager()
-            .printMessage(
-              Diagnostic.Kind.ERROR,
-              "@Bridge field " +
-                carrier.getSimpleName() +
-                "." +
-                field.getSimpleName() +
-                " reaches " +
-                declaring +
-                ", whose supertype " +
-                missing.supertype() +
-                " is not on the class path, so the processor cannot read what " +
-                declaring +
-                " inherits and generates no bridge; put " +
-                missing.supertype() +
-                " on the class path",
-              field
-            );
-        }
-      }
+    final var ready = readiness(field, carrier, rows, roundEnv.processingOver(), chained);
+    if (ready != FieldRows.Ready.NOW) {
+      if (ready == FieldRows.Ready.LATER) fieldRetries.add(key);
       return;
     }
     final var read = rows.read(field);
@@ -7253,7 +7290,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String ordering
   ) {
     if (!ordering.isEmpty()) {
-      return (
+      return constructed(
+        implFqn,
         ordering + " == null ? new " + implFqn + typeArgs + "() : new " + implFqn + typeArgs + "(" + ordering + ")"
       );
     }
@@ -7273,8 +7311,28 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       case COUNT -> "new " + implFqn + typeArgs + "(src.size())";
       case TABLE_ARITHMETIC -> "new " + implFqn + typeArgs + "((int) Math.ceil(src.size() / 0.75d))";
       case KEY_CLASS -> "new " + implFqn + typeArgs + "(" + keyClassLiteral(container) + ")";
-      case NO_ARG, ORDERING -> "new " + implFqn + typeArgs + "()";
+      case NO_ARG, ORDERING -> constructed(implFqn, "new " + implFqn + typeArgs + "()");
     };
+  }
+
+  /**
+   * {@code alloc}, a call to the constructor of {@code implFqn}, with a failure the constructor
+   * throws rethrown as {@code ContainerCopy.notBuilt} words it, naming the class with the failure
+   * as its cause, where the class is an application's own; a {@code java.*} class is called as it
+   * is. The processor cannot call a constructor, so a generated mapper learns of its failure only
+   * when it builds one. A switch expression holds the handler, so the call keeps its own type.
+   */
+  private static String constructed(final String implFqn, final String alloc) {
+    if (implFqn.startsWith("java.")) return alloc;
+    return (
+      "switch (0) { default -> { try { yield " +
+      alloc +
+      "; } catch (final RuntimeException __thrown) { throw " +
+      CONTAINER_COPY +
+      ".notBuilt(__thrown, " +
+      implFqn +
+      ".class); } } }"
+    );
   }
 
   /**
@@ -10591,6 +10649,36 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     );
   }
 
+  /** The containers whose every {@code add} copies the whole backing array. */
+  private static final Set<String> COPIED_ON_EACH_ADD = Set.of(
+    "java.util.concurrent.CopyOnWriteArrayList",
+    "java.util.concurrent.CopyOnWriteArraySet"
+  );
+
+  /**
+   * How a helper's output is filled when adding to it one element at a time would copy it once per
+   * element: the converted elements go into a list sized for them, and the container is built from
+   * that list in one copy, as the runtime path builds the same field. The declaration of the list
+   * named {@code out}, and the statement returning the container built from it.
+   */
+  private record Staging(String declaration, String result) {}
+
+  /**
+   * The staging for an output whose class copies its backing array on every {@code add}, or null
+   * for every other output, which is filled in place.
+   */
+  private Staging staging(final TypeMirror tgtContainer, final FieldPlan.Kind kind, final String bridgePkg) {
+    if (builderAllocExpr(tgtContainer, kind, bridgePkg) != null) return null;
+    final var implFqn = concreteImplFqn(tgtContainer, kind);
+    if (!COPIED_ON_EACH_ADD.contains(implFqn)) return null;
+    final var arguments = allocTypeArguments(tgtContainer, kind);
+    if (arguments.size() != 1 || arguments.get(0) == null) return null;
+    return new Staging(
+      "    final var out = new java.util.ArrayList<" + arguments.get(0) + ">(src.size());",
+      "    return new " + implFqn + "<>(out);"
+    );
+  }
+
   /**
    * The same decision for the self-contained helper, whose elements pass through rather than being
    * converted one at a time.
@@ -10661,9 +10749,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       // A type that declares no parameters still keeps whatever order its declaration promises, so
       // it is allocated the same way, only without the arguments it has nowhere to put.
       final var ordering = orderingArg(kind, container, implFqn, elementsPreserved);
-      return ordering.isEmpty()
-        ? "new " + implFqn + "()"
-        : ordering + " == null ? new " + implFqn + "() : new " + implFqn + "(" + ordering + ")";
+      return constructed(
+        implFqn,
+        ordering.isEmpty()
+          ? "new " + implFqn + "()"
+          : ordering + " == null ? new " + implFqn + "() : new " + implFqn + "(" + ordering + ")"
+      );
     }
     final var args = allocTypeArguments(container, kind)
       .stream()
@@ -10802,7 +10893,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     ) out.println(RAW_SUPPRESSION);
     out.println(helperSignature(name, srcContainer, tgtContainer, pathParameter(subBridge)));
     out.println("    if (src == null) return null;");
-    out.println(helperOutDeclaration(tgtContainer, FieldPlan.Kind.LIST, false, bridgePkg));
+    final var staging = staging(tgtContainer, FieldPlan.Kind.LIST, bridgePkg);
+    out.println(
+      staging != null
+        ? staging.declaration()
+        : helperOutDeclaration(tgtContainer, FieldPlan.Kind.LIST, false, bridgePkg)
+    );
     final var component = indexedComponent(srcContainer, locatedComponent(subBridge));
     final var refusals = refusalPositions(direction) && indexedComponent(srcContainer, "") != null;
     if (component == null && !refusals) {
@@ -10818,7 +10914,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       out.println("      __index++;");
       out.println("    }");
     }
-    out.println("    return out;");
+    out.println(staging != null ? staging.result() : "    return out;");
     out.println("  }");
   }
 
@@ -10944,7 +11040,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       concreteImplFqn(tgtContainer, FieldPlan.Kind.SET),
       srcContainer
     );
-    out.println(helperOutDeclaration(tgtContainer, FieldPlan.Kind.SET, false, bridgePkg));
+    final var staging = staging(tgtContainer, FieldPlan.Kind.SET, bridgePkg);
+    out.println(
+      staging != null ? staging.declaration() : helperOutDeclaration(tgtContainer, FieldPlan.Kind.SET, false, bridgePkg)
+    );
     emitFill(
       out,
       tgtContainer,
@@ -10954,7 +11053,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       indexedComponent(srcContainer, locatedComponent(subBridge)),
       refusalPositions(direction)
     );
-    out.println("    return out;");
+    out.println(staging != null ? staging.result() : "    return out;");
     out.println("  }");
   }
 
@@ -13396,7 +13495,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       }
       case BUILDER -> {
         final var builderType = rebuild.builderType();
-        final var sb = new StringBuilder(toFq + ".builder()");
+        // A member the builder inherits may return its own class rather than the builder's, so
+        // where one does, each member is called on the builder held in a local, as the runtime
+        // builder writer calls each on the builder it holds; otherwise the calls are chained.
+        final var held = !chainsOn(to, builderType, toFields);
+        final var sb = new StringBuilder(held ? "{ final var out = " + toFq + ".builder(); " : toFq + ".builder()");
         final var marks = new LinkedHashMap<String, Integer>();
         for (final var f : toFields) {
           marks.put(f.name(), sb.length());
@@ -13436,9 +13539,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
                   to,
                   f.name()
                 );
-          sb.append(".").append(method).append("(").append(argument).append(")");
+          if (held) sb.append("out.").append(method).append("(").append(argument).append("); ");
+          else sb.append(".").append(method).append("(").append(argument).append(")");
         }
-        return wordsLast(sb, marks).append(".build()").toString();
+        return wordsLast(sb, marks).append(held ? "return out.build(); }" : ".build()").toString();
       }
       case SETTERS -> {
         // A collection is filled through the owner's adder, where the rebuild names one, as the
@@ -13674,11 +13778,29 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
                 !c.getModifiers().contains(Modifier.PUBLIC) &&
                 !c.getModifiers().contains(Modifier.PRIVATE)
             );
+        // A builder() or a constructor taking every field that is neither public nor private is one
+        // the runtime path cannot call either, which both refuse in the same words.
+        final var auto = writeStrategy == null || "AUTO".equals(writeStrategy);
+        final var hiddenBuilder =
+          auto &&
+          ElementFilter.methodsIn(to.getEnclosedElements())
+            .stream()
+            .anyMatch(m -> m.getSimpleName().contentEquals("builder") && m.getParameters().isEmpty() && hidden(m));
+        final var hiddenFieldsConstructor =
+          auto &&
+          !toFields.isEmpty() &&
+          ElementFilter.constructorsIn(to.getEnclosedElements())
+            .stream()
+            .anyMatch(c -> c.getParameters().size() == toFields.size() && hidden(c));
         error(
           annotationSite,
           unreachable
             ? PairingMessages.noReachableConstructor(toFq)
-            : noStrategyMessage(annotationSite, toFq, writeStrategy)
+            : hiddenBuilder
+              ? ledForTheLane(PairingMessages.noReachableBuilder(toFq))
+              : hiddenFieldsConstructor
+                ? ledForTheLane(PairingMessages.noReachableFieldsConstructor(toFq))
+                : noStrategyMessage(annotationSite, toFq, writeStrategy)
         );
         return null;
       }
@@ -14660,6 +14782,20 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
+   * Whether every member of {@code builderType} that writes one of {@code fields} of {@code to}
+   * returns the builder's class or a subclass of it, so the calls can be chained.
+   */
+  private boolean chainsOn(final TypeElement to, final TypeElement builderType, final List<Field> fields) {
+    final var types = processingEnv.getTypeUtils();
+    final var builder = types.erasure(builderType.asType());
+    for (final var f : fields) {
+      final var member = builderSetterMember(to, builderType, f.name());
+      if (member != null && !types.isAssignable(types.erasure(member.getReturnType()), builder)) return false;
+    }
+    return true;
+  }
+
+  /**
    * {@code sb} with the text written for each property, from the place {@code marks} records for it
    * to the next, put with those a chain's words fill after the others. The properties are worked
    * out in declared order, since working out one can plan what another reads, and only their
@@ -14719,7 +14855,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * argument ahead of every inline one that calls or creates something: once an argument that does
    * has to stay inline, every argument after it stays inline too. A local is declared with the
    * argument's type, or with its erasure where the type names a type variable the static method
-   * does not declare; an argument stays inline when the bridge's package cannot name that.
+   * does not declare; an argument stays inline when the bridge's package cannot name that. Where a
+   * chain's words come last, a local whose type the package cannot name has its type inferred.
    */
   private String construct(final TypeElement to, final List<CtorSlot> slots, final String hoistInto) {
     final var toFq = to.getQualifiedName().toString();
@@ -14733,11 +14870,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       for (final var slot : ordered) {
         if (!CALL_OR_NEW.matcher(slot.expr()).find()) continue;
         final var local = mirrorProps().mentionsTypeVariable(slot.type()) ? types.erasure(slot.type()) : slot.type();
-        if (!writableFrom(local, hoistInto)) {
-          localTypes.clear();
-          break;
-        }
-        localTypes.put(slot.name(), local);
+        localTypes.put(slot.name(), writableFrom(local, hoistInto) ? local : null);
       }
     }
     if (hoistInto != null && localTypes.isEmpty()) {
@@ -14766,7 +14899,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var exprs = new HashMap<String, String>();
     for (final var slot : slots) exprs.put(slot.name(), slot.expr());
     for (final var local : localTypes.entrySet()) {
-      sb.append("final ").append(local.getValue()).append(" __cv_").append(local.getKey()).append(" = ");
+      final var declared = local.getValue() == null ? "var" : local.getValue().toString();
+      sb.append("final ").append(declared).append(" __cv_").append(local.getKey()).append(" = ");
       sb.append(exprs.get(local.getKey())).append("; ");
     }
     return sb.append("return ").append(call).append("; }").toString();
@@ -14815,6 +14949,19 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       (wildcard.getSuperBound() == null || writableFrom(wildcard.getSuperBound(), bridgePkg));
       default -> type.getKind().isPrimitive();
     };
+  }
+
+  /**
+   * {@code message} as this lane reports it: as it is for a chain, whose refusals are put in its
+   * words, and led by {@code @Bridge:} for an annotated bridge, as its other refusals are.
+   */
+  private String ledForTheLane(final String message) {
+    return chainLane() ? message : "@Bridge: " + message;
+  }
+
+  /** Whether {@code member} is neither public nor private: only its own package calls it. */
+  private static boolean hidden(final Element member) {
+    return !member.getModifiers().contains(Modifier.PUBLIC) && !member.getModifiers().contains(Modifier.PRIVATE);
   }
 
   /**

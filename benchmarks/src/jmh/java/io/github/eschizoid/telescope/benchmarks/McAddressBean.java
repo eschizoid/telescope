@@ -1,10 +1,6 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-/**
- * Nested-tier leaf POJO. Companion of {@link McAddressRec}. Plain getter/setter bean; no
- * annotations needed — the codegen {@code @Bridge} on {@link McNestedBean} recurses through
- * inner-component types by name bijection, so this class just needs to exist in the right shape.
- */
+/** Nested-tier leaf bean. Mirror of {@link McAddressRec}. */
 public class McAddressBean {
 
   private String street;

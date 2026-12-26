@@ -14,7 +14,7 @@ import org.openjdk.jmh.annotations.State;
 
 /**
  * Traversal writes over hash containers, across cardinality. Sibling of {@link
- * ContainerAllocationBenchmark}, which drives {@code Telescope.mapper(...)} and therefore covers
+ * ContainerAllocationBenchmark}, which drives {@code map(...).to(...)} chains and therefore covers
  * the container lifts; these rows drive {@code .each(...)} / {@code .eachValue(...)} updates, which
  * rebuild through the traversal instead.
  *

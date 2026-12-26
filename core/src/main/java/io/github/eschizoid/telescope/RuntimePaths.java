@@ -18,9 +18,13 @@ import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -122,6 +126,84 @@ final class RuntimePaths {
     }
   };
 
+  /**
+   * What to do where the processor generated {@code provider} for a mapper of {@code caller} and
+   * ServiceLoader finds it not. A named module is found by its {@code provides} directives and not
+   * by {@code META-INF/services}, and declares at most one for a service: where it has one, the
+   * provider to add to it; where it has none, the one line its {@code module-info.java} lacks,
+   * naming every provider of the module known, so following the fix for one mapper fixes every
+   * other. Elsewhere, keep the services file.
+   */
+  private static String providerFix(final Class<?> caller, final String provider) {
+    final var module = caller.getModule();
+    final var service = BridgeProvider.class.getName();
+    if (!module.isNamed()) {
+      return (
+        "Keep META-INF/services/" +
+        service +
+        " in the jar and in the native image, and in a named module declare " +
+        provider +
+        " in its provides directive."
+      );
+    }
+    for (final var provides : module.getDescriptor().provides()) {
+      if (!provides.service().equals(service)) continue;
+      return (
+        "Module " +
+        module.getName() +
+        " provides " +
+        service +
+        " without it, and a named module is found by its provides directives: add " +
+        provider +
+        " to the provides " +
+        service +
+        " line of its module-info.java"
+      );
+    }
+    final var named = PROVIDERS_NAMED.computeIfAbsent(module, unused -> new LinkedHashSet<>());
+    final var all = new LinkedHashSet<String>(registered(module));
+    synchronized (named) {
+      named.add(provider);
+      all.addAll(named);
+    }
+    return (
+      "Module " +
+      module.getName() +
+      " declares no provider for it, and a named module is found by its provides directives: add to its" +
+      " module-info.java one line naming every provider the module holds, provides " +
+      service +
+      " with " +
+      String.join(", ", all) +
+      ";"
+    );
+  }
+
+  /**
+   * The providers named so far in a fix for a named module that declares none, by module, each fix
+   * naming every one of them.
+   */
+  private static final Map<Module, Set<String>> PROVIDERS_NAMED = Collections.synchronizedMap(new WeakHashMap<>());
+
+  /**
+   * The providers {@code module}'s {@code META-INF/services} file lists for the generated mappers,
+   * which the processor writes with every provider it generates, or none where the module holds no
+   * such file. The file is no package's, so a named module does not encapsulate it.
+   */
+  private static List<String> registered(final Module module) {
+    try (final var in = module.getResourceAsStream("META-INF/services/" + BridgeProvider.class.getName())) {
+      if (in == null) return List.of();
+      final var found = new ArrayList<String>();
+      for (final var line : new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
+        final var comment = line.indexOf('#');
+        final var name = (comment < 0 ? line : line.substring(0, comment)).strip();
+        if (!name.isEmpty()) found.add(name);
+      }
+      return found;
+    } catch (final IOException e) {
+      return List.of();
+    }
+  }
+
   /** The pairs warned of, per class, so each is warned of once. */
   private static final ClassValue<Set<String>> WARNED = new ClassValue<>() {
     @Override
@@ -181,12 +263,7 @@ final class RuntimePaths {
           " from " +
           (plural ? "their" : "its") +
           " rows, but ServiceLoader finds no provider for it";
-        fix =
-          "Keep META-INF/services/" +
-          BridgeProvider.class.getName() +
-          " in the jar and in the native image, and in a named module declare " +
-          provider +
-          " in its provides directive.";
+        fix = providerFix(caller, provider);
       } else {
         why =
           "telescope-codegen did not compile " +
@@ -281,12 +358,7 @@ final class RuntimePaths {
           "telescope-codegen generated " +
           recorded.provider().replaceFirst("Provider$", "") +
           " for it, but ServiceLoader finds no provider for it";
-        fix =
-          " Keep META-INF/services/" +
-          BridgeProvider.class.getName() +
-          " in the jar and in the native image, and in a named module declare " +
-          recorded.provider() +
-          " in its provides directive.";
+        fix = " " + providerFix(caller, recorded.provider());
       } else {
         why = "telescope-codegen did not compile " + caller.getName();
         fix =

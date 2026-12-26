@@ -43,12 +43,15 @@ import javax.tools.Diagnostic;
  * ApplyRules}, as the runtime path checks it, and refused at compile time in the same words.
  *
  * <p>A chain over classes Lombok fills in waits for the final round, as do the chains naming it in
- * an {@code each}; every other chain is written in the round it is found.
+ * an {@code each}. A chain the processor's {@link Readiness} holds back, as one reaching a class
+ * whose supertype a later round writes, waits for the round it names, or is never written; every
+ * other chain is written in the round it is found.
  */
 final class ApplyEmitter {
 
   private final ProcessingEnvironment env;
   private final Predicate<TypeElement> lombok;
+  private final Readiness readiness;
   private final Set<String> providers;
   // By the field's key, as key(...) writes it: javac enters every class again each round, so an
   // element read in one round is not the element of the same field in the next.
@@ -79,17 +82,20 @@ final class ApplyEmitter {
 
   /**
    * @param lombok whether a class carries an annotation Lombok fills it in for
+   * @param readiness whether a field's chain is read in a round, by the classes it reaches
    * @param providers where the qualified names of the providers written are added, for the
    *     processor's {@code ServiceLoader} registration
    */
   ApplyEmitter(
     final ProcessingEnvironment env,
     final Predicate<TypeElement> lombok,
+    final Readiness readiness,
     final Set<String> providers,
     final Recorder recorder
   ) {
     this.env = env;
     this.lombok = lombok;
+    this.readiness = readiness;
     this.providers = providers;
     this.recorder = recorder;
   }
@@ -105,6 +111,15 @@ final class ApplyEmitter {
   }
 
   private final Recorder recorder;
+
+  /**
+   * Whether the chain of a field is read in a round, the final one where {@code last}, by what the
+   * classes it reaches let the processor read; refusing one never read is its own.
+   */
+  @FunctionalInterface
+  interface Readiness {
+    FieldRows.Ready of(VariableElement field, boolean last);
+  }
 
   /** Takes {@code field}, initialised by an {@code apply} chain, to be written once it is ready. */
   void collect(final Trees trees, final VariableElement field) {
@@ -151,8 +166,8 @@ final class ApplyEmitter {
   }
 
   /**
-   * Writes every chain taken that is ready: in the final round all of them, before it those over no
-   * class Lombok fills in, nor naming a chain that waits.
+   * Writes every chain taken that is ready: in the final round all of them the processor reads,
+   * before it those it reads now over no class Lombok fills in, nor naming a chain that waits.
    */
   private void analyseReady(final boolean last) {
     final var words = new ApplyWords(env, trees);
@@ -163,6 +178,17 @@ final class ApplyEmitter {
       else current.add(field);
     }
     final var waiting = new HashSet<String>();
+    for (final var field : List.copyOf(current)) {
+      switch (readiness.of(field, last)) {
+        case LATER -> waiting.add(keyOf(field));
+        case NEVER -> {
+          pending.remove(keyOf(field));
+          current.remove(field);
+        }
+        case NOW -> {
+        }
+      }
+    }
     if (!last) {
       for (final var field : current) if (lombokReached(words, field)) waiting.add(keyOf(field));
       var grew = true;
@@ -1636,7 +1662,11 @@ final class ApplyEmitter {
             out.line(indent + "if (" + at + " != null) {");
             indent = "      ";
           }
+          // A step after the sent property that cannot read what was sent refuses the change, as
+          // the
+          // runtime path's steps do, through the same helper.
           for (var i = 1; i < steps.size(); i++) {
+            final var step = steps.get(i);
             final var next = fresh();
             out.line(
               indent +
@@ -1644,8 +1674,14 @@ final class ApplyEmitter {
                 next +
                 " = " +
                 at +
-                " == null ? null : Changes.box(" +
-                call(steps.get(i), at) +
+                " == null ? null : ChainValues.read(" +
+                at +
+                ", __v -> " +
+                call(step, "__v") +
+                ", \"" +
+                escape(stepsRead(word, i, property)) +
+                "\", " +
+                classLiteral(step.returns()) +
                 ");"
             );
             at = next;
@@ -1852,6 +1888,45 @@ final class ApplyEmitter {
     private String serviceVariable(final TypeElement service) {
       for (final var each : analysis.services()) if (each.type().equals(service)) return each.variable();
       throw new IllegalStateException("no service " + service);
+    }
+
+    /** The class literal of {@code type}'s erasure, a primitive's or an array's own. */
+    private String classLiteral(final TypeMirror type) {
+      final var erased = env.getTypeUtils().erasure(type);
+      if (erased.getKind().isPrimitive() || erased.getKind() == TypeKind.ARRAY) return erased + ".class";
+      return name(asElement(erased)) + ".class";
+    }
+
+    /**
+     * The sent property the first {@code k} steps of {@code word} read, joined by dots while each
+     * is a property of what the one before gave, or {@code property} where the first is none: the
+     * place of a value step {@code k} refuses, as the runtime path names it.
+     */
+    private String stepsRead(final ApplyWords.Word word, final int k, final String property) {
+      if (word.reads() == null) return property;
+      final var names = new ArrayList<String>();
+      names.add(word.reads());
+      final var steps = word.steps();
+      for (var j = 1; j < k; j++) {
+        final var step = steps.get(j);
+        final var before = env.getTypeUtils().erasure(steps.get(j - 1).returns());
+        if (step.kind() != ApplyWords.Step.Kind.INSTANCE || before.getKind() != TypeKind.DECLARED) break;
+        final var owner = asElement(before);
+        final String name;
+        if (owner.getKind() == ElementKind.RECORD) {
+          name = step.method();
+          if (
+            ElementFilter.recordComponentsIn(owner.getEnclosedElements())
+              .stream()
+              .noneMatch(c -> c.getSimpleName().contentEquals(name))
+          ) break;
+        } else {
+          name = PropertyNames.property(step.method());
+          if (name.equals(step.method())) break;
+        }
+        names.add(name);
+      }
+      return String.join(".", names);
     }
 
     /** The call of one step of a {@code from} on {@code value}. */

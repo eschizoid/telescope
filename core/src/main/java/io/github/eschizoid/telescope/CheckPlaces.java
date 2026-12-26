@@ -274,6 +274,44 @@ final class CheckPlaces {
   }
 
   /**
+   * The source property the first {@code k} of {@code steps} read from a {@code source}, joined by
+   * dots while each is a property of what the one before gave, or {@code property}, the target
+   * property, where the first is none: the place of a value step {@code k} refuses.
+   */
+  static String stepsRead(final List<Accessor<?, ?>> steps, final int k, final Class<?> source, final String property) {
+    final var names = new ArrayList<String>();
+    Class<?> receiver = source;
+    for (var j = 0; j < Math.min(k, steps.size()) && receiver != null; j++) {
+      final var step = steps.get(j);
+      if (LambdaIntrospection.isLambda(step)) break;
+      final var method = LambdaIntrospection.methodNameOf(step);
+      final var name = receiver.isRecord() ? method : PropertyNames.property(method);
+      final var type = type(receiver, name);
+      if (type == null) break;
+      names.add(name);
+      receiver = raw(type);
+    }
+    return names.isEmpty() ? property : String.join(".", names);
+  }
+
+  /**
+   * The one property of {@code source} {@code lambda} reads, or {@code property}, the one it fills,
+   * where it reads several or what it reads cannot be seen.
+   */
+  static String lambdaRead(final Accessor<?, ?> lambda, final Class<?> source, final String property) {
+    final var called = LambdaReads.calledOnParameter(lambda);
+    if (called == null) return property;
+    String read = null;
+    for (final var method : called) {
+      final var name = source.isRecord() ? method : PropertyNames.property(method);
+      if (type(source, name) == null) continue;
+      if (read != null && !read.equals(name)) return property;
+      read = name;
+    }
+    return read == null ? property : read;
+  }
+
+  /**
    * Whether {@code failure} is a cast refusing {@link #REFUSED}, which only telescope's code makes.
    */
   private static boolean ours(final RuntimeException failure) {
@@ -472,20 +510,12 @@ final class CheckPlaces {
       // else by the property it fills; a mapper it calls words its refusal of text itself.
       if (lambda && (failure instanceof IllegalArgumentException || failure instanceof DateTimeException)) {
         final var field = lambdaRead(step);
-        final var text =
-          failure instanceof IllegalArgumentException ? CheckWording.textRefused(failure.getMessage()) : null;
-        if (text == null) checks.taken(failure, field);
-        checks.refuse(field, text == null ? CheckWording.reason(gives(step)) : text.reason());
+        checks.refuse(field, ChainValues.stepReason(failure, checks.fieldAt(field), gives(step)));
         return REFUSED;
       }
-      if (
-        step != null &&
-        handed instanceof CharSequence &&
-        (failure instanceof IllegalArgumentException || failure instanceof DateTimeException)
-      ) {
+      if (step != null && (failure instanceof IllegalArgumentException || failure instanceof DateTimeException)) {
         final var field = read(steps, k);
-        checks.taken(failure, field);
-        checks.refuse(field, CheckWording.reason(gives(step)));
+        checks.refuse(field, ChainValues.stepReason(failure, checks.fieldAt(field), gives(step)));
         return REFUSED;
       }
       // telescope's own check of what it built, handed the mark of a refusal, is that refusal's
@@ -504,33 +534,12 @@ final class CheckPlaces {
      * of what the one before gave, or the target property where the first is none.
      */
     private String read(final List<Accessor<?, ?>> steps, final int k) {
-      final var names = new ArrayList<String>();
-      Class<?> receiver = source;
-      for (var j = 0; j < Math.min(k, steps.size()) && receiver != null; j++) {
-        final var step = steps.get(j);
-        if (LambdaIntrospection.isLambda(step)) break;
-        final var method = LambdaIntrospection.methodNameOf(step);
-        final var name = receiver.isRecord() ? method : PropertyNames.property(method);
-        final var type = type(receiver, name);
-        if (type == null) break;
-        names.add(name);
-        receiver = raw(type);
-      }
-      return names.isEmpty() ? property : String.join(".", names);
+      return stepsRead(steps, k, source, property);
     }
 
     /** The one property of the source {@code lambda} reads, or the target property otherwise. */
     private String lambdaRead(final Accessor<?, ?> lambda) {
-      final var called = LambdaReads.calledOnParameter(lambda);
-      if (called == null) return property;
-      String read = null;
-      for (final var method : called) {
-        final var name = source.isRecord() ? method : PropertyNames.property(method);
-        if (type(source, name) == null) continue;
-        if (read != null && !read.equals(name)) return property;
-        read = name;
-      }
-      return read == null ? property : read;
+      return CheckPlaces.lambdaRead(lambda, source, property);
     }
 
     /** The class {@code step} gives, or the type the property wants where it does not say. */

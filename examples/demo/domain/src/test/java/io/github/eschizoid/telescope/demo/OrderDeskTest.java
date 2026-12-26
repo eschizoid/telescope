@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
-import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.demo.api.BankTransferDto;
 import io.github.eschizoid.telescope.demo.api.CardDto;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
@@ -28,7 +27,6 @@ import io.github.eschizoid.telescope.demo.order.OrderMappers;
 import io.github.eschizoid.telescope.demo.order.OrderStatus;
 import io.github.eschizoid.telescope.demo.order.SampleData;
 import io.github.eschizoid.telescope.demo.order.Seller;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -179,7 +177,7 @@ class OrderDeskTest {
   @DisplayName("a version 2 request maps to the service's request, items converted by hand-written methods")
   void aVersionTwoRequestMapsToPlaceOrder() {
     final var placed = desk.place(
-      RequestMappers.V2.forward(
+      RequestMappers.V2.map(
         new PlaceOrderV2(
           SampleData.GRACE,
           List.of(new NewLineV2("TEE-02", 2)),
@@ -223,6 +221,22 @@ class OrderDeskTest {
     assertThat(command.lines()).containsExactly(new NewLine("CAP-03", 4));
     assertThat(command.tags()).isNull();
     assertThat(OrderMappers.DTO.map(desk.place(command)).total()).isEqualByComparingTo("72.00");
+  }
+
+  @Test
+  @DisplayName("a line a partner sends with a quantity of 0 maps, and the desk refuses to place it")
+  void theDeskRefusesALineOfNoQuantity() {
+    final Map<String, Object> payload = Map.of(
+      "customerEmail",
+      SampleData.ADA,
+      "lines",
+      List.of(Map.of("sku", "CAP-03", "quantity", "0"))
+    );
+    final var command = RequestMappers.IMPORT.map(ImportedOrderFromMap.fromMap(payload));
+    assertThat(command.lines()).containsExactly(new NewLine("CAP-03", 0));
+    assertThatThrownBy(() -> desk.place(command))
+      .isInstanceOf(IllegalArgumentException.class)
+      .hasMessage("line CAP-03 has a quantity of 0");
   }
 
   @Test
@@ -276,19 +290,16 @@ class OrderDeskTest {
       "lines",
       List.of(Map.of("sku", "CAP-03", "qty", "4"))
     );
-    final var command = RequestMappers.IMPORT.map(ImportedOrderFromMap.fromMap(payload));
-    assertThatThrownBy(() -> desk.place(command))
+    assertThatThrownBy(() -> RequestMappers.IMPORT.map(ImportedOrderFromMap.fromMap(payload)))
       .isInstanceOf(IllegalArgumentException.class)
-      .hasMessageContaining("CAP-03");
+      .hasMessage("lines[0].quantity: a value is needed here (NewLine.quantity is an int)");
     assertThat(ImportTrace.of(payload)).contains("qty=4").contains("ImportedLine[sku=CAP-03, quantity=null]");
   }
 
   @Test
-  @DisplayName("explain says the public mapper runs the bridge generated from its rows")
-  void explainSaysTheGeneratedBridgeRuns() {
-    assertThat(Reports.of(OrderMappers.DTO.explain()).declared()).hasValueSatisfying(declared ->
-      assertThat(declared.runs()).isEqualTo(OpticNode.Runs.GENERATED)
-    );
-    assertThat(OrderMappers.DTO.explain().toString()).contains("OrderToOrderDtoBridge");
+  @DisplayName("explain says the public mapper runs the code generated for it")
+  void explainSaysTheGeneratedCodeRuns() {
+    assertThat(OrderMappers.DTO.explain().generated()).isTrue();
+    assertThat(OrderMappers.DTO.explain().toString()).contains("OrderMappers_DTO");
   }
 }

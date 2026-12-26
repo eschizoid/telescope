@@ -1373,7 +1373,10 @@ public final class ChainWording {
    * written.
    */
   public static String mapperDeclaredLater(final String field, final String word) {
-    final var owner = field.substring(0, field.lastIndexOf('.'));
+    // A chain no field is known to hold is named by its words, map(A.class).to(B.class), whose last
+    // dot is no class's: the sentence then names the class declaring it.
+    final var unheld = field.contains("(");
+    final var owner = unheld ? "the class declaring it" : field.substring(0, field.lastIndexOf('.'));
     return (
       field +
       ": " +
@@ -1384,8 +1387,8 @@ public final class ChainWording {
       ", " +
       field +
       " itself, or one of a class whose initialisation started " +
-      owner +
-      "'s\n  Declare the mapper it names above " +
+      (unheld ? "the initialisation of " + owner : owner + "'s") +
+      "\n  Declare the mapper it names above " +
       field +
       ", or in a class that does not use " +
       owner

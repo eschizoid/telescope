@@ -5,9 +5,9 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Fixture: a {@code @Data} source whose getters only Lombok writes, mapped by the {@code @Bridge}
- * field {@link LombokFieldMappers#USER}. Its rows name {@code FieldBridgedLombokUser::getLogin},
- * which resolves only once Lombok has patched the class.
+ * Fixture: a {@code @Data} source whose getters only Lombok writes, mapped by {@link
+ * LombokFieldMappers#USER}. Its words name {@code FieldBridgedLombokUser::getLogin}, which resolves
+ * only once Lombok has patched the class.
  */
 @Data
 @NoArgsConstructor

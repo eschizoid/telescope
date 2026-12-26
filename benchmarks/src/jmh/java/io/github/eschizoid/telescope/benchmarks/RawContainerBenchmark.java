@@ -12,16 +12,18 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * Generated conversion of raw container subtypes, across cardinality.
+ * Raw container subtypes mapped across cardinality, by the class telescope-codegen writes for
+ * {@link RawMappers#HOLDER} and by the same chain on the runtime path.
  *
  * <p>Cardinality is the dimension that makes an unsized rebuild visible: a container filled element
  * by element from its default capacity grows a logarithmic number of times, and every abandoned
  * table counts toward the allocation the {@code gc} profiler reports. At one element nothing grows,
- * so the low rows are the control for the high ones — a change that shifted every row equally would
+ * so the low rows are the control for the high ones: a change that shifted every row equally would
  * be measuring something other than sizing.
  *
- * <p>Run with {@code -Pjmh.profilers=gc}: allocation is deterministic and survives a runner
- * difference, where the timings do not.
+ * <pre>{@code
+ * ./gradlew :benchmarks:jmh -Pjmh.includes=RawContainerBenchmark -Pjmh.profilers=gc
+ * }</pre>
  */
 @State(Scope.Thread)
 @BenchmarkMode(Mode.AverageTime)
@@ -32,7 +34,6 @@ public class RawContainerBenchmark {
   public int size;
 
   private RawHolderA source;
-  private RawHolderB target;
 
   @Setup
   public void setup() {
@@ -45,18 +46,18 @@ public class RawContainerBenchmark {
       plain.add(new RawUrlA("u" + i));
     }
     source = new RawHolderA(urls, index, plain);
-    target = RawHolderABridge.forward(source);
+    CodePaths.generated(RawMappers.HOLDER.explain());
+    CodePaths.runtime(RawMappers.Runtime.HOLDER.explain());
+    if (!generated().equals(runtime())) throw new IllegalStateException("the two paths map the holder apart");
   }
 
-  /** Both raw-subtype sides plus the interface-to-subtype direction of the mixed field. */
   @Benchmark
-  public RawHolderB forward() {
-    return RawHolderABridge.forward(source);
+  public RawHolderB generated() {
+    return RawMappers.HOLDER.map(source);
   }
 
-  /** The reverse, where the mixed field's output is a JDK default impl that can be sized. */
   @Benchmark
-  public RawHolderA backward() {
-    return RawHolderABridge.backward(target);
+  public RawHolderB runtime() {
+    return RawMappers.Runtime.HOLDER.map(source);
   }
 }

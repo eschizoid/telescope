@@ -1,9 +1,9 @@
 package io.github.eschizoid.telescope.demo.nativeimage;
 
 import static io.github.eschizoid.telescope.Edit.over;
+import static io.github.eschizoid.telescope.Telescope.map;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.Checked;
 import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
@@ -22,7 +22,6 @@ import io.github.eschizoid.telescope.demo.api.OrderLineV2Dto;
 import io.github.eschizoid.telescope.demo.api.PartnerFeed;
 import io.github.eschizoid.telescope.demo.api.PlaceOrder;
 import io.github.eschizoid.telescope.demo.api.PlaceOrderV2;
-import io.github.eschizoid.telescope.demo.api.PlaceOrderV2ToPlaceOrderBridge;
 import io.github.eschizoid.telescope.demo.api.RequestMappers;
 import io.github.eschizoid.telescope.demo.order.Card;
 import io.github.eschizoid.telescope.demo.order.Catalog;
@@ -37,10 +36,7 @@ import io.github.eschizoid.telescope.demo.order.Seller;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.jackson.TelescopeJson;
 import io.github.eschizoid.telescope.mapping.Mapping;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -99,14 +95,9 @@ public final class OrderRun {
     results.add(step("the order list, through OrderMappers.SUMMARY", OrderRun::orderList));
     results.add(step("the back office's dashboard rows, through OrderMappers.ROW", OrderRun::dashboardRows));
     results.add(step("version 2 renames fields and writes the date and money as text", OrderRun::versionTwoView));
+    results.add(step("a version 2 request maps forward and back, with no registration", OrderRun::versionTwoRequest));
     results.add(
-      step(
-        "a version 2 request maps forward, backward and in a patch, with no registration",
-        OrderRun::versionTwoRequest
-      )
-    );
-    results.add(
-      step("version 2 items convert through methods the generated bridge calls by name", OrderRun::versionTwoItems)
+      step("version 2 items convert through a method the generated code calls by name", OrderRun::versionTwoItems)
     );
     results.add(
       step("a new order is priced from the catalog and its lines added through addLine", OrderRun::placeOrder)
@@ -149,12 +140,6 @@ public final class OrderRun {
       step(
         "a shelf is restocked through a generated edit mapper bound to its service, with no registration",
         OrderRun::shelfRestock
-      )
-    );
-    results.add(
-      step(
-        "the processor's record of each @Bridge field is in the image, to name a provider it cannot find",
-        OrderRun::bridgeFieldRecord
       )
     );
     return results;
@@ -229,32 +214,23 @@ public final class OrderRun {
   // that fell back to the runtime path fails here.
   private static void versionTwoRequest() {
     final var request = versionTwoOrder();
-    final var command = RequestMappers.V2.forward(request);
-    expect(command.equals(PlaceOrderV2ToPlaceOrderBridge.forward(request)), "the field disagrees with its bridge");
+    final var command = RequestMappers.V2.map(request);
     expect(command.customerEmail().equals(SampleData.GRACE), "customerEmail: " + command.customerEmail());
     expect(command.lines().equals(List.of(new NewLine("TEE-02", 2))), "lines: " + command.lines());
     expect(command.tags().equals(List.of("b2b")), "tags: " + command.tags());
-    expect(request.equals(RequestMappers.V2.backward(command)), "backward: " + RequestMappers.V2.backward(command));
-    final var patched = RequestMappers.V2.patch(
-      request,
-      new PlaceOrder(null, null, Delivery.STANDARD, false, null, null, null)
-    );
-    expect(
-      patched.delivery() == Delivery.STANDARD && patched.buyerEmail().equals(SampleData.GRACE),
-      "patch: " + patched
-    );
+    final var back = VersionTwoMappers.REQUEST.map(command);
+    expect(request.equals(back), "back: " + back);
   }
 
-  // The via row names ItemsV2::forward and ItemsV2::backward, which the bridge calls directly, so
-  // the method references are never read back and need no serialization registration.
+  // The step names ItemsV2::lines, which the generated code calls directly, so the method reference
+  // is never read back and needs no serialization registration.
   private static void versionTwoItems() {
-    final var runs = RequestMappers.V2.explain().declared().map(OpticNode.Declared::runs).orElse(null);
     expect(
-      runs == OpticNode.Runs.GENERATED,
+      RequestMappers.V2.explain().generated(),
       "the version 2 mapper is not on the generated path: " + RequestMappers.V2.explain()
     );
     final var desk = openShop();
-    final var placed = desk.place(RequestMappers.V2.forward(versionTwoOrder()));
+    final var placed = desk.place(RequestMappers.V2.map(versionTwoOrder()));
     expect(placed.getNumber().equals("SO-1003"), "number: " + placed.getNumber());
     expect(
       OrderMappers.DTO.map(placed).total().compareTo(new BigDecimal("37.50")) == 0,
@@ -425,13 +401,13 @@ public final class OrderRun {
   }
 
   private static void shipmentNotice() {
-    final var notice = Telescope.mapper(Shipment.class, ShipmentNotice.class).forward(shipment());
+    final var notice = map(Shipment.class).to(ShipmentNotice.class).map(shipment());
     expect(notice.recipient().equals("Ada Lovelace") && notice.address().equals(ADA_HOME), "notice: " + notice);
     expect(notice.delivery() == Delivery.EXPRESS, "delivery: " + notice.delivery());
   }
 
   private static void warehouseTicket() {
-    final var ticket = Telescope.mapper(Shipment.class, WarehouseTicket.class).forward(shipment());
+    final var ticket = map(Shipment.class).to(WarehouseTicket.class).map(shipment());
     expect(
       ticket.getOrderNumber().equals("SO-1001") && ticket.getAddress().equals(ADA_HOME),
       "ticket: " + ticket.getOrderNumber()
@@ -440,7 +416,7 @@ public final class OrderRun {
   }
 
   private static void carrierLabel() {
-    final var label = Telescope.mapper(Shipment.class, CarrierLabel.class).forward(shipment());
+    final var label = map(Shipment.class).to(CarrierLabel.class).map(shipment());
     expect(
       label.getRecipient().equals("Ada Lovelace") && label.getAddress().city().equals("London"),
       "label: " + label.getRecipient()
@@ -576,22 +552,6 @@ public final class OrderRun {
 
   private static String runtime() {
     return System.getProperty("org.graalvm.nativeimage.imagecode") != null ? "native image" : "JVM";
-  }
-
-  // A @Bridge field whose provider ServiceLoader cannot find is warned on, naming the bridge, from
-  // this record; inside an image the fields themselves are not read.
-  private static void bridgeFieldRecord() {
-    final var name = BridgeProvider.BRIDGE_FIELDS_PREFIX + OrderMappers.class.getName();
-    try (final var in = OrderMappers.class.getClassLoader().getResourceAsStream(name)) {
-      expect(in != null, "the image carries no " + name);
-      final var record = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-      expect(
-        record.lines().anyMatch(line -> line.startsWith("DTO " + Order.class.getName() + " -> ")),
-        "the record names no DTO field: " + record
-      );
-    } catch (final IOException e) {
-      throw new UncheckedIOException(e);
-    }
   }
 
   private static void expect(final boolean condition, final String message) {

@@ -172,7 +172,9 @@ class OrderApiTest {
       .statusCode(400)
       .extract()
       .jsonPath();
-    assertThat(json.getString("detail")).isEqualTo("line CAP-03 has a quantity of 0");
+    assertThat(json.getString("detail")).isEqualTo(
+      "lines[0].quantity: a value is needed here (NewLine.quantity is an int)"
+    );
     assertThat(json.getString("trace")).contains("qty=2").contains("quantity=null");
   }
 

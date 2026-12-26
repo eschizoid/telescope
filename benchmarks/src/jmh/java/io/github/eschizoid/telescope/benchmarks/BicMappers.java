@@ -1,21 +1,23 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import static io.github.eschizoid.telescope.Telescope.mapper;
+import static io.github.eschizoid.telescope.Telescope.map;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /**
- * The generated mappers {@link BuiltInConversionBenchmark} declares on fields: one converting every
- * property through a built-in conversion, and the control over the same shape converting none.
+ * The chain {@link BuiltInConversionBenchmark} measures, converting every property by a built-in
+ * conversion with no word, whose code telescope-codegen writes.
  */
-public final class BicMappers {
+public interface BicMappers {
+  Mapper<BicOrder, BicOrderDto> DTO = map(BicOrder.class).to(BicOrderDto.class);
 
-  private BicMappers() {}
+  /**
+   * The same chain in a nested class, for which no code is written, so it runs on the runtime path.
+   */
+  final class Runtime {
 
-  @Bridge
-  public static final TwoWayMapper<BicOrder, BicOrderDto> DTO = mapper(BicOrder.class, BicOrderDto.class);
+    private Runtime() {}
 
-  @Bridge
-  public static final TwoWayMapper<BicPlain, BicPlainDto> PLAIN = mapper(BicPlain.class, BicPlainDto.class);
+    public static final Mapper<BicOrder, BicOrderDto> DTO = map(BicOrder.class).to(BicOrderDto.class);
+  }
 }

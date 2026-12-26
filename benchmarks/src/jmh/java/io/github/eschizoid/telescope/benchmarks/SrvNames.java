@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-/** The static method the static row of {@link SrvMappers} calls. */
+/** The static method {@link SrvMappers#STATIC} calls. */
 public final class SrvNames {
 
   private SrvNames() {}

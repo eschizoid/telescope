@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.NestingKind;
 import javax.lang.model.element.TypeElement;
@@ -136,6 +137,14 @@ final class ScopedTypes {
    * class declaring it, or null where every one is known ({@link #incomplete}).
    */
   static Missing missing(final TypeElement type) {
+    return missing(type, declaring -> true);
+  }
+
+  /**
+   * The first supertype of {@code type}, at any depth, that the compilation does not have and that
+   * a class {@code declaredBy} accepts declares, with that class, or null where there is none.
+   */
+  static Missing missing(final TypeElement type, final Predicate<TypeElement> declaredBy) {
     final var seen = new HashSet<TypeElement>();
     final var pending = new ArrayDeque<TypeElement>();
     pending.add(type);
@@ -145,7 +154,10 @@ final class ScopedTypes {
       final var supertypes = new ArrayList<TypeMirror>(next.getInterfaces());
       supertypes.add(next.getSuperclass());
       for (final var supertype : supertypes) {
-        if (supertype.getKind() == TypeKind.ERROR) return new Missing(next, supertype);
+        if (supertype.getKind() == TypeKind.ERROR) {
+          if (declaredBy.test(next)) return new Missing(next, supertype);
+          continue;
+        }
         if (supertype instanceof DeclaredType declared && declared.asElement() instanceof TypeElement element) {
           pending.add(element);
         }

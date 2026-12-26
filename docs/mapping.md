@@ -91,6 +91,11 @@ interface OrderMappers {
 }
 ```
 
+Put mappers between `// @formatter:off` and `// @formatter:on`, so each `set(...).from(...)` stays one line: prettier's
+Java plugin keeps what lies between them as written, and so do IntelliJ and Eclipse with formatter markers turned on.
+Spotless keeps it with `toggleOffOn()`, between `// spotless:off` and `// spotless:on`, or with
+`toggleOffOn("@formatter:off", "@formatter:on")`; google-java-format on its own keeps no line.
+
 `map` is a static import from `io.github.eschizoid.telescope.Telescope`, and `Mapper` lives in
 `io.github.eschizoid.telescope.conversion`. A mapper is a constant: declare it in an interface, as here, or as a
 `static final` field of any class. You run it with `map`:
@@ -384,7 +389,7 @@ mapper, and sits in the package of the interface or class that declares the mapp
 `build/generated/sources/annotationProcessor`, Maven under `target/generated-sources/annotations`. You never call it:
 the constant runs it.
 
-Without the processor the mappers still run, at 1.1 to 1.8 times MapStruct's time, and nothing is checked until one is
+Without the processor the mappers still run, at 1.04 to 3.5 times MapStruct's time, and nothing is checked until one is
 first used. The same mistakes are refused then, in the same words. Each mapper logs a warning once:
 
 ```text

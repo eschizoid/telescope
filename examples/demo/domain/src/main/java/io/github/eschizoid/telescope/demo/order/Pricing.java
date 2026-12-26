@@ -47,6 +47,11 @@ public final class Pricing {
   }
 
   /** What the customer pays, as text with two decimals and a comma between thousands. */
+  /** An amount with two decimals, rounded half to even, as {@code 12.50}. */
+  public static String twoPlaces(final BigDecimal amount) {
+    return amount.setScale(2, RoundingMode.HALF_EVEN).toPlainString();
+  }
+
   public static String totalText(final Order order) {
     return new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.ROOT)).format(total(order));
   }

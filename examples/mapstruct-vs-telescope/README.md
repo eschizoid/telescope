@@ -1,8 +1,5 @@
 # telescope and MapStruct side by side
 
-> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
-> `map(...).to(...)`, which [mappers](../../docs/mapping.md) explains.
-
 The `mapstruct-vs-telescope` module writes the same `Order` to `OrderDto` mapping with MapStruct 1.6.3 and with
 telescope, so you can run both and compare them. Run the tests with this command:
 
@@ -26,25 +23,23 @@ output reads as a walkthrough.
 
 ## The mappings
 
-Both libraries need the one renamed field spelled out, and both map the nested customer, the list, and the same-named
-fields without more configuration. Both generate the mapping code at compile time. Telescope names the field with method
-references on a `@Bridge` field in `TelescopeMappings`, and `telescope-codegen` compiles each field's rows into a class
-of its own:
+Both libraries need the one renamed field spelled out, and both map the same-named fields without more configuration.
+Both generate the mapping code at compile time. Telescope names the field with method references in a `map(...).to(...)`
+chain in `TelescopeMappings`, and `telescope-codegen` compiles each field into a class of its own:
 
+<!-- prettier-ignore -->
 ```java
-@Bridge
-public static final TwoWayMapper<Customer, CustomerDto> CUSTOMER_MAPPER = mapper(
-  Customer.class,
-  CustomerDto.class,
-  to(Customer::email, CustomerDto::getContactEmail)
-);
+public static final Mapper<Customer, CustomerDto> CUSTOMER_MAPPER = map(Customer.class)
+  .to(CustomerDto.class)
+  .set(CustomerDto::getContactEmail).from(Customer::email);
 
-@Bridge
-public static final TwoWayMapper<Order, OrderDto> ORDER_MAPPER = mapper(Order.class, OrderDto.class);
+public static final Mapper<Order, OrderDto> ORDER_MAPPER = map(Order.class)
+  .to(OrderDto.class)
+  .set(OrderDto::getCustomer).from(Order::customer, CUSTOMER_MAPPER);
 ```
 
-A pair is declared once, so `ORDER_MAPPER` needs no row: it converts the nested customer through the class generated
-from `CUSTOMER_MAPPER`.
+A chain uses only the mappers it names, so `ORDER_MAPPER` names `CUSTOMER_MAPPER` for the customer. Were it left out,
+the build would stop and show that line. The list items map by name with no word.
 
 MapStruct names it with strings in `OrderMapStructMapper`:
 
@@ -62,9 +57,8 @@ public interface OrderMapStructMapper {
 }
 ```
 
-The telescope mapper also converts in the other direction. A test checks that `ORDER_MAPPER.backward(...)` applied to
-the result of `ORDER_MAPPER.forward(order)` gives back an `Order` equal to the original. MapStruct needs a second method
-for the reverse direction, usually with `@InheritInverseConfiguration`.
+Both map one way. For the reverse direction, MapStruct adds a second method, usually with
+`@InheritInverseConfiguration`, and telescope a second chain.
 
 ## Renaming a source field
 
@@ -110,17 +104,15 @@ The test `mapStructSilentlyDropsUnmappedTarget` checks that `region` is `null` a
 the stricter setup. It sets `unmappedTargetPolicy = ReportingPolicy.ERROR`, which makes the same mapper fail to compile
 until the drop is written out as `@Mapping(target = "region", ignore = true)`.
 
-Telescope's `Telescope.mapper(...)` is strict by default. A target field with no source is refused, and you give that
-field a value with a row such as `to(...)`, `constant(...)`, or `compute(...)`. The two libraries reach the same safety,
-and the difference is the default. This module puts `telescope-codegen` on its processor path, so the refusal is a
-compile error on the `@Bridge` field, and a mapper verifier reports the same message for every other
-`Telescope.mapper(...)` call whose types it can read. Without the processor, the same refusal comes when the mapper is
-built.
+A telescope chain is strict by default. A target field nothing fills stops the build, naming the field, and you give
+that field a value with a word such as `set(...).from(...)` or `set(...).to(...)`. The two libraries reach the same
+safety, and the difference is the default. Without the processor, the same refusal comes the first time the mapper is
+used.
 
 ## Updating values inside an immutable graph
 
-Telescope uses the same vocabulary to update values inside an `Order` as it uses to map one. `TelescopeMappings` holds a
-path to every line item's price and uses it to multiply each price by a rate:
+Telescope uses one vocabulary to update values inside an `Order`. `TelescopeMappings` holds a path to every line item's
+price and uses it to multiply each price by a rate:
 
 ```java
 public static final Telescope<Order, BigDecimal> LINE_PRICES = Telescope.of(Order.class)
@@ -149,47 +141,19 @@ A telescope mapper can describe its own structure with `explain()` and show the 
 `trace(input)`. To see the same things in MapStruct, you read the generated `OrderMapStructMapperImpl` source or step
 through it in a debugger.
 
-On a `@Bridge` field, `explain()` says which code runs the mapper: the generated `CustomerToCustomerDtoBridge`, or the
-rows at run time and why. The test asserts the first. The same rows built at run time, with `Telescope.mapper(...)` in
-the test, list every pair they decide, so `explain()` shows the renamed field as a top-level row. The test asserts that
-`explain().mapped()` contains the pair `email` and `contactEmail`, and prints this:
+On a field, `explain()` says which code runs the mapper, the generated `TelescopeMappings_CUSTOMER_MAPPER` or the chain
+worked out at run time, and then the word for each property of the result. The test asserts the first. The same words in
+a chain no static field holds run with no generated code, and their `explain()` has a line for the renamed field,
+`set(CustomerDto::getContactEmail).from(Customer::email)`, which the test asserts. Their `trace(order)` shows each field
+of one conversion with its source and target values.
 
-```text
-Mapped:
-  ✓ email → contactEmail
-  ✓ name  → name
-```
-
-The runtime `Order` mapper's `trace(order)` shows each field of one conversion with its source and target values:
-
-```text
-✓ id        "o-1"                                                                                       → id "o-1"
-• customer  Customer[name=Ada, email=ada@example.com]                                                   → customer CustomerDto[name=Ada, contactEmail=ada@example.com]
-• lines     [LineItem[sku=sku-1, quantity=2, price=10.00], LineItem[sku=sku-2, quantity=1, price=5.00]] → lines [LineItemDto[sku=sku-1, quantity=2, price=10.00], LineItemDto[sku=sku-2, quantity=1, price=5.00]]
-```
-
-Every mapper also logs its `explain()` through `java.lang.System.Logger`, so you can turn it on with a log level instead
-of a code change. It logs at `DEBUG` once, when the mapper is built; no level logs a trace, which holds the values a
-mapper is given. The logger for a mapper is named `io.github.eschizoid.telescope.mapper.<Source>.<Target>`, with simple
-class names. With the JDK's default backend, `System.Logger` writes to `java.util.logging`, where `DEBUG` maps to
-`FINE`. The handler needs a low enough level as well, as in this `logging.properties`:
-
-```properties
-handlers = java.util.logging.ConsoleHandler
-java.util.logging.ConsoleHandler.level = FINE
-io.github.eschizoid.telescope.mapper.Order.OrderDto.level = FINE
-```
-
-[docs/introspection.md](../../docs/introspection.md) covers the Spring Boot and Logback settings.
+Every mapper also logs its `explain()` through `java.lang.System.Logger`, at `DEBUG` once, when it is built, so you can
+turn it on with a log level instead of a code change. No level logs a trace, which holds the values a mapper is given.
+[docs/introspection.md](../../docs/introspection.md) covers the logger names and the Spring Boot and Logback settings.
 
 ## When MapStruct is the right pick
 
 MapStruct is the better fit in some cases, and the [comparison](../../docs/mapstruct-comparison.md#which-to-pick) lists
-them:
-
-- You need mapping bodies written in an embedded expression language, such as `@Mapping(expression = "java(...)")`, or
-  qualifier dispatch. Telescope takes plain Java mappers passed to `Mapping.via(...)` instead.
-- You need `@SubclassMapping` across hierarchies that are open rather than sealed. Telescope's `Match` covers sealed
-  roots.
-- Conversion is the whole job, with no path reuse or deep updates, and your team treats readable generated mapper source
-  as a feature.
+them: a mapper that needs one of the features MapStruct has and telescope lacks, such as several sources, `@Context`,
+`@BeforeMapping` and `@AfterMapping`, or class hierarchies that are not sealed. The two run in one build, so you do not
+have to choose for a whole project at once.

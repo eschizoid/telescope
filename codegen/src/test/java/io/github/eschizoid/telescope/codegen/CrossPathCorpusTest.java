@@ -3112,7 +3112,7 @@ class CrossPathCorpusTest {
       "package-private name-matched constructor",
       "AUTO",
       "public class %1$sTgt {\n  %1$sTgt(final String name) { this.name = name; }\n" + FINAL_NAME + "}\n",
-      REFUSED + "cannot be built by name"
+      REFUSED + "has no constructor taking its fields a rebuild can call"
     ),
     new Construction(
       "package-private static builder()",
@@ -3122,7 +3122,7 @@ class CrossPathCorpusTest {
         FINAL_NAME +
         TGT_BUILDER +
         "}\n",
-      REFUSED + "cannot be built by name"
+      REFUSED + "has no builder() a rebuild can call"
     ),
     new Construction(
       "package-private static builder(), builder asked for",
@@ -8883,9 +8883,9 @@ class CrossPathCorpusTest {
         "public record %1$sTgt(%1$sFixedDto b) {}\n"
       ),
       "@Bridge %1$sSrc -> %1$sTgt: Deep map: component 'b' pairs %2$s.%1$sBox<java.lang.Integer> with" +
-        " %2$s.%1$sFixedDto, generic classes whose type arguments are not the same",
-      "Deep map: component 'b' pairs %2$s.%1$sBox<java.lang.Integer> with %2$s.%1$sFixedDto, generic classes" +
-        " whose type arguments are not the same"
+        " %2$s.%1$sFixedDto, and %2$s.%1$sFixedDto is given no type arguments",
+      "Deep map: component 'b' pairs %2$s.%1$sBox<java.lang.Integer> with %2$s.%1$sFixedDto, and" +
+        " %2$s.%1$sFixedDto is given no type arguments"
     ),
     new SealedRefusal(
       "a record declaring no variables against a generic record passing its variable across",
@@ -8896,9 +8896,9 @@ class CrossPathCorpusTest {
         "public record %1$sTgt(%1$sBoxDto<Integer> b) {}\n"
       ),
       "@Bridge %1$sSrc -> %1$sTgt: Deep map: component 'b' pairs %2$s.%1$sIntBox with" +
-        " %2$s.%1$sBoxDto<java.lang.Integer>, generic classes whose type arguments are not the same",
-      "Deep map: component 'b' pairs %2$s.%1$sIntBox with %2$s.%1$sBoxDto<java.lang.Integer>, generic classes" +
-        " whose type arguments are not the same"
+        " %2$s.%1$sBoxDto<java.lang.Integer>, and %2$s.%1$sIntBox is given no type arguments",
+      "Deep map: component 'b' pairs %2$s.%1$sIntBox with %2$s.%1$sBoxDto<java.lang.Integer>, and" +
+        " %2$s.%1$sIntBox is given no type arguments"
     ),
     new SealedRefusal(
       "a generic record whose variables the other declares in the other order",
@@ -8957,9 +8957,9 @@ class CrossPathCorpusTest {
         "public record %1$sTgt(%1$sResDto<Integer> r) {}\n"
       ),
       "@Bridge %1$sSrc -> %1$sTgt: Deep map: component 'r' pairs %2$s.%1$sRes with" +
-        " %2$s.%1$sResDto<java.lang.Integer>, sealed interfaces whose type arguments are not the same",
-      "Deep map: component 'r' pairs %2$s.%1$sRes with %2$s.%1$sResDto<java.lang.Integer>, sealed interfaces" +
-        " whose type arguments are not the same"
+        " %2$s.%1$sResDto<java.lang.Integer>, and %2$s.%1$sRes is given no type arguments",
+      "Deep map: component 'r' pairs %2$s.%1$sRes with %2$s.%1$sResDto<java.lang.Integer>, and" +
+        " %2$s.%1$sRes is given no type arguments"
     ),
     new SealedRefusal(
       "sealed fields given a wildcard",
@@ -8972,9 +8972,9 @@ class CrossPathCorpusTest {
         "public record %1$sTgt(%1$sResDto<? extends Number> r) {}\n"
       ),
       "@Bridge %1$sSrc -> %1$sTgt: Deep map: component 'r' pairs %2$s.%1$sRes<? extends java.lang.Number> with" +
-        " %2$s.%1$sResDto<? extends java.lang.Number>, sealed interfaces whose type arguments are not the same",
+        " %2$s.%1$sResDto<? extends java.lang.Number>, and a wildcard among their type arguments names no one type",
       "Deep map: component 'r' pairs %2$s.%1$sRes<? extends java.lang.Number> with" +
-        " %2$s.%1$sResDto<? extends java.lang.Number>, sealed interfaces whose type arguments are not the same"
+        " %2$s.%1$sResDto<? extends java.lang.Number>, and a wildcard among their type arguments names no one type"
     ),
     new SealedRefusal(
       "a case giving the interface a type built over its own variable",

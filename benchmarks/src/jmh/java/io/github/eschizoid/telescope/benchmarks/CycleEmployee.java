@@ -1,12 +1,9 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
-
 /**
- * An employee who refers to their manager, a type that reaches itself, so its generated bridge
- * carries the path of objects being converted. Companion of {@link CycleEmployeeDto}.
+ * An employee who refers to their manager, a type that reaches itself, so a mapper converting it
+ * tracks the objects it is converting. Companion of {@link CycleEmployeeDto}.
  */
-@Bridge(CycleEmployeeDto.class)
 public class CycleEmployee {
 
   private String name;

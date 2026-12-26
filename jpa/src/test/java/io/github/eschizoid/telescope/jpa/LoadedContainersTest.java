@@ -30,10 +30,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * With this module on the class path, a mapper and a generated bridge share a lazy collection the
- * provider has not loaded instead of copying it, and copy one it has. Hibernate's statistics count
- * the statements: mapping a page of authors whose books the mapping never reads issues the page's
- * one query and nothing else.
+ * With this module on the class path, a mapper on the runtime path and one with generated code
+ * share a lazy collection the provider has not loaded instead of copying it, and copy one it has.
+ * Hibernate's statistics count the statements: mapping a page of authors whose books the mapping
+ * never reads issues the page's one query and nothing else.
  */
 class LoadedContainersTest {
 
@@ -89,8 +89,8 @@ class LoadedContainersTest {
     }
 
     @Test
-    @DisplayName("maps through the generated bridge in the page's one query, each view sharing the author's lazy books")
-    void theGeneratedBridgeIssuesOneQuery() {
+    @DisplayName("maps through the generated code in the page's one query, each view sharing the author's lazy books")
+    void theGeneratedCodeIssuesOneQuery() {
       final var statistics = library.statistics();
       library.inSession(session -> {
         statistics.clear();
@@ -103,8 +103,8 @@ class LoadedContainersTest {
         return null;
       });
       assertTrue(
-        AuthorMappers.VIEW.explain().toString().contains("AuthorToAuthorViewBridge"),
-        () -> "the field runs its generated bridge: " + AuthorMappers.VIEW.explain()
+        AuthorMappers.VIEW.explain().toString().contains("AuthorMappers_VIEW"),
+        () -> "the field runs its generated code: " + AuthorMappers.VIEW.explain()
       );
     }
 

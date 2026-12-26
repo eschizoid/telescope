@@ -1,0 +1,355 @@
+# The text each cell of the chain column that owes a refusal is refused with, on the generated path
+# and on the runtime path alike: the cell, then its whole text, every line indented. The exception's
+# class is left out, and the cell's prefix is written as $. ChainColumnRefusals reads it; a run with
+# -Ptelescope.chainColumnPin writes it again.
+ALLOCATIONS: a class whose no-argument constructor is private
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Box has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+ALLOCATIONS: a class with only a copy constructor, elements converted
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Co has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+ALLOCATIONS: a list of an abstract class whose family default is not one of it
+    $SrcChain.CHAIN: field 'items': Deep map: java.util.AbstractSequentialList has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a java.util.AbstractSequentialList. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).
+ALLOCATIONS: a list of classes whose no-argument constructor is private
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Box has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+ALLOCATIONS: a list of classes with only a copy constructor, elements converted
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Co has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+ALLOCATIONS: a raw EnumMap from a raw map
+    $SrcChain.CHAIN: java.util.EnumMap is built from the class of its keys, and this declaration names none. Declare its key type, or build it in a step, set(...).from(..., step).
+ALLOCATIONS: an abstract class whose family default is not one of it
+    $SrcChain.CHAIN: field 'items': Deep map: java.util.AbstractSequentialList has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a java.util.AbstractSequentialList. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).
+ALLOCATIONS: an interface of the adopter's own
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Mine has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a io.github.eschizoid.telescope.codegen.$Mine. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).
+AUTO_DROPS: an unhinted target built through its setters, with no setter for a property paired by name
+    $SrcCarrier.MAPPER: Deep map $Src → $Tgt: the mapper writes 'value' into $Tgt, and the way it is built writes no 'value' into it, so the value would be dropped. Give $Tgt a member that writes 'value', or make it in a step, set(...).from(..., step).
+AUTO_DROPS: an unhinted target of a forward-only mapper with no setter for a property paired by name
+    $SrcCarrier.MAPPER: Deep map $Src → $Tgt: the mapper writes 'value' into $Tgt, and the way it is built writes no 'value' into it, so the value would be dropped. Give $Tgt a member that writes 'value', or make it in a step, set(...).from(..., step).
+AUTO_DROPS: an unhinted target with no setter for a property a constant row fills
+    $SrcCarrier.MAPPER: Deep map $Src → $Tgt: the mapper writes 'value' into $Tgt, and the way it is built writes no 'value' into it, so the value would be dropped. Give $Tgt a member that writes 'value', or make it in a step, set(...).from(..., step).
+BUILT_IN_CELLS: a String into a date or time, both ways
+    $SrcChain.CHAIN: at is a String in the source and an Instant in the target, and text holds a date or time only in a format you name
+      Read it with a step in from, as Instant::parse or a method of a DateTimeFormatter constant, or give both sides one type
+BUILT_IN_CELLS: a date into a String on a forward-only mapper
+    $SrcChain.CHAIN: on is a LocalDate in the source and a String in the target, and text holds a date or time only in a format you name
+      Write it with a step in from, as DAY::format on a DateTimeFormatter constant DAY, or give both sides one type
+BUILT_IN_CELLS: a double into a BigDecimal on a forward-only mapper
+    $SrcChain.CHAIN: r is a double in the source and a BigDecimal in the target, which cannot hold every value of it
+      Convert it with a step in from that says what happens when it does not fit, as Math::toIntExact for a long into an int, or give both sides one type
+BUILT_IN_CELLS: a narrowing inside a set on a mapper that converts both ways
+    $SrcChain.CHAIN: xs[*] is a Double in the source and a Float in the target, which cannot hold every value of it
+      Convert it with a step in from that says what happens when it does not fit, as Math::toIntExact for a long into an int, or give both sides one type
+BUILT_IN_CELLS: a narrowing on a forward-only mapper
+    $SrcChain.CHAIN: n is a long in the source and an int in the target, which cannot hold every value of it
+      Convert it with a step in from that says what happens when it does not fit, as Math::toIntExact for a long into an int, or give both sides one type
+BUILT_IN_CELLS: an Iterable holding a list, against a list of numbers, is refused
+    $SrcChain.CHAIN: ids is an Iterable<String> in the source and a List<Integer> in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+CONSTRUCTIONS: package-private name-matched constructor
+    $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Tgt has no constructor taking its fields a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+CONSTRUCTIONS: package-private static builder()
+    $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Tgt has no builder() a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+CONTAINER_CLASS_PAIRS: a collection that is neither a list, a set nor a queue
+    $SrcChain.CHAIN: items is a $SA in the source and a $TB in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+CONTAINER_CLASS_PAIRS: a collection that is neither a list, a set nor a queue, with a property of its own
+    $SrcChain.CHAIN: items is a $SA in the source and a $TB in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+CONTAINER_CLASS_PAIRS: a deque into a list
+    $SrcChain.CHAIN: items is a $SA in the source and a $TB in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+CONTAINER_CLASS_PAIRS: a list from a class that takes only a capacity
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+CONTAINER_CLASS_PAIRS: a list from a class whose no-argument constructor is private
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+CONTAINER_CLASS_PAIRS: a list into a class that takes only a capacity
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$TB has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+CONTAINER_CLASS_PAIRS: a map from a class that takes only a capacity
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+CONTAINER_CLASS_PAIRS: a map into a sorted map over keys that are not Comparable
+    $SrcChain.CHAIN: component 'items' is a io.github.eschizoid.telescope.codegen.$TB, a sorted map whose key io.github.eschizoid.telescope.codegen.$Plain does not implement Comparable, and which cannot be handed the comparator a source carries, so nothing can order its keys. Make io.github.eschizoid.telescope.codegen.$Plain Comparable, declare the field as a map that keeps no order, declare a constructor taking a Comparator, or build the map with a comparator in a step on 'items', set(...).from(..., step).
+CONTAINER_CLASS_PAIRS: a map into a sorted map over keys that are not Comparable, values unchanged
+    $SrcChain.CHAIN: component 'items' is a io.github.eschizoid.telescope.codegen.$TB, a sorted map whose key io.github.eschizoid.telescope.codegen.$Plain does not implement Comparable, and which cannot be handed the comparator a source carries, so nothing can order its keys. Make io.github.eschizoid.telescope.codegen.$Plain Comparable, declare the field as a map that keeps no order, declare a constructor taking a Comparator, or build the map with a comparator in a step on 'items', set(...).from(..., step).
+CONTAINER_CLASS_PAIRS: a set into a map
+    $SrcChain.CHAIN: items is a $SA in the source and a $TB in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+CONTAINER_CLASS_PAIRS: a set into a sorted set of an element carried unchanged that is not Comparable
+    Deep map: io.github.eschizoid.telescope.codegen.$TB keeps its elements in order, and io.github.eschizoid.telescope.codegen.$Plain could not be ordered there, and its type does not implement Comparable. Supply an ordering these elements accept in a step, set(...).from(..., step), or declare the target as a set that keeps no order. The cause is the cast itself.
+CONTAINER_CLASS_PAIRS: a set into a sorted set of an element that is not Comparable
+    $SrcChain.CHAIN: component 'items' is a io.github.eschizoid.telescope.codegen.$TB, a sorted set whose element io.github.eschizoid.telescope.codegen.$Plain does not implement Comparable. The source's elements are converted to it, so no comparator the source carries can order them either. Make io.github.eschizoid.telescope.codegen.$Plain Comparable, declare the field as a set that keeps no order, or build the set with a comparator in a step on 'items', set(...).from(..., step).
+CONTAINER_GRID: iterable/record
+    $SrcChain.CHAIN: items is an Iterable<$Leaf> in the source and an Iterable<$LeafDto> in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+CONTAINER_GRID: navigableset/record
+    $SrcChain.CHAIN: component 'items' is a java.util.NavigableSet<io.github.eschizoid.telescope.codegen.$LeafDto>, a sorted set whose element io.github.eschizoid.telescope.codegen.$LeafDto does not implement Comparable. The source's elements are converted to it, so no comparator the source carries can order them either. Make io.github.eschizoid.telescope.codegen.$LeafDto Comparable, declare the field as a set that keeps no order, or build the set with a comparator in a step on 'items', set(...).from(..., step).
+CONTAINER_GRID: skiplistset/record
+    $SrcChain.CHAIN: component 'items' is a java.util.concurrent.ConcurrentSkipListSet<io.github.eschizoid.telescope.codegen.$LeafDto>, a sorted set whose element io.github.eschizoid.telescope.codegen.$LeafDto does not implement Comparable. The source's elements are converted to it, so no comparator the source carries can order them either. Make io.github.eschizoid.telescope.codegen.$LeafDto Comparable, declare the field as a set that keeps no order, or build the set with a comparator in a step on 'items', set(...).from(..., step).
+CONTAINER_GRID: sortedset/iface/record
+    $SrcChain.CHAIN: component 'items' is a java.util.SortedSet<io.github.eschizoid.telescope.codegen.$LeafDto>, a sorted set whose element io.github.eschizoid.telescope.codegen.$LeafDto does not implement Comparable. The source's elements are converted to it, so no comparator the source carries can order them either. Make io.github.eschizoid.telescope.codegen.$LeafDto Comparable, declare the field as a set that keeps no order, or build the set with a comparator in a step on 'items', set(...).from(..., step).
+CONTAINER_GRID: treeset/record
+    $SrcChain.CHAIN: component 'items' is a java.util.TreeSet<io.github.eschizoid.telescope.codegen.$LeafDto>, a sorted set whose element io.github.eschizoid.telescope.codegen.$LeafDto does not implement Comparable. The source's elements are converted to it, so no comparator the source carries can order them either. Make io.github.eschizoid.telescope.codegen.$LeafDto Comparable, declare the field as a set that keeps no order, or build the set with a comparator in a step on 'items', set(...).from(..., step).
+ENUM_CELLS: a source enum with a constant the target lacks, both ways
+    $SrcChain.CHAIN: $Src.status maps $Ea to $Eb by name, and nothing says what $Ea.B becomes
+      Declare Mapper<$Ea, $Eb> $_EA = map($Ea.class).to($Eb.class).set($Eb....).from($Ea.B), and write set($Tgt::status).from($Src::status, $_EA)
+ENUM_CELLS: a source enum with a constant the target lacks, in an Optional, forward only
+    $SrcChain.CHAIN: $Src.pick maps $Ea to $Eb by name, and nothing says what $Ea.B and $Ea.C become
+      Add B and C to $Eb: no mapper can be named for the enums in an Optional, which convert by name
+ENUM_CELLS: enums in an EnumSet, which no rebuild can build
+    $SrcChain.CHAIN: field 'items': Deep map: java.util.EnumSet has no instance of its own, and the class a rebuild builds in its place, java.util.LinkedHashSet, is not a java.util.EnumSet. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).
+FIXED_PAIRINGS: LeafList -> raw Gen
+    $SrcChain.CHAIN: component 'items' pairs io.github.eschizoid.telescope.codegen.$Gen, a generic container used raw, with io.github.eschizoid.telescope.codegen.$LeafList, which fixes its element types. Nothing says the raw side's elements are of those types, so they cannot be copied across unconverted. Declare the raw side's type arguments, or convert it with a step on 'items', set(...).from(..., step).
+FIXED_PAIRINGS: Map -> Map, keyed by different lists
+    $SrcChain.CHAIN: component 'items' has incompatible Map key types — source java.util.List<java.lang.String> vs target java.util.List<java.lang.Integer>. Key types must match exactly; auto-lifting preserves the source keys.
+FIXED_PAIRINGS: raw AbstractList -> raw ArrayList
+    $SrcChain.CHAIN: items is an AbstractList in the source and an ArrayList in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+FIXED_PAIRINGS: raw ArrayList -> raw AbstractList
+    $SrcChain.CHAIN: items is an ArrayList in the source and an AbstractList in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+FIXED_PAIRINGS: raw Gen -> LeafDtoList
+    $SrcChain.CHAIN: component 'items' pairs io.github.eschizoid.telescope.codegen.$Gen, a generic container used raw, with io.github.eschizoid.telescope.codegen.$LeafDtoList, which fixes its element types. Nothing says the raw side's elements are of those types, so they cannot be copied across unconverted. Declare the raw side's type arguments, or convert it with a step on 'items', set(...).from(..., step).
+FIXED_PAIRINGS: raw Gen -> StrList
+    $SrcChain.CHAIN: component 'items' pairs io.github.eschizoid.telescope.codegen.$Gen, a generic container used raw, with io.github.eschizoid.telescope.codegen.$StrList, which fixes its element types. Nothing says the raw side's elements are of those types, so they cannot be copied across unconverted. Declare the raw side's type arguments, or convert it with a step on 'items', set(...).from(..., step).
+FIXED_PAIRINGS: raw TreeSet -> raw sorted subtype with no public comparator constructor
+    Deep map: io.github.eschizoid.telescope.codegen.$GTree declares no public constructor taking a Comparator, so the source's ordering cannot be carried into it. Declare one, declare the field as the interface, or build it in a step, set(...).from(..., step).
+FIXED_SCALARS: a Long into a property the target fixes to Integer
+    Deep map: property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to java.lang.Integer, but the value handed across for it is a java.lang.Long. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
+FIXED_SCALARS: a constant of another enum into a property the target fixes to an enum
+    Deep map: property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to io.github.eschizoid.telescope.codegen.$Color, but the value handed across for it is a io.github.eschizoid.telescope.codegen.$Shade. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
+FIXED_SCALARS: a value whose own bridge goes to the class the target fixes
+    Deep map: property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to io.github.eschizoid.telescope.codegen.$ChildDto, but the value handed across for it is a io.github.eschizoid.telescope.codegen.$Child. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
+FIXED_SCALARS: an Integer into a property the target fixes to String
+    Deep map: property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to java.lang.String, but the value handed across for it is a java.lang.Integer. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
+FIXED_SCALARS: an Object[] into a property the target fixes to String[]
+    Deep map: property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to java.lang.String[], but the value handed across for it is a java.lang.Object[]. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
+GENERIC_RESULTS: <T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? super Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? super Integer>, takes it
+      Write a static method that takes a $Src and gives the List<? super Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T extends Comparable<T>> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from java.sql.Timestamp into java.util.List<java.sql.Timestamp>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Timestamp>, takes it
+      Write a static method that takes a $Src and gives the List<Timestamp>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T extends Number> T forward(final String a) { return null; } from String into String
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a String, takes it
+      Write a static method that takes a $Src and gives the String, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); } from String into java.util.Map<String, ? extends Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, ? extends Integer>, takes it
+      Write a static method that takes a $Src and gives the Map<String, ? extends Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); } from String into java.util.Map<String, Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, Integer>, takes it
+      Write a static method that takes a $Src and gives the Map<String, Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List into String
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a String, takes it
+      Write a static method that takes a $Src and gives the String, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<Integer> into Long
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Long, takes it
+      Write a static method that takes a $Src and gives the Long, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.ArrayList<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); } from String into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.Collection<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<String>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it
+      Write a static method that takes a $Src and gives the List<String>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<String>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it
+      Write a static method that takes a $Src and gives the List<String>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into Comparable<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Comparable<Integer>, takes it
+      Write a static method that takes a $Src and gives the Comparable<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.ArrayList<String>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an ArrayList<String>, takes it
+      Write a static method that takes a $Src and gives the ArrayList<String>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class KvList<K, V extends K> extends java.util.ArrayList<V> { public KvList(final java.util.List<V> v) { super(v); } } from %1$sChMap.KvList<String, ?> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); } from java.util.List<? extends Number> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); } from java.util.List<?> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends java.util.List<T>> a) { return a.get(0); } from java.util.List<? extends java.util.List<String>> into java.util.List<CharSequence>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it
+      Write a static method that takes a $Src and gives the List<CharSequence>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends java.util.Optional<T>> a) { return java.util.List.of(); } from java.util.List<? extends java.util.Optional<String>> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<Integer> into java.util.List<? extends String>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends String>, takes it
+      Write a static method that takes a $Src and gives the List<? extends String>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<Integer> into java.util.List<String>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it
+      Write a static method that takes a $Src and gives the List<String>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<String> into java.util.List<CharSequence>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it
+      Write a static method that takes a $Src and gives the List<CharSequence>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<T> a) { return a; } from java.util.List<? extends Integer> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<T> a) { return a; } from java.util.List<String> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.Map<String, T> a) { return new java.util.ArrayList<>(a.values()); } from java.util.Map<String, String> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends Integer[]>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends Integer[]>, takes it
+      Write a static method that takes a $Src and gives the List<? extends Integer[]>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<Integer[]>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer[]>, takes it
+      Write a static method that takes a $Src and gives the List<Integer[]>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); } from Integer into java.util.List<java.util.List<? extends CharSequence>>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<List<? extends CharSequence>>, takes it
+      Write a static method that takes a $Src and gives the List<List<? extends CharSequence>>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(); } from String into java.util.List<java.util.List<? extends CharSequence>>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<List<? extends CharSequence>>, takes it
+      Write a static method that takes a $Src and gives the List<List<? extends CharSequence>>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(java.util.List.of(a)); } from String into java.util.List<java.util.Set<String>>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Set<String>>, takes it
+      Write a static method that takes a $Src and gives the List<Set<String>>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, ? extends Number>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, ? extends Number>, takes it
+      Write a static method that takes a $Src and gives the Map<String, ? extends Number>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, CharSequence>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, CharSequence>, takes it
+      Write a static method that takes a $Src and gives the Map<String, CharSequence>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); } from int into java.util.Optional<? extends Long>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an Optional<? extends Long>, takes it
+      Write a static method that takes a $Src and gives the Optional<? extends Long>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); } from int into java.util.Optional<Long>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an Optional<Long>, takes it
+      Write a static method that takes a $Src and gives the Optional<Long>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.Optional<T> forward(final java.util.function.Supplier<T> a) { return java.util.Optional.ofNullable(a.get()); } from java.util.function.Supplier<String> into java.util.Optional<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an Optional<Integer>, takes it
+      Write a static method that takes a $Src and gives the Optional<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_SEALED_REFUSALS: a case giving the interface a type built over its own variable
+    $SrcChain.CHAIN: component 'r' is a io.github.eschizoid.telescope.codegen.$Res<java.util.List<java.lang.Integer>>, and its case io.github.eschizoid.telescope.codegen.$Many gives the interface the type arguments <java.util.List<T>>, which are not the component's. A case converts as its class pairs with the other side's, not as the component's type arguments read it, so it is refused rather than converted for a type it does not hold. Remove the case from the permits clause, or convert it with a step on 'r', set(...).from(..., step).
+GENERIC_SEALED_REFUSALS: a case of a sealed case giving the interface another type argument
+    $SrcChain.CHAIN: component 'r' is a io.github.eschizoid.telescope.codegen.$Res<java.lang.Integer>, and its case io.github.eschizoid.telescope.codegen.$Word gives the interface the type arguments <java.lang.String>, which are not the component's. A case converts as its class pairs with the other side's, not as the component's type arguments read it, so it is refused rather than converted for a type it does not hold. Remove the case from the permits clause, or convert it with a step on 'r', set(...).from(..., step).
+GENERIC_SEALED_REFUSALS: a case whose type argument is not the field's
+    $SrcChain.CHAIN: component 'r' is a io.github.eschizoid.telescope.codegen.$ResDto<java.lang.Integer>, and its case io.github.eschizoid.telescope.codegen.$CountDto gives the interface the type arguments <java.lang.String>, which are not the component's. A case converts as its class pairs with the other side's, not as the component's type arguments read it, so it is refused rather than converted for a type it does not hold. Remove the case from the permits clause, or convert it with a step on 'r', set(...).from(..., step).
+GENERIC_SEALED_REFUSALS: a generic record field against an array
+    $SrcChain.CHAIN: b is a $Box<Integer> in the source and a String[] in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+GENERIC_SEALED_REFUSALS: a generic record field given a generic record pair as its argument
+    $SrcChain.CHAIN: component 'b' pairs io.github.eschizoid.telescope.codegen.$Box<io.github.eschizoid.telescope.codegen.$Box<java.lang.Integer>> with io.github.eschizoid.telescope.codegen.$BoxDto<io.github.eschizoid.telescope.codegen.$BoxDto<java.lang.Integer>>, generic classes whose type arguments are not the same, one by one. A generic class converts as it pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'b', set(...).from(..., step).
+GENERIC_SEALED_REFUSALS: a generic record passing its variable into a record declaring none
+    $SrcChain.CHAIN: component 'b' pairs io.github.eschizoid.telescope.codegen.$Box<java.lang.Integer> with io.github.eschizoid.telescope.codegen.$FixedDto, and io.github.eschizoid.telescope.codegen.$FixedDto is given no type arguments. A generic class converts as it pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'b', set(...).from(..., step).
+GENERIC_SEALED_REFUSALS: a generic record whose component the other fills with its variable
+    $SrcChain.CHAIN: v is an Integer in the source and a T in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+GENERIC_SEALED_REFUSALS: a generic record whose components hold the other's variables swapped
+    $SrcChain.CHAIN: a is an A in the source and a B in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+GENERIC_SEALED_REFUSALS: a generic record whose variables the other declares in the other order
+    $SrcChain.CHAIN: a is an A in the source and a B in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+GENERIC_SEALED_REFUSALS: a record declaring no variables against a generic record passing its variable across
+    $SrcChain.CHAIN: component 'b' pairs io.github.eschizoid.telescope.codegen.$IntBox with io.github.eschizoid.telescope.codegen.$BoxDto<java.lang.Integer>, and io.github.eschizoid.telescope.codegen.$IntBox is given no type arguments. A generic class converts as it pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'b', set(...).from(..., step).
+GENERIC_SEALED_REFUSALS: a sealed field used raw against one given type arguments
+    $SrcChain.CHAIN: component 'r' pairs io.github.eschizoid.telescope.codegen.$Res with io.github.eschizoid.telescope.codegen.$ResDto<java.lang.Integer>, and io.github.eschizoid.telescope.codegen.$Res is given no type arguments. A case converts as its class pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'r', set(...).from(..., step).
+GENERIC_SEALED_REFUSALS: generic beans passing their variable to a superclass's property, given different type arguments
+    $SrcChain.CHAIN: component 'b' pairs io.github.eschizoid.telescope.codegen.$Box<java.lang.Integer> with io.github.eschizoid.telescope.codegen.$BoxDto<java.lang.String>, generic classes whose type arguments are not the same, one by one. A generic class converts as it pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'b', set(...).from(..., step).
+GENERIC_SEALED_REFUSALS: generic beans whose property two different generic superclasses declare
+    $SrcChain.CHAIN: item is a T in the source and a U in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+GENERIC_SEALED_REFUSALS: generic record fields passing their variable across, given different type arguments
+    $SrcChain.CHAIN: component 'b' pairs io.github.eschizoid.telescope.codegen.$Box<java.lang.Integer> with io.github.eschizoid.telescope.codegen.$BoxDto<java.lang.String>, generic classes whose type arguments are not the same, one by one. A generic class converts as it pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'b', set(...).from(..., step).
+GENERIC_SEALED_REFUSALS: generic records bounding their variable differently
+    $SrcChain.CHAIN: v is a T in the source and a T in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+GENERIC_SEALED_REFUSALS: sealed fields given a wildcard
+    $SrcChain.CHAIN: component 'r' pairs io.github.eschizoid.telescope.codegen.$Res<? extends java.lang.Number> with io.github.eschizoid.telescope.codegen.$ResDto<? extends java.lang.Number>, and a wildcard among their type arguments names no one type. A case converts as its class pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'r', set(...).from(..., step).
+GENERIC_SEALED_REFUSALS: sealed fields given different type arguments
+    $SrcChain.CHAIN: component 'rs[*]' pairs io.github.eschizoid.telescope.codegen.$Res<java.lang.Integer> with io.github.eschizoid.telescope.codegen.$ResDto<java.lang.String>, sealed interfaces whose type arguments are not the same, one by one. A case converts as its class pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step in a mapper of its own, named where it is reached by each(...) or from(step, MAPPER).
+RESULT_ROWS: a CharSequence property, a transform returning Object that holds an Integer
+    $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a CharSequence, takes by no conversion a property of its name would
+      Write a static method that takes an Object and gives a CharSequence, and add it as a step: set($Tgt::getValue).from($Src::getValue, $Fn::forward, Conversions::toCharSequence)
+RESULT_ROWS: a String property a builder writes, a transform returning Object that holds an Integer
+    $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would
+      Add a step writing it as text: set($Tgt::getValue).from($Src::getValue, $Fn::forward, Object::toString)
+RESULT_ROWS: a String property passed to a constructor, a transform returning Object that holds an Integer
+    $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would
+      Add a step writing it as text: set($Tgt::getValue).from($Src::getValue, $Fn::forward, Object::toString)
+RESULT_ROWS: a String property with a variable-arity overload, a transform returning Object that holds an Integer
+    $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would
+      Add a step writing it as text: set($Tgt::getValue).from($Src::getValue, $Fn::forward, Object::toString)
+RESULT_ROWS: a String property with one setter, a transform returning Object that holds an Integer
+    $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would
+      Add a step writing it as text: set($Tgt::getValue).from($Src::getValue, $Fn::forward, Object::toString)
+RESULT_ROWS: a record's int component, a transform returning Number that holds a Double
+    $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would
+      Write a static method that takes a Number and gives an Integer, and add it as a step: set($Tgt::value).from($Src::value, $Fn::forward, Conversions::toInteger)
+RESULT_ROWS: a renamed list of lists whose element is no number, named by both names and both indexes
+    'y[0][1]' got "x", not an Integer
+        If a client sent this value, call check in place of map: it names the field in a 422
+RESULT_ROWS: a renamed list whose element is no number, named by both names and the element's index
+    'y[1]' got "x", not an Integer
+        If a client sent this value, call check in place of map: it names the field in a 422
+RESULT_ROWS: a renamed scalar that is no number, named by both names
+    'y' got "x", not an Integer
+        If a client sent this value, call check in place of map: it names the field in a 422
+RESULT_ROWS: a via row whose forward returns Object holding a String, into setters for the child and for Object
+    $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) gives an Object, which the child property, a $ChDto, takes by no conversion a property of its name would
+      Declare a mapper of $Src to $ChDto that makes it, and name it: set($Tgt::getChild).from(MAPPER)
+RESULT_ROWS: an int property, a transform returning Number that holds a Double
+    $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would
+      Write a static method that takes a Number and gives an Integer, and add it as a step: set($Tgt::getValue).from($Src::getValue, $Fn::forward, Conversions::toInteger)
+SOURCES_CLAIMED_TWICE: a fan-out beside a target property no row writes, which the fan-out is refused before
+    $SrcCarrier.MAPPER: nothing fills $Tgt.c from $Src
+      Add c to $Src, or set($Tgt::c).from(...)
+      To leave it empty on purpose: set($Tgt::c).to(null)
+SOURCES_CLAIMED_TWICE: a forward-only target path through a class no write strategy builds
+    $SrcCarrier.PATH0: $Shape is an interface, so the mapper cannot make one
+      Map to a class the mapper can build: a record, a class with a builder or a constructor taking every field, or a class with setters; or seal $Shape, so each case maps to a case
+SUBTYPE_VIEWS: argument unrelated to the elements
+    $SrcChain.CHAIN: items[*] is a String in the source and a $LeafDto in the target, and no rule turns one into the other
+      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+UNPAIRED_BESIDE: a target and a source property left unpaired beside a constant row, by a mapper converting forward only
+    $SrcCarrier.MAPPER: nothing fills $Tgt.b from $Src
+      Add b to $Src, or set($Tgt::b).from(...)
+      To leave it empty on purpose: set($Tgt::b).to(null)
+UNPAIRED_BESIDE: a target property beside a constant row
+    $SrcCarrier.MAPPER: nothing fills $Tgt.b from $Src
+      Add b to $Src, or set($Tgt::b).from(...)
+      To leave it empty on purpose: set($Tgt::b).to(null)
+UNPAIRED_BESIDE: a target property beside a row given a path on both sides
+    $SrcCarrier.MAPPER: nothing fills $Tgt.b from $Src
+      Add b to $Src, or set($Tgt::b).from(...)
+      To leave it empty on purpose: set($Tgt::b).to(null)
+UNPAIRED_BESIDE: a target property beside a row reading through a source path
+    $SrcCarrier.MAPPER: nothing fills $Tgt.b from $Src
+      Add b to $Src, or set($Tgt::b).from(...)
+      To leave it empty on purpose: set($Tgt::b).to(null)
+UNPAIRED_BESIDE: a target property beside a row writing through a target path
+    $SrcCarrier.MAPPER: nothing fills $Tgt.b from $Src
+      Add b to $Src, or set($Tgt::b).from(...)
+      To leave it empty on purpose: set($Tgt::b).to(null)
+UNPAIRED_BESIDE: a target property beside a toOrElse row
+    $SrcCarrier.MAPPER: nothing fills $Tgt.b from $Src
+      Add b to $Src, or set($Tgt::b).from(...)
+      To leave it empty on purpose: set($Tgt::b).to(null)
+UNPAIRED_BESIDE: a target property beside a toOrElseGet row
+    $SrcCarrier.MAPPER: nothing fills $Tgt.b from $Src
+      Add b to $Src, or set($Tgt::b).from(...)
+      To leave it empty on purpose: set($Tgt::b).to(null)
+VIA_NEVER_FITS: a child source into a List target
+    $SrcCarrier.MAPPER: set($Tgt::children).from($Src::children, $ChMap::forward) gives a $ChDto, which the children property, a List<$ChDto>, takes by no conversion a property of its name would
+      Write a static method that takes a $ChDto and gives a List<$ChDto>, and add it as a step: set($Tgt::children).from($Src::children, $ChMap::forward, Conversions::toList)
+VIA_VARIABLES: a property both sides fix, to a mapper returning another class of the interface
+    $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::getChild, $ChMap::forward) gives a $Named, which the child property, a $Label, takes by no conversion a property of its name would
+      Declare a mapper of $Src to $Label that makes it, and name it: set($Tgt::getChild).from(MAPPER)
+WRITABLE_UNPAIRED: a target bean's getter-only property its builder writes
+    $SrcCarrier.MAPPER: nothing fills $Tgt.extra from $Src
+      Add extra to $Src, or set($Tgt::getExtra).from(...)
+      To leave it empty on purpose: set($Tgt::getExtra).to(null)
+WRITABLE_UNPAIRED: a target bean's getter-only property its constructor takes
+    $SrcCarrier.MAPPER: nothing fills $Tgt.extra from $Src
+      Add extra to $Src, or set($Tgt::getExtra).from(...)
+      To leave it empty on purpose: set($Tgt::getExtra).to(null)
+WRITABLE_UNPAIRED: a target bean's property with a setter
+    $SrcCarrier.MAPPER: nothing fills $Tgt.extra from $Src
+      Add extra to $Src, or set($Tgt::getExtra).from(...)
+      To leave it empty on purpose: set($Tgt::getExtra).to(null)

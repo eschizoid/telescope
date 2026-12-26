@@ -100,7 +100,12 @@ public final class PairingRules<T> {
       return argumentsInUseAgree(srcType, tgtType)
         ? new PairDecision.RecursePair<>()
         : new PairDecision.Incompatible<>(
-            PairingMessages.genericArgumentsDiffer(componentName, props.typeName(srcType), props.typeName(tgtType))
+            PairingMessages.genericArgumentsDiffer(
+              componentName,
+              props.typeName(srcType),
+              props.typeName(tgtType),
+              argumentsUnpaired(srcType, tgtType)
+            )
           );
     }
 
@@ -171,6 +176,8 @@ public final class PairingRules<T> {
         if (classless != null) return new PairDecision.Incompatible<>(classless);
         final var allocable =
           (collection || map) && props.copyAllocability(srcType, tgtType) != PropertySystem.Allocability.NOT_ALLOCABLE;
+        final var unbuilt = (collection || map) && !allocable ? onlyCopyRefusal(srcType, tgtType) : null;
+        if (unbuilt != null) return new PairDecision.Incompatible<>(unbuilt);
         if (collection && allocable) return new PairDecision.CollectionCopy<>();
         if (map && allocable) {
           final var keys = props.typeArgumentsAs(tgtType, WellKnown.MAP);
@@ -430,6 +437,22 @@ public final class PairingRules<T> {
   }
 
   /**
+   * Why the type arguments of {@code srcType} and {@code tgtType} do not pair, where it is other
+   * than their being different types: one side is given none, or one of them is a wildcard, which
+   * names no one type; null where they are given and are types that differ.
+   */
+  private String argumentsUnpaired(final T srcType, final T tgtType) {
+    if (props.typeArguments(srcType).isEmpty()) return "and " + props.typeName(srcType) + " is given no type arguments";
+    if (props.typeArguments(tgtType).isEmpty()) return "and " + props.typeName(tgtType) + " is given no type arguments";
+    for (final var side : List.of(srcType, tgtType)) {
+      for (final var argument : props.typeArguments(side)) {
+        if (props.isWildcard(argument)) return "and a wildcard among their type arguments names no one type";
+      }
+    }
+    return null;
+  }
+
+  /**
    * The decision for two sealed interfaces at least one of which is given type arguments.
    *
    * <p>A case converts as its class pairs with the other side's case, the same conversion whatever
@@ -448,7 +471,12 @@ public final class PairingRules<T> {
   private PairDecision<T> sealedWithArguments(final T srcType, final T tgtType, final String componentName) {
     if (!sameArguments(srcType, tgtType)) {
       return new PairDecision.Incompatible<>(
-        PairingMessages.sealedArgumentsDiffer(componentName, props.typeName(srcType), props.typeName(tgtType))
+        PairingMessages.sealedArgumentsDiffer(
+          componentName,
+          props.typeName(srcType),
+          props.typeName(tgtType),
+          argumentsUnpaired(srcType, tgtType)
+        )
       );
     }
     for (final var side : List.of(srcType, tgtType)) {
@@ -1730,6 +1758,28 @@ public final class PairingRules<T> {
       if (props.isAbstractType(props.rawType(side))) continue;
       if (
         allocation.implementationFor(side, familyOf(side)) instanceof Allocation.Refuse refuse
+      ) return refuse.reason();
+    }
+    return null;
+  }
+
+  /**
+   * Why a pair of same-kind container classes, one of which a copy cannot build, is refused, where
+   * the copy is the only way to convert it: neither side presents a container view, as a generic
+   * class used raw does not, so no lift converts it element by element. The refusal is the
+   * allocation's own for the first side no rebuild can build, the words a rebuild that accepts the
+   * copy and then allocates refuses it in. Null where a view converts the pair, and where the
+   * allocation builds both sides.
+   */
+  private String onlyCopyRefusal(final T srcType, final T tgtType) {
+    if (containerViewOf(srcType) != null || containerViewOf(tgtType) != null) return null;
+    final var allocation = new ContainerAllocation<T>(props);
+    for (final var side : List.of(srcType, tgtType)) {
+      final var other = side == srcType ? tgtType : srcType;
+      final var family = familyOf(side);
+      if (
+        allocation.allocate(side, family, null) instanceof Allocation.Refuse refuse &&
+        !allocation.copiesInPlace(side, family, other, null)
       ) return refuse.reason();
     }
     return null;

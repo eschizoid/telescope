@@ -5,13 +5,13 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.factory.Mappers;
 
-/** MapStruct's mapper for {@link FormattedRowBenchmark}'s pair, by its own format attributes. */
+/** MapStruct's mapper for {@link FormatBenchmark}'s pair, by its own format attributes. */
 @Mapper
 public interface FmtMapStruct {
   FmtMapStruct INSTANCE = Mappers.getMapper(FmtMapStruct.class);
 
-  @Mapping(target = "shipDate", dateFormat = FmtMappers.DATE)
-  @Mapping(target = "total", numberFormat = FmtMappers.AMOUNT)
+  @Mapping(target = "shipDate", dateFormat = FmtMappers.DATE_PATTERN)
+  @Mapping(target = "total", numberFormat = FmtMappers.AMOUNT_PATTERN)
   FmtOrderDto toDto(FmtOrder source);
 
   @InheritInverseConfiguration
