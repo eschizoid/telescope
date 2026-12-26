@@ -534,9 +534,10 @@ public final class OrderRun {
   }
 
   // Built here, the chains run on the runtime path, so Batch and BatchLines are registered by hand.
-  // The lines below them are handed across as the steps give them, so nothing opens them, and the
-  // classes the steps name are named by chains the processor compiles, whose metadata registers
-  // them.
+  // The lines below them are handed across as the steps give them, so nothing opens them. The steps
+  // are named by chains the processor compiles, whose metadata registers their classes and, by
+  // name,
+  // the classes their signatures name, which reading a step back loads.
   private static void restocking() {
     final var lines = map(Batch.class).to(BatchLines.class).set(BatchLines::items).from(Batch::items, ItemsV2::lines);
     final var back = map(BatchLines.class)

@@ -54,10 +54,11 @@ import javax.tools.StandardLocation;
  * through the elements of a collection, the values of a map and the content of an optional, and the
  * cases of sealed types, with the enums on either side, the superclasses of each and a builder a
  * static {@code builder()} gives; and every class a method reference or class literal of the chain
- * names, with the class declaring the method a reference reads. A class handed across unchanged, of
- * one class on both sides, is not opened and is not registered; a class of the JDK is registered by
- * name alone. {@code serialization-config.json} registers each declaring class for lambda
- * serialization, which reading back a method reference it wrote needs.
+ * names, with the class declaring the method a reference reads; the other classes a reference's
+ * signature names, by name alone. A class handed across unchanged, of one class on both sides, is
+ * not opened and is not registered; a class of the JDK is registered by name alone. {@code
+ * serialization-config.json} registers each declaring class for lambda serialization, which reading
+ * back a method reference it wrote needs.
  */
 final class ImageMetadata {
 
@@ -76,6 +77,9 @@ final class ImageMetadata {
   private final Set<String> holders = new TreeSet<>();
   private final Set<Pair> pairs = new LinkedHashSet<>();
   private final Set<String> named = new TreeSet<>();
+  // The classes a method reference's signature names, which reading the reference back loads by
+  // name.
+  private final Set<String> loaded = new TreeSet<>();
   // What a set(...).from(...) word converts: the type its last step gives and the property's.
   private final List<TypeMirror[]> words = new ArrayList<>();
 
@@ -111,6 +115,8 @@ final class ImageMetadata {
         name(trees, unit, node.getQualifierExpression(), holder);
         if (elementAt(trees, unit, node) instanceof ExecutableElement method) {
           named.add(((TypeElement) method.getEnclosingElement()).getQualifiedName().toString());
+          signature(method.getReturnType());
+          for (final var parameter : method.getParameters()) signature(parameter.asType());
         }
         return super.visitMemberReference(node, unused);
       }
@@ -165,6 +171,23 @@ final class ImageMetadata {
     ) words.add(new TypeMirror[] { step.getReturnType(), written.getReturnType() });
   }
 
+  /** Adds to {@link #loaded} each class {@code type} names, its type arguments' included. */
+  private void signature(final TypeMirror type) {
+    switch (type) {
+      case ArrayType array -> signature(array.getComponentType());
+      case WildcardType wildcard -> {
+        if (wildcard.getExtendsBound() != null) signature(wildcard.getExtendsBound());
+        if (wildcard.getSuperBound() != null) signature(wildcard.getSuperBound());
+      }
+      case DeclaredType declared -> {
+        loaded.add(((TypeElement) declared.asElement()).getQualifiedName().toString());
+        for (final var argument : declared.getTypeArguments()) signature(argument);
+      }
+      default -> {
+      }
+    }
+  }
+
   /** Adds the class a type name in the chain names, typed where javac typed it, else looked up. */
   private void name(
     final Trees trees,
@@ -206,6 +229,10 @@ final class ImageMetadata {
       if (jdk(type)) whole.putIfAbsent(binaryName(type), false);
       else open(type, whole);
     }
+    for (final var name : loaded) {
+      final var type = env.getElementUtils().getTypeElement(name);
+      if (type != null && !jdk(type)) whole.putIfAbsent(binaryName(type), false);
+    }
     final var capturing = new TreeSet<String>();
     for (final var holder : holders) {
       final var type = env.getElementUtils().getTypeElement(holder);
@@ -240,6 +267,7 @@ final class ImageMetadata {
     pairs.clear();
     named.clear();
     words.clear();
+    loaded.clear();
   }
 
   /**

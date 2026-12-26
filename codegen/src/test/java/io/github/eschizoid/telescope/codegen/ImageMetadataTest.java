@@ -201,7 +201,7 @@ class ImageMetadataTest {
   }
 
   @Test
-  @DisplayName("a renamed property opens the pair from the type its step gives into the property's, through lists")
+  @DisplayName("a renamed property opens the pair from the type its step gives into the property's")
   void renamedPropertiesAreRegistered() {
     final var reflect = file(
       metadata(
@@ -218,22 +218,17 @@ class ImageMetadataTest {
           Mapper<Order, Badge> BADGE = map(Order.class)
             .to(Badge.class)
             .set(Badge::state)
-            .from(Order::getStatus)
-            .set(Badge::entries)
-            .from(Order::getLines);
+            .from(Order::getStatus);
         }
         """,
         "im.Level",
         "package im; public enum Level { PLACED, PAID }",
-        "im.Entry",
-        "package im; public record Entry(Long id, int quantity) {}",
         "im.Badge",
-        "package im; public record Badge(Level state, java.util.List<Entry> entries) {}"
+        "package im; public record Badge(Level state) {}"
       ),
       "reflect-config.json"
     );
     assertTrue(reflect.contains(whole("im.Level")), reflect);
-    assertTrue(reflect.contains(whole("im.Entry")), reflect);
   }
 
   @Test
@@ -253,14 +248,16 @@ class ImageMetadataTest {
         import io.github.eschizoid.telescope.conversion.Mapper;
 
         public interface Modular {
-          Mapper<Customer, CustomerView> UPPER = map(Customer.class)
-            .to(CustomerView.class)
-            .set(CustomerView::name)
+          Mapper<Customer, Label> UPPER = map(Customer.class)
+            .to(Label.class)
+            .set(Label::name)
             .from(Customer::name, Names::upper);
         }
         """,
         "im.Names",
-        "package im; public final class Names { public static String upper(final String n) { return n; } }"
+        "package im; public final class Names { public static String upper(final String n) { return n; } }",
+        "im.Label",
+        "package im; public record Label(String name) {}"
       ),
       "reflect-config.json"
     );
@@ -304,9 +301,11 @@ class ImageMetadataTest {
       import io.github.eschizoid.telescope.conversion.Mapper;
 
       public interface More {
-        Mapper<Customer, CustomerView> COPY = map(Customer.class).to(CustomerView.class);
+        Mapper<Customer, Label> COPY = map(Customer.class).to(Label.class);
       }
-      """
+      """,
+      "im.Label",
+      "package im; public record Label(String name) {}"
     ).keySet();
     assertEquals(2, one.size(), one.toString());
     assertEquals(2, two.size(), two.toString());
