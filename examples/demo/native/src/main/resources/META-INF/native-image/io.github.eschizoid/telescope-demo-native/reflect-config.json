@@ -138,6 +138,18 @@
     "allDeclaredFields": true
   },
   {
+    "name": "io.github.eschizoid.telescope.demo.api.NewLine",
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allDeclaredFields": true
+  },
+  {
+    "name": "io.github.eschizoid.telescope.demo.api.NewLineV2",
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allDeclaredFields": true
+  },
+  {
     "name": "io.github.eschizoid.telescope.demo.api.ItemsV2"
   },
   {

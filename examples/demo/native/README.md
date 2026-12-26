@@ -63,16 +63,17 @@ and
 [`serialization-config.json`](src/main/resources/META-INF/native-image/io.github.eschizoid/telescope-demo-native/serialization-config.json):
 
 - the entities and the DTOs that a step on the runtime path reads through;
-- the records the runtime mappers read and build, the builder class included, and those `check` reads and builds;
+- the records the runtime mappers read and build, the builder class included, every record below them, and those `check`
+  reads and builds;
 - the classes whose methods a step on the runtime path names, the classes alone;
 - in `serialization-config.json`, every class that holds a method reference read back at run time: `OrderRun`,
   `OrderMappers` and the generated navigators.
 
-Several steps run over types neither file names. The version 2 request and its items are converted only by the code
-generated for `RequestMappers.V2` and the mapper back, whose words are never read back; the parcel and the rack's slots
-go through their generated code alone. The pick list is rebuilt only through the setters the navigators generate. A
-mapper that fell back to the runtime path would fail those steps. [docs/native-image.md](../../docs/native-image.md)
-explains each requirement.
+Several steps run over types neither file names. The version 2 request is converted only by the code generated for
+`RequestMappers.V2` and the mapper back, whose words are never read back; the parcel and the rack's slots go through
+their generated code alone. The pick list is rebuilt only through the setters the navigators generate. A mapper that
+fell back to the runtime path would fail those steps. [docs/native-image.md](../../docs/native-image.md) explains each
+requirement.
 
 ## Tests
 

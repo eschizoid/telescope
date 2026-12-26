@@ -213,8 +213,8 @@ public final class OrderRun {
     );
   }
 
-  // PlaceOrderV2, PlaceOrder, NewLineV2 and NewLine have no reflection registration, so a mapper
-  // that fell back to the runtime path fails here.
+  // PlaceOrderV2 and PlaceOrder have no reflection registration, so a mapper that fell back to the
+  // runtime path fails here.
   private static void versionTwoRequest() {
     final var request = versionTwoOrder();
     final var command = RequestMappers.V2.map(request);
@@ -518,7 +518,9 @@ public final class OrderRun {
   }
 
   // Built here, the chains run on the runtime path, which reads back the method references of their
-  // steps, so ItemsV2 and VersionTwoMappers are registered for reflection, the classes alone.
+  // steps, so ItemsV2 and VersionTwoMappers are registered for reflection, the classes alone. The
+  // runtime path also reads the components of every record below the pair, so NewLine and NewLineV2
+  // are registered whole.
   private static void restocking() {
     final var lines = map(Batch.class).to(BatchLines.class).set(BatchLines::items).from(Batch::items, ItemsV2::lines);
     final var back = map(BatchLines.class)
