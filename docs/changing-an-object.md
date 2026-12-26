@@ -74,6 +74,31 @@ sent      {"lines": [{"id": 2, "sku": "HAT"}]}
 refused   lines[0].sku: only a new element takes a sku
 ```
 
+What a client may change, and what no change touches, is what `explain()` prints of the two updaters,
+`ORDER_CHANGES.explain().print()` and `ORDER_LINE.explain().print()`:
+
+```text
+OrderMappers.ORDER_CHANGES changes an Order with an OrderChanges
+
+  FIELD        CHANGED BY
+  lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update
+
+  NOT CHANGED  Order.number, Order.customer
+  RUNS AS      generated code
+```
+
+```text
+OrderMappers.ORDER_LINE changes an OrderLine with a LineEdit
+
+  FIELD      CHANGED BY
+  id         finds the element: LineEdit.id; a LineEdit without one makes a new one
+  sku        LineEdit.sku, for a new one only; another value for a held one is refused
+  quantity   LineEdit.quantity, if sent
+  unitPrice  Catalog.price, asked for a new one only; no Catalog handed over yet
+
+  RUNS AS    generated code
+```
+
 A line sent with no SKU keeps its own, whatever an `orElse` on the word gives a new line. A price sent as `1.5` for a
 held `1.50` is the same, since two `BigDecimal`s are compared by `compareTo`; any other value is compared by `equals`,
 so a `setOnce(...).from(...)` of a class with no `equals` of its own is refused when the updater is declared.

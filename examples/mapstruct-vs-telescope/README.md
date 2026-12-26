@@ -141,15 +141,14 @@ A telescope mapper can describe its own structure with `explain()` and show the 
 `trace(input)`. To see the same things in MapStruct, you read the generated `OrderMapStructMapperImpl` source or step
 through it in a debugger.
 
-On a field, `explain()` says which code runs the mapper, the generated `TelescopeMappings_CUSTOMER_MAPPER` or the chain
-worked out at run time, and then the word for each property of the result. The test asserts the first. The same words in
-a chain no static field holds run with no generated code, and their `explain()` has a line for the renamed field,
-`set(CustomerDto::getContactEmail).from(Customer::email)`, which the test asserts. Their `trace(order)` shows each field
-of one conversion with its source and target values.
+On a field, `explain()` says where each field of the result comes from, in words, and closes with which code runs the
+mapper, `RUNS AS generated code` or `at run time` and why. The test asserts the last line. The same words in a chain no
+static field holds run with no generated code, and their `explain()` has a row for the renamed field,
+`contactEmail  Customer.email`, which the test asserts. Their `trace(order)` shows each field of one conversion with the
+value it got and where it came from.
 
-Every mapper also logs its `explain()` through `java.lang.System.Logger`, at `DEBUG` once, when it is built, so you can
-turn it on with a log level instead of a code change. No level logs a trace, which holds the values a mapper is given.
-[docs/introspection.md](../../docs/introspection.md) covers the logger names and the Spring Boot and Logback settings.
+Nothing is logged: a trace holds the values a mapper is given, so it is only ever something you call.
+[docs/introspection.md](../../docs/introspection.md) shows both tables.
 
 ## When MapStruct is the right pick
 

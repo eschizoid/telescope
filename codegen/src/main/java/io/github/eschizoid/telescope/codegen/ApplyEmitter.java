@@ -27,6 +27,7 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.PrimitiveType;
@@ -1998,22 +1999,28 @@ final class ApplyEmitter {
           for (var i = 1; i < steps.size(); i++) {
             final var step = steps.get(i);
             final var next = fresh();
-            out.line(
-              indent +
-                "final var " +
-                next +
-                " = " +
-                at +
-                " == null ? null : ChainValues.read(" +
+            final var place = escape(stepsRead(word, i, property));
+            // A lambda's parameter takes the type of what it is handed, which this package may not
+            // be able to name; the step is then called in place, refusing as the helper refuses.
+            final var read = nameable(steps.get(i - 1).returns())
+              ? "ChainValues.read(" +
                 at +
                 ", __v -> " +
                 call(step, "__v") +
                 ", \"" +
-                escape(stepsRead(word, i, property)) +
+                place +
                 "\", " +
                 classLiteral(step.returns()) +
-                ");"
-            );
+                ")"
+              : "switch (0) { default -> { try { yield " +
+                call(step, at) +
+                "; } catch (final IllegalArgumentException | java.time.DateTimeException __failure) { throw" +
+                " ChainValues.stepRefused(__failure, \"" +
+                place +
+                "\", " +
+                classLiteral(step.returns()) +
+                "); } } }";
+            out.line(indent + "final var " + next + " = " + at + " == null ? null : " + read + ";");
             at = next;
           }
           if (word.orElse() != null) {
@@ -2224,7 +2231,34 @@ final class ApplyEmitter {
     private String classLiteral(final TypeMirror type) {
       final var erased = env.getTypeUtils().erasure(type);
       if (erased.getKind().isPrimitive() || erased.getKind() == TypeKind.ARRAY) return erased + ".class";
-      return name(asElement(erased)) + ".class";
+      final var element = asElement(erased);
+      if (nameableHere(element)) return name(element) + ".class";
+      // A class the generated package cannot name is worded as the refusal words its family: a
+      // number as Number, anything else as Object, which words a class of the application alike.
+      final var number = env.getElementUtils().getTypeElement("java.lang.Number").asType();
+      return env.getTypeUtils().isSubtype(erased, number) ? "Number.class" : "Object.class";
+    }
+
+    /** Whether the generated class's package can name the class {@code type} erases to. */
+    private boolean nameable(final TypeMirror type) {
+      final var erased = env.getTypeUtils().erasure(type);
+      if (erased.getKind().isPrimitive()) return true;
+      if (erased.getKind() == TypeKind.ARRAY) return nameable(((ArrayType) erased).getComponentType());
+      return erased.getKind() != TypeKind.DECLARED || nameableHere(asElement(erased));
+    }
+
+    /**
+     * Whether the generated class's package can name {@code type}: no class it is nested in is
+     * private, and each that is not public is of that package.
+     */
+    private boolean nameableHere(final TypeElement type) {
+      for (Element el = type; el instanceof TypeElement enclosing; el = enclosing.getEnclosingElement()) {
+        final var modifiers = enclosing.getModifiers();
+        if (modifiers.contains(Modifier.PRIVATE)) return false;
+        if (modifiers.contains(Modifier.PUBLIC)) continue;
+        if (!env.getElementUtils().getPackageOf(enclosing).getQualifiedName().contentEquals(genPkg)) return false;
+      }
+      return true;
     }
 
     /**

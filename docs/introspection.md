@@ -1,8 +1,8 @@
 # Asking a mapper what it does
 
-`explain()` prints a mapper as the lines that were written, with what the source does not show: what maps by name,
-through which conversion, and what nobody reads. Errors name a line the same way:
-`in Mappers.RECEIPT, set(Receipt::day)`. [← back to README](../README.md)
+`explain()` says, field by field, where a mapper takes each value from. `trace(value)` runs it on one value and shows
+what each field got, or why it got nothing. Both are a table, and both print the same way:
+`Mappers.RECEIPT.explain().print()`, `Mappers.RECEIPT.trace(order).print()`. [← back to README](../README.md)
 
 ```java
 public interface Mappers {
@@ -16,69 +16,104 @@ public interface Mappers {
     .from(Order::placedOn, LocalDate::parse)
     .set(Receipt::shop)
     .to("Pens & Co")
-    .set(Receipt::label)
-    .from((o) -> o.number() + "/" + o.lines().size())
-    .each(Receipt::lines, LINE);
+    .each(Receipt::lines, LINE)
+    .set(Receipt::giftNote)
+    .to(null);
 }
 ```
 
-`System.out.println(Mappers.RECEIPT.explain())` prints:
+`Mappers.RECEIPT.explain().print()` prints:
 
 ```text
-Mappers.RECEIPT  Order → Receipt  generated code, shop.explaining.Mappers_RECEIPT
-  number        by name
-  customerName  set(Receipt::customerName).from(Order::customer, Customer::name).orElse("walk-in")
-  day           set(Receipt::day).from(Order::placedOn, LocalDate::parse)
-  shop          set(Receipt::shop).to("Pens & Co")
-  label         set(Receipt::label).from(o -> o.number() + "/" + o.lines().size())
-  lines         each(Receipt::lines, Mappers.LINE)
-                  Mappers.LINE  Line → LineView  generated code, shop.explaining.Mappers_LINE
-                    sku       by name
-                    quantity  by name
-  not read      Order.internalNote
+Mappers.RECEIPT makes a Receipt from an Order
+
+  FIELD         COMES FROM
+  number        Order.number
+  customerName  Order.customer.name, or "walk-in" if missing
+  day           Order.placedOn, read by LocalDate::parse
+  shop          always "Pens & Co"
+  lines         Order.lines, each one by LINE
+  giftNote      nothing, left empty on purpose
+
+  NOT USED      Order.internalNote
+  RUNS AS       generated code
 ```
 
-- **One line for each property of the result,** in the order the result declares it. A property a word fills shows the
-  word as written, and a mapper the word names is shown below it. A step bound to a constant is named by the constant
-  where the class declaring the mapper holds it, `DAY::parse`, and by what it is otherwise,
-  `parse of a DateTimeFormatter`.
-- **`by name` says the conversion where there is one:** `parcels  by name, int → String`. A nested object, a list of
-  objects or a sealed interface that maps by name is printed below its line, property by property, at every depth; a
-  class that contains itself is named once, `Node → NodeView  as above`. An enum mapper shows each constant it makes,
-  and where a word sends other constants to one, the source constant of its name too, where there is one:
-  `CLOSED set(StatusView.CLOSED).from(Status.ARCHIVED), and Status.CLOSED by name`.
-- **`not read` lists the source's properties no line reads.** On a `mapAll` it lists what `except` names. A property a
-  method handed the whole source may read, as `from(Texts::greeting)` or a bean's `using(Catalog::price)`, is never
-  called unread: it goes on a `not seen` line, `not seen  CR.firstName, which Texts.greeting may read`, and `unread()`
-  leaves it out.
-- **A `using` word says whether its bean is bound:** `no Catalog bound` on the field, `Catalog bound` on the bean a
-  container injects or `with` makes.
-- **The first line says how it runs.** Without the processor it ends `at run time: telescope-codegen did not compile`
-  and the class. A mapper whose own pair is two sealed interfaces runs at run time with the processor too, and its first
-  line says so. Below the first line both paths print the same but for what the running program does not hold. A
-  lambda's text: its line reads `from(a lambda)`. What a lambda of a `map` reads: its places go on `not seen`. And what
-  a `to` or an `orElse` was given: the generated code shows a literal as it stands in the source and a constant by its
-  name, and the running program shows only its class, `to(a String)`; a value the program holds is never shown, a
-  number, a boolean and an enum constant aside, which both paths print as Java writes them.
+- **One row for each field of the result,** in the order the result declares them, saying in words where its value comes
+  from. Nothing is quoted from the mapper's code.
+- **A mapper a row names is named and not opened:** ask it. What maps by name, a nested object, a list of objects, a
+  sealed interface, is opened below its row, two spaces further in, at every depth, since nobody wrote those rows.
+- **`NOT USED` is what is certainly not used** by the mapper: a getter of the source that reads other fields, as
+  `getFull()` reading `first` and `last`, does not count. A field a method handed the whole source may use, as a bean's,
+  goes on `NOT SEEN` with who may use it, and `unread()` leaves it out. On a `mapAll` the row reads
+  `NOT USED, ON PURPOSE` and lists what `except` names.
+- **What telescope cannot see is said, never guessed.** Without the processor a lambda's row reads
+  `a lambda, which cannot be seen into at run time`. A text given to `to` or `orElse` is printed only by the generated
+  code, from the source; the running program says `a fixed text`, `a default`. A number, a boolean and an enum constant
+  are printed on both paths.
+- **`RUNS AS` says how it runs:** `generated code`, or `at run time` and why.
+
+## One value, line by line
+
+`Mappers.RECEIPT.trace(order).print()`, for an order with no customer, placed `soon`:
+
+```text
+Mappers.RECEIPT could not make a Receipt: placedOn (not a date)
+
+  FIELD              VALUE        COMES FROM
+✓ number             "SO-1001"    Order.number
+✓ customerName       "walk-in"    Order.customer is missing, so the default
+✗ day                -            Order.placedOn is "soon", not a date
+✓ shop               "Pens & Co"  always
+✓ lines[0].sku       "PEN-01"     Order.lines[0].sku
+✓ lines[0].quantity  2            Order.lines[0].quantity
+– giftNote           -            nothing, left empty on purpose
+```
+
+`✓` is a field filled, `✗` one that failed, `–` one left empty. `print()` colours each mark and its value or reason
+green, red or yellow, unless the environment variable `NO_COLOR` is set; `toString()` is the same text without colour. A
+trace goes on after a field that fails, as `check` does, and throws for neither a refused value nor a failing step; it
+opens every element, and says where a null came from, which is the usual answer to "why is this field empty". A text
+longer than 60 characters, a list longer than 10 elements and a place deeper than 5 levels are cut, with a count of what
+was left out.
+
+**A trace prints values, and nothing else in telescope does.** So `trace` is only ever something you call, in a test or
+a debugger, with a value you chose: no log level turns it on, and it keeps nothing after the call. In production the
+error names the mapper and the field.
 
 ## An updater
 
-`System.out.println(OrderMappers.ORDER_CHANGES.explain())` prints:
+`Changes.ORDER_CHANGES.explain().print()` prints:
 
 ```text
-OrderMappers.ORDER_CHANGES  OrderChanges → Order  generated code, shop.OrderMappers_ORDER_CHANGES
-  items          each(Order::getItems, OrderMappers.ITEM_CHANGE)
-                   OrderMappers.ITEM_CHANGE  ItemChange → Item  generated code, shop.OrderMappers_ITEM_CHANGE
-                     sku       matching(Item::getSku)
-                     quantity  by name
-                     price     protect(Item::getPrice)
-  margin         protect(Order::getMargin)
-  never written  number, customer, shipTo, payment
+Changes.ORDER_CHANGES changes an Order with an OrderChanges
+
+  FIELD        CHANGED BY
+  lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update
+  updatedAt    Clock.instant, asked at every change; no Clock handed over yet
+  margin       nothing, protected
+
+  NOT CHANGED  Order.number, Order.customer, Order.shipTo, Order.payment
+  RUNS AS      generated code
 ```
 
-`never written` is what no change sends: the list to read when you review what a client may touch. Below an `each`, a
-back-reference the owner's `mappedBy` names says who sets it: `order  set by Order.lines, to the Order holding it`. A
-`matching` shows on its key also where no change writes it, as on a generated identifier.
+`Changes.ORDER_LINE.explain().print()` prints:
+
+```text
+Changes.ORDER_LINE changes an OrderLine with a LineEdit
+
+  FIELD      CHANGED BY
+  id         finds the element: LineEdit.id; a LineEdit without one makes a new one
+  sku        LineEdit.sku, for a new one only; another value for a held one is refused
+  quantity   LineEdit.quantity, if sent
+  unitPrice  Prices.price, asked for a new one only; no Prices handed over yet
+  discount   nothing, protected
+
+  RUNS AS    generated code
+```
+
+`NOT CHANGED` is what no change sends: the list to read when you review what a client may touch. An updater has no
+`trace`: `update` writes the whole change, or refuses it and names every problem.
 
 ## In a test
 
@@ -87,6 +122,5 @@ assertThat(Mappers.RECEIPT.explain().generated()).isTrue(); // the processor com
 assertThat(Mappers.RECEIPT.explain().unread()).containsExactly("internalNote"); // or write mapAll, and the build asks
 ```
 
-`unread()` lists only places certainly unread: without the processor the lambda of `RECEIPT` might read `internalNote`,
-so there it is empty. Those two and `toString()` are all a report has. Keep the text in a file beside the mapper and
-compare it in a test, and a change to what a mapper does shows up in review as a change to that file.
+Those two and `toString()` are all a report has. Keep the text in a file beside the mapper and compare it in a test, and
+a change to what a mapper does shows up in review as a change to that file.

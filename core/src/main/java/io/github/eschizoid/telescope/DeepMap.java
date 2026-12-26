@@ -64,6 +64,7 @@ import io.github.eschizoid.telescope.mapping.ViaMethods;
 import io.github.eschizoid.telescope.mapping.WriteHint;
 import io.github.eschizoid.telescope.mapping.WriteStrategy;
 import java.io.IOException;
+import java.io.Serial;
 import java.io.Serializable;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
@@ -740,7 +741,11 @@ public final class DeepMap {
     // checked together once the outermost call has made them all. A chain whose target holds no
     // reference at any depth opens no check.
     final var iso = EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, target) ? referencing(r.iso) : r.iso;
-    final var mapper = Mapper.withChecker(Mapper.create(iso::to, source, target, trail), ignored ->
+    // A conversion the composed handle builds whole runs through a function calling the handle as
+    // a constant; any other through its Iso.
+    final var composed = MhIso.forward(iso);
+    final Function<A, B> forward = composed != null ? composed : iso::to;
+    final var mapper = Mapper.withChecker(Mapper.create(forward, source, target, trail), ignored ->
       checkConversion(source, target, checkSteps, services)
     );
     if (services != null || (!ServiceRows.any(steps) && r.cache.references.isEmpty())) return mapper;
@@ -1676,9 +1681,25 @@ public final class DeepMap {
       final var written = writer == null ? null : Beans.writtenClass(writer, name);
       if (written != null && !written.isPrimitive()) return function;
     }
-    final var primitive = primitiveWrapperIso(MethodType.methodType(leaf).wrap().returnType(), leaf);
-    final var written = function.andThen(primitive::to);
-    return written::apply;
+    return new IntoPrimitive(function, Placeholders.primitiveDefault(leaf));
+  }
+
+  /**
+   * {@code function}, a null it gives written as {@code fallback}, the default of the primitive the
+   * property holds, as the primitive-wrapper iso writes it.
+   */
+  record IntoPrimitive(
+    Mapping.FromSource<Object, Object> function,
+    Object fallback
+  ) implements Mapping.FromSource<Object, Object> {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    @Override
+    public Object apply(final Object source) {
+      final var value = function.apply(source);
+      return value == null ? fallback : value;
+    }
   }
 
   /**
@@ -2815,12 +2836,17 @@ public final class DeepMap {
         ties.backwardWriter(),
         handedBackward
       );
+      // At a chain's pair building a record, its words are slots of the record's one build.
+      final var folded =
+        cache instanceof PairCache chained && chained.chain && !chained.checks
+          ? foldedWords(telescopeFixups, byTargetName, source, target, tgtRefl)
+          : null;
       final Iso<S, T> baseIso = assembleIso(
         source,
         target,
         srcRefl,
         tgtRefl,
-        byTargetName,
+        folded != null ? folded : byTargetName,
         bySourceName,
         ties,
         cache instanceof PairCache located && located.locates,
@@ -2834,7 +2860,7 @@ public final class DeepMap {
       cache.put(
         key,
         ties.pointingBack(
-          telescopeFixups.isEmpty()
+          telescopeFixups.isEmpty() || folded != null
             ? baseIso
             : TelescopeFixups.wrap(
                 baseIso,
@@ -3936,9 +3962,7 @@ public final class DeepMap {
     };
     // In the conversion check runs, each element converts as the mapper's own check converts it,
     // as a place named by its position.
-    final Function<Object, Object> forward = checks
-      ? CheckPlaces.through(mapper)
-      : value -> value == null ? null : mapper.map(value);
+    final Function<Object, Object> forward = checks ? CheckPlaces.through(mapper) : value -> element(mapper, value);
     final Iso<Object, Object> single = Iso.of(forward, backward);
     final var nested = (Iso<Object, Object>) liftNested(
       checks ? Iso.identity() : single,
@@ -3968,6 +3992,22 @@ public final class DeepMap {
       },
       backward
     );
+  }
+
+  /**
+   * What {@code mapper} makes of {@code value}, an element; a checked exception its words throw
+   * without declaring it is carried to the edge of the conversion holding the element, which throws
+   * it as itself, as the element mapper does.
+   */
+  private static Object element(final Mapper<Object, Object> mapper, final Object value) {
+    if (value == null) return null;
+    try {
+      return mapper.map(value);
+    } catch (final RuntimeException unchecked) {
+      throw unchecked;
+    } catch (final Exception undeclared) {
+      throw MhIso.undeclared(undeclared);
+    }
   }
 
   /**
@@ -4511,6 +4551,54 @@ public final class DeepMap {
   }
 
   /**
+   * The steps of a chain's pair building a record, with the property each of {@code fixups} writes
+   * filled by its word's slot in place of the placeholder the pair's build gives it, so the record
+   * is built once, with every value; null where a word is gated by a condition or writes through a
+   * path, or the composed handle does not build the record. The composed handle runs the words'
+   * slots after the slots of one name, in the order the record declares its components, which is
+   * the order the words run in when each is written over the record the pair's build made.
+   */
+  private static Map<String, FieldStep> foldedWords(
+    final List<Mapping<?, ?>> fixups,
+    final Map<String, FieldStep> byTargetName,
+    final Class<?> source,
+    final Class<?> target,
+    final Reflective tgtRefl
+  ) {
+    if (fixups.isEmpty() || !target.isRecord() || !MhIso.composesBuild(source, target, null)) return null;
+    final var names = Set.of(tgtRefl.names(target));
+    final var folded = new LinkedHashMap<>(byTargetName);
+    for (final var fixup : fixups) {
+      final Telescope<?, ?> written;
+      final Iso<Object, Object> word;
+      switch (fixup) {
+        case Constant<?, ?, ?> c -> {
+          written = c.targetTelescope();
+          word = MhIso.wordValue(c.value());
+        }
+        case Compute<?, ?, ?> c -> {
+          written = c.targetTelescope();
+          word = MhIso.word(c.supplier());
+        }
+        case ComputeFromSource<?, ?, ?> c -> {
+          written = c.targetTelescope();
+          @SuppressWarnings("unchecked")
+          final var function = (Function<Object, Object>) c.function();
+          word = MhIso.word(WordHandles.of(function), function);
+        }
+        default -> {
+          return null;
+        }
+      }
+      if (written.hops.size() != 1 || !written.stepsThroughProperties() || written.firstHopName() == null) return null;
+      final var name = tgtRefl.normalize(written.firstHopName());
+      if (!names.contains(name)) return null;
+      folded.put(name, new FieldStep(null, name, word));
+    }
+    return folded;
+  }
+
+  /**
    * The array leaf for a direction the composed handles do not build — a bean side written through
    * a builder or an all-args constructor, or one a write hint sends to a writer other than its
    * setters.
@@ -4561,16 +4649,35 @@ public final class DeepMap {
           if (s == null) return null;
           final var tgtArr = new Object[slotMaps.tgtArity()];
           var refused = false;
+          final var checking = Checks.current();
           for (final var i : order) {
             if (!fwdTakes[i]) continue;
             final var sp = slotMaps.fwdSrcPos()[i];
-            final var v = sp < 0 ? null : srcReaders[sp].apply(s);
             final var iso = slotMaps.fwdIso()[i];
-            tgtArr[i] = iso == identity ? v : iso.to(v);
-            // A null a primitive would have to take is refused where map refuses it.
-            if (tgtArr[i] == null && needed != null && needed[i] != null) {
-              Checks.current().refuse(needed[i].field(), CheckWording.valueNeeded());
-              tgtArr[i] = CheckPlaces.REFUSED;
+            // A trace records what each property was handed and given, by the property's name.
+            checking.enterTarget(tgtNames[i]);
+            try {
+              final Object v;
+              try {
+                v = sp < 0 ? null : srcReaders[sp].apply(s);
+              } catch (final RuntimeException failure) {
+                // A trace shows the getter that threw at the field it fills, and goes on.
+                if (!checking.tracing()) throw failure;
+                checking.failed(false, null, failure, true);
+                checking.threw(source.getSimpleName() + "::" + Applying.FACTS.accessor(source, srcNames[sp]), -1);
+                tgtArr[i] = CheckPlaces.REFUSED;
+                refused = true;
+                continue;
+              }
+              tgtArr[i] = iso == identity ? v : iso.to(v);
+              // A null a primitive would have to take is refused where map refuses it.
+              if (tgtArr[i] == null && needed != null && needed[i] != null) {
+                checking.refuse(needed[i].field(), CheckWording.valueNeeded());
+                tgtArr[i] = CheckPlaces.REFUSED;
+              }
+              checking.gave(sp >= 0, v, tgtArr[i], tgtArr[i] == CheckPlaces.REFUSED);
+            } finally {
+              checking.leaveTarget();
             }
             refused |= tgtArr[i] == CheckPlaces.REFUSED;
           }

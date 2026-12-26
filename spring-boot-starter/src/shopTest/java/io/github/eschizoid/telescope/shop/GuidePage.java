@@ -32,6 +32,11 @@ public final class GuidePage {
       .orElseThrow();
   }
 
+  /** That the section under {@code heading} holds a text block of {@code text}, line for line. */
+  public static void assertPrints(final String heading, final String text) throws IOException {
+    assertThat(section(heading)).contains("```text\n" + text + "\n```");
+  }
+
   /** That the guide says {@code words}, however its prose is wrapped. */
   public static void assertSays(final String words) {
     try {

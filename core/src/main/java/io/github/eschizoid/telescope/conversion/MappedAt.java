@@ -24,6 +24,14 @@ public final class MappedAt extends RuntimeException {
    * added as a suppressed exception, to be thrown again by the caller.
    */
   public static RuntimeException at(final RuntimeException failure, final String where) {
+    return noted(failure, where);
+  }
+
+  /**
+   * As {@link #at(RuntimeException, String)}, for a failure of any kind, a checked exception a step
+   * throws without declaring it included.
+   */
+  public static <T extends Throwable> T noted(final T failure, final String where) {
     if (failure instanceof RefusedValueException || failure instanceof ValueRefused) return failure;
     // One exception thrown again and again, as a constant, carries each place once and few of them.
     var notes = 0;

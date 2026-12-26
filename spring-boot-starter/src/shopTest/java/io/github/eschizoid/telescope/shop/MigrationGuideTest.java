@@ -1,6 +1,8 @@
 package io.github.eschizoid.telescope.shop;
 
 import static io.github.eschizoid.telescope.shop.ReadmeTest.ROOT;
+import static io.github.eschizoid.telescope.shop.ReadmeTest.SHOP;
+import static io.github.eschizoid.telescope.shop.ReadmeTest.squashed;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -20,6 +22,27 @@ class MigrationGuideTest {
     final var guide = Files.readString(ROOT.resolve("docs/mapstruct-migration.md"));
     MappingGuideTest.assertBlocksCompiled(guide, "docs/mapstruct-migration.md");
     assertThat(MappingGuideTest.fences(guide, "text")).isEmpty();
+  }
+
+  @Test
+  @DisplayName("each telescope word in the table of the README's shop is one the shop's mappers write")
+  void theShopsTableUsesTheShopsWords() throws IOException {
+    final var guide = Files.readString(ROOT.resolve("docs/mapstruct-migration.md"));
+    final var section = guide.substring(guide.indexOf("## The README's shop, word for word"));
+    final var table = section.substring(0, section.indexOf("\n\n", section.indexOf("\n|")));
+    final var mappers =
+      squashed(Files.readString(SHOP.resolve("OrderMappers.java"))) +
+      squashed(Files.readString(SHOP.resolve("ShippingMappers.java")));
+    var words = 0;
+    for (final var row : table.lines().toList()) {
+      final var cells = row.split("\\|");
+      if (cells.length < 3) continue;
+      final var telescope = cells[2].strip();
+      if (!telescope.startsWith("`.")) continue;
+      words++;
+      assertThat(mappers).as("the shop's mappers have no %s", telescope).contains(squashed(telescope.replace("`", "")));
+    }
+    assertThat(words).isEqualTo(7);
   }
 
   @Test
