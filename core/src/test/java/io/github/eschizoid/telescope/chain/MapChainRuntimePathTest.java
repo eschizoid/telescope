@@ -78,7 +78,7 @@ class MapChainRuntimePathTest {
       messages
     );
     assertEquals(
-      "  RUNS AS   at run time: telescope-codegen compiled" +
+      "  RUNS AS     at run time: telescope-codegen compiled" +
         " io.github.eschizoid.telescope.chain.MapChainRuntimePathTest$Warned and generated no code for this mapper," +
         " since io.github.eschizoid.telescope.chain.MapChainRuntimePathTest.Warned is a nested class",
       Warned.PICK_LIST.explain()

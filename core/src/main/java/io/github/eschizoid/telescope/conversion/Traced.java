@@ -1,9 +1,6 @@
 package io.github.eschizoid.telescope.conversion;
 
-import io.github.eschizoid.telescope.internal.pairing.Columns;
 import java.io.PrintStream;
-import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * What {@link Mapper#trace} saw: each field of what was made beside what it holds, marked {@code ✓}
@@ -30,32 +27,6 @@ public final class Traced {
    */
   public static Traced of(final String plain, final String coloured) {
     return new Traced(plain, coloured);
-  }
-
-  /**
-   * The trace of a mapper with no fields of its own to show, which makes what {@code made} gives.
-   */
-  static Traced ofResult(final String pair, final Supplier<?> made) {
-    Columns.Row row;
-    try {
-      final var value = made.get();
-      row =
-        value == null
-          ? new Columns.Row(Columns.Mark.EMPTY, List.of("left empty"), 0)
-          : new Columns.Row(Columns.Mark.FILLED, List.of(Checks.shown(value)), 0);
-    } catch (final RuntimeException failure) {
-      final var message = failure.getMessage();
-      row = new Columns.Row(
-        Columns.Mark.FAILED,
-        List.of(failure.getClass().getSimpleName() + (message == null ? "" : ": " + Checks.cut(message))),
-        0
-      );
-    }
-    final var rows = List.of(row);
-    return new Traced(
-      pair + "\n\n" + String.join("\n", Columns.lay(rows, 4, false)),
-      pair + "\n\n" + String.join("\n", Columns.lay(rows, 4, true))
-    );
   }
 
   /**

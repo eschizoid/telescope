@@ -401,8 +401,7 @@ class TraceTest {
       ✓ day           2026-12-24     Order.placedOn, read by parse of a DateTimeFormatter, then LocalDate::from
       – shop          -              nothing, left empty on purpose
       ✓ label         "none\\n\\"x\\""  Order.internalNote is missing, so the default
-      ✓ lines         []             Order.lines, by LINE
-      "x", lines=[]]"""
+      ✓ lines         []             Order.lines, by LINE"""
     )
   );
 

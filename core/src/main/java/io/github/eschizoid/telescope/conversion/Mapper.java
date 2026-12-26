@@ -339,38 +339,32 @@ public class Mapper<A, B> implements Function<A, B> {
   }
 
   /**
-   * Runs this mapper on {@code input} as {@link #check} does and shows what each line of {@link
-   * #explain()} gave: the value beside the property it fills, the problem of a value it refused or
-   * of a step that failed, and the step a null came from. It goes on after a line that fails, and
-   * throws for neither; it logs nothing and keeps nothing after the call.
+   * Runs this mapper on {@code input} as {@link #check} does and shows, for each field {@link
+   * #explain()} lists, the value it got and where it came from, or why it got nothing: the source
+   * value that was refused or that a step failed on, or the source place that was missing. It goes
+   * on after a field that fails, and throws for neither; it logs nothing and keeps nothing after
+   * the call. A mapper of {@code mapperForward}, {@code merge} or {@code fromMap} shows what its
+   * report names, property by property, and throws where {@link #map} throws.
    *
    * <pre>{@code
-   * Mappers.RECEIPT  Order → Receipt
-   * ✓ number        by name                     "SO-1"
-   * ✓ customerName  set(Receipt::customerName)  Order::customer gave null, so orElse: "walk-in"
-   * ✗ day           set(Receipt::day)           "soon": DateTimeParseException: Text 'soon' could not be parsed
+   * Mappers.RECEIPT could not make a Receipt: placedOn (not a date)
+   *
+   *   FIELD         VALUE      COMES FROM
+   * ✓ customerName  "walk-in"  Order.customer is missing, so the default
+   * ✗ day           -          Order.placedOn is "soon", not a date
    * }</pre>
    *
    * @param input the value to convert
-   * @return what each line gave; {@link Traced#print()} writes it in colour
+   * @return what each field got; {@link Traced#print()} writes it in colour
    * @throws IllegalStateException where the mapper calls an object of a class {@link #needs()}
    *     lists and was handed none, naming the word that calls it
    */
   public final Traced trace(final A input) {
     final var words = chain != null ? chain.get() : this;
     final var tracer = explain().tracer();
-    final var pair = sourceClass.getSimpleName() + " → " + targetClass.getSimpleName();
     if (tracer == null || words.checker == null) {
       // A mapper of the older factories says, property by property, what its report names.
-      final B made;
-      try {
-        made = map(input);
-      } catch (final RuntimeException failure) {
-        return Traced.ofResult(pair, () -> {
-          throw failure;
-        });
-      }
-      final var text = MappingTraces.of(input, made, explainTrail).toString();
+      final var text = MappingTraces.of(input, map(input), explainTrail).toString();
       return Traced.of(text, text);
     }
     words.requireBound();

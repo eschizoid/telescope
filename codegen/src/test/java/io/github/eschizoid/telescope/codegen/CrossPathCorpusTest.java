@@ -22857,10 +22857,10 @@ class CrossPathCorpusTest {
         final var made = String.valueOf(mapper.map(sale)).replace(column, p);
         if (!made.equals(entry.getValue())) failures.add(column + " " + entry.getKey() + " gave " + made);
         if (column.equals(p)) {
-          final var explained = mapper.explain();
-          final var first = explained.toString().lines().findFirst().orElse("");
-          if (!explained.generated() || !first.endsWith("." + p + holder + "_" + fieldName)) {
-            failures.add(entry.getKey() + " runs: " + first);
+          // Each field runs the class generated for it, which its mapper is an instance of.
+          final var runs = mapper.getClass().getName();
+          if (!mapper.explain().generated() || !runs.endsWith("." + p + holder + "_" + fieldName)) {
+            failures.add(entry.getKey() + " runs: " + runs);
           }
         }
       }

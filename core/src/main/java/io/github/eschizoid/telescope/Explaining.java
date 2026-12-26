@@ -1339,8 +1339,9 @@ final class Explaining {
 
   /** The key {@code matching} finds an element of {@code held} by, from the sent key it names. */
   private static Comes matched(final ChainWord.Matching matching, final Class<?> held, final Class<?> sent) {
-    final var key = matching.sent() != null ? matching.sent() : matching.held();
-    return Comes.of(Kind.MATCHING, List.of(ApplyChain.nameOf(key))).reading(sent);
+    final var key =
+      matching.sent() != null ? Applying.propertyOf(matching.sent(), sent) : Applying.propertyOf(matching.held(), held);
+    return Comes.of(Kind.MATCHING, List.of(key)).reading(sent);
   }
 
   /**
