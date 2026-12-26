@@ -662,18 +662,26 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     final var mapper = built();
     try {
       return mapper.map(value);
-    } catch (final IllegalStateException refused) {
-      // A class a rebuild cannot call into, or cannot write at all, is found when the first
-      // value is written, after the chain was built, so the chain leads its refusal here, as
-      // the generated mapper's is.
-      final var message = refused.getMessage();
-      if (message == null || !(message.contains(" a rebuild can call") || message.startsWith("Cannot write "))) {
-        throw refused;
-      }
-      throw new IllegalStateException(ChainWording.inChainWords(label(), message), refused);
-    } catch (final IllegalArgumentException refused) {
-      throw refusedValue(refused, label());
+    } catch (final RuntimeException refused) {
+      throw led(refused);
     }
+  }
+
+  /**
+   * {@code refused}, thrown by the mapper this chain was built into, as this chain throws it: a
+   * value telescope's own conversions refuse worded with this chain's name, as {@link
+   * #refusedValue} words it, and a class a rebuild cannot call into, or cannot write at all, which
+   * is found when the first value is written, after the chain was built, led by the chain, as the
+   * generated mapper's is; anything else as it is.
+   */
+  private RuntimeException led(final RuntimeException refused) {
+    if (refused instanceof IllegalArgumentException value) return refusedValue(value, label());
+    if (!(refused instanceof IllegalStateException)) return refused;
+    final var message = refused.getMessage();
+    if (message == null || !(message.contains(" a rebuild can call") || message.startsWith("Cannot write "))) {
+      return refused;
+    }
+    return new IllegalStateException(ChainWording.inChainWords(label(), message), refused);
   }
 
   /**
