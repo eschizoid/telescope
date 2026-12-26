@@ -147,11 +147,13 @@ class ChainColumnEdgesTest {
   )
   void aSharedNestedPairInOneClass() throws ReflectiveOperationException {
     // Both paths refuse the chain that says nothing, since another chain of its class maps the
-    // pair:
-    // the processor when it compiles the class, the runtime path when the chain is first used.
+    // pair: the processor when it compiles the class, the runtime path when the chain is first
+    // used. Inside a native image the runtime path reads no field, so there it maps by name.
     final var owed = List.of(
       "refused: M.QUIET cannot choose how to fill ad: M.UP also maps Ad to AdD, and QUIET does not name it",
-      "OD[n=n, ad=AdD[c=ROME]] refused: IllegalStateException"
+      ChainColumn.IMAGE
+        ? "OD[n=n, ad=AdD[c=ROME]] BD[t=t, ad=AdD[c=rome]]"
+        : "OD[n=n, ad=AdD[c=ROME]] refused: IllegalStateException"
     );
     final var orders = Map.of("quiet first", holder("M", QUIET, UP, LOUD), "quiet last", holder("M", UP, LOUD, QUIET));
     var index = 0;
