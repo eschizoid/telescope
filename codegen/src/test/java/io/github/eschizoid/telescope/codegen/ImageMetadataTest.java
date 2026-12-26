@@ -201,6 +201,42 @@ class ImageMetadataTest {
   }
 
   @Test
+  @DisplayName("a renamed property opens the pair from the type its step gives into the property's, through lists")
+  void renamedPropertiesAreRegistered() {
+    final var reflect = file(
+      metadata(
+        List.of(),
+        "im.Renamed",
+        """
+        package im;
+
+        import static io.github.eschizoid.telescope.Telescope.map;
+
+        import io.github.eschizoid.telescope.conversion.Mapper;
+
+        public interface Renamed {
+          Mapper<Order, Badge> BADGE = map(Order.class)
+            .to(Badge.class)
+            .set(Badge::state)
+            .from(Order::getStatus)
+            .set(Badge::entries)
+            .from(Order::getLines);
+        }
+        """,
+        "im.Level",
+        "package im; public enum Level { PLACED, PAID }",
+        "im.Entry",
+        "package im; public record Entry(Long id, int quantity) {}",
+        "im.Badge",
+        "package im; public record Badge(Level state, java.util.List<Entry> entries) {}"
+      ),
+      "reflect-config.json"
+    );
+    assertTrue(reflect.contains(whole("im.Level")), reflect);
+    assertTrue(reflect.contains(whole("im.Entry")), reflect);
+  }
+
+  @Test
   @DisplayName("a class a word names in a file with a module import is registered whole")
   void namedThroughAModuleImport() {
     final var reflect = file(

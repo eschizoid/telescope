@@ -51,8 +51,8 @@ The second part covers shapes the native-image gate has to carry that the servic
 type of this module: a record path that capitalises a city, record-to-record, record-to-bean and record-to-builder
 mappers built at run time, a parcel through its generated mapper, a pick list cleaned by navigator paths alone, a
 webhook envelope read as the class its type argument names, a restocking batch whose renamed list a step converts at run
-time, `check` naming two values it refuses, an updater changing the slot a change names by its id, `explain` and
-`trace`, and a class registered nowhere, refused by name.
+time, `check` naming two values it refuses and converting a renamed enum, an updater changing the slot a change names by
+its id, `explain` and `trace`, and a class registered nowhere, refused by name.
 
 ## What the image needs
 

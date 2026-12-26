@@ -134,6 +134,7 @@ public final class OrderRun {
     results.add(step("a carrier label is mapped at run time through a builder", OrderRun::carrierLabel));
     results.add(step("check names a count typed as a word, and accepts what map makes", OrderRun::shelfCheck));
     results.add(step("check names both counts typed as words at once", OrderRun::stockCheck));
+    results.add(step("check converts a renamed enum as one of the same name", OrderRun::stateCheck));
     results.add(step("a parcel converts through the code generated for its chain", OrderRun::parcelView));
     results.add(step("a pick list is cleaned by navigator paths alone, with no registration", OrderRun::pickList));
     results.add(step("a shelf tag converts through the mapper generated from its chain", OrderRun::shelfTag));
@@ -448,6 +449,15 @@ public final class OrderRun {
     );
     final var accepted = WarehouseMappers.LEVEL.check(new StockLine("mug-01", "12", "2"));
     expect(accepted.equals(new Checked.Accepted<>(new StockLevel("mug-01", 12, 2))), "accepted: " + accepted);
+  }
+
+  // The level is filled from a property of another name and another enum, which check converts by
+  // constant name through the runtime path, over the enums the processor's metadata registers.
+  private static void stateCheck() {
+    final var refused = WarehouseMappers.STATE.check(new ShelfStatus("mug-01", "twelve", Fill.FULL));
+    expect(refused.equals(new Checked.Refused<>(List.of(new Problem("count", "not a number")))), "refused: " + refused);
+    final var accepted = WarehouseMappers.STATE.check(new ShelfStatus("mug-01", "12", Fill.LOW));
+    expect(accepted.equals(new Checked.Accepted<>(new ShelfState("mug-01", 12, Level.LOW))), "accepted: " + accepted);
   }
 
   // PickList and Pick have no reflection registration, so each fused record level has to be rebuilt

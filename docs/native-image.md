@@ -37,7 +37,7 @@ native-image is what we verify. Each step prints `PASS` / `FAIL` and the process
 | Shipment notice                                         | a runtime record to record chain, carrying a nested record and an enum                                                    |
 | Warehouse ticket                                        | a runtime record to bean chain: no-arg-ctor `Supplier` + LMF setter `BiConsumer` writers (the `Beans` path)               |
 | Carrier label                                           | a runtime record to builder chain: `builder()` `Supplier` + fluent-setter `BiFunction` + `build()` `Function`             |
-| Two checks                                              | `check` naming one and then two values it cannot take, through the runtime conversion                                     |
+| Three checks                                            | `check` naming one and then two values it cannot take, and converting a renamed enum, through the runtime conversion      |
 | Parcel, shelf tag                                       | chains run by the code generated for them, over types only the processor's metadata registers                             |
 | Pick list                                               | fused `Telescope.all` over generated navigator paths, on records with no `reflect-config.json` entry                      |
 | Carrier webhook                                         | runtime chains over `Envelope<String>` and `Envelope<TrackingCode>`, each filled by a lambda                              |
@@ -96,14 +96,15 @@ codegen navigators are the `SerializedLambda`-free alternatives that need no suc
   `apply(...).to(...)` field it reads, telescope-codegen writes a `reflect-config.json` and a
   `serialization-config.json` under `META-INF/native-image/io.github.eschizoid/telescope-codegen/<name>/`. They
   register, whole, what a conversion opens: the two classes of each field, and below them each pair of properties of one
-  name whose classes differ, through the elements of a collection or an optional and the cases of sealed types, with the
-  enums on either side, the superclasses of each and a builder a static `builder()` gives; and every class a method
-  reference or class literal of the chain names, with the class declaring the method a reference reads. A class handed
-  across unchanged, of one class on both sides, is never opened and is not registered, so a library's value type costs
-  nothing; a JDK class is registered by name alone. Each class declaring a chain is registered for lambda serialization.
-  So `map`, `update`, `check`, `trace` and `explain()` on such a field run in an image with no registration of the
-  application's own: `check`, `trace` and `explain()` read the classes reflectively even where the conversion is
-  generated.
+  name whose classes differ and each pair a `set(...).from(...)` word converts, from the type its last step gives into
+  the property's, through the elements of a collection, the values of a map, the content of an optional and the cases of
+  sealed types, with the enums on either side, the superclasses of each and a builder a static `builder()` gives; and
+  every class a method reference or class literal of the chain names, with the class declaring the method a reference
+  reads. A class handed across unchanged, of one class on both sides, is never opened and is not registered, so a
+  library's value type costs nothing; a JDK class is registered by name alone. Each class declaring a chain is
+  registered for lambda serialization. So `map`, `update`, `check`, `trace` and `explain()` on such a field run in an
+  image with no registration of the application's own: `check`, `trace` and `explain()` read the classes reflectively
+  even where the conversion is generated.
 - **The folder's name.** `<name>` is the processor option `-Atelescope.module=<name>` where it is set, else the named
   module holding every class that declares a chain, else a hash of the names of those classes, so the files of two
   compilations packed into one jar do not overwrite each other. Under the hash, a compilation whose set of declaring

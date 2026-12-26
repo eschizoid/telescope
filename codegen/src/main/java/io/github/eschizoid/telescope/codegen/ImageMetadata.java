@@ -5,6 +5,7 @@ import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
@@ -13,10 +14,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -46,14 +49,15 @@ import javax.tools.StandardLocation;
  * packed into one jar keep their own files.
  *
  * <p>{@code reflect-config.json} registers, whole, what a conversion opens: the two classes of each
- * chain, and below them each pair of properties of one name whose classes differ, through the
- * elements of a collection or an optional and the cases of a sealed type, with an enum on either
- * side, the superclasses of each and a builder a static {@code builder()} gives; and every class a
- * method reference or class literal of the chain names, with the class declaring the method a
- * reference reads. A class handed across unchanged, a property of one class on both sides, is not
- * opened and is not registered; a class of the JDK is registered by name alone. {@code
- * serialization-config.json} registers each declaring class for lambda serialization, which reading
- * back a method reference it wrote needs.
+ * chain; below them each pair of properties of one name whose classes differ, and each pair a
+ * {@code set(...).from(...)} word converts, from the type its last step gives into the property's,
+ * through the elements of a collection, the values of a map and the content of an optional, and the
+ * cases of sealed types, with the enums on either side, the superclasses of each and a builder a
+ * static {@code builder()} gives; and every class a method reference or class literal of the chain
+ * names, with the class declaring the method a reference reads. A class handed across unchanged, of
+ * one class on both sides, is not opened and is not registered; a class of the JDK is registered by
+ * name alone. {@code serialization-config.json} registers each declaring class for lambda
+ * serialization, which reading back a method reference it wrote needs.
  */
 final class ImageMetadata {
 
@@ -72,6 +76,8 @@ final class ImageMetadata {
   private final Set<String> holders = new TreeSet<>();
   private final Set<Pair> pairs = new LinkedHashSet<>();
   private final Set<String> named = new TreeSet<>();
+  // What a set(...).from(...) word converts: the type its last step gives and the property's.
+  private final List<TypeMirror[]> words = new ArrayList<>();
 
   ImageMetadata(final ProcessingEnvironment env) {
     this.env = env;
@@ -110,6 +116,12 @@ final class ImageMetadata {
       }
 
       @Override
+      public Void visitMethodInvocation(final MethodInvocationTree node, final Void unused) {
+        word(trees, unit, node);
+        return super.visitMethodInvocation(node, unused);
+      }
+
+      @Override
       public Void visitMemberSelect(final MemberSelectTree node, final Void unused) {
         if (node.getIdentifier().contentEquals("class")) name(trees, unit, node.getExpression(), holder);
         return super.visitMemberSelect(node, unused);
@@ -127,6 +139,30 @@ final class ImageMetadata {
     ) {
       pairs.add(new Pair(from.getQualifiedName().toString(), to.getQualifiedName().toString(), Map.copyOf(renames)));
     }
+  }
+
+  /**
+   * Records what {@code call} converts where it is a {@code from} following a {@code set} of one
+   * method reference and ends in a method reference, as javac typed both: the type the last step
+   * gives, and the type of the property the word fills.
+   */
+  private void word(final Trees trees, final CompilationUnitTree unit, final MethodInvocationTree call) {
+    if (
+      !(call.getMethodSelect() instanceof MemberSelectTree select) ||
+      !select.getIdentifier().contentEquals("from") ||
+      call.getArguments().isEmpty() ||
+      !(select.getExpression() instanceof MethodInvocationTree set) ||
+      !(set.getMethodSelect() instanceof MemberSelectTree setName) ||
+      !setName.getIdentifier().contentEquals("set") ||
+      set.getArguments().size() != 1 ||
+      !(set.getArguments().getFirst() instanceof MemberReferenceTree property) ||
+      !(call.getArguments().getLast() instanceof MemberReferenceTree last)
+    ) return;
+    if (
+      elementAt(trees, unit, property) instanceof ExecutableElement written &&
+      elementAt(trees, unit, last) instanceof ExecutableElement step &&
+      step.getReturnType().getKind() != TypeKind.VOID
+    ) words.add(new TypeMirror[] { step.getReturnType(), written.getReturnType() });
   }
 
   /** Adds the class a type name in the chain names, typed where javac typed it, else looked up. */
@@ -163,6 +199,7 @@ final class ImageMetadata {
       open(target, whole);
       walk(source.asType(), target.asType(), pair.renames(), whole, seen);
     }
+    for (final var word : words) converted(word[0], word[1], whole, seen);
     for (final var name : named) {
       final var type = env.getElementUtils().getTypeElement(name);
       if (type == null) continue;
@@ -202,6 +239,7 @@ final class ImageMetadata {
     holders.clear();
     pairs.clear();
     named.clear();
+    words.clear();
   }
 
   /**

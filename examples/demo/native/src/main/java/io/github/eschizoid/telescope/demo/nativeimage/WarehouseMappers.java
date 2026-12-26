@@ -25,4 +25,9 @@ public interface WarehouseMappers {
     .to(ShelfTag.class)
     .set(ShelfTag::label)
     .from(ShelfCount::bin);
+
+  Mapper<ShelfStatus, ShelfState> STATE = map(ShelfStatus.class)
+    .to(ShelfState.class)
+    .set(ShelfState::level)
+    .from(ShelfStatus::fill);
 }
