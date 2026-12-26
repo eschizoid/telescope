@@ -33,9 +33,7 @@ public final class PairingMessages {
     return REQUIRE_GENERATED_REFUSAL + subject + " has no generated code: " + whyAndFix;
   }
 
-  /**
-   * Whether {@code message} is a refusal {@link #requireGeneratedChainRefusal} wrote.
-   */
+  /** Whether {@code message} is a refusal {@link #requireGeneratedChainRefusal} wrote. */
   public static boolean isRequireGeneratedRefusal(final String message) {
     return message != null && message.startsWith(REQUIRE_GENERATED_REFUSAL);
   }
@@ -610,9 +608,9 @@ public final class PairingMessages {
   }
 
   /**
-   * A pair a mapper converts whose side {@code bean} is built the way the shared order takes for it,
-   * and that way writes no {@code property} into it although the mapper writes a value there, so
-   * the value would be dropped.
+   * A pair a mapper converts whose side {@code bean} is built the way the shared order takes for
+   * it, and that way writes no {@code property} into it although the mapper writes a value there,
+   * so the value would be dropped.
    */
   public static String beanPropertyUnwritable(
     final String source,
@@ -636,7 +634,9 @@ public final class PairingMessages {
       bean +
       " a member that writes '" +
       property +
-      "', or make it in a step, " + STEP + "."
+      "', or make it in a step, " +
+      STEP +
+      "."
     );
   }
 
