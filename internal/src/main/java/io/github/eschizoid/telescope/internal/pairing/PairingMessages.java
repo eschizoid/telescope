@@ -2689,10 +2689,7 @@ public final class PairingMessages {
     );
   }
 
-  /**
-   * A case of a sealed source that nothing pairs with a case of the sealed target: it has no
-   * {@code @Bridge} to one, and no {@code cases} row names it.
-   */
+  /** A case of a sealed source that nothing pairs with a case of the sealed target. */
   public static String unpairedCase(final String source, final String target, final String sourceCase) {
     return (
       "Deep map " +
@@ -2705,13 +2702,11 @@ public final class PairingMessages {
       source +
       " pairs with no case of " +
       target +
-      ". Give " +
-      sourceCase +
-      " a @Bridge to a case of " +
+      ". Add to " +
       target +
-      ", or add a cases(" +
+      " a case whose properties " +
       sourceCase +
-      ".class, ...) row naming the case it converts to."
+      " fills."
     );
   }
 

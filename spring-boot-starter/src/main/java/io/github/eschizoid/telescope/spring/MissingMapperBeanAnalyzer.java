@@ -78,14 +78,9 @@ public final class MissingMapperBeanAnalyzer
       final var field = fields.keySet().iterator().next();
       final var held = mapperName(field.fieldType(), source, target);
       final var name = BridgeRegistry.fullBeanName(field);
-      if (field.chain()) return new FailureAnalysis(
+      return new FailureAnalysis(
         missing + "The mapper " + name + " converts " + pair + ", and its bean is of type " + held + ".",
         "Inject " + held + ".",
-        cause
-      );
-      return new FailureAnalysis(
-        missing + "The @Bridge field " + name + " converts " + pair + ", and its bean is of type " + held + ".",
-        "Inject " + held + ", or declare " + name + " as a " + asked + ".",
         cause
       );
     }
@@ -93,11 +88,9 @@ public final class MissingMapperBeanAnalyzer
       final var each = new ArrayList<String>();
       final var held = new HashSet<Class<?>>();
       var shared = false;
-      var chains = true;
       for (final var field : fields.entrySet()) {
         each.add(field.getValue() + " (" + mapperName(field.getKey().fieldType(), source, target) + ")");
         shared |= !held.add(field.getKey().fieldType());
-        chains &= field.getKey().chain();
       }
       // A field of a chain is declared as its chain's own type, so only the injection can change.
       final var pick = shared
@@ -106,15 +99,8 @@ public final class MissingMapperBeanAnalyzer
           "\")"
         : "Inject the type of one of them";
       return new FailureAnalysis(
-        missing +
-          (chains ? "The mappers " : "The @Bridge fields ") +
-          listed(each) +
-          " convert " +
-          pair +
-          ", and none is a " +
-          asked +
-          ".",
-        pick + (chains ? "." : ", or declare one of them as a " + asked + "."),
+        missing + "The mappers " + listed(each) + " convert " + pair + ", and none is a " + asked + ".",
+        pick + ".",
         cause
       );
     }

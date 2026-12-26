@@ -477,8 +477,6 @@ public class TelescopeProcessor {
       final var named = new ArrayList<String>();
       final var held = new ArrayList<String>();
       var shared = false;
-      var chain = false;
-      var chains = true;
       for (final var each : fieldsOfAnotherType(
         providers,
         type.name(),
@@ -487,13 +485,11 @@ public class TelescopeProcessor {
       )) {
         names.add(BridgeRegistry.fullBeanName(each));
         named.add(beanNames.get(each));
-        chain = each.chain();
-        chains &= each.chain();
         final var fieldType = each.fieldType().getSimpleName() + "<" + source + ", " + target + ">";
         shared |= held.contains(fieldType);
         held.add(fieldType);
       }
-      if (names.size() == 1 && chain) {
+      if (names.size() == 1) {
         missing.add(
           "No bean of type " +
             asked +
@@ -513,30 +509,6 @@ public class TelescopeProcessor {
         );
         continue;
       }
-      if (names.size() == 1) {
-        missing.add(
-          "No bean of type " +
-            asked +
-            " for " +
-            point.getTargetInfo() +
-            ": the @Bridge field " +
-            names.getFirst() +
-            " converts " +
-            source +
-            " → " +
-            target +
-            ", and its bean is of type " +
-            held.getFirst() +
-            ". Inject " +
-            held.getFirst() +
-            ", or declare " +
-            names.getFirst() +
-            " as a " +
-            asked +
-            "."
-        );
-        continue;
-      }
       if (names.size() > 1) {
         final var each = new ArrayList<String>();
         for (var i = 0; i < names.size(); i++) each.add(named.get(i) + " (" + held.get(i) + ")");
@@ -549,7 +521,7 @@ public class TelescopeProcessor {
             asked +
             " for " +
             point.getTargetInfo() +
-            (chains ? ": the mappers " : ": the @Bridge fields ") +
+            ": the mappers " +
             listed(each) +
             " convert " +
             source +
@@ -559,7 +531,7 @@ public class TelescopeProcessor {
             asked +
             ". " +
             pick +
-            (chains ? "." : ", or declare one of them as a " + asked + ".")
+            "."
         );
         continue;
       }
