@@ -24,6 +24,7 @@ public final class RefusalLayout {
   private final String headline;
   private final List<Row> sides = new ArrayList<>();
   private final List<Row> writes = new ArrayList<>();
+  private final List<String> advices = new ArrayList<>();
 
   private RefusalLayout(final String headline) {
     this.headline = headline;
@@ -52,6 +53,21 @@ public final class RefusalLayout {
     return this;
   }
 
+  /**
+   * A line to write as well as the one before it, led by {@code and}, with a note of where it goes
+   * or of what goes where it holds {@code …}; the note may be empty.
+   */
+  public RefusalLayout and(final String line, final String note) {
+    writes.add(Row.of(Mark.NONE, "and", line, note));
+    return this;
+  }
+
+  /** A sentence of advice no line to write holds, printed four spaces in after the lines. */
+  public RefusalLayout then(final String advice) {
+    advices.add(advice);
+    return this;
+  }
+
   /** A declaration the lines to write need, with a note of where it goes; the note may be empty. */
   public RefusalLayout with(final String declaration, final String note) {
     writes.add(Row.of(Mark.NONE, "with", declaration, note));
@@ -66,6 +82,7 @@ public final class RefusalLayout {
       out.append('\n');
       for (final var line : Columns.lay(group, INDENT, false)) out.append('\n').append(line);
     }
+    for (final var advice : advices) out.append("\n\n").append(" ".repeat(INDENT)).append(advice);
     return out.toString();
   }
 }

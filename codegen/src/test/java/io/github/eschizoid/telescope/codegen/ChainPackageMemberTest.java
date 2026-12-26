@@ -194,13 +194,16 @@ class ChainPackageMemberTest {
   )
   void anotherPackage() throws Exception {
     final var refusals = List.of(
-      List.of(BUILDER, "M.X: other.Tgt has no builder() a rebuild can call."),
-      List.of(FIELDS_CONSTRUCTOR, "M.X: other.Tgt has no constructor taking its fields a rebuild can call."),
+      List.of(BUILDER, "M.X cannot be built: other.Tgt has no builder() a rebuild can call."),
+      List.of(
+        FIELDS_CONSTRUCTOR,
+        "M.X cannot be built: other.Tgt has no constructor taking its fields a rebuild can call."
+      ),
       List.of(NO_ARGUMENT_CONSTRUCTOR, "other.Tgt has no no-argument constructor a rebuild can call."),
-      List.of(protectedOf(BUILDER), "M.X: other.Tgt has no builder() a rebuild can call."),
+      List.of(protectedOf(BUILDER), "M.X cannot be built: other.Tgt has no builder() a rebuild can call."),
       List.of(
         protectedOf(FIELDS_CONSTRUCTOR),
-        "M.X: other.Tgt has no constructor taking its fields a rebuild can call."
+        "M.X cannot be built: other.Tgt has no constructor taking its fields a rebuild can call."
       ),
       List.of(protectedOf(NO_ARGUMENT_CONSTRUCTOR), "other.Tgt has no no-argument constructor a rebuild can call."),
       List.of(ENTITY, "other.Tgt has no no-argument constructor a rebuild can call.")
@@ -238,7 +241,7 @@ class ChainPackageMemberTest {
       )
     );
     assertTrue(
-      processed.hasError("M.X: other.Tgt has no constructor taking its fields a rebuild can call."),
+      processed.hasError("M.X cannot be built: other.Tgt has no constructor taking its fields a rebuild can call."),
       processed::errorMessages
     );
     assertTrue(

@@ -197,7 +197,9 @@ class ReadmeTest {
     );
     assertThat(
       errors("Card", card -> replaceOnce(card, "record Card(String last4)", "record Card(String last4, String email)"))
-    ).anySatisfy(error -> assertThat(error).contains("Card of Payment could become CardView or PayPalView"));
+    ).anySatisfy(error ->
+      assertThat(error).contains("cannot choose a case for Card: it fits both CardView and PayPalView")
+    );
   }
 
   @Test

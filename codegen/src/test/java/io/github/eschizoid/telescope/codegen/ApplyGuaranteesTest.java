@@ -460,10 +460,12 @@ class ApplyGuaranteesTest {
   void anUpdaterDeclaredLaterIsRefused() {
     assertEquals(
       """
-      Mappers.M: each(Owner::getKids, ...) is handed null, as Mappers.M itself, or a field declared after it, is \
-      while Mappers.M is initialised
-        Declare the updater it names above Mappers.M; where it is Mappers.M itself, an updater cannot change a \
-      collection of its own kind, so take kids out of OwnerSent and change that collection in your service""",
+      Mappers.M cannot use the updater each(Owner::getKids, ...) names: it is still null
+
+          each(Owner::getKids, ...)  names Mappers.M itself, or an updater declared after it
+
+          Write  …                           the updater it names, declared above Mappers.M
+          or     take kids out of OwnerSent  where it is Mappers.M itself; change that collection in your service""",
       refused(
         "Updater<OwnerSent, Owner> M = apply(OwnerSent.class).to(Owner.class).each(Owner::getKids, Mappers.LATER);\n" +
           "  Updater<KidSent, Kid> LATER = apply(KidSent.class).to(Kid.class).matching(Kid::getId);",
@@ -487,8 +489,9 @@ class ApplyGuaranteesTest {
     assertEquals("b t", both("concreteSealed"));
     assertEquals(
       """
-      Mappers.M: Pet is sealed, and an updater changes an object of one class
-        Write an updater for each class Pet permits, and pick one in your service by the class of the object held""",
+      Mappers.M cannot change a Pet: it is sealed, and an updater changes one class
+
+          Write  …  an updater for each class Pet permits, picked in your service by the class held""",
       refused(
         "Updater<PetSent, Pet> M = apply(PetSent.class).to(Pet.class);",
         "public sealed interface Pet permits Cat { String getName(); void setName(String v); }",
@@ -499,9 +502,9 @@ class ApplyGuaranteesTest {
     );
     assertEquals(
       """
-      Mappers.M: Animal is sealed, and an updater changes an object of one class
-        Write an updater for each class Animal permits, and pick one in your service by the class of the object \
-      held""",
+      Mappers.M cannot change an Animal: it is sealed, and an updater changes one class
+
+          Write  …  an updater for each class Animal permits, picked in your service by the class held""",
       refused(
         "Updater<PetSent, Animal> M = apply(PetSent.class).to(Animal.class);",
         "public sealed abstract class Animal permits Cow { private String name; public String getName() {" +
@@ -533,9 +536,10 @@ class ApplyGuaranteesTest {
     assertEquals("Bolt m8x", both("abstractHeld"));
     assertEquals(
       """
-      Mappers.M: Line is abstract, so no new one can be made
-        Write an updater for each class that extends Line, or take out matching(Line::getId) so the updater only \
-      changes what is held""",
+      Mappers.M cannot make a new Line: it is abstract
+
+          Write  …                                an updater for each class that extends Line
+          or     take .matching(Line::getId) out  the updater then only changes what is held""",
       refused(
         "Updater<LineSent, Line> M = apply(LineSent.class).to(Line.class).matching(Line::getId);",
         "public abstract class Line { private Long id; private String name; public Long getId() { return id; }" +
@@ -578,9 +582,13 @@ class ApplyGuaranteesTest {
     );
     assertEquals(
       """
-      Mappers.M: H.n is an Integer and X.n a Boolean
-        Write a static method that takes a Boolean and gives an Integer, and add it as a step: \
-      set(H::getN).from(X::n, Conversions::toInteger), or take n out of X""",
+      Mappers.M cannot write H.n: X.n is a Boolean, and H.n is an Integer
+
+          X.n  Boolean
+          H.n  Integer
+
+          Write  .set(H::getN).from(X::n, …)  a static method of yours that takes a Boolean and gives an Integer
+          or     take n out of X""",
       refused(
         "Updater<X, H> M = apply(X.class).to(H.class);",
         held,
@@ -606,8 +614,9 @@ class ApplyGuaranteesTest {
   @DisplayName("a word writing an entity's version is refused, in an updater and in a mapper alike")
   void aWordWritingTheVersionIsRefused() {
     final var inAnUpdater = """
-      Mappers.M: set(Cup::getVersion) writes Cup.version, the version the persistence provider writes
-        Take the word out, and compare the version the client read with Cup.version in your service""";
+      Mappers.M cannot write Cup.version: the persistence provider writes the version
+
+          Write  take .set(Cup::getVersion) out  compare the version the client read with Cup.version in your service""";
     assertEquals(
       inAnUpdater,
       refused(
@@ -626,8 +635,9 @@ class ApplyGuaranteesTest {
     );
     assertEquals(
       """
-      Mappers.M: set(Cup::getVersion) writes Cup.version, the version the persistence provider writes
-        Take the word out: the provider gives a new object its first version""",
+      Mappers.M cannot write Cup.version: the persistence provider writes the version
+
+          Write  take .set(Cup::getVersion) out  the provider gives a new object its first version""",
       refused(
         "Mapper<CupSent, Cup> M = map(CupSent.class).to(Cup.class).set(Cup::getVersion).to(1L);",
         CUP,
@@ -641,8 +651,9 @@ class ApplyGuaranteesTest {
   void aSentVersionIsExcepted() {
     assertEquals(
       """
-      Mappers.M: CupSent.version is sent, and the persistence provider writes Cup.version
-        Name it in except(CupSent::version), and compare it with Cup.version in your service""",
+      Mappers.M cannot leave CupSent.version unread: the persistence provider writes Cup.version
+
+          Write  .except(CupSent::version)  compared with Cup.version in your service""",
       refused(
         "Updater<CupSent, Cup> M = apply(CupSent.class).to(Cup.class);",
         CUP,

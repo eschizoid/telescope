@@ -212,7 +212,7 @@ class SideBySideTest {
         " type or a factory method."
     );
     assertThat(telescopeErrors(Map.of("Payment", SideBySideTest::paymentWithCash), cash)).anySatisfy(error ->
-      assertThat(error).contains("no case of PaymentView can take Cash of Payment")
+      assertThat(error).contains("RECEIPT cannot map Cash: no case of PaymentView takes it")
     );
   }
 

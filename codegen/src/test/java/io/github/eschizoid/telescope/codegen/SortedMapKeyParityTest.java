@@ -57,7 +57,7 @@ class SortedMapKeyParityTest {
   /** The refusal a sorted map gives a key it cannot order, with the cast as its cause. */
   private static String unorderable(final String container, final String implementing) {
     return (
-      "IllegalStateException: Deep map: " +
+      "IllegalStateException: " +
       container +
       " keeps its keys in order, and %sK could not be ordered there, " +
       implementing +
@@ -233,7 +233,7 @@ class SortedMapKeyParityTest {
     );
     assertTrue(cell.processed().success(), () -> "should bridge: " + cell.processed().errorMessages());
     final var key = cell.classes().get(PACKAGE + ".SmksK").getConstructor(String.class);
-    final var refusal = "IllegalStateException: Deep map: java.util.TreeMap keeps its keys in order, and ";
+    final var refusal = "IllegalStateException: java.util.TreeMap keeps its keys in order, and ";
     final var cause = " <- ClassCastException";
     final var failures = new ArrayList<String>();
     for (final var path : List.of("generated", "reflective")) {

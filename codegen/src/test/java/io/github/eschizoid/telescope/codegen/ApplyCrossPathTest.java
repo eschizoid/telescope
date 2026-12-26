@@ -174,8 +174,7 @@ class ApplyCrossPathTest {
       both(shop, "shop.Scenarios", "updateKeyTwice")
     );
     assertEquals(
-      "OrderMappers.ORDER_CHANGES: Order.lines holds two OrderLine whose id is 2; nothing was written" +
-        " | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 2:teax3@3.00]",
+      "OrderMappers.ORDER_CHANGES cannot match in Order.lines: it holds two OrderLine whose id is 2; nothing was written | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 2:teax3@3.00]",
       both(shop, "shop.Scenarios", "updateHeldKeyTwice")
     );
   }
@@ -198,10 +197,9 @@ class ApplyCrossPathTest {
   void updateWithoutMatchingRefused() {
     final var unkeyed = new ApplyColumns(ApplyModels.shop("    .protect(OrderLine::getUnitPrice)\n"));
     assertEquals(
-      "OrderMappers.ORDER_CHANGES: update cannot tell which held element each one each(Order::getLines," +
-        " OrderMappers.ORDER_LINE) sends is, since OrderMappers.ORDER_LINE has no matching(...); nothing was written" +
-        "\n  Add .matching(OrderLine::getId) to OrderMappers.ORDER_LINE" +
-        " | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
+      "OrderMappers.ORDER_CHANGES cannot tell which held element each one each(Order::getLines, OrderMappers.ORDER_LINE) sends is: OrderMappers.ORDER_LINE has no matching; nothing was written\n" +
+        "\n" +
+        "    Write  .matching(OrderLine::getId)  in OrderMappers.ORDER_LINE | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
       both(unkeyed, "shop.Scenarios", "pinned")
     );
   }

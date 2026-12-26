@@ -730,9 +730,14 @@ class ApplyNestedTest {
   void mapByNameMissesAProperty() {
     assertEquals(
       """
-      Mappers.M: a new Pet gets no since
-        Declare an Updater<PetChanges, Pet> with setOnce(Pet::getSince).using(...), or .to(null) to leave it \
-      empty, or protect(Pet::getSince) to keep what new Pet() gives it, and name it: each(Keeper::getPets, PETS)""",
+      Mappers.M cannot make a new Pet: nothing gives it a since
+
+          PetChanges  has no since
+
+          Write  .setOnce(Pet::getSince).using(…)  in PETS, an updater of PetChanges into Pet, or .from(…), or \
+      .to(null)
+          or     .protect(Pet::getSince)           in PETS, what new Pet() gives it
+          and    .each(Keeper::getPets, PETS)      naming PETS here""",
       refused(
         "Updater<KeeperChanges, Keeper> M = apply(KeeperChanges.class).to(Keeper.class);",
         KEEPER,
@@ -747,9 +752,13 @@ class ApplyNestedTest {
   void mapUpdaterRules() {
     assertEquals(
       """
-      Mappers.PET: a new Pet gets no since
-        Write setOnce(Pet::getSince).using(...), or .to(null) to leave it empty, or protect(Pet::getSince) to keep \
-      what new Pet() gives it""",
+      Mappers.PET cannot make a new Pet: nothing gives it a since
+
+          PetChanges  has no since
+          Pet.since   String
+
+          Write  .setOnce(Pet::getSince).using(…)  a method of an object of yours, or .from(…), or .to(null)
+          or     .protect(Pet::getSince)           what new Pet() gives it""",
       refused(
         """
         Updater<PetChanges, Pet> PET = apply(PetChanges.class).to(Pet.class);
@@ -762,9 +771,11 @@ class ApplyNestedTest {
     );
     assertEquals(
       """
-      Mappers.M: each(Keeper::getPets, Mappers.PET) names Mappers.PET, which has a matching, and a nested object has \
-      no key
-        Take the matching out of Mappers.PET""",
+      Mappers.M cannot change a nested object through Mappers.PET: it has a matching
+
+          .each(Keeper::getPets, Mappers.PET)
+
+          Write  take .matching(...) out  in Mappers.PET; a nested object is found by its place""",
       refused(
         """
         Updater<PetChanges, Pet> PET = apply(PetChanges.class).to(Pet.class)
@@ -950,7 +961,7 @@ class ApplyNestedTest {
   void guide() throws IOException {
     var root = Path.of(System.getProperty("user.dir"));
     if (!Files.isDirectory(root.resolve("docs"))) root = root.getParent();
-    // The page wraps its messages as javac prints them, each line after the first indented by four.
+    // The page shows each message as the mapper writes it.
     final var guide = Files.readString(root.resolve("docs/changing-an-object.md"));
     for (final var line : GUIDE_MAPPERS.lines().toList()) {
       assertTrue(guide.contains(line.strip()), () -> "the guide no longer shows: " + line.strip());
@@ -1007,7 +1018,7 @@ class ApplyNestedTest {
       trail
     );
     for (final var message : List.of(byName, keyed, own)) {
-      assertTrue(guide.contains(message.replace("\n  ", "\n    ")), () -> "the guide no longer shows:\n" + message);
+      assertTrue(guide.contains(message), () -> "the guide no longer shows:\n" + message);
     }
   }
 
@@ -1018,10 +1029,15 @@ class ApplyNestedTest {
   void byNameMissesAProperty() {
     assertEquals(
       """
-      Mappers.M: a new Settings gets no since
-        Declare an Updater<SettingsChanges, Settings> with setOnce(Settings::getSince).using(...), or .to(null) to \
-      leave it empty, or protect(Settings::getSince) to keep what new Settings() gives it, and name it: \
-      set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)""",
+      Mappers.M cannot make a new Settings: nothing gives it a since
+
+          SettingsChanges  has no since
+
+          Write  .setOnce(Settings::getSince).using(…)                              in SETTINGS, an updater of \
+      SettingsChanges into Settings, or .from(…), or .to(null)
+          or     .protect(Settings::getSince)                                       in SETTINGS, what new \
+      Settings() gives it
+          and    .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)  naming SETTINGS here""",
       refused(
         "Updater<PlayerChanges, Player> M = apply(PlayerChanges.class).to(Player.class);",
         PLAYER,
@@ -1060,9 +1076,13 @@ class ApplyNestedTest {
   void aNamedUpdaterIsComplete() {
     assertEquals(
       """
-      Mappers.SETTINGS: a new Settings gets no since
-        Write setOnce(Settings::getSince).using(...), or .to(null) to leave it empty, or protect(Settings::getSince) \
-      to keep what new Settings() gives it""",
+      Mappers.SETTINGS cannot make a new Settings: nothing gives it a since
+
+          SettingsChanges  has no since
+          Settings.since   String
+
+          Write  .setOnce(Settings::getSince).using(…)  a method of an object of yours, or .from(…), or .to(null)
+          or     .protect(Settings::getSince)           what new Settings() gives it""",
       refused(
         """
         Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class);
@@ -1081,9 +1101,11 @@ class ApplyNestedTest {
   void aMatchingIsRefused() {
     assertEquals(
       """
-      Mappers.M: set(Player::getSettings).from(..., Mappers.SETTINGS) names Mappers.SETTINGS, which has a matching, \
-      and a nested object has no key
-        Take the matching out of Mappers.SETTINGS""",
+      Mappers.M cannot change a nested object through Mappers.SETTINGS: it has a matching
+
+          .set(Player::getSettings).from(..., Mappers.SETTINGS)
+
+          Write  take .matching(...) out  in Mappers.SETTINGS; a nested object is found by its place""",
       refused(
         """
         Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)
@@ -1103,9 +1125,9 @@ class ApplyNestedTest {
   void notBuildable() {
     assertEquals(
       """
-      Mappers.M: a change builds a new Settings for Player.settings where it holds none, and Settings has no \
-      constructor taking nothing
-        Add a public constructor taking nothing to Settings""",
+      Mappers.M cannot make a new Settings for Player.settings: it has no constructor taking nothing
+
+          Write  public Settings()  in Settings""",
       refused(
         """
         Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)
@@ -1148,9 +1170,11 @@ class ApplyNestedTest {
   void namingItself() {
     assertEquals(
       """
-      Mappers.M: set(Node::getChild).from(..., ...) is handed null, as Mappers.M itself, or a field declared after \
-      it, is while Mappers.M is initialised, so an updater cannot change a nested object of its own kind
-        Take child out of NodeChanges, and change that object in your service""",
+      Mappers.M cannot use the updater set(Node::getChild).from(..., ...) names: it is still null
+
+          set(Node::getChild).from(..., ...)  names Mappers.M itself, or an updater declared after it
+
+          Write  take child out of NodeChanges  and change that object in your service""",
       refused(
         """
         Updater<NodeChanges, Node> M = apply(NodeChanges.class).to(Node.class)
@@ -1186,9 +1210,11 @@ class ApplyNestedTest {
       "public final class Changes {\n  public record NodeChanges(String name, NodeChanges child) {}\n}\n";
     assertEquals(
       """
-      Mappers.M: a new Node gets no made where child is made
-        Write setOnce(Node::getMade).using(...) here, or .to(null) to leave it empty, or protect(Node::getMade) to \
-      keep what new Node() gives it""",
+      Mappers.M cannot make a new Node where child is made: nothing gives it a made
+
+          Write  .setOnce(Node::getMade).using(…)  in this updater, a method of an object of yours, or .from(…), or \
+      .to(null)
+          or     .protect(Node::getMade)           what new Node() gives it""",
       refused("Updater<NodeChanges, Node> M = apply(NodeChanges.class).to(Node.class);", NODE, changes)
     );
     for (final var word : List.of(".setOnce(Node::getMade).to(\"today\")", ".setOnce(Node::getMade).to(null)")) {

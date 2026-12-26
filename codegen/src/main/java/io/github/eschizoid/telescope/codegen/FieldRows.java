@@ -30,6 +30,7 @@ import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.Property;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReadsAll;
+import io.github.eschizoid.telescope.internal.pairing.RefusalLayout;
 import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
 import io.github.eschizoid.telescope.internal.pairing.TextFormats;
 import java.io.IOException;
@@ -1490,7 +1491,12 @@ final class FieldRows {
     final var source = classLiteral(unit, chain.start().getArguments().getFirst());
     final var target = classLiteral(unit, chain.to().getArguments().getFirst());
     if (source == null || target == null) {
-      return new Refused(chain.start(), fieldName + ": map(...) and to(...) name their classes as class literals");
+      return new Refused(
+        chain.start(),
+        RefusalLayout.of(fieldName + " cannot read its classes: map(...) and to(...) take class literals")
+          .write("map(" + ChainWording.UNKNOWN + ".class).to(" + ChainWording.UNKNOWN + ".class)", "")
+          .text()
+      );
     }
     final var pkg = env.getElementUtils().getPackageOf(field.getEnclosingElement()).getQualifiedName().toString();
     final var rows = new Rows(unit, source, target, false, pkg, chainSimpleName(field), fieldName);
@@ -1511,6 +1517,7 @@ final class FieldRows {
     }
     final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
     final var filled = new ArrayList<String>();
+    final var kinds = new ArrayList<String>();
     final var words = new ArrayList<MethodInvocationTree>();
     for (final var word : chain.words()) {
       if (!selectedName(word).equals("except")) {
@@ -1530,6 +1537,7 @@ final class FieldRows {
         final var written = propertyNamed(unit, word.getArguments().getFirst(), target);
         if (written == null) return Refused.javacReports(word);
         filled.add(written);
+        kinds.add("each");
         continue;
       }
       if (!name.equals("set") || i + 1 >= words.size() || word.getArguments().size() != 1) {
@@ -1543,6 +1551,7 @@ final class FieldRows {
       final var written = propertyNamed(unit, word.getArguments().getFirst(), target);
       if (written == null) return Refused.javacReports(word);
       filled.add(written);
+      kinds.add(selectedName(words.get(i + 1)));
       i++;
       if (i + 1 < words.size() && selectedName(words.get(i + 1)).equals("orElse")) i++;
     }
@@ -1562,7 +1571,7 @@ final class FieldRows {
     if (unmade != null) {
       return new Refused(chain.to(), ChainWording.cannotMake(fieldName, target.getSimpleName().toString(), unmade));
     }
-    final var twice = new ChainRules<>(props).filledTwice(fieldName, target.asType(), filled);
+    final var twice = new ChainRules<>(props).filledTwice(fieldName, target.asType(), filled, kinds);
     if (twice != null) return new Refused(chain.to(), twice);
     for (var i = 0; i < words.size(); i++) {
       final var word = words.get(i);
@@ -3038,7 +3047,7 @@ final class FieldRows {
               fieldName,
               "from",
               written,
-              "set(" + written + ").from(" + simple(source) + "::getX, MAPPER)"
+              "set(" + written + ").from(" + simple(source) + "::…, …)"
             )
           );
         }
@@ -3049,12 +3058,29 @@ final class FieldRows {
       }
       if (args.stream().anyMatch(LambdaExpressionTree.class::isInstance)) {
         final var shown = "set(" + simple(target) + "::" + tgtMethod + ").from(...)";
-        for (final var arg : args) {
+        for (var i = 0; i < args.size(); i++) {
           if (
-            arg instanceof LambdaExpressionTree lambda &&
+            args.get(i) instanceof LambdaExpressionTree lambda &&
             lambda.getBodyKind() == LambdaExpressionTree.BodyKind.STATEMENT
           ) {
-            return new Refused(lambda, ChainWording.lambdaBlock(fieldName, shown));
+            final var head = "." + ChainWording.setWord(simple(target), tgtMethod) + ".from(";
+            final var written = new ArrayList<String>();
+            final var fixed = new ArrayList<String>();
+            for (final var arg : args) {
+              written.add(arg == lambda ? parameters(lambda) + " -> { ... }" : arg.toString());
+              fixed.add(arg == lambda ? ChainWording.UNKNOWN : arg.toString());
+            }
+            return new Refused(
+              lambda,
+              ChainWording.lambdaBlock(
+                fieldName,
+                filledName(tgtArg),
+                head + String.join(", ", written) + ")",
+                head + String.join(", ", fixed) + ")",
+                "a method of yours holding the body" +
+                  (i == 0 ? ", taking " + ChainWording.withArticle(simple(source)) : "")
+              )
+            );
           }
         }
         // A from is one lambda or method references; a lambda among other steps is refused,
@@ -3330,6 +3356,16 @@ final class FieldRows {
       );
     }
 
+    /** The parameters of {@code lambda} by name, as {@code order} or {@code (a, b)}. */
+    private static String parameters(final LambdaExpressionTree lambda) {
+      final var names = lambda
+        .getParameters()
+        .stream()
+        .map(p -> p.getName().toString())
+        .toList();
+      return names.size() == 1 ? names.getFirst() : "(" + String.join(", ", names) + ")";
+    }
+
     /** The method {@code tgtArg}, a target accessor, names, as written after {@code ::}. */
     private static String methodOf(final ExpressionTree tgtArg) {
       return tgtArg instanceof MemberReferenceTree reference ? reference.getName().toString() : tgtArg.toString();
@@ -3411,7 +3447,16 @@ final class FieldRows {
       final var give = inPlace ? "yield " : "return ";
       var value = SOURCE;
       for (var i = 0; i < args.size(); i++) {
-        final var step = chainStep(args.get(i), value, written);
+        final var step = chainStep(
+          args.get(i),
+          value,
+          written,
+          "." +
+            ChainWording.setWord(simple(target), methodOf(tgtArg)) +
+            ".from(" +
+            String.join(", ", args.stream().map(Object::toString).toList()) +
+            ")"
+        );
         if (step instanceof Refused refused) return refused;
         final var call = (String) step;
         if (i == args.size() - 1) {
@@ -3490,6 +3535,8 @@ final class FieldRows {
       if (!(tgt instanceof Accessor t)) return null;
       final var names = new ArrayList<String>(args.size());
       TypeMirror receiver = env.getTypeUtils().erasure(source.asType());
+      // The first step of those since which the type of the value is not known.
+      String unknown = null;
       for (final var arg : args) {
         if (
           !(arg instanceof MemberReferenceTree reference) ||
@@ -3499,12 +3546,23 @@ final class FieldRows {
         }
         names.add(referenceName(arg));
         receiver = referenceGives(reference, method, receiver);
+        unknown = receiver != null ? null : unknown != null ? unknown : names.getLast();
       }
       final var written = "set(" + simple(target) + "::" + t.method() + ").from(" + String.join(", ", names) + ")";
       final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
       final var decided = new ChainRules<>(props)
         .withEntities(new MirrorLinks(env.getElementUtils(), env.getTypeUtils(), props).entities())
-        .fromValue(fieldName, written, source.asType(), args.size(), receiver, shown(t), target.asType(), t.property());
+        .fromValue(
+          fieldName,
+          written,
+          source.asType(),
+          args.size(),
+          receiver,
+          shown(t),
+          target.asType(),
+          t.property(),
+          unknown
+        );
       return switch (decided) {
         case ChainRules.Fits __ -> null;
         case ChainRules.Refused refused -> new Refused(args.getLast(), refused.refusal());
@@ -3650,9 +3708,9 @@ final class FieldRows {
       ) {
         return new Refused(
           mapperArg,
-          fieldName +
-            ": from(MAPPER) names a static final field holding a mapper of the source, as from(NAME), so the" +
-            " generated mapper calls that field's own"
+          RefusalLayout.of(fieldName + " cannot call the mapper from(...) names: it takes a static final field")
+            .write(".from(" + ChainWording.UNKNOWN + ")", "a static final field holding a mapper of the source")
+            .text()
         );
       }
       final var later = declaredLater(word, mapperField, "set(" + simple(target) + "::" + t.method() + ").from(...)");
@@ -3853,7 +3911,7 @@ final class FieldRows {
      * reach. A method of any other receiver, a method of a {@code java.text.Format}, and a method
      * it cannot reach are refused by name.
      */
-    private Object chainStep(final ExpressionTree arg, final String value, final String written) {
+    private Object chainStep(final ExpressionTree arg, final String value, final String written, final String shown) {
       if (arg instanceof LambdaExpressionTree lambda) {
         final var type = trees.getTypeMirror(TreePath.getPath(unit, lambda));
         if (type == null || erroneous(type)) {
@@ -3931,13 +3989,69 @@ final class FieldRows {
         text =
           heldOwner.getQualifiedName() + "." + held.getSimpleName() + "." + method.getSimpleName() + "(" + value + ")";
       }
-      if (!reachable(method, owner)) {
-        return new Refused(
-          arg,
-          ChainWording.methodUnreachable(fieldName, owner.getSimpleName() + "." + method.getSimpleName(), written, pkg)
-        );
-      }
+      if (!reachable(method, owner)) return new Refused(arg, unreachable(method, owner, shown));
       return text;
+    }
+
+    /**
+     * The refusal of {@code method} of {@code owner}, which a word, shown as {@code shown}, calls,
+     * and which the generated mapper in {@code pkg} cannot reach: the method or a class holding it
+     * is private, or not public in another package.
+     */
+    private String unreachable(final ExecutableElement method, final TypeElement owner, final String shown) {
+      final var samePackage = env.getElementUtils().getPackageOf(owner).getQualifiedName().contentEquals(pkg);
+      final var modifiers = new ArrayList<String>();
+      for (final var modifier : method.getModifiers()) {
+        if (modifier != Modifier.PRIVATE && modifier != Modifier.PROTECTED) modifiers.add(modifier.toString());
+      }
+      final String why;
+      final String note;
+      if (method.getModifiers().contains(Modifier.PRIVATE)) {
+        why = "it is private";
+        note = samePackage ? "without private" : "public";
+      } else if (!method.getModifiers().contains(Modifier.PUBLIC) && !samePackage) {
+        why = "it is not public, and the generated mapper is in " + pkg;
+        note = "public, or in a class of " + pkg;
+      } else {
+        var blocking = owner;
+        for (Element at = owner; at instanceof TypeElement type; at = at.getEnclosingElement()) {
+          if (
+            type.getModifiers().contains(Modifier.PRIVATE) ||
+            (!type.getModifiers().contains(Modifier.PUBLIC) && !samePackage)
+          ) {
+            blocking = type;
+            break;
+          }
+        }
+        why =
+          "it is in " +
+          blocking.getSimpleName() +
+          ", which is " +
+          (blocking.getModifiers().contains(Modifier.PRIVATE) ? "private" : "not public");
+        note = "in a class of " + pkg + " the generated mapper can reach";
+      }
+      if (note.startsWith("public") && !modifiers.contains("public")) modifiers.addFirst("public");
+      final var parameters = new ArrayList<String>();
+      for (final var parameter : method.getParameters()) {
+        parameters.add(ChainWording.simpleNames(parameter.asType().toString()) + " " + parameter.getSimpleName());
+      }
+      final var declaration =
+        String.join(" ", modifiers) +
+        (modifiers.isEmpty() ? "" : " ") +
+        ChainWording.simpleNames(method.getReturnType().toString()) +
+        " " +
+        method.getSimpleName() +
+        "(" +
+        String.join(", ", parameters) +
+        ")";
+      return ChainWording.methodUnreachable(
+        fieldName,
+        owner.getSimpleName() + "." + method.getSimpleName(),
+        why,
+        shown,
+        declaration,
+        note
+      );
     }
 
     /**
@@ -3958,7 +4072,7 @@ final class FieldRows {
       if (arg instanceof LambdaExpressionTree lambda) {
         return new Refused(
           lambda,
-          ChainWording.lambdaGiven(fieldName, "orElse", written, "orElse(Owner::method), a method taking nothing")
+          ChainWording.lambdaGiven(fieldName, "orElse", written, "orElse(…), a method taking nothing")
         );
       }
       final var supplier =
@@ -4052,12 +4166,7 @@ final class FieldRows {
           )
         );
       }
-      if (!reachable(method, owner)) {
-        return new Refused(
-          arg,
-          ChainWording.methodUnreachable(fieldName, owner.getSimpleName() + "." + method.getSimpleName(), written, pkg)
-        );
-      }
+      if (!reachable(method, owner)) return new Refused(arg, unreachable(method, owner, ".orElse(" + arg + ")"));
       return text;
     }
 
@@ -4267,9 +4376,12 @@ final class FieldRows {
       ) {
         return new Refused(
           mapperArg,
-          fieldName +
-            ": from(step, MAPPER) names a static final field holding a mapper of its pair, as" +
-            " from(Src::single, INNER), so the generated mapper converts the value through that field's own"
+          RefusalLayout.of(fieldName + " cannot call the mapper from(step, ...) names: it takes a static final field")
+            .write(
+              ".from(" + ChainWording.UNKNOWN + ", " + ChainWording.UNKNOWN + ")",
+              "a step, then a static final field holding a mapper of its pair"
+            )
+            .text()
         );
       }
       final var later = declaredLater(
@@ -4294,7 +4406,7 @@ final class FieldRows {
           t.property(),
           mapperSource,
           mapperTarget,
-          "MAPPER"
+          ChainWording.UNKNOWN
         );
         if (misfit != null) return new Refused(word, misfit);
       }
@@ -4615,9 +4727,12 @@ final class FieldRows {
       ) {
         return new Refused(
           mapperArg,
-          fieldName +
-            ": each names a static final field holding a mapper of its pair, as each(Order::getItems, ITEM), so" +
-            " the generated mapper converts each element through that field's own"
+          RefusalLayout.of(fieldName + " cannot call the mapper each names: it takes a static final field")
+            .write(
+              ".each(" + ChainWording.UNKNOWN + ", " + ChainWording.UNKNOWN + ")",
+              "a static final field holding a mapper of its pair"
+            )
+            .text()
         );
       }
       final var later = declaredLater(word, mapperField, "each(" + simple(target) + "::" + t.method() + ", ...)");
@@ -4734,7 +4849,7 @@ final class FieldRows {
           : "Bean::method"
         : fromParameter
           ? String.join(", ", steps)
-          : simple(source) + "::getX, X::getY";
+          : simple(source) + "::…, …";
       return new Refused(
         lambda,
         ChainWording.lambdaGiven(fieldName, word, written, "set(" + written + ")." + word + "(" + shown + ")")

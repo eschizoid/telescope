@@ -407,7 +407,7 @@ final class Applying implements ApplyCode<Object, Object> {
         }
       }
     }
-    if (!refusals.isEmpty()) throw new IllegalStateException(String.join("\n", refusals));
+    if (!refusals.isEmpty()) throw new IllegalStateException(String.join("\n\n", refusals));
     final var checked = RULES.check(
       new ApplyRules.Declared<>(name, sent, held, ruleWords, protects, keyHeld, keySent, excepts)
     );
@@ -465,12 +465,12 @@ final class Applying implements ApplyCode<Object, Object> {
         name,
         using ? "using" : "from",
         written,
-        "set(" + written + ")." + (using ? "using(Bean::method)" : "from(Sent::getX, X::getY)")
+        "set(" + written + ")." + (using ? "using(…)" : "from(Sent::…, …)")
       );
     }
     final var given = orElseOf(word);
     if (given != null && given.supplier() != null && LambdaIntrospection.isLambda(given.supplier())) {
-      return ChainWording.lambdaGiven(name, "orElse", written, "orElse(Owner::method), a method taking nothing");
+      return ChainWording.lambdaGiven(name, "orElse", written, "orElse(…), a method taking nothing");
     }
     return null;
   }

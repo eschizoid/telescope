@@ -72,23 +72,31 @@ class SameClassUnnamedTest {
   @DisplayName("a class mapped to itself and copied by name is refused with the word naming the mapper or copying it")
   void aClassMappedToItselfCopiedByNameIsRefused() {
     assertEquals(
-      "M.R: S.v is copied as it is, though ANON maps XR to XR\n" +
-        "  Write set(T::v).from(S::v, ANON), or set(T::v).from(S::v) to copy it",
+      "M.R cannot choose how to fill S.v: ANON maps XR to XR, and it is copied as it is\n" +
+        "\n" +
+        "    Write  .set(T::v).from(S::v, ANON)\n" +
+        "    or     .set(T::v).from(S::v)        to copy it",
       refusal(PACKAGE + ".scu1", "XR", "")
     );
     assertEquals(
-      "M.R: S.v is copied as it is, though ANON maps XR to XR\n" +
-        "  Write each(T::v, ANON), or set(T::v).from(S::v) to copy it",
+      "M.R cannot choose how to fill S.v: ANON maps XR to XR, and it is copied as it is\n" +
+        "\n" +
+        "    Write  .each(T::v, ANON)\n" +
+        "    or     .set(T::v).from(S::v)  to copy it",
       refusal(PACKAGE + ".scu2", "java.util.List<XR>", "")
     );
     assertEquals(
-      "M.R: S.v is copied as it is, though ANON maps XR to XR\n" +
-        "  Write set(T::v).from(s -> s.v() == null ? null : s.v().map(ANON)), or set(T::v).from(S::v) to copy it",
+      "M.R cannot choose how to fill S.v: ANON maps XR to XR, and it is copied as it is\n" +
+        "\n" +
+        "    Write  .set(T::v).from(s -> s.v() == null ? null : s.v().map(ANON))\n" +
+        "    or     .set(T::v).from(S::v)                                         to copy it",
       refusal(PACKAGE + ".scu3", "java.util.Optional<XR>", "")
     );
     assertEquals(
-      "M.R: S.v is copied as it is, though ANON maps XR to XR\n" +
-        "  Convert its elements through ANON in a lambda, or write set(T::v).from(S::v) to copy it",
+      "M.R cannot choose how to fill S.v: ANON maps XR to XR, and it is copied as it is\n" +
+        "\n" +
+        "    Write  …                      its elements converted through ANON in a lambda\n" +
+        "    or     .set(T::v).from(S::v)  to copy it",
       refusal(PACKAGE + ".scu4", "java.util.List<java.util.List<XR>>", "")
     );
   }
@@ -97,8 +105,9 @@ class SameClassUnnamedTest {
   @DisplayName("below the chain's own pair, the refusal says to name the mapper in a mapper of the pair holding it")
   void belowTheChainsPairTheMapperIsNamedWhereThePairIs() {
     assertEquals(
-      "M.R: H.x is copied as it is, though ANON maps XR to XR\n" +
-        "  Name ANON for it in a mapper of the pair holding it, or copy it there with a word of its own",
+      "M.R cannot choose how to fill H.x: ANON maps XR to XR, and it is copied as it is\n" +
+        "\n" +
+        "    Write  …  ANON named in a mapper of the pair holding it, or a word of its own there",
       refusalOf(
         PACKAGE + ".scu5",
         "H",
@@ -125,13 +134,17 @@ class SameClassUnnamedTest {
   @DisplayName("a list into a set and an array of the class are refused as its other containers are")
   void aListIntoASetAndAnArrayAreRefused() {
     assertEquals(
-      "M.R: S.v is copied as it is, though ANON maps XR to XR\n" +
-        "  Write each(T::v, ANON), or set(T::v).from(S::v) to copy it",
+      "M.R cannot choose how to fill S.v: ANON maps XR to XR, and it is copied as it is\n" +
+        "\n" +
+        "    Write  .each(T::v, ANON)\n" +
+        "    or     .set(T::v).from(S::v)  to copy it",
       refusalOf(PACKAGE + ".scu10", "java.util.List<XR>", "java.util.Set<XR>", "")
     );
     assertEquals(
-      "M.R: S.v is copied as it is, though ANON maps XR to XR\n" +
-        "  Convert its elements through ANON in a lambda, or write set(T::v).from(S::v) to copy it",
+      "M.R cannot choose how to fill S.v: ANON maps XR to XR, and it is copied as it is\n" +
+        "\n" +
+        "    Write  …                      its elements converted through ANON in a lambda\n" +
+        "    or     .set(T::v).from(S::v)  to copy it",
       refusal(PACKAGE + ".scu11", "XR[]", "")
     );
   }

@@ -168,8 +168,7 @@ class ChainGenericPairsTest {
       chains("", "  Mapper<Texts, TextsDto> R = map(Texts.class).to(TextsDto.class);\n"),
       "R",
       (classes, q) -> record(classes, q + ".Texts", record(classes, q + ".Ok", "s")),
-      REFUSED +
-        "its case $.Count gives the interface the type arguments <java.lang.Integer>, which are not the component's"
+      REFUSED + "M.R cannot map Count: r holds a Res<String>, and a Count is always a Res<Integer>"
     ),
     new Case(
       "nested pairs of one simple name in two packages, alone and in containers",

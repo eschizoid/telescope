@@ -124,8 +124,14 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", new NE(\"x\", \"y\"))"
       ),
-      "M.U: S.n.c is sent, and nothing reads it\n  Name it in except(NE::c) and read it in your service, or take it" +
-        " out of NE"
+      "M.U cannot use S.n.c: N has no c\n" +
+        "\n" +
+        "    S.n.c  String\n" +
+        "    N      has no c\n" +
+        "\n" +
+        "    Write  String c          in N, with its setter\n" +
+        "    or     .except(NE::c)    read in your service\n" +
+        "    or     take c out of NE"
     );
     works(
       program(
@@ -157,7 +163,10 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", new NE(\"x\"))"
       ),
-      "M.U: S.n is sent, and protect(H::getN) says no change writes it\n  Take n out of S, or out of protect"
+      "M.U cannot leave S.n unread: protect(H::getN) says no change writes it\n" +
+        "\n" +
+        "    Write  take n out of S\n" +
+        "    or     take it out of protect"
     );
     works(
       program(
@@ -189,9 +198,10 @@ class ApplyProposalTest {
   void heldRecord() {
     refused(
       program(PRICED, "apply(C.S.class).to(C.H.class)", "new H()", "new S(\"new\", new Money(\"10\"))"),
-      "M.U: H.price is a Money, a record, and a change writes into the object it holds\n" +
-        "  Write set(H::getPrice).from(S::price), which hands the sent Money across, or take" +
-        " price out of S"
+      "M.U cannot change H.price: Money is a record\n" +
+        "\n" +
+        "    Write  .set(H::getPrice).from(S::price)  which hands the sent Money across\n" +
+        "    or     take price out of S"
     );
     works(
       program(
@@ -240,8 +250,11 @@ class ApplyProposalTest {
     );
     refused(
       broken,
-      "M.U: each(H::getTags, M.TAG) names a mapper of String, whose properties a change does not write one by one\n" +
-        "  Take out the each, and H.tags is written from S.tags as values"
+      "M.U cannot change each element of H.tags: String has no properties a change writes one by one\n" +
+        "\n" +
+        "    .each(H::getTags, M.TAG)  names a mapper of String\n" +
+        "\n" +
+        "    Write  take the each out  H.tags is then written from S.tags as values"
     );
     works(program(TAGGED, "apply(C.S.class).to(C.H.class)", "new H()", "new S(\"new\", List.of(\"x\"))"), "new [x]");
   }
@@ -282,7 +295,12 @@ class ApplyProposalTest {
         "new H()",
         "new S(new CE(List.of(new LE(1L, 9))))"
       ),
-      "M.U: H.cart.lines holds Line and S.cart.lines holds LE\n  Make the two hold one class"
+      "M.U cannot write H.cart.lines: S.cart.lines holds LE, and H.cart.lines holds Line\n" +
+        "\n" +
+        "    S.cart.lines  holds LE\n" +
+        "    H.cart.lines  holds Line\n" +
+        "\n" +
+        "    Make the two hold one class."
     );
     works(
       program(
@@ -316,7 +334,10 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", 2)"
       ),
-      "M.U: a change writes H.count, and H has no setter for it\n" + "  Add setCount(...) to H, or take count out of S"
+      "M.U cannot write H.count: H has no setCount\n" +
+        "\n" +
+        "    Write  public void setCount(… count)  in H\n" +
+        "    or     take count out of S"
     );
     works(
       program(
@@ -379,8 +400,13 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", LocalDate.of(2026, 1, 2))"
       ),
-      "M.U: H.count is an int and S.count a LocalDate\n  Write a static method that takes a LocalDate and gives an Integer," +
-        " and add it as a step: set(H::getCount).from(S::count, Conversions::toInteger), or take count out of S"
+      "M.U cannot write H.count: S.count is a LocalDate, and H.count is an int\n" +
+        "\n" +
+        "    S.count  LocalDate\n" +
+        "    H.count  int\n" +
+        "\n" +
+        "    Write  .set(H::getCount).from(S::count, …)  a static method of yours that takes a LocalDate and gives an Integer\n" +
+        "    or     take count out of S"
     );
     works(
       program(
@@ -431,8 +457,9 @@ class ApplyProposalTest {
     ).replace("interface M {\n", "interface M {\n  Updater<C.LE, C.Line> LINE = apply(C.LE.class).to(C.Line.class);\n");
     final var columns = new ApplyColumns(ProcessorHarness.source("fix.C", broken));
     final var words =
-      "M.U: update cannot tell which held element each one each(H::getLines, M.LINE) sends is, since M.LINE has no" +
-      " matching(...); nothing was written\n  Add .matching(Line::getId) to M.LINE";
+      "M.U cannot tell which held element each one each(H::getLines, M.LINE) sends is: M.LINE has no matching; nothing was written\n" +
+      "\n" +
+      "    Write  .matching(Line::getId)  in M.LINE";
     assertEquals(words, ApplyColumns.run(columns.runtime, "fix.C", "update"));
     assertEquals(words, ApplyColumns.run(columns.generated, "fix.C", "update"));
     final var fixed = broken.replace(

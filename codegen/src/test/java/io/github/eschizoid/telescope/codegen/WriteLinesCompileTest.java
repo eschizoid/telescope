@@ -36,7 +36,7 @@ class WriteLinesCompileTest {
       "package " +
       pkg +
       ";\nimport static io.github.eschizoid.telescope.Telescope.map;\n" +
-      "import io.github.eschizoid.telescope.conversion.Mapper;\nimport java.util.*;\nimport java.time.*;\n" +
+      "import io.github.eschizoid.telescope.conversion.Mapper;\nimport java.util.*;\nimport java.time.*;\nimport java.math.*;\n" +
       "public interface M {\n" +
       mappers +
       "\n}\n" +
@@ -133,6 +133,16 @@ class WriteLinesCompileTest {
   @DisplayName("the line a long that may not fit an int offers compiles")
   void narrowing() {
     eachLineCompiles("", "Mapper<A, B> X = map(A.class).to(B.class);", "record A(long q) {}\nrecord B(int q) {}");
+  }
+
+  @Test
+  @DisplayName("the line a double into a BigDecimal offers compiles")
+  void doubleIntoBigDecimal() {
+    eachLineCompiles(
+      "",
+      "Mapper<A, B> X = map(A.class).to(B.class);",
+      "record A(double r) {}\nrecord B(BigDecimal r) {}"
+    );
   }
 
   @Test

@@ -188,7 +188,7 @@ class ChainContainerShapesTest {
       "java.util.List<java.util.Map<String, Leaf>>",
       "java.util.List<java.util.Map<Integer, LeafDto>>",
       (classes, column) -> list(map("k", leaf(classes, column, "a"))),
-      refused("has incompatible Map key types")
+      refused("cannot fill items: a map's keys are carried across as they are")
     ),
     of(
       "inner elements that cannot pair",

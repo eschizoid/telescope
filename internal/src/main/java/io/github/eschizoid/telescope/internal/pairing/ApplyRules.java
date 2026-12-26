@@ -587,7 +587,9 @@ public final class ApplyRules<T> {
           heldName,
           name,
           heldName + "::" + facts.accessor(held, name),
-          facts.buildable(held)
+          facts.buildable(held),
+          sentName,
+          chains.shown(property.declared())
         )
       );
     }
@@ -654,12 +656,23 @@ public final class ApplyRules<T> {
       if (heldProps.containsKey(name) && facts.version(held, name)) refusals.add(
         ApplyWording.versionSent(field, sentName + "." + name, accessor, heldName + "." + name)
       );
-      else refusals.add(ApplyWording.unread(field, sentName + "." + name, accessor, accessor, sentName));
+      else refusals.add(
+        ApplyWording.unread(
+          field,
+          sentName + "." + name,
+          accessor,
+          accessor,
+          sentName,
+          chains.shown(property.declared()),
+          heldName,
+          heldProps.containsKey(name)
+        )
+      );
     }
     if (!refusals.isEmpty()) {
       final var named = new ExceptRules<>(props).refusal(field, sent, declared.excepts(), List.of());
       if (named != null) refusals.add(named);
-      return new Checked<>(null, String.join("\n", refusals));
+      return new Checked<>(null, String.join("\n\n", refusals));
     }
     var zeroIsNone = false;
     T keyConverts = null;
@@ -1544,7 +1557,10 @@ public final class ApplyRules<T> {
           sentAt + "." + sentOne.name(),
           null,
           props.simpleName(sent) + "::" + name(sent, sentOne.name()),
-          props.simpleName(sent)
+          props.simpleName(sent),
+          chains.shown(sentOne.declared()),
+          props.simpleName(held),
+          byName(held).containsKey(sentOne.name())
         )
       );
     }

@@ -3243,7 +3243,7 @@ public final class DeepMap {
     if (
       componentName == null ||
       message == null ||
-      !message.startsWith("Deep map: ") ||
+      message.startsWith("field '") ||
       !(message.contains(" has no no-argument constructor a rebuild can call") ||
         message.contains(" has no instance of its own"))
     ) return refused;

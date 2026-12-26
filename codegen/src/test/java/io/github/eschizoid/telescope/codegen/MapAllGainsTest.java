@@ -96,10 +96,10 @@ class MapAllGainsTest {
 
   static Stream<Arguments> places() {
     return Stream.of(
-      Arguments.of("P1", "no word reads S.p[Cash].reference"),
-      Arguments.of("P2", "no word reads S.ps[Cash].reference"),
-      Arguments.of("X7", "no word reads Pay[Cash].note"),
-      Arguments.of("K1", "no word reads S.m.id"),
+      Arguments.of("P1", "S.p[Cash].reference  not used"),
+      Arguments.of("P2", "S.ps[Cash].reference  not used"),
+      Arguments.of("X7", "Pay[Cash].note  not used"),
+      Arguments.of("K1", "S.m.id  not used"),
       Arguments.of("H1", "S.work.hidden")
     );
   }
@@ -135,9 +135,9 @@ class MapAllGainsTest {
       Arguments.of("C5", "NOTE", "mapAll counts S.m read, since a lambda only compares it"),
       Arguments.of("C10", "NOTE", "mapAll counts S.txs.amount read, since a lambda only compares it"),
       Arguments.of("C2", "NOTE", "since F.get takes it whole"),
-      Arguments.of("D1", "ERROR", "no word reads S.txs.amount.currency"),
-      Arguments.of("D1nosort", "ERROR", "no word reads S.txs.amount.currency"),
-      Arguments.of("D4", "ERROR", "no word reads S.main.amount")
+      Arguments.of("D1", "ERROR", "S.txs.amount.currency  not used"),
+      Arguments.of("D1nosort", "ERROR", "S.txs.amount.currency  not used"),
+      Arguments.of("D4", "ERROR", "S.main.amount  not used")
     );
   }
 

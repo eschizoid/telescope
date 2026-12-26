@@ -236,9 +236,10 @@ class ApplyBackReferenceTest {
     assertEquals(
       JPA
         ? """
-          Mappers.M: Part.box, the back-reference Box.parts names, has no setter, and nothing else can point an \
-          element at its owner or untie one taken out
-            Add setBox(Box) to Part, or addPart(Part) and removePart(Part) to Box"""
+          Mappers.M cannot point an element at its owner: Part.box, which Box.parts names, has no setter
+
+              Write  setBox(Box) to Part
+              or     addPart(Part) and removePart(Part) to Box"""
         : "[]",
       ApplyGuaranteesTest.refused(
         "Updater<PartEdit, Part> PART = apply(PartEdit.class).to(Part.class).matching(Part::getId);\n" +

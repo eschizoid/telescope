@@ -133,7 +133,7 @@ class ChainRulesTest {
   @DisplayName("a target property nothing fills below the chain's own pair is refused, offering no set")
   void unfilledBelow() {
     assertEquals(
-      "Mappers.X cannot fill bin: Line has no bin\n" +
+      "Mappers.X cannot fill lines[*].bin: Line has no bin\n" +
         "\n" +
         "    Line       has no bin\n" +
         "    Boxed.bin  String\n" +
@@ -166,8 +166,13 @@ class ChainRulesTest {
   @DisplayName("a source case that has every property of two target cases is refused")
   void ambiguousCase() {
     assertEquals(
-      "Mappers.X: Card of Pay could become Masked or Plain of Twice, since Card has every property of each\n" +
-        "  Give Plain a property Card lacks, so Card becomes Masked",
+      "Mappers.X cannot choose a case for Card: it fits both Masked and Plain\n" +
+        "\n" +
+        "    Card    last4, token\n" +
+        "    Masked  last4\n" +
+        "    Plain   last4\n" +
+        "\n" +
+        "    Write  a property in Plain that Card lacks",
       check(Order.class, Ambiguous.class, List.of()).refusal()
     );
   }
@@ -176,8 +181,12 @@ class ChainRulesTest {
   @DisplayName("a source case no target case can take is refused")
   void unpairedCase() {
     assertEquals(
-      "Mappers.X: no case of Elsewhere can take Card of Pay, since each has a property Card lacks\n" +
-        "  Give one case of Elsewhere only properties Card has",
+      "Mappers.X cannot map Card: no case of Elsewhere takes it\n" +
+        "\n" +
+        "    Card  last4, token\n" +
+        "    Iban  iban          Card has no iban\n" +
+        "\n" +
+        "    Write  String iban  in Card",
       RULES.casePairs("Mappers.X", Pay.class, Elsewhere.class)
     );
   }
@@ -185,22 +194,24 @@ class ChainRulesTest {
   @Test
   @DisplayName("two words filling one property are refused, naming it once")
   void filledTwice() {
-    assertNull(RULES.filledTwice("Mappers.X", Gift.class, List.of("number", "note")));
+    assertNull(RULES.filledTwice("Mappers.X", Gift.class, List.of("number", "note"), List.of("from", "to")));
     assertEquals(
       "Mappers.X fills note twice\n" +
         "\n" +
-        "    Gift.note  String  filled by two words\n" +
+        "    .set(Gift::note).from(…)\n" +
+        "    .set(Gift::note).to(…)\n" +
         "\n" +
         "    Write  one of the two",
-      RULES.filledTwice("Mappers.X", Gift.class, List.of("note", "number", "note"))
+      RULES.filledTwice("Mappers.X", Gift.class, List.of("note", "number", "note"), List.of("from", "using", "to"))
     );
     assertEquals(
       "Mappers.X fills number twice\n" +
         "\n" +
-        "    Summary.number  String  filled by two words\n" +
+        "    .set(Summary::getNumber).from(…)\n" +
+        "    .each(Summary::getNumber, …)\n" +
         "\n" +
         "    Write  one of the two",
-      RULES.filledTwice("Mappers.X", Summary.class, List.of("number", "number"))
+      RULES.filledTwice("Mappers.X", Summary.class, List.of("number", "number"), List.of("from", "each"))
     );
   }
 
@@ -211,17 +222,28 @@ class ChainRulesTest {
   void eachRefusals() {
     assertNull(RULES.eachRefusal("Mappers.X", Order.class, PickList.class, "lines", Line.class, PickLine.class));
     assertEquals(
-      "Mappers.X: each fills Gift.note from Order.note, which Order does not have\n  Add note to Order",
+      "Mappers.X cannot fill note: Order has no note\n" +
+        "\n" +
+        "    Order      has no note\n" +
+        "    Gift.note  filled by each\n" +
+        "\n" +
+        "    Write  … note  in Order",
       RULES.eachRefusal("Mappers.X", Order.class, Gift.class, "note", Line.class, PickLine.class)
     );
     assertEquals(
-      "Mappers.X: each converts Order.lines, List<Line>, through a mapper that takes PickLine\n" +
-        "  Name a mapper that takes the elements of Order.lines",
+      "Mappers.X cannot convert lines: the mapper each names takes PickLine, and Order.lines is a List<Line>\n" +
+        "\n" +
+        "    Order.lines  List<Line>\n" +
+        "\n" +
+        "    Write  .each(…, …)  a mapper that takes what Order.lines holds",
       RULES.eachRefusal("Mappers.X", Order.class, PickList.class, "lines", PickLine.class, PickLine.class)
     );
     assertEquals(
-      "Mappers.X: each converts PickList.lines, List<PickLine>, through a mapper that makes Line\n" +
-        "  Name a mapper that makes the elements of PickList.lines",
+      "Mappers.X cannot convert lines: the mapper each names makes Line, and PickList.lines is a List<PickLine>\n" +
+        "\n" +
+        "    PickList.lines  List<PickLine>\n" +
+        "\n" +
+        "    Write  .each(…, …)  a mapper that makes what PickList.lines holds",
       RULES.eachRefusal("Mappers.X", Order.class, PickList.class, "lines", Line.class, Line.class)
     );
   }
@@ -240,12 +262,11 @@ class ChainRulesTest {
   )
   void chainWordsKeepTheFirstLine() {
     assertEquals(
-      "M.X: @Bridge source A has no constructor. Add one.",
+      "M.X cannot be built: @Bridge source A has no constructor. Add one.",
       ChainWording.inChainWords("M.X", "@Bridge source A has no constructor. Add one.")
     );
     assertEquals(
-      "M.X: component 'a' cannot convert.\n  Fill the property with set(...).from(...) or set(...).using(...), or give" +
-        " both sides one type",
+      "M.X cannot fill a: it cannot convert.",
       ChainWording.inChainWords("M.X", "component 'a' cannot convert. Add a to(src, tgt, f, b) row.")
     );
   }
@@ -272,15 +293,20 @@ class ChainRulesTest {
     assertFalse(RULES.convertsElements(lines, List.class), "a mapper of a list takes the list whole");
     assertFalse(RULES.convertsElements(typeOf(Order.class, "number"), Line.class), "a value is no container");
     assertEquals(
-      "M.X: from converts Raw.items, List, through a mapper that takes Line\n  Name a mapper that takes List",
+      "M.X cannot convert items: the mapper from names takes Line, and Raw.items is a List\n" +
+        "\n" +
+        "    Raw.items  List\n" +
+        "\n" +
+        "    Write  .from(…, …)  a mapper that takes a List",
       RULES.wholeRefusal("M.X", Raw.class, PickList.class, "items", "lines", Line.class, PickLine.class)
     );
     // A mapper making List says nothing of what the list holds, whatever it takes.
     assertEquals(
-      "M.X: from converts List<Line> into PickList.lines, List<PickLine>, through a mapper of Object to List, whose" +
-        " classes do not say the type arguments of List<PickLine>\n" +
-        "  Call it in a lambda, whose result Java checks against the property:" +
-        " set(PickList::lines).from(s -> MAPPER.map(s.lines()))",
+      "M.X cannot check what fills PickList.lines: the mapper of Object to List does not say the type arguments of List<PickLine>\n" +
+        "\n" +
+        "    PickList.lines  List<PickLine>\n" +
+        "\n" +
+        "    Write  .set(PickList::lines).from(s -> MAPPER.map(s.lines()))  a lambda, whose result Java checks against the property",
       RULES.wholeRefusal("M.X", Order.class, PickList.class, "lines", "lines", Object.class, List.class, "MAPPER")
     );
   }

@@ -9,6 +9,7 @@ import io.github.eschizoid.telescope.conversion.Updater;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import javax.tools.JavaFileObject;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -449,9 +450,11 @@ class RenamedEachTest {
   @DisplayName("a mapper making a whole container is refused by name, proposing the lambda Java checks")
   void aMapperOfAWholeContainerIsRefused() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG: from converts List<I> into T.lines, List<L>, through a mapper of List to List, whose classes do not" +
-      " say the type arguments of List<L>\n" +
-      "Call it in a lambda, whose result Java checks against the property: set(T::lines).from(s -> MAPPER.map(s.items()))";
+      "W.WRONG cannot check what fills T.lines: the mapper of List to List does not say the type arguments of List<L>\n" +
+      "\n" +
+      "    T.lines  List<L>\n" +
+      "\n" +
+      "    Write  .set(T::lines).from(s -> ….map(s.items()))  a lambda, whose result Java checks against the property";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -482,7 +485,7 @@ class RenamedEachTest {
       "Part",
       "Updater<PartEdit, SubPart> SUB = apply(PartEdit.class).to(SubPart.class);"
     );
-    assertTrue(refused.contains("which changes SubPart") && refused.contains("holds Part"), refused);
+    assertTrue(refused.contains("cannot change Part through") && refused.contains("it changes SubPart from"), refused);
   }
 
   @Test
@@ -497,7 +500,7 @@ class RenamedEachTest {
       "@SuppressWarnings(\"rawtypes\") Updater<PartEdit, Part> SUB = apply(PartEdit.class).to(Part.class);"
     );
     assertTrue(
-      refused.contains("which changes Part with no type arguments") && refused.contains("Part<Integer>"),
+      refused.contains("it changes Part with no type arguments") && refused.contains("against Holder.part"),
       refused
     );
   }
@@ -589,8 +592,11 @@ class RenamedEachTest {
   @DisplayName("a mapper taking another element than the step gives is refused by name, on both paths alike")
   void aMapperTakingAnotherElementIsRefusedByName() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG: from converts S.items, List<I>, through a mapper that takes Other\n" +
-      "Name a mapper that takes the elements of S.items";
+      "W.WRONG cannot convert items: the mapper from names takes Other, and S.items is a List<I>\n" +
+      "\n" +
+      "    S.items  List<I>\n" +
+      "\n" +
+      "    Write  .from(…, …)  a mapper that takes what S.items holds";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -605,7 +611,11 @@ class RenamedEachTest {
   @DisplayName("a raw list read through a mapper of an element is refused by name, on both paths alike")
   void aRawListIsRefusedByName() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG: from converts R.items, List, through a mapper that takes I\n" + "Name a mapper that takes List";
+      "W.WRONG cannot convert items: the mapper from names takes I, and R.items is a List\n" +
+      "\n" +
+      "    R.items  List\n" +
+      "\n" +
+      "    Write  .from(…, …)  a mapper that takes a List";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -621,8 +631,11 @@ class RenamedEachTest {
   @DisplayName("a mapper making another element class is refused by name, on both paths in the same words")
   void aMapperOfAnotherElementIsRefusedByName() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG: from converts T.lines, List<L>, through a mapper that makes Other\n" +
-      "Name a mapper that makes the elements of T.lines";
+      "W.WRONG cannot convert lines: the mapper from names makes Other, and T.lines is a List<L>\n" +
+      "\n" +
+      "    T.lines  List<L>\n" +
+      "\n" +
+      "    Write  .from(…, …)  a mapper that makes what T.lines holds";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -637,18 +650,57 @@ class RenamedEachTest {
   @DisplayName("a list of objects read under another name with no mapper is refused, proposing one named after it")
   void aRenamedListWithNoMapperProposesOne() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG: set(T::lines).from(S::items) gives a List<I>, which the lines property, a List<L>, takes by no" +
-      " conversion a property of its name would\n" +
-      "Convert each element through a mapper of I to L: set(T::lines).from(S::items, MAPPER)";
+      "W.WRONG cannot fill lines: S::items gives a List<I>, and lines is a List<L>\n" +
+      "\n" +
+      "    .set(T::lines).from(S::items)\n" +
+      "\n" +
+      "    Write  .set(T::lines).from(S::items, …)  a mapper of I to L, for each element";
     assertEquals(
       List.of(owed, owed),
       refusals("ren", "  Mapper<S, T> WRONG = map(S.class).to(T.class).set(T::lines).from(S::items);\n")
     );
   }
 
+  @Test
+  @DisplayName("an Optional read into a property holding one value is refused as such, and the lambda it offers maps")
+  void anOptionalIntoOneValueIsRefusedWithALambdaThatMaps() throws ReflectiveOperationException {
+    final var owed =
+      "W.WRONG cannot fill line: G.gift is an Optional<I>, and line holds one L\n" +
+      "\n" +
+      "    G.gift  Optional<I>\n" +
+      "    U.line  L\n" +
+      "\n" +
+      "    Write  .set(U::line).from(s -> s.gift().map(…::map).orElse(null))  the mapper of the value, null where it is empty\n" +
+      "    or     Optional<L> line                                            in U";
+    final var line = "  Mapper<I, L> LINE = map(I.class).to(L.class);\n";
+    assertEquals(
+      List.of(owed, owed),
+      refusals("reo", line + "  Mapper<G, U> WRONG = map(G.class).to(U.class).set(U::line).from(G::gift, LINE);\n", "G")
+    );
+    final var lambda = "s -> s.gift().map(LINE::map).orElse(null)";
+    final var fixed =
+      "  Mapper<G, U> FIXED = map(G.class).to(U.class).set(U::line).from(" +
+      lambda +
+      ");\n" +
+      "  static String run() {\n" +
+      "    return FIXED.map(new G(java.util.Optional.of(new I(\"a\")))) + \" \" +" +
+      " FIXED.map(new G(java.util.Optional.empty()));\n" +
+      "  }\n";
+    final var q = CrossPathCorpusTest.PACKAGE + ".reof";
+    final var sources = CrossPathCorpusTest.sourcesOf(q, files(line + fixed));
+    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    assertTrue(processed.success(), processed::errorMessages);
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
+    assertTrue(plain.success(), plain::errorMessages);
+    final var owedMapped = "U[line=L[sku=a]] U[line=null]";
+    assertEquals(owedMapped, ApplyColumns.run(ApplyColumns.loader(processed), q + ".W", "run"));
+    assertEquals(owedMapped, ApplyColumns.run(ApplyColumns.loader(plain), q + ".W", "run"));
+  }
+
   /**
-   * The first two lines of the refusal of the field {@code WRONG} declared among {@code fields}, as
-   * the processor reports it and as the runtime path throws it.
+   * The refusal of the field {@code WRONG} declared among {@code fields}, as the processor reports
+   * it, without the indent javac adds to each line after the first, and as the runtime path throws
+   * it.
    */
   private static List<String> refusals(final String name, final String fields) throws ReflectiveOperationException {
     return refusals(name, fields, "S");
@@ -660,9 +712,34 @@ class RenamedEachTest {
    */
   private static List<String> refusals(final String name, final String fields, final String input)
     throws ReflectiveOperationException {
-    final var files = new String[] {
+    final var files = files(fields);
+    final var q = CrossPathCorpusTest.PACKAGE + "." + name;
+    final var processed = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      CrossPathCorpusTest.sourcesOf(q, files)
+    );
+    assertFalse(processed.success(), "the processor refuses the mapper");
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), CrossPathCorpusTest.sourcesOf(q, files));
+    assertTrue(plain.success(), plain::errorMessages);
+    final var classes = CrossPathCorpusTest.loadedApart(plain);
+    return List.of(
+      processed.errors().getFirst().getMessage(Locale.ROOT).replace("\n  ", "\n"),
+      thrown(classes, q, input)
+    );
+  }
+
+  /**
+   * The classes the refusals are read over, and the interface {@code W} declaring {@code fields}.
+   */
+  private static String[] files(final String fields) {
+    return new String[] {
       "$.R",
       "@SuppressWarnings(\"rawtypes\") public record R(java.util.List items) {}",
+      "$.G",
+      "public record G(java.util.Optional<I> gift) {}",
+      "$.U",
+      "public record U(L line) {}",
       "$.I",
       "public record I(String sku) {}",
       "$.Other",
@@ -680,20 +757,6 @@ class RenamedEachTest {
       fields +
       "}\n",
     };
-    final var q = CrossPathCorpusTest.PACKAGE + "." + name;
-    final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
-      List.of(),
-      CrossPathCorpusTest.sourcesOf(q, files)
-    );
-    assertFalse(processed.success(), "the processor refuses the mapper");
-    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), CrossPathCorpusTest.sourcesOf(q, files));
-    assertTrue(plain.success(), plain::errorMessages);
-    final var classes = CrossPathCorpusTest.loadedApart(plain);
-    return List.of(
-      firstTwo(processed.errors().getFirst().getMessage(Locale.ROOT)),
-      firstTwo(thrown(classes, q, input))
-    );
   }
 
   private static String firstTwo(final String message) {
@@ -706,7 +769,9 @@ class RenamedEachTest {
     throws ReflectiveOperationException {
     final var mapper = (Mapper<Object, Object>) classes.get(q + ".W").getField("WRONG").get(null);
     try {
-      mapper.map(classes.get(q + "." + input).getConstructors()[0].newInstance(List.of()));
+      final var constructor = classes.get(q + "." + input).getConstructors()[0];
+      final var empty = constructor.getParameterTypes()[0] == Optional.class ? Optional.empty() : List.of();
+      mapper.map(constructor.newInstance(empty));
       return "accepted";
     } catch (final IllegalStateException refused) {
       return refused.getMessage();
