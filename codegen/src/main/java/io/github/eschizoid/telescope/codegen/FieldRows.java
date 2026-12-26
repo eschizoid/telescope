@@ -4288,7 +4288,10 @@ final class FieldRows {
               mapperTarget
             )
           : types.isSameType(types.erasure(s.type()), types.erasure(mapperSource)) &&
-            types.isSameType(types.erasure(t.type()), types.erasure(mapperTarget)));
+            types.isSameType(types.erasure(t.type()), types.erasure(mapperTarget)) &&
+            // Values given type arguments are converted through the mapper's own class.
+            !(s.type() instanceof DeclaredType given && !given.getTypeArguments().isEmpty()) &&
+            !(t.type() instanceof DeclaredType held && !held.getTypeArguments().isEmpty()));
       if (again) {
         return throughAgain(word, s, t, via, mapperField, helper == null ? null : (String) helper, mark);
       }

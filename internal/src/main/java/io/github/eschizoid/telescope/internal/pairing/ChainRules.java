@@ -2265,7 +2265,12 @@ public final class ChainRules<T> {
       sourceView.elementType() != null &&
       targetView.elementType() != null &&
       props.sameType(props.erasure(bounded(sourceView.elementType())), props.erasure(mapperSource)) &&
-      props.sameType(props.erasure(targetView.elementType()), props.erasure(mapperTarget))
+      props.sameType(props.erasure(targetView.elementType()), props.erasure(mapperTarget)) &&
+      // Elements given type arguments are converted through the mapper the word names, which
+      // holds what its classes say, not as a pair below the chain, which would check their
+      // arguments.
+      props.typeArguments(bounded(sourceView.elementType())).isEmpty() &&
+      props.typeArguments(targetView.elementType()).isEmpty()
     );
   }
 
