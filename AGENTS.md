@@ -46,19 +46,19 @@ classes a mapper needs. `ignoring(...)` names a source property left unread on p
 All modules use the Java package `io.github.eschizoid.telescope` and the Maven group `io.github.eschizoid`. Do not
 reintroduce the `org.telescope` package: that group is not ours to publish under.
 
-| Module                                 | Holds                                                                                                |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `internal`                             | the optic lattice, the reflection and accessor substrate, and `pairing`, the rules both paths share  |
-| `core`                                 | the public API: chains, `Mapper`, `Updater`, typed paths, `fromMap`, effects, introspection          |
-| `codegen`                              | the annotation processors: generated mappers, navigators, `@FromMap` and `@FromJson` binders         |
-| `lombok`                               | navigators for Lombok `@Data`, `@Value` and `@Builder` classes                                       |
-| `jpa`                                  | lazy collections, proxies, merge by `@Id`, references, versions, through core's `ServiceLoader` SPIs |
-| `jackson`                              | `JsonBinder`, JSON read straight into a record or bean over `jackson-core`, and `@FromJson`          |
-| `spring-boot-starter`                  | a bean per mapper field, and the answers to telescope's refusals on Spring MVC                       |
-| `quarkus`, `quarkus/deployment`        | the same as a Quarkus 4 extension, runtime and build steps                                           |
-| `quarkus/tests`, `quarkus/unindexed/*` | Quarkus applications that test the extension; not published                                          |
-| `benchmarks`                           | JMH benchmarks: generated, runtime, hand-written and MapStruct                                       |
-| `examples`                             | the order service on Spring, on Quarkus and as a native image, and the MapStruct comparison          |
+| Module                                 | Holds                                                                                               |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `internal`                             | the optic lattice, the reflection and accessor substrate, and `pairing`, the rules both paths share |
+| `core`                                 | the public API: chains, `Mapper`, `Updater`, typed paths, `fromMap`, effects, introspection         |
+| `codegen`                              | the annotation processors: generated mappers, navigators, `@FromMap` and `@FromJson` binders        |
+| `lombok`                               | navigators for Lombok `@Data`, `@Value` and `@Builder` classes                                      |
+| `jpa`                                  | lazy collections, proxies, back-references, references by identifier, versions, unique constraints  |
+| `jackson`                              | `JsonBinder`, JSON read straight into a record or bean over `jackson-core`, and `@FromJson`         |
+| `spring-boot-starter`                  | a bean per mapper field, and the answers to telescope's refusals on Spring MVC                      |
+| `quarkus`, `quarkus/deployment`        | the same as a Quarkus 4 extension, runtime and build steps                                          |
+| `quarkus/tests`, `quarkus/unindexed/*` | Quarkus applications that test the extension; not published                                         |
+| `benchmarks`                           | JMH benchmarks: generated, runtime, hand-written and MapStruct                                      |
+| `examples`                             | the order service on Spring, on Quarkus and as a native image, and the MapStruct comparison         |
 
 `internal` is published, since core needs it at run time, but its packages are exported only to telescope's own modules,
 so on the module path no application compiles against it.
@@ -73,24 +73,26 @@ so on the module path no application compiles against it.
    `Prism`, `Affine` and `Traversal`, never hand-rolled `Function<Object, Object>` plumbing. Writing into an object the
    caller holds is not an optic: it goes through the shared write code (`ContainerCopy`, `Changes`, `Writes`, the bean
    writers). The lattice stays internal.
-4. **One decision, two paths.** A rule that both the runtime path and the processor apply lives once in
+4. **Properties pair by exact name, never by a guess.** A property pairs with the property of its exact name whose type
+   converts. What does not pair is named in the chain or refused ([ADR-0002](docs/adr/0002-no-fuzzy-auto-mapping.md)).
+5. **One decision, two paths.** A rule that both the runtime path and the processor apply lives once in
    `internal/pairing`, and every refusal is worded there, so both paths refuse in the same words. See
    [the two paths](docs/architecture/two-paths.md).
-5. **North star: replace MapStruct, then own the hops.** Codegen at MapStruct's speed, runtime fine outside hot loops,
+6. **North star: replace MapStruct, then own the hops.** Codegen at MapStruct's speed, runtime fine outside hot loops,
    and new work judged by which hop it strengthens: REST to service, or service to entity.
-6. **The call site reads like the domain.** Method references, never strings. Chains of short words. Sealed types, not
+7. **The call site reads like the domain.** Method references, never strings. Chains of short words. Sealed types, not
    class hierarchies. A word that a stranger misreads is the wrong word.
-7. **A performance claim needs a measurement, and the measurement needs a control.** Numbers come from the `Benchmarks`
+8. **A performance claim needs a measurement, and the measurement needs a control.** Numbers come from the `Benchmarks`
    workflow, never a laptop. Every benchmark carries a control row; if it moved, normalise or rerun. Allocation
    (`-Pjmh.profilers=gc`) is deterministic and is the better evidence.
-8. **A test that cannot fail is not a test.** Revert the change and watch the test go red. Pick the input where the two
+9. **A test that cannot fail is not a test.** Revert the change and watch the test go red. Pick the input where the two
    behaviours actually differ.
-9. **Compile-checked stays compile-checked.** Moving a public entry point from compile-checked to runtime-checked is a
-   regression. `fieldByName` is the documented runtime-checked escape hatch.
-10. **Seams are marked.** A public class or method that generated code or a starter calls, and users should not, says so
+10. **Compile-checked stays compile-checked.** Moving a public entry point from compile-checked to runtime-checked is a
+    regression. `fieldByName` is the documented runtime-checked escape hatch.
+11. **Seams are marked.** A public class or method that generated code or a starter calls, and users should not, says so
     in its javadoc (`Codegen-support seam`, `Starter-support seam`, `Module-internal seam`).
-11. **Library code targets Java 21.** Every module compiles with `--release 21` on a JDK 25 toolchain.
-12. **No logging dependency.** Log through `System.Logger`.
+12. **Library code targets Java 21.** Every module compiles with `--release 21` on a JDK 25 toolchain.
+13. **No logging dependency.** Log through `System.Logger`.
 
 ## Writing conventions
 
