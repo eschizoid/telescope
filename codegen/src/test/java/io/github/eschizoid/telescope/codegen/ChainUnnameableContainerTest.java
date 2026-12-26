@@ -8,6 +8,7 @@ import static io.github.eschizoid.telescope.codegen.CrossPathCorpusTest.sourcesO
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
@@ -377,6 +378,124 @@ class ChainUnnameableContainerTest {
       return chain.map(src.newInstance((Object) null)) + " " + chain.map(src.newInstance(List.of("a")));
     });
     final var owed = "Dst[items=[none]] Dst[items=[a]]";
+    assertTrue(answers.equals(List.of(owed, owed)), answers::toString);
+  }
+
+  /**
+   * A held bean whose property is a container nested in a class that is not public, which a change
+   * fills through a step and an {@code orElse}. A step's refusal is worded by the class it gives,
+   * which generated code hands as the class sharing its words where its package cannot name it; for
+   * an enum of that kind none does, so the generated path words it {@code not a valid value} where
+   * the runtime path lists its constants.
+   */
+  private static final String[] APPLIED = {
+    "$.q.Hid",
+    "class Hid { public static class Bag<E> extends java.util.ArrayList<E> {" +
+    " private static final long serialVersionUID = 1L; } }",
+    "$.q.ToBag",
+    "@SuppressWarnings(\"exports\") public final class ToBag { public static Hid.Bag<String> bag(final" +
+    " java.util.List<String> in) { final var out = new Hid.Bag<String>(); out.addAll(in); return out; }" +
+    " public static Hid.Bag<String> none() { final var out = new Hid.Bag<String>(); out.add(\"none\");" +
+    " return out; } }",
+    "$.q.Held",
+    "@SuppressWarnings(\"exports\") public class Held { private Hid.Bag<String> items; public Held() {}" +
+    " public Hid.Bag<String> getItems() { return items; } public void setItems(final Hid.Bag<String> items) {" +
+    " this.items = items; } public String toString() { return \"Held\" + items; } }",
+    "$.p.Sent",
+    "public record Sent(java.util.List<String> items) {}",
+    "$.p.M",
+    "import static io.github.eschizoid.telescope.Telescope.apply;\n" +
+    "import io.github.eschizoid.telescope.conversion.Updater;\n" +
+    "public interface M {\n" +
+    "  Updater<Sent, $.q.Held> U = apply(Sent.class).to($.q.Held.class).set($.q.Held::getItems)" +
+    ".from(Sent::items, $.q.ToBag::bag).orElse($.q.ToBag::none);\n" +
+    "}",
+  };
+
+  @Test
+  @DisplayName("a change through a step whose result the generated class's package cannot name takes its orElse")
+  void anUnnameableStepOfAChangeTakesItsOrElse() throws ReflectiveOperationException {
+    final var answers = ChainColumnEdgesTest.bothColumns(PACKAGE + ".cuca", APPLIED, (classes, column) -> {
+      final var sent = classes.get(column + ".p.Sent").getConstructors()[0];
+      final var held = classes.get(column + ".q.Held").getConstructors()[0];
+      @SuppressWarnings("unchecked")
+      final var change = (Updater<Object, Object>) classes.get(column + ".p.M").getField("U").get(null);
+      return (
+        change.replace(held.newInstance(), sent.newInstance((Object) null)) +
+        " " +
+        change.replace(held.newInstance(), sent.newInstance(List.of("a")))
+      );
+    });
+    final var owed = "Held[none] Held[a]";
+    assertTrue(answers.equals(List.of(owed, owed)), answers::toString);
+  }
+
+  /**
+   * A change whose words read through a step giving a container nested in a class that is not
+   * public, which a second step then reads: a {@code set} with an {@code orElse}, and, in the
+   * elements an {@code each} changes, the key a {@code matching} names, a {@code set} and a {@code
+   * setOnce}. A new element is sent with no key, since a key the owner holds no element of is
+   * refused, and a {@code setOnce} writes a new element alone.
+   */
+  private static final String[] STEPPED = {
+    "$.q.Hid",
+    "class Hid { public static class Bag<E> extends java.util.ArrayList<E> {" +
+    " private static final long serialVersionUID = 1L; } }",
+    "$.q.ToBag",
+    "@SuppressWarnings(\"exports\") public final class ToBag { public static Hid.Bag<String> bag(final" +
+    " java.util.List<String> in) { final var out = new Hid.Bag<String>(); out.addAll(in); return out; }" +
+    " public static int size(final Hid.Bag<String> bag) { return bag.size(); }" +
+    " public static String first(final Hid.Bag<String> bag) { return bag.get(0); } }",
+    "$.q.Part",
+    "public class Part { private String id; private int n; private int m; public Part() {} public String getId()" +
+    " { return id; } public void setId(final String id) { this.id = id; } public int getN() { return n; }" +
+    " public void setN(final int n) { this.n = n; } public int getM() { return m; } public void setM(final int m)" +
+    " { this.m = m; } public String toString() { return id + \"/\" + n + \"/\" + m; } }",
+    "$.q.Held",
+    "public class Held { private int n; private java.util.List<Part> parts = new java.util.ArrayList<>();" +
+    " public Held() {} public int getN() { return n; } public void setN(final int n) { this.n = n; } public" +
+    " java.util.List<Part> getParts() { return parts; } public void setParts(final java.util.List<Part> parts)" +
+    " { this.parts = parts; } public String toString() { return n + \" \" + parts; } }",
+    "$.p.PartSent",
+    "public record PartSent(String id, java.util.List<String> items, java.util.List<String> other) {}",
+    "$.p.Sent",
+    "public record Sent(java.util.List<String> items, java.util.List<PartSent> parts) {}",
+    "$.p.M",
+    "import static io.github.eschizoid.telescope.Telescope.apply;\n" +
+    "import io.github.eschizoid.telescope.conversion.Updater;\n" +
+    "public interface M {\n" +
+    "  Updater<PartSent, $.q.Part> P = apply(PartSent.class).to($.q.Part.class).matching($.q.Part::getId)" +
+    ".set($.q.Part::getId).from(PartSent::items, $.q.ToBag::bag, $.q.ToBag::first)" +
+    ".set($.q.Part::getN).from(PartSent::items, $.q.ToBag::bag, $.q.ToBag::size).orElse(0)" +
+    ".setOnce($.q.Part::getM).from(PartSent::other, $.q.ToBag::bag, $.q.ToBag::size);\n" +
+    "  Updater<Sent, $.q.Held> U = apply(Sent.class).to($.q.Held.class)" +
+    ".set($.q.Held::getN).from(Sent::items, $.q.ToBag::bag, $.q.ToBag::size).orElse(0)" +
+    ".each($.q.Held::getParts, P);\n" +
+    "}",
+  };
+
+  @Test
+  @DisplayName("a change's second step reads what a first step gives that the generated class's package cannot name")
+  void aSecondStepOfAChangeReadsAnUnnameableValue() throws ReflectiveOperationException {
+    final var answers = ChainColumnEdgesTest.bothColumns(PACKAGE + ".cucw", STEPPED, (classes, column) -> {
+      final var sent = classes.get(column + ".p.Sent").getConstructors()[0];
+      final var part = classes.get(column + ".p.PartSent").getConstructors()[0];
+      final var held = classes.get(column + ".q.Held").getConstructors()[0];
+      @SuppressWarnings("unchecked")
+      final var change = (Updater<Object, Object>) classes.get(column + ".p.M").getField("U").get(null);
+      final var made = sent.newInstance(
+        List.of("a", "b"),
+        List.of(part.newInstance(null, List.of("c", "d", "e"), List.of("x")))
+      );
+      return (
+        change.update(held.newInstance(), made) +
+        " | " +
+        change.replace(held.newInstance(), made) +
+        " | " +
+        change.replace(held.newInstance(), sent.newInstance(null, List.of()))
+      );
+    });
+    final var owed = "2 [c/3/1] | 2 [c/3/1] | 0 []";
     assertTrue(answers.equals(List.of(owed, owed)), answers::toString);
   }
 
