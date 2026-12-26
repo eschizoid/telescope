@@ -48,7 +48,7 @@ class WriteLinesCompileTest {
   private static List<String> refusals(final String mappers, final String types) {
     final var pkg = "lines" + ++compilations;
     final var compiled = ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
+      List.<Processor>of(new BridgeProcessor()),
       List.of(),
       ProcessorHarness.source(pkg + ".M", model(pkg, mappers, types))
     );
