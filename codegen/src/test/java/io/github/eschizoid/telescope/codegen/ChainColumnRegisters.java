@@ -562,8 +562,8 @@ final class ChainColumnRegisters {
     Map.entry(
       "BOTH_SIDES_PATHS: rows writing one leaf through a path apply in the order they came, in each direction",
       new Difference(
-        "refused: $SrcCarrier.PATH0: $Dock.label is filled twice",
-        "refused: IllegalStateException: $SrcCarrier.PATH0: $Dock.label is filled twice",
+        "refused: $SrcCarrier.PATH0 fills label twice",
+        "refused: IllegalStateException: $SrcCarrier.PATH0 fills label twice",
         "RIGHT: a chain refuses a property two words fill, where the older form applied its rows in order"
       )
     ),
