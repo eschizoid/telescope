@@ -159,14 +159,20 @@ class NavigatorFusionTest {
 
   @Test
   @DisplayName(
-    "a navigator path through a bridge hop records it as an opaque segment, so its edits take the sequential fold"
+    "a navigator path composed through a bridge records it as an opaque segment, so its edits take the sequential fold"
   )
   void bridgeHopStaysUnfused() {
-    final var hops = FusionEntityTelescope.of().asFusionDto().email().hops;
+    final var hops = FusionEntityTelescope.of().then(FusionEntityBridge.BRIDGE).field(FusionDto::email).hops;
     assertTrue(hops.stream().anyMatch(hop -> hop.kind() == Fusion.Hop.Kind.OPAQUE));
 
-    final var email = over(FusionEntityTelescope.of().asFusionDto().email(), String::toLowerCase);
-    final var id = over(FusionEntityTelescope.of().asFusionDto().id(), (final String i) -> i + "!");
+    final var email = over(
+      FusionEntityTelescope.of().then(FusionEntityBridge.BRIDGE).field(FusionDto::email),
+      String::toLowerCase
+    );
+    final var id = over(
+      FusionEntityTelescope.of().then(FusionEntityBridge.BRIDGE).field(FusionDto::id),
+      (final String i) -> i + "!"
+    );
     assertFalse(fuses(email, id));
 
     final var entity = new FusionEntity("e1", "A@B.IO");

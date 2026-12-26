@@ -130,7 +130,6 @@ Six exported packages (`module-info.java`): the root, `annotations`, `conversion
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Telescope.java`             | the DSL — every entry point + every terminal op                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `DeepMap.java`               | the runtime deep-mapping engine — caches + composes an `Iso<X, Y>` per type pair, walks components recursively                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `Merge.java`, `Sources.java` | multi-source `N → 1` merge (`Telescope.merge(Target.class, from(...), ...)`) with the class-keyed source bag                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `Indexed.java`               | `(int index, A value)` record returned by `toListIndexed` etc.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `Edit.java`                  | tiny public interface for `Telescope.all(over(...))` — static `over(path, fn)` factory, package-private `EditImpl`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `effects/`                   | `Either`, `Validated` — the sealed sum types backing `updateEither` / `updateValidated`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -143,7 +142,7 @@ Six exported packages (`module-info.java`): the root, `annotations`, `conversion
 `Telescope.java` is the single point where the DSL is exposed. It wraps a `Traversal<S, A>` from the internal lattice
 **plus a `Function<S, S> chain`** (defaults to identity) that accumulates multi-edit work. The vocabulary below is the
 common core rather than the full surface — `bridge`, `asList`/`asSet`/`asMap`/`asOptional`, `after`, `before`, `hop`,
-`explain`, `trace`, `asForwardMapper`, `mapperForward`, `fromMap` and `merge` also live there:
+`explain`, `trace`, `asForwardMapper`, `mapperForward` and `fromMap` also live there:
 
 - **Navigation (typed, compile-checked):** `of`, `ofBean`, `path(Accessor...)` (two to five accessors, shorthand for the
   `of`/`ofBean` + `field` chain, rooted at the first accessor's use-site receiver), `field(Accessor)`,
@@ -350,8 +349,6 @@ from "compile-checked" to "runtime-checked" is a regression.
   `MapValueConversions` from the shared pairing spec, which the runtime `fromMap` calls directly.
 - `JsonReads` and `JsonBinder.generated` in telescope-jackson — the readings a generated `@FromJson` binder calls for
   each value, the ones the runtime frames call, and the binder that wraps the generated object reading.
-- `mergeSourceMissing(Collection, Class, String)` and `mergeHasNoInverse()` — the failures a bridge generated from a
-  `Telescope.merge` field throws for a missing source and for `backward`, in the runtime merge's words.
 - `generatedField(Class, String, getter, setter)` — the step to one property that generated code builds: a navigator
   composes it per component and each constant of a `<X>FieldOptics` holder is one, carrying the fusion identity
   `field(...)` records. The `String` names the component and is checked once against the getter, throwing
@@ -447,17 +444,6 @@ sub-element's `<Element>Telescope<R>` navigator so navigation continues fluently
 `generatedField` call as the navigator's step. The navigator is what you call; the holder is what the runtime
 short-circuits through.)
 
-### Bridge hops (cross-paradigm conversion)
-
-When a type carries **both** `@Focus`/`@BeanFocus` **and** `@Bridge(Target.class)`, the navigator gains an
-`as<Target>()` method that chains the generated `<Source>Bridge.BRIDGE` constant (`BridgeProcessor` emits a
-`Telescope<Source, Target>` bridge from component-name bijection or builder/setter rebuild). Example:
-`UserEntityTelescope.of().asUserDto().email().update(entity, String::toLowerCase)`.
-`AbstractTelescopeProcessor#emitBridgeHop` writes the body. If the target is itself navigable, the hop returns
-`<Target>Telescope<R>`; otherwise a terminal `Telescope<R, Target>`. A pair a `@Bridge` field declares (ADR-0022) is the
-pair's own bridge, so the navigator of its source hops through `<Source>To<Target>Bridge.BRIDGE`, in the package of the
-class declaring the field, named in full.
-
 ### Files
 
 | File                                                      | Role                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -466,7 +452,7 @@ class declaring the field, named in full.
 | `FocusProcessor.java`                                     | scans `@Focus`, emits the record version of the Telescope navigator (canonical-ctor rebuild).                                                                                                                                                                                                                                                                                                                                               |
 | `BeanFocusProcessor.java`                                 | scans `@BeanFocus`, delegates to `emitBeanNavigator` (builder, all-args constructor or setters rebuild, in the shared `BeanWriteStrategy.AUTO_ORDER`).                                                                                                                                                                                                                                                                                      |
 | `BridgeProcessor.java`                                    | scans `@Bridge`, generates the bidirectional Iso class plus the BRIDGE static constant. Handles all type-pair combinations (record↔record, record↔POJO, POJO↔POJO). Also finds, with no annotation, each field declared as a mapper whose initializer is a `map(...).to(...)` chain, reads it through `FieldRows`, checks it with `ChainRules` and writes a forward-only bridge for it; it is offered every type for that, and claims none. |
-| `FieldRows.java`                                          | reads the rows of a `@Bridge` field's `Telescope.mapper(...)` or `Telescope.merge(...)` call through the javac tree API in a processing round, into the configuration `BridgeProcessor` emits from (ADR-0022). Converters and suppliers become small generated `BridgeFn` / `Supplier` classes; every other row is refused by name on the row.                                                                                              |
+| `FieldRows.java`                                          | reads the rows of a `@Bridge` field's `Telescope.mapper(...)` call through the javac tree API in a processing round, into the configuration `BridgeProcessor` emits from (ADR-0022). Converters and suppliers become small generated `BridgeFn` / `Supplier` classes; every other row is refused by name on the row.                                                                                              |
 | `FromMapProcessor.java`                                   | scans `@FromMap`, emits the reflection-free `Map<String, Object>` → record binder (ADR-0010). Uses the sealed `Coercion` taxonomy for per-component conversion.                                                                                                                                                                                                                                                                             |
 | `FromJsonProcessor.java`                                  | scans telescope-jackson's `@FromJson` by name and emits `<X>FromJson`, whose `BINDER` comes from `JsonBinder.generated`: one parser method per object level, reading through `JsonReads`, keys from the shared `JsonPropertyKeys`, beans built through the shared rebuilds (ADR-0016).                                                                                                                                                      |
 | `ApplyWords.java`, `ApplyEmitter.java`                    | read an `apply(...).to(...)` chain from a field declared as an `Updater` (by name, then attributed once its classes are complete; a chain over classes Lombok fills in waits for the final round) and write `<Declaring>_<FIELD>` with direct setter calls, its `CODE` (an `ApplyCode`) and a provider, called from `BridgeProcessor`'s field discovery (ADR-0029).                                                                         |
@@ -528,10 +514,9 @@ another package by its full name or through `import pkg.*;`, but cannot name it 
 signature. The exception is a class `LombokFocusProcessor` has taken as a target, which it records per class: that
 processor writes the same navigator and holder as soon as the class is ready, so `BeanFocusProcessor` leaves the class
 to it rather than write a second file of the same name, and writes every other one in the final round as usual. A hop is
-a method whose return type is the child's or bridge target's navigator, so a navigator written before the final round
-cannot hop into one written in it: its hop to a child or bridge target whose navigator only the final round writes ends
-there (`Telescope<R, Child>`) instead of descending. A parent whose child or bridge target telescope-lombok may still
-take is held back one round, until that is settled, so the hop descends whenever the child's navigator is written early.
+a method whose return type is the child's navigator, so a navigator written before the final round cannot hop into one
+written in it: its hop to a child whose navigator only the final round writes ends there (`Telescope<R, Child>`) instead
+of descending. A `@BeanFocus` parent whose child telescope-lombok may still take is held back one round, until that is settled, so the hop descends whenever the child's navigator is written early.
 Both processors treat `@BeanFocus` and, with telescope-lombok on the path, the Lombok bean annotations as marking a
 child type that has its own navigator, so the navigator is the same whichever writes it.
 
@@ -662,7 +647,7 @@ cannot place, as Quarkus REST throws on an exception no mapper takes, so that ex
 Spring tests of the stale change run in the starter's `testWithJpa` suite, since the main suite holds telescope-jpa's
 providers inactive by running without the persistence API.
 
-**Field beans, both starters (ADR-0027).** For every `@Bridge` field, a `Telescope.merge` field included, each starter
+**Field beans, both starters (ADR-0027).** For every `@Bridge` field each starter
 registers one singleton bean of the field's declared generic type. The fields come from `BridgeRegistry.fields`, the
 generated providers `ServiceLoader` lists, every field but a private one, which no provider reads, and the value from
 `BridgeProvider.field()`, so nothing is scanned or read reflectively. `BridgeRegistry.beanNames` names each bean after
@@ -942,9 +927,7 @@ processor that reads synthesised members.
 
 ### Bridge constants emit in the source's package
 
-`<Source>Bridge` is emitted in the source's Java package. The Telescope navigator's `as<Target>()` method references it
-by simple name (no FQN qualifier) because both classes live in the same package. If a future change moves
-`<Source>Bridge` to a different package, `AbstractTelescopeProcessor#emitBridgeHop` needs an FQN update.
+`<Source>Bridge` is emitted in the source's Java package.
 
 ### Native-image AOT: every runtime LMF site must carry the `IN_IMAGE` branch
 

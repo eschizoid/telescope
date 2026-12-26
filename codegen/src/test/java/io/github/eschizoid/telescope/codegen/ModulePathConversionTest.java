@@ -24,9 +24,7 @@ class ModulePathConversionTest {
     package demo;
 
     import static io.github.eschizoid.telescope.mapping.MapExtractStep.extract;
-    import static io.github.eschizoid.telescope.mapping.MergeStep.from;
 
-    import io.github.eschizoid.telescope.Sources;
     import io.github.eschizoid.telescope.Telescope;
     import java.util.ArrayList;
     import java.util.List;
@@ -85,18 +83,7 @@ class ModulePathConversionTest {
             .field(Hidden::label)
             .update(new Wrapper(new Hidden("x"), "w"), String::toUpperCase)
         );
-        attempt(out, "merge", () ->
-          Telescope.merge(Outer.class, from(Person::getName, Outer::name), from(Holder::inner, Outer::inner)).map(
-            Sources.of(person("fa"), new Holder(new Inner("Rome")))
-          )
-        );
         return out;
-      }
-
-      private static Person person(final String name) {
-        final var person = new Person();
-        person.setName(name);
-        return person;
       }
 
       private static String describe(final Person person) {
@@ -179,7 +166,6 @@ class ModulePathConversionTest {
         "demo.OuterView",
         "package demo;\npublic record OuterView(Inner inner, String name) {}\n"
       ),
-      ProcessorHarness.source("demo.Holder", "package demo;\npublic record Holder(Inner inner) {}\n"),
       ProcessorHarness.source("demo.Person", PERSON),
       ProcessorHarness.source("demo.Card", CARD),
       ProcessorHarness.source("demo.Hidden", "package demo;\nrecord Hidden(String label) {}\n"),
@@ -214,8 +200,7 @@ class ModulePathConversionTest {
         "fromMap: Outer[inner=Inner[city=Kyiv], name=ed]",
         "record to builder bean mapper forward: Card[ada, Inner[city=Austin]]",
         "builder bean field update: Card[GUS, Inner[city=Bern]]",
-        "non-public nested record field update: Wrapper[hidden=Hidden[label=X], name=w]",
-        "merge: Outer[inner=Inner[city=Rome], name=fa]"
+        "non-public nested record field update: Wrapper[hidden=Hidden[label=X], name=w]"
       ),
       runApp("  opens demo;\n")
     );

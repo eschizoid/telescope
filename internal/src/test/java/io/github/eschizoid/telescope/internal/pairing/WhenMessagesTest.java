@@ -2,15 +2,14 @@ package io.github.eschizoid.telescope.internal.pairing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * The words both paths refuse a {@code when(...)} row and a merge in, and fail them with. The
- * runtime mapper and the generated bridge each read them from here, so the text is pinned once.
+ * The words both paths refuse a {@code when(...)} row in, and fail it with. The runtime mapper and
+ * the generated bridge each read them from here, so the text is pinned once.
  */
-class WhenAndMergeMessagesTest {
+class WhenMessagesTest {
 
   @Test
   @DisplayName("a nested when is refused with the way to combine the predicates")
@@ -74,47 +73,6 @@ class WhenAndMergeMessagesTest {
       "Mapping.when(...) predicate threw — inner=Constant (sourceField=<telescope>). Predicate failure:" +
         " NullPointerException",
       PairingMessages.whenPredicateThrew("Constant", null, new NullPointerException())
-    );
-  }
-
-  @Test
-  @DisplayName("a merge says it converts one way")
-  void aMergeIsForwardOnly() {
-    assertEquals(
-      "A mapper Telescope.merge builds converts one way: the sources it reads cannot be rebuilt from what it makes.",
-      PairingMessages.mergeForwardOnly()
-    );
-  }
-
-  @Test
-  @DisplayName("a missing merge source is named with the row needing it and the sources given")
-  void aMissingMergeSourceIsNamed() {
-    assertEquals(
-      "Telescope.merge: forward called without a source for class a.Audit (required by the row writing target" +
-        " field 'by'). Sources bag contains: [Customer, Line]. Pass a value of Audit via Sources.of(...) or" +
-        " Sources.builder().with(...).",
-      PairingMessages.mergeSourceMissing("a.Audit", "Audit", "by", List.of("Customer", "Line"))
-    );
-  }
-
-  @Test
-  @DisplayName("a merge row naming no component, one claiming a component twice, and a backfill of two types")
-  void theMergeRowRefusals() {
-    assertEquals(
-      "Telescope.merge: step at index 2 targets 'toString', which is not a settable component/property of" +
-        " Profile. Known fields: [id, by].",
-      PairingMessages.mergeNotATarget(2, "toString", "Profile", List.of("id", "by"))
-    );
-    assertEquals(
-      "Telescope.merge: step at index 1 writes target field 'by' which an earlier step already claimed. Each" +
-        " target component may be written by at most one row.",
-      PairingMessages.mergeClaimedTwice(1, "by")
-    );
-    assertEquals(
-      "Telescope.merge: step at index 0 auto(Customer) matched field 'at' by name but types differ:" +
-        " source=class java.lang.String, target=long. Pre-convert the value into a matching-typed holder record," +
-        " or rename to break the name match if this row was unintentional.",
-      PairingMessages.mergeAutoTypesDiffer(0, "Customer", "at", "class java.lang.String", "long")
     );
   }
 }

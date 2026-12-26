@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
@@ -470,184 +469,6 @@ class BridgeFieldTest {
     assertTrue(
       c.hasError("when(...) gates a row filling 'box', which no source property of its name fills"),
       c::errorMessages
-    );
-  }
-
-  @Test
-  @DisplayName("a merge field's mapper runs its generated bridge, as the runtime merge maps")
-  void aMergeFieldRunsItsGeneratedBridge() throws Exception {
-    final var rows =
-      "Telescope.merge(MergedProfile.class,\n" +
-      "      io.github.eschizoid.telescope.mapping.MergeStep.auto(MergedCustomer.class),\n" +
-      "      io.github.eschizoid.telescope.mapping.MergeStep.from(MergedAudit::by, MergedProfile::by));\n";
-    final var c = compile(
-      sources(
-        "fb.MergedCustomer",
-        "package fb; public record MergedCustomer(String id, String name) {}",
-        "fb.MergedAudit",
-        "package fb; public record MergedAudit(String by) {}",
-        "fb.MergedProfile",
-        "package fb; public record MergedProfile(String id, String name, String by) {}",
-        "fb.MergeMappers",
-        HEADER +
-          "public final class MergeMappers {\n" +
-          "  @Bridge public static final io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources, MergedProfile> PROFILE = " +
-          rows +
-          "  public static io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources, MergedProfile> runtime() { return Built.PROFILE; }\n" +
-          "}\n",
-        "fb.Built",
-        HEADER +
-          "final class Built {\n" +
-          "  static final io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources, MergedProfile> PROFILE = " +
-          rows +
-          "}\n"
-      )
-    );
-    assertTrue(c.success(), c::errorMessages);
-    assertTrue(c.generated().containsKey("fb.SourcesToMergedProfileBridge"), c.generated()::toString);
-    try (final var loader = load(c)) {
-      @SuppressWarnings("unchecked")
-      final var generated = (Mapper<Object, Object>) field(loader, "fb.MergeMappers", "PROFILE");
-      @SuppressWarnings("unchecked")
-      final var runtime = (Mapper<Object, Object>) loader
-        .loadClass("fb.MergeMappers")
-        .getMethod("runtime")
-        .invoke(null);
-      assertEquals(OpticNode.Runs.GENERATED, Reports.of(generated.explain()).declared().orElseThrow().runs());
-      assertTrue(Reports.of(runtime.explain()).declared().isEmpty());
-      final var customer = loader.loadClass("fb.MergedCustomer").getConstructors()[0].newInstance("c-1", "Ada");
-      final var audit = loader.loadClass("fb.MergedAudit").getConstructors()[0].newInstance("sys");
-      final var sources = Sources.of(customer, audit);
-      assertEquals(runtime.map(sources), generated.map(sources));
-      assertEquals("MergedProfile[id=c-1, name=Ada, by=sys]", generated.map(sources).toString());
-    }
-  }
-
-  @ParameterizedTest(name = "{1}")
-  @MethodSource("mergeRefusals")
-  @DisplayName("a merge field the generated bridge cannot build is refused by name")
-  void aMergeTheBridgeCannotBuildIsRefused(final String target, final String args, final String message) {
-    final var c = compile(
-      sources(
-        "fb.MergedCustomer",
-        "package fb; public record MergedCustomer(String id, String name) {}",
-        "fb.MergedBox",
-        "package fb; public record MergedBox<T>(T value) {}",
-        "fb.MergedTarget",
-        "package fb; " + target,
-        "fb.MergeMappers",
-        HEADER +
-          "import static io.github.eschizoid.telescope.mapping.MergeStep.*;\n" +
-          "public final class MergeMappers {\n" +
-          "  static final Class<MergedCustomer> CUSTOMER = MergedCustomer.class;\n" +
-          "  static final io.github.eschizoid.telescope.mapping.MergeStep<MergedTarget> STEP = auto(MergedCustomer.class);\n" +
-          "  @Bridge public static final io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources, MergedTarget> TARGET =" +
-          " Telescope.merge(" +
-          args +
-          ");\n}\n",
-        "fb.OtherMerge",
-        HEADER +
-          "public final class OtherMerge {\n" +
-          "  @Bridge public static final io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources, MergedTarget> TARGET =" +
-          " Telescope.merge(MergedTarget.class," +
-          " io.github.eschizoid.telescope.mapping.MergeStep.auto(MergedCustomer.class));\n}\n"
-      )
-    );
-    assertFalse(c.success(), "the merge must be refused");
-    assertTrue(c.hasError(message), c::errorMessages);
-  }
-
-  @Test
-  @DisplayName("a merge's typed forward names each source by its class, kept clear of keywords and of each other")
-  void aMergesTypedForwardNamesEachSource() {
-    final var c = compile(
-      sources(
-        "fb.Default",
-        "package fb; public record Default(String id) {}",
-        "fb.Sources",
-        "package fb; public record Sources(String name) {}",
-        "fb.a.Item",
-        "package fb.a; public record Item(String sku) {}",
-        "fb.b.Item",
-        "package fb.b; public record Item(String count) {}",
-        "fb.Named",
-        "package fb; public record Named(String id, String name, String sku, String count) {}",
-        "fb.NamedMappers",
-        HEADER +
-          "import static io.github.eschizoid.telescope.mapping.MergeStep.*;\n" +
-          "public final class NamedMappers {\n" +
-          "  @Bridge public static final io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources, Named> NAMED = Telescope.merge(" +
-          "Named.class, auto(Default.class), auto(fb.Sources.class), auto(fb.a.Item.class), auto(fb.b.Item.class));\n" +
-          "}\n"
-      )
-    );
-    assertTrue(c.success(), c::errorMessages);
-    final var bridge = c.generated().get("fb.SourcesToNamedBridge");
-    assertTrue(
-      bridge.contains(
-        "forward(final fb.Default defaultSource, final fb.Sources sourcesSource, final fb.a.Item item," +
-          " final fb.b.Item item3)"
-      ),
-      bridge
-    );
-  }
-
-  static List<String[]> mergeRefusals() {
-    final var record = "public record MergedTarget(String id) {}";
-    return List.of(
-      new String[] {
-        "public class MergedTarget { public String getId() { return null; } public void setId(String v) {} }",
-        "MergedTarget.class, auto(MergedCustomer.class)",
-        "a @Bridge merge builds a public record, and MergedTarget is not one",
-      },
-      new String[] {
-        "record MergedTarget(String id) {}",
-        "MergedTarget.class, auto(MergedCustomer.class)",
-        "a @Bridge merge builds a public record, and MergedTarget is not one",
-      },
-      new String[] {
-        "public record MergedTarget<T>(String id) {}",
-        "MergedTarget.class, auto(MergedCustomer.class)",
-        "a @Bridge merge builds a record that declares no type parameters",
-      },
-      new String[] {
-        "public record MergedTarget(String id, int count) {}",
-        "MergedTarget.class, auto(MergedCustomer.class)",
-        "a @Bridge merge writes no row into the primitive component 'count' of MergedTarget",
-      },
-      new String[] {
-        record,
-        "MergedTarget.class, from(MergedCustomer::id, (MergedTarget t) -> t.id())",
-        "a @Bridge merge compiles from(...) of two method references",
-      },
-      new String[] {
-        "public record MergedTarget(String id, Integer n) {}",
-        "MergedTarget.class, from(MergedBox<String>::value, MergedTarget::id)," +
-        " from(MergedBox<Integer>::value, MergedTarget::n)",
-        "the merge row at index 1 reads MergedBox as fb.MergedBox<java.lang.Integer>, and a row before it as" +
-        " fb.MergedBox<java.lang.String>; the bag holds one MergedBox, so read it as one type",
-      },
-      new String[] {
-        record,
-        "MergedTarget.class, STEP",
-        "a @Bridge merge compiles only rows written in place as MergeStep.from",
-      },
-      new String[] {
-        record,
-        "MergedTarget.class, auto(CUSTOMER)",
-        "a @Bridge merge compiles auto(...) of a class literal",
-      },
-      new String[] {
-        "public record MergedTarget(Integer id) {}",
-        "MergedTarget.class, MergeStep.<MergedCustomer, MergedTarget, Object>from(MergedCustomer::id, MergedTarget::id)",
-        "the merge row at index 0 reads java.lang.String, which the component 'id' of MergedTarget does not hold",
-      },
-      new String[] {
-        record,
-        "MergedTarget.class, auto(MergedCustomer.class)",
-        "declares a second merge into MergedTarget in package 'fb', whose bridge SourcesToMergedTargetBridge another" +
-        " field already declares",
-      }
     );
   }
 
@@ -2798,39 +2619,6 @@ class BridgeFieldTest {
     }
   }
 
-  @Test
-  @DisplayName("a navigator of the source hops through the bridge a field declares for its pair")
-  void aNavigatorHopsThroughAFieldsBridge() throws Exception {
-    final var c = ProcessorHarness.compileFully(
-      List.<Processor>of(new FocusProcessor(), new BridgeProcessor()),
-      List.of(),
-      sources(
-        "fb.Spot",
-        "package fb; @io.github.eschizoid.telescope.annotations.Focus public record Spot(String city) {}",
-        "fb.SpotDto",
-        "package fb; @io.github.eschizoid.telescope.annotations.Focus public record SpotDto(String town) {}",
-        "fb.Spots",
-        HEADER +
-          "public final class Spots {\n" +
-          "  @Bridge public static final TwoWayMapper<Spot, SpotDto> SPOT =" +
-          " Telescope.mapper(Spot.class, SpotDto.class, to(Spot::city, SpotDto::town));\n" +
-          "}\n"
-      )
-    );
-    assertTrue(c.success(), c::errorMessages);
-    assertTrue(
-      c.generated().get("fb.SpotTelescope").contains("path.then(fb.SpotToSpotDtoBridge.BRIDGE)"),
-      c.generated().get("fb.SpotTelescope")
-    );
-    try (final var loader = load(c)) {
-      final var navigator = loader.loadClass("fb.SpotTelescope").getMethod("of").invoke(null);
-      final var hop = navigator.getClass().getMethod("asSpotDto").invoke(navigator);
-      final var town = hop.getClass().getMethod("town").invoke(hop);
-      final var spot = loader.loadClass("fb.Spot").getConstructors()[0].newInstance("Lima");
-      assertEquals("Lima", town.getClass().getMethod("read", Object.class).invoke(town, spot));
-    }
-  }
-
   private static final String TRIM_FN =
     "package fb;\n" +
     "public final class TrimFn implements io.github.eschizoid.telescope.conversion.BridgeFn<String, String> {\n" +
@@ -2966,7 +2754,7 @@ class BridgeFieldTest {
       new String[] {
         "  @Bridge static final Telescope<User, UserDto> USER =" +
         " Telescope.mapper(User.class, UserDto.class).asTelescope();",
-        "must be initialised by a Telescope.mapper(...), Telescope.mapperForward(...) or Telescope.merge(...)",
+        "must be initialised by a Telescope.mapper(...) or Telescope.mapperForward(...)",
       },
       new String[] {
         "  @Bridge(UserDto.class) static final Mapper<User, UserDto> USER =" +

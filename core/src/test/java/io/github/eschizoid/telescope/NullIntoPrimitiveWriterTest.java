@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope;
 
-import static io.github.eschizoid.telescope.mapping.MergeStep.from;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.DisplayName;
@@ -122,35 +121,6 @@ class NullIntoPrimitiveWriterTest {
 
     public void setN(final int n) {
       this.n = n;
-    }
-  }
-
-  @Nested
-  @DisplayName("merge with the primitive slot unbound")
-  class Merge {
-
-    @Test
-    @DisplayName("a constructor-built bean takes the JLS default for the unbound primitive")
-    void constructorBuiltBean() {
-      final var out = Telescope.merge(CtorBean.class, from(Rec::s, CtorBean::getS)).map(Sources.of(new Rec("a")));
-      assertEquals("a", out.getS());
-      assertEquals(0, out.getN());
-    }
-
-    @Test
-    @DisplayName("a builder-built bean takes the JLS default for the unbound primitive")
-    void builderBuiltBean() {
-      // The builder's own field starts at -1, so a skipped call would show -1 here.
-      final var out = Telescope.merge(BuilderBean.class, from(Rec::s, BuilderBean::getS)).map(Sources.of(new Rec("a")));
-      assertEquals("a", out.getS());
-      assertEquals(0, out.getN());
-    }
-
-    @Test
-    @DisplayName("a setter-built bean leaves the unbound primitive at its JLS default")
-    void setterBuiltBean() {
-      final var out = Telescope.merge(SettersBean.class, from(Rec::s, SettersBean::getS)).map(Sources.of(new Rec("a")));
-      assertEquals(0, out.getN());
     }
   }
 

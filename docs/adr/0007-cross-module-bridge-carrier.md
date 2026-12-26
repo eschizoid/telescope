@@ -60,7 +60,8 @@ cross-module setups.
   carries a `source = ...` attribute → carrier path (read source + target from the annotation, emit
   `<Carrier>Bridge.BRIDGE` in the carrier's package); else → existing model-anchored path. The downstream emit pipeline
   is otherwise unchanged.
-- **`as<Target>()` navigator hop is only generated for the model-anchored form.** Carrier-anchored bridges don't have a
+- **`as<Target>()` navigator hop is only generated for the model-anchored form.** (Superseded 2026-12-25, 2.6.0: no
+  navigator has an `as<Target>()` hop; a path composes a bridge with `then`.) Carrier-anchored bridges don't have a
   source-class `<Source>Telescope<R>` to hang the hop off of, by design — the source class is annotation-free in the
   cross-module case. Adopters use the carrier's `<Carrier>Bridge.BRIDGE` constant directly via
   `Telescope.from(...).to(...).using(BRIDGE)` or `Telescope.of(Source.class).then(BRIDGE)`. Documented limitation;

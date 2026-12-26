@@ -146,7 +146,7 @@ Company cleaned = normalize.apply(company);
 ```
 
 A navigator path and a hand-written path through the same components also fuse with each other. When any path goes
-through a bridge hop, `Telescope.all` applies the edits one after another instead.
+through a bridge, `Telescope.all` applies the edits one after another instead.
 
 `@BeanFocus` rebuilds a POJO through the first of these it offers: a static `builder()`, a public constructor whose
 parameter names match the properties, or a no-arg constructor with setters. The runtime `Telescope.ofBean` takes the
@@ -189,17 +189,6 @@ UserDto same = UserEntityBridge.BRIDGE.read(entity);
 
 UserEntity patched = UserEntityBridge.patch(entity, new UserDto(null, "new@x.io", null));
 ```
-
-When a type carries both `@Focus` (or `@BeanFocus`) and `@Bridge`, its navigator gains an `as<Target>()` method that
-steps through the bridge. Here the email is changed on the DTO side, and the result is converted back to a new
-`UserEntity`:
-
-```java
-UserEntity lowered = UserEntityTelescope.of().asUserDto().email().update(entity, String::toLowerCase);
-```
-
-`as<Target>()` returns the target's navigator when the target is annotated, and a `Telescope<R, Target>` otherwise.
-There is no hop in the other direction. Annotate the target with its own `@Bridge` for that.
 
 ### What the generated converter does with nested values
 
@@ -312,8 +301,7 @@ final class CustomerMapping {}
 // generates CustomerMappingBridge in the carrier's package
 ```
 
-A carrier bridge has no `as<Target>()` hop. The runtime `Telescope.mapperForward` finds it through a generated
-`BridgeProvider`.
+The runtime `Telescope.mapperForward` finds it through a generated `BridgeProvider`.
 
 A source that declares more than one target, with repeated `@Bridge` or `@Bridges`, gets one `<Source>To<Target>Bridge`
 per target, because the short name can belong to only one pair. A sealed source and target are bridged case by case, and

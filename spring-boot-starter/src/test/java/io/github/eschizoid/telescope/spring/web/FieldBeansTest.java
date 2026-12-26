@@ -294,24 +294,6 @@ class FieldBeansTest {
       }
       """
     ),
-    ProcessorHarness.source("fx.Slip", "package fx; public record Slip(String text, String name) {}"),
-    ProcessorHarness.source(
-      "fx.Slips",
-      """
-      package fx;
-      import static io.github.eschizoid.telescope.mapping.MergeStep.auto;
-      import io.github.eschizoid.telescope.Sources;
-      import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.annotations.Bridge;
-      import io.github.eschizoid.telescope.conversion.Mapper;
-      import io.github.eschizoid.telescope.conversion.Mapper;
-      public final class Slips {
-        private Slips() {}
-        @Bridge
-        public static final Mapper<Sources, Slip> SLIP = Telescope.merge(Slip.class, auto(Note.class), auto(Tag.class));
-      }
-      """
-    ),
     ProcessorHarness.source("fx.Tip", "package fx; public record Tip(String text) {}"),
     ProcessorHarness.source("fx.TipDto", "package fx; public record TipDto(String text) {}"),
     ProcessorHarness.source(
@@ -462,8 +444,7 @@ class FieldBeansTest {
 
   @Test
   @DisplayName(
-    "startup logs one line per field's bean, by its bean name, with its pair, a merge field's as merged sources, and" +
-      " the services it is bound to"
+    "startup logs one line per field's bean, by its bean name, with its pair and the services it is bound to"
   )
   void eachBeanIsLogged() {
     final var logged = new ArrayList<String>();
@@ -493,7 +474,6 @@ class FieldBeansTest {
     assertEquals("Mapper beans:", lines.getFirst());
     assertTrue(lines.contains("  Shop.LINE (LineChanges → Line), bound to Catalog"), lines::toString);
     assertTrue(lines.contains("  Notes.NOTE (Note → NoteDto)"), lines::toString);
-    assertTrue(lines.contains("  Slips.SLIP (merged sources → Slip)"), lines::toString);
     assertTrue(lines.contains("  pa.Mappers.DTO (Item → ItemDto)"), lines::toString);
     assertTrue(lines.contains("  pb.Mappers.DTO (Item → ItemDto)"), lines::toString);
     assertFalse(logged.getFirst().contains("Notes.TIP"), lines::toString);

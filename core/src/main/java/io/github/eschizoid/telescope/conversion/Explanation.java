@@ -69,16 +69,16 @@ public class Explanation {
   }
 
   /**
-   * The explanation of a mapper declared by {@code Telescope.mapperForward}, {@code merge} or
-   * {@code fromMap}, which tells what {@code report} tells; it goes with those factories.
+   * The explanation of a mapper declared by {@code Telescope.mapperForward} or {@code fromMap},
+   * which tells what {@code report} tells; it goes with those factories.
    */
   static Explanation ofReport(final OpticReport report) {
     return new Explanation(report);
   }
 
   /**
-   * The report of a mapper declared by {@code Telescope.mapperForward}, {@code merge} or {@code
-   * fromMap}, empty for any other; it goes with those factories.
+   * The report of a mapper declared by {@code Telescope.mapperForward} or {@code fromMap}, empty
+   * for any other; it goes with those factories.
    */
   final OpticReport report() {
     return report != null ? report : new OpticReport(List.of());

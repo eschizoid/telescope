@@ -49,9 +49,6 @@ class RuntimePathTest {
   private static final String HEADER = """
     package rp;
 
-    import static io.github.eschizoid.telescope.mapping.MergeStep.auto;
-
-    import io.github.eschizoid.telescope.Sources;
     import io.github.eschizoid.telescope.Telescope;
     import io.github.eschizoid.telescope.annotations.Bridge;
     import io.github.eschizoid.telescope.conversion.Mapper;
@@ -66,9 +63,6 @@ class RuntimePathTest {
       public static final Mapper<Item, ItemDto> DTO = Telescope.mapperForward(Item.class, ItemDto.class);
       @Bridge
       public static final TwoWayMapper<Note, NoteDto> NOTE = Telescope.mapper(Note.class, NoteDto.class);
-      @Bridge
-      public static final Mapper<Sources, Summary> SUMMARY = Telescope.merge(
-        Summary.class, auto(Item.class), auto(Note.class));
       public static final Mapper<Tag, TagDto> PLAIN = Telescope.mapperForward(Tag.class, TagDto.class);
     }
     """;
@@ -80,7 +74,6 @@ class RuntimePathTest {
     ProcessorHarness.source("rp.NoteDto", "package rp; public record NoteDto(String text) {}"),
     ProcessorHarness.source("rp.Tag", "package rp; public record Tag(String value) {}"),
     ProcessorHarness.source("rp.TagDto", "package rp; public record TagDto(String value) {}"),
-    ProcessorHarness.source("rp.Summary", "package rp; public record Summary(String name, String text) {}"),
     ProcessorHarness.source(
       "rp.Entry",
       """
@@ -190,11 +183,7 @@ class RuntimePathTest {
       return;
     }
     assertEquals(
-      List.of(
-        NOT_COMPILED,
-        NOT_COMPILED.replace("DTO (Item → ItemDto)", "NOTE (Note → NoteDto)"),
-        NOT_COMPILED.replace("DTO (Item → ItemDto)", "SUMMARY (Sources → Summary)")
-      ),
+      List.of(NOT_COMPILED, NOT_COMPILED.replace("DTO (Item → ItemDto)", "NOTE (Note → NoteDto)")),
       warnings.messages()
     );
     final var declared = Reports.of(((Mapper<?, ?>) warnings.value()).explain()).declared().orElseThrow();
@@ -240,16 +229,7 @@ class RuntimePathTest {
         return null;
       }
     });
-    assertEquals(
-      List.of(
-        NOT_REGISTERED,
-        NOT_REGISTERED.replace("NOTE (Note → NoteDto)", "SUMMARY (Sources → Summary)").replace(
-          "NoteToNoteDto",
-          "SourcesToSummary"
-        )
-      ),
-      warnings.messages()
-    );
+    assertEquals(List.of(NOT_REGISTERED), warnings.messages());
   }
 
   @Test
@@ -348,7 +328,6 @@ class RuntimePathTest {
       ProcessorHarness.source("rp.NoteDto", "package rp; public record NoteDto(String text) {}"),
       ProcessorHarness.source("rp.Tag", "package rp; public record Tag(String value) {}"),
       ProcessorHarness.source("rp.TagDto", "package rp; public record TagDto(String value) {}"),
-      ProcessorHarness.source("rp.Summary", "package rp; public record Summary(String name, String text) {}"),
       ProcessorHarness.source(
         "rp.Entry",
         "package rp; public class Entry { private String name; public String getName() { return name; }" +

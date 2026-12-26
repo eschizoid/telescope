@@ -511,8 +511,7 @@ class WrittenSupertypeRowsTest {
   /**
    * One field reaching nothing incomplete, in a class of its own and over a type that refers to
    * itself, and one reaching a class whose supertype another processor writes in the first round,
-   * with a navigator on the first's source, which hops through its bridge, and a class naming both
-   * bridges in a method signature.
+   * with a navigator on the first's source, and a class naming both bridges in a method signature.
    */
   @Test
   @DisplayName("a field reaching nothing incomplete is written in its first round, and a deferred one a round later")
@@ -534,7 +533,7 @@ class WrittenSupertypeRowsTest {
           record GsRndPlainDto(String name, GsRndPlainDto next) {}
           final class GsRndSignature {
             static Object of(final GsRndPlainToGsRndPlainDtoBridge plain, final GsRndSquadToGsRndSquadDtoBridge squad) {
-              return GsRndPlainTelescope.of().asGsRndPlainDto();
+              return GsRndPlainTelescope.of();
             }
           }
           public final class GsRndPlainMappers {

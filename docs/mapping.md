@@ -553,5 +553,8 @@ The rest are above: [a mapper you did not name](#one-mapper-using-another), [a `
   field from the result, or fill it.
 - **Write into an object you already hold**, such as an order loaded from the database. That is what
   `apply(...).to(...)` does: [changing an object](changing-an-object.md).
-- **Several sources, `@Context`, `@BeforeMapping` and `@AfterMapping`, `Stream`, and class hierarchies that are not
-  sealed.** The [migration guide](mapstruct-migration.md) says what to write for each.
+- **Read several sources.** A mapper reads one: a service that builds from two maps a record of both,
+  `.set(InvoiceDto::total).from(Billing::totals, Totals::total)`, or fills a property with `using(Service::method)`, a
+  method of a bean that takes the source and reads the other itself.
+- **`@Context`, `@BeforeMapping` and `@AfterMapping`, `Stream`, and class hierarchies that are not sealed.** The
+  [migration guide](mapstruct-migration.md) says what to write for each.

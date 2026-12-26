@@ -80,11 +80,10 @@ public final class BeanFocusProcessor extends AbstractTelescopeProcessor {
     return true;
   }
 
-  // The types the navigator's hops lead to: each property's, and the bridge hop's target.
+  // The types the navigator's hops lead to: each property's.
   private List<TypeMirror> hopTypes(final TypeElement pojo) {
     final var types = new ArrayList<TypeMirror>();
     for (final var prop : beanProperties(pojo)) types.add(prop.type());
-    types.addAll(bridgeTargetTypes(pojo));
     return types;
   }
 }

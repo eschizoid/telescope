@@ -52,16 +52,8 @@ public final class FocusProcessor extends AbstractTelescopeProcessor {
     super();
   }
 
-  // Records held back one round because their bridge hop leads to a class telescope-lombok's
-  // processor may still take on, which decides whether that hop descends or ends.
-  private final Set<TypeElement> held = new LinkedHashSet<>();
-
   @Override
   public boolean process(final Set<? extends TypeElement> annotations, final RoundEnvironment roundEnv) {
-    readFieldBridges(roundEnv);
-    final var heldLastRound = List.copyOf(held);
-    held.clear();
-    for (final var recordType : heldLastRound) generate(recordType);
     for (final Element element : roundEnv.getElementsAnnotatedWith(
       processingEnv.getElementUtils().getTypeElement("io.github.eschizoid.telescope.annotations.Focus")
     )) {
@@ -77,9 +69,7 @@ public final class FocusProcessor extends AbstractTelescopeProcessor {
         );
         continue;
       }
-      final var recordType = (TypeElement) element;
-      if (!roundEnv.processingOver() && awaitsLombokTarget(bridgeTargetTypes(recordType))) held.add(recordType);
-      else generate(recordType);
+      generate((TypeElement) element);
     }
     return true;
   }
@@ -100,8 +90,6 @@ public final class FocusProcessor extends AbstractTelescopeProcessor {
     // emitted as a typed constant also cannot be named in the navigator's type parameters, and a
     // component colliding with a navigator method makes the navigator uncompilable — emitting
     // either artifact anyway hands the author a javac error inside a file they never wrote.
-    final var hopTarget = bridgeTargetFqn(recordType);
-    final var reservedHop = hopTarget == null ? Set.<String>of() : Set.of("as" + simpleNameOf(hopTarget));
     if (
       hasReservedPropertyName(
         recordType,
@@ -109,8 +97,7 @@ public final class FocusProcessor extends AbstractTelescopeProcessor {
         components
           .stream()
           .map(c -> c.getSimpleName().toString())
-          .toList(),
-        reservedHop
+          .toList()
       )
     ) return;
     for (final var comp : components) {
@@ -149,8 +136,6 @@ public final class FocusProcessor extends AbstractTelescopeProcessor {
       out -> {
         emitPathClassHeader(out, pathName, owner);
         for (var i = 0; i < components.size(); i++) emitComponentMethod(out, owner, components, i, components.get(i));
-        final var bridgeTarget = bridgeTargetFqn(recordType);
-        if (bridgeTarget != null) emitBridgeHop(out, recordType, recordRef, bridgeTarget);
         emitTelescopeForwarders(out, recordRef, owner.suppression("  "));
       }
     );

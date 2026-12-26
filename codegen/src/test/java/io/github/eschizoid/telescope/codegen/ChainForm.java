@@ -219,7 +219,7 @@ final class ChainForm {
     final var codes = new LinkedHashMap<JavaFileObject, String>();
     for (final var source : sources) codes.put(source, text(source));
     final var all = String.join("\n", codes.values());
-    for (final var older : List.of("Telescope.merge(", "Telescope.fromMap(")) {
+    for (final var older : List.of("Telescope.fromMap(")) {
       if (all.contains(older) || all.contains("telescope.Telescope." + older.substring(10))) {
         return unsayable(Kind.OLDER_ONLY, older.substring(10, older.length() - 1) + " has no chain form");
       }

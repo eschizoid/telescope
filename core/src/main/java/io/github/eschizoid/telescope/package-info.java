@@ -21,8 +21,7 @@
  *       .to(B)} chain returning {@code Mapper}; {@code Telescope.mapper(...)} returning {@code
  *       TwoWayMapper}, bidirectional, a {@code Telescope} through {@code asTelescope()}; {@code
  *       Telescope.mapperForward(...)} returning {@code Mapper} (lenient by default); {@code
- *       Telescope.merge(...)} N-source assembly; {@code Telescope.fromMap(...)} untyped-source
- *       factory. Single type, no category-theory jargon.
+ *       Telescope.fromMap(...)} untyped-source factory. Single type, no category-theory jargon.
  *   <li>{@link io.github.eschizoid.telescope.effects.Either} — sealed sum type ({@code Left} /
  *       {@code Right}) shipped in-house so the effectful-update API has no Vavr or Arrow
  *       dependency. Used by {@link io.github.eschizoid.telescope.Telescope#updateEither}.
@@ -43,11 +42,10 @@
  *   <li>{@link io.github.eschizoid.telescope.conversion} — {@code TwoWayMapper}, {@code Mapper},
  *       {@code Updater} (graph mapping) and the bridge SPI.
  *   <li>{@link io.github.eschizoid.telescope.mapping} — the row-builder DSL ({@code Mapping},
- *       {@code MapStep}, {@code MapExtractStep}, {@code MergeStep}, {@code WriteHint}, {@code
- *       NullHint}, {@code Via}, {@code Drop}, and friends) consumed by {@link
+ *       {@code MapStep}, {@code MapExtractStep}, {@code WriteHint}, {@code NullHint}, {@code Via},
+ *       {@code Drop}, and friends) consumed by {@link
  *       io.github.eschizoid.telescope.Telescope#mapper(Class, Class,
- *       io.github.eschizoid.telescope.mapping.MapStep...)}, {@link
- *       io.github.eschizoid.telescope.Telescope#merge}, and {@link
+ *       io.github.eschizoid.telescope.mapping.MapStep...)} and {@link
  *       io.github.eschizoid.telescope.Telescope#fromMap}.
  *   <li>{@link io.github.eschizoid.telescope.effects} — the {@code Either} / {@code Validated}
  *       sealed effect types described above.

@@ -3,6 +3,8 @@ package io.github.eschizoid.telescope.focus;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.eschizoid.telescope.Telescope;
+import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.introspection.OpticNode.Bridge;
 import io.github.eschizoid.telescope.introspection.OpticNode.Focus;
 import io.github.eschizoid.telescope.introspection.OpticNode.Traverse;
@@ -13,9 +15,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Verifies the two codegen introspection edges beyond flat field navigation: a generated container
  * step's {@code each()} records a single {@code Traverse} (matching a hand-written {@code
- * .each(...)}), and a generated {@code as<Target>()} bridge hop records a {@code Bridge}. Uses the
- * generated navigators for the {@code @Focus FocusTeam} (with a {@code List<FocusPerson>}) and the
- * {@code @Focus @Bridge(FocusDto) FocusEntity} fixtures.
+ * .each(...)}), and a bridge composed with a {@code Bridge} node recorded through {@code hop}
+ * explains and traces through it. Uses the generated navigator for the {@code @Focus FocusTeam}
+ * (with a {@code List<FocusPerson>}) and the bridge of {@code @Bridge(FocusDto) FocusEntity}.
  */
 class GeneratedCodegenEdgesIntrospectionTest {
 
@@ -26,19 +28,27 @@ class GeneratedCodegenEdgesIntrospectionTest {
     assertEquals(List.of(new Traverse("members", "collection"), new Focus("name")), report.nodes());
   }
 
+  /** A path through {@code FocusEntity}'s bridge, recorded as a {@code Bridge} node. */
+  private static Telescope<FocusEntity, String> throughTheBridge() {
+    return Telescope.of(FocusEntity.class)
+      .then(FocusEntityBridge.BRIDGE)
+      .hop(new OpticNode.Bridge("FocusDto"))
+      .field(FocusDto::email);
+  }
+
   @Test
-  @DisplayName("a bridge hop records a Bridge, then the target field is a Focus")
+  @DisplayName("a recorded bridge is a Bridge node, then the target field is a Focus")
   void bridgeHop() {
-    final var report = FocusEntityTelescope.of().asFocusDto().email().explain();
+    final var report = throughTheBridge().explain();
     assertEquals(List.of(new Bridge("FocusDto"), new Focus("email")), report.nodes());
   }
 
   @Test
   @DisplayName("a bridge-first navigator still traces (does not truncate at the Bridge node or mis-route)")
   void bridgeTraceRuns() {
-    final var trace = FocusEntityTelescope.of().asFocusDto().email().trace(new FocusEntity("1", "a@b.com"));
-    // Regression: a Bridge-first trail mis-routed to the mapping-row render, and traceHop had no
-    // Bridge branch so it truncated. The email field must be reached and its value shown.
+    final var trace = throughTheBridge().trace(new FocusEntity("1", "a@b.com"));
+    // A trail opening with a Bridge node is a navigation, not a mapping row, and the trace passes
+    // the value through the bridge rather than stopping there: the email is reached and shown.
     assertTrue(trace.toString().contains("email → \"a@b.com\""), trace::toString);
   }
 

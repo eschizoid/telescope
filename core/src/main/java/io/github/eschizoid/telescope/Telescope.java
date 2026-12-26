@@ -1,7 +1,6 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.conversion.BridgeFn;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
@@ -28,7 +27,6 @@ import io.github.eschizoid.telescope.mapping.ForwardOnlyTransformTo;
 import io.github.eschizoid.telescope.mapping.MapExtractStep;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
-import io.github.eschizoid.telescope.mapping.MergeStep;
 import io.github.eschizoid.telescope.mapping.Rows;
 import io.github.eschizoid.telescope.runtime.instances.CompletableFutureK;
 import io.github.eschizoid.telescope.runtime.instances.EitherK;
@@ -2187,101 +2185,6 @@ public sealed class Telescope<
   }
 
   /**
-   * A mapper that reads from any number of source objects (one per distinct runtime class) and
-   * assembles a single target. Each {@link MergeStep} row identifies its source by the accessor's
-   * declaring class (via {@code SerializedLambda} inference) and binds it to a target component by
-   * name.
-   *
-   * <pre>{@code
-   * Mapper<Sources, Profile> mapper = Telescope.merge(Profile.class,
-   *     from(Customer::id,        Profile::id),
-   *     from(Customer::email,     Profile::email),
-   *     from(Audit::createdBy,    Profile::createdBy),
-   *     from(Audit::createdAt,    Profile::createdAt));
-   *
-   * Profile p = mapper.map(Sources.of(customer, audit));
-   *
-   * // Same factory, more sources — no new overload, no per-arity ceremony:
-   * Mapper<Sources, Invoice> bigger = Telescope.merge(Invoice.class,
-   *     from(Customer::id,         Invoice::customerId),
-   *     from(Audit::createdBy,     Invoice::createdBy),
-   *     from(LineItem::totalCents, Invoice::totalCents),
-   *     from(Tax::rate,            Invoice::taxRate),
-   *     from(Promo::code,          Invoice::promoCode));
-   * Invoice inv = bigger.map(Sources.of(c, a, li, tax, promo));
-   * }</pre>
-   *
-   * <p>Replaces the {@code Edit.over(...)} workaround that loses the typed single-source contract.
-   * The recommended path for {@code PLAN.md} item 1.3 — single arity-agnostic factory, no per-arity
-   * ceremony.
-   *
-   * <p><b>Distinct runtime classes.</b> Each source in the {@link Sources} bag must have a distinct
-   * runtime class; {@link Sources#of(Object[])} throws on duplicates. If two same-typed sources are
-   * needed, pre-aggregate them into a named holder record before the merge.
-   *
-   * <p><b>On a {@code @Bridge} field.</b> A {@code static final} field initialised by this call
-   * written in place, its target a public record, compiles into a bridge with one static {@code
-   * forward} taking the sources as typed parameters, in the order the rows first name their
-   * classes, and one taking the {@link Sources} bag, which the field's mapper calls. Both fill each
-   * component and fail on a missing source as this mapper does, in the same words, and the
-   * processor refuses a row this factory refuses, in the same words, when the field is compiled.
-   *
-   * @param <T> the target type
-   * @param target the target class
-   * @param steps the per-component correspondences
-   * @return a {@link Mapper} whose {@code map} reads from {@link Sources} and assembles the target
-   * @see MergeStep#from(Accessor, Accessor)
-   * @see MergeStep#auto(Class)
-   * @see Sources#of(Object[])
-   * @see Sources#builder()
-   */
-  @SafeVarargs
-  @SuppressWarnings({ "varargs", "unchecked" })
-  public static <T> Mapper<Sources, T> merge(final Class<T> target, final MergeStep<T>... steps) {
-    // A @Bridge field of the calling class declares this mapper when the processor generated a
-    // bridge from its rows; the caller is read here, in the factory the field's initializer calls.
-    final var caller = initialisingCaller();
-    final var declaration = DeepMap.mergeDeclaration(caller, target, steps);
-    if (declaration.provider() == null) {
-      return Merge.build(target, steps, RuntimePaths.onRuntimePath(caller, Sources.class, target, declaration.node()));
-    }
-    final var fn = (BridgeFn<Sources, T>) bridgeFnOf(declaration.provider().bridge());
-    return (Mapper<Sources, T>) BridgeRegistry.specialise(
-      declaration.provider(),
-      Mapper.ofGenerated(fn, Sources.class, target, List.of(declaration.node()))
-    );
-  }
-
-  /**
-   * <b>Codegen-support seam — NOT for hand-written call sites.</b> The failure a bridge generated
-   * from a {@code Telescope.merge} row throws when it is given no source of the class {@code
-   * missing}, which the row writing {@code targetField} reads, among sources of the classes {@code
-   * present}: the same words the runtime merge fails in.
-   *
-   * @param present the classes of the sources given, in the order to name them
-   * @param missing the class no source given is of
-   * @param targetField the target property the row needing that source writes
-   * @return the failure to throw
-   */
-  public static IllegalStateException mergeSourceMissing(
-    final Collection<Class<?>> present,
-    final Class<?> missing,
-    final String targetField
-  ) {
-    return Merge.sourceMissing(present, missing, targetField);
-  }
-
-  /**
-   * <b>Codegen-support seam — NOT for hand-written call sites.</b> The failure of {@code backward}
-   * on a bridge generated from a {@code Telescope.merge} row, in the words of the runtime merge.
-   *
-   * @return the failure to throw
-   */
-  public static UnsupportedOperationException mergeHasNoInverse() {
-    return new UnsupportedOperationException(PairingMessages.mergeForwardOnly());
-  }
-
-  /**
    * Descend into a record field via method reference. The argument must be a method reference to a
    * record component accessor ({@code User::email}); a lambda ({@code u -> u.email()}) is rejected
    * at runtime because its synthetic name can't be recovered.
@@ -2956,9 +2859,9 @@ public sealed class Telescope<
    * <X>Telescope} navigator — which composes via {@link #generatedField} rather than {@link
    * #field(Accessor)} — still answers {@link #explain()} / {@link #trace(Object)} with what it
    * navigated. The processors emit {@code .hop(new OpticNode.Focus("field"))} after a lens
-   * composition, {@code new OpticNode.Traverse(...)} on a container step's {@code each()}, and
-   * {@code new OpticNode.Bridge(...)} on an {@code as<Target>()} hop. Hand-written paths use {@link
-   * #field(Accessor)} / {@link #each(Accessor)}, which record the hop automatically.
+   * composition and {@code new OpticNode.Traverse(...)} on a container step's {@code each()}.
+   * Hand-written paths use {@link #field(Accessor)} / {@link #each(Accessor)}, which record the hop
+   * automatically.
    *
    * <p>The fusion hop record is carried over unchanged: {@link #generatedField} and the container
    * promotions already recorded the fusion side of the same step.
@@ -2985,13 +2888,13 @@ public sealed class Telescope<
    *
    * <p><b>Structural fidelity caveat.</b> For a <em>navigation</em> path, {@code trace} re-reads
    * values by field name; it does not execute the built optic. {@code filter}, {@code as} (narrow),
-   * and codegen bridge hops are recorded and their value is passed through unchanged — the
-   * predicate, subtype check, and bridge conversion are not captured in the trail, so trace cannot
-   * apply them. A trace may therefore show a value a real {@code read} would exclude (a
-   * filtered-out element, a non-matching subtype), and a field read downstream of an unapplied
-   * bridge/narrow that doesn't exist on the un-converted value renders as {@code (n/a)} rather than
-   * throwing. Use {@code trace} to see the path shape and per-field values; use {@code read} /
-   * {@code find} for the exact result.
+   * and a recorded bridge are recorded and their value is passed through unchanged — the predicate,
+   * subtype check, and bridge conversion are not captured in the trail, so trace cannot apply them.
+   * A trace may therefore show a value a real {@code read} would exclude (a filtered-out element, a
+   * non-matching subtype), and a field read downstream of an unapplied bridge/narrow that doesn't
+   * exist on the un-converted value renders as {@code (n/a)} rather than throwing. Use {@code
+   * trace} to see the path shape and per-field values; use {@code read} / {@code find} for the
+   * exact result.
    *
    * @param input the value to run the path against
    * @return the executed trace tree; never null
