@@ -14878,7 +14878,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           // bounds say what it holds, as the runtime reads it. The declared type says whether the
           // value is copied across or shared, the type the runtime decides it from.
           final var intoTarget = rules.fixedFit(sourceDeclared, sf.type(), tf.type(), sf.name());
-          final var intoSource = rules.fixedFit(sourceDeclared, tf.type(), sf.type(), sf.name());
+          // A chain has no backward, so nothing is ever written into its source.
+          final var intoSource = chainLane() ? null : rules.fixedFit(sourceDeclared, tf.type(), sf.type(), sf.name());
           final var refused =
             intoTarget instanceof FixedFit.Refused<TypeMirror> forward
               ? forward.message()
