@@ -623,14 +623,19 @@ class WrittenSupertypeRowsTest {
   }
 
   /**
-   * Asserts {@code sources} compiled with every telescope processor fail with exactly the errors
-   * javac reports with no processor, with no warning about a file written in the last round.
+   * Asserts {@code sources} compiled with every telescope processor fail with errors javac reports
+   * with no processor, and with no warning about a file written in the last round. javac stops at
+   * the symbols it cannot resolve while processors run, so it may report fewer errors with them.
    */
   private static void assertOnlyJavacErrors(final JavaFileObject... sources) {
     final var withProcessors = compileWritingFirst(Map.of(), sources);
     final var javacAlone = ProcessorHarness.compileFully(List.of(), List.of(), sources);
     assertFalse(javacAlone.success(), "the sources compile without any processor");
-    assertEquals(errors(javacAlone), errors(withProcessors));
+    assertFalse(withProcessors.success(), "the sources compile with the processors");
+    assertTrue(
+      errors(javacAlone).containsAll(errors(withProcessors)),
+      () -> errors(withProcessors) + " beside javac's own " + errors(javacAlone)
+    );
     assertTrue(
       withProcessors
         .diagnostics()

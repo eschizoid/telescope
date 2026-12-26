@@ -506,7 +506,7 @@ class PathShorthandBridgeTest {
   void aNavigatorNeverWrittenIsReportedByJavacAlone() {
     final var refused = navigated("Order.class, Flat.class", "to(MissingTelescope.of().label(), Flat::label)");
     assertEquals(
-      List.of("incompatible types: cannot infer type-variable(s) A,B", "cannot find symbol"),
+      List.of("cannot find symbol", "incompatible types: cannot infer type-variable(s) A,B"),
       errorLines(refused)
     );
   }

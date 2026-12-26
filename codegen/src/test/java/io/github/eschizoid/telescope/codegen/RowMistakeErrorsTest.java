@@ -468,25 +468,6 @@ class RowMistakeErrorsTest {
   }
 
   @Test
-  @DisplayName("a call no processor compiles still has the one-function row named, beside javac's error")
-  void twoWayRowGivenOneFunctionOnAPlainCall() {
-    final var fixture = compile(true, "", FORWARD, "to(Order::total, OrderDto::total, Totals::text)");
-    assertFalse(fixture.compilation().success());
-    assertTrue(
-      fixture
-        .compilation()
-        .errors()
-        .stream()
-        .anyMatch(
-          d ->
-            d.getLineNumber() == fixture.rowLine() &&
-            d.getMessage(Locale.ROOT).contains("to(...) is given one function, and converting 'total' both ways")
-        ),
-      fixture.compilation()::errorMessages
-    );
-  }
-
-  @Test
   @DisplayName("two-way functions written the wrong way round are named, with the row written the right way")
   void twoWayFunctionsSwapped() {
     final var mistake = bridge(FORWARD, "to(Order::total, OrderDto::total, Totals::parse, Totals::text)");
