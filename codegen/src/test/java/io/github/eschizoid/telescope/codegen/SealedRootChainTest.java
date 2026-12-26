@@ -1,0 +1,262 @@
+package io.github.eschizoid.telescope.codegen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import javax.tools.JavaFileObject;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * A chain whose own pair is two sealed interfaces, {@code
+ * map(Payment.class).to(PaymentView.class)}, runs a class the processor generates for its field,
+ * which answers what the runtime path answers: each value converted as the pair of its own case,
+ * null as null, a refusal in the same words, and {@code check} and {@code explain()} through the
+ * generated class.
+ */
+class SealedRootChainTest {
+
+  private static final String HEAD = """
+    package sroot;
+
+    import static io.github.eschizoid.telescope.Telescope.map;
+    import static io.github.eschizoid.telescope.Telescope.mapAll;
+
+    import io.github.eschizoid.telescope.conversion.Mapper;
+    import io.github.eschizoid.telescope.conversion.RefusedValueException;
+    import java.util.*;
+
+    """;
+
+  private static JavaFileObject source(final String name, final String text) {
+    return ProcessorHarness.source("sroot." + name, HEAD + text);
+  }
+
+  private static final String PAYMENTS = """
+    public sealed interface Payment permits Card, Cash, Voucher {}
+    """;
+
+  /** The classes of one model: the source cases, the target cases and the mappers. */
+  private static JavaFileObject[] model(final String mappers, final String... classes) {
+    final var files = new ArrayList<JavaFileObject>();
+    for (final var text : classes) {
+      final var name = text.replaceFirst("(?s)^.*?(?:class|record|interface|enum)\\s+(\\w+).*$", "$1");
+      files.add(source(name, text));
+    }
+    files.add(source("Mappers", "public final class Mappers {\n  private Mappers() {}\n\n" + mappers + "\n}\n"));
+    files.add(
+      source(
+        "Run",
+        """
+        public final class Run {
+          private Run() {}
+
+          static String shown(final Object value) {
+            return value == null ? "null" : value.getClass().getSimpleName() + ":" + value;
+          }
+
+          public static String run() {
+            try {
+              final var out = new StringBuilder();
+              for (final var sent : Samples.SENT) {
+                try {
+                  out.append(shown(Mappers.VIEW.map(sent))).append(" | ");
+                } catch (final RuntimeException refused) {
+                  out.append(refused.getClass().getSimpleName()).append(": ").append(refused.getMessage()).append(" | ");
+                }
+              }
+              out.append(shown(Mappers.VIEW.map(null))).append(" | ");
+              try {
+                out.append(shown(Mappers.VIEW.check(Samples.SENT.get(0)).orElseThrow()));
+              } catch (final RefusedValueException refused) {
+                out.append("refused ").append(refused.problems());
+              }
+              return out.toString();
+            } catch (final ExceptionInInitializerError failed) {
+              return failed.getCause().getClass().getSimpleName() + ": " + failed.getCause().getMessage();
+            } catch (final RuntimeException failed) {
+              return failed.getClass().getSimpleName() + ": " + failed.getMessage();
+            }
+          }
+
+          public static String explained() {
+            final var text = Mappers.VIEW.explain().toString();
+            return text.substring(0, text.indexOf('\\n') < 0 ? text.length() : text.indexOf('\\n'));
+          }
+        }
+        """
+      )
+    );
+    return files.toArray(JavaFileObject[]::new);
+  }
+
+  /**
+   * What the runtime path answers for {@code sources}, which the generated class answers too, or
+   * the processor refuses in the runtime path's words; where it generates, {@code explain()} says
+   * so.
+   */
+  private static String both(final JavaFileObject... sources) {
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
+    assertTrue(plain.success(), () -> "compiles without the processor: " + plain.errorMessages());
+    final var runtime = ApplyColumns.run(ApplyColumns.loader(plain), "sroot.Run", "run");
+    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    if (!processed.success()) {
+      final var errors = new ArrayList<String>();
+      for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));
+      assertEquals(1, errors.size(), errors::toString);
+      assertTrue(
+        runtime.contains(errors.get(0)),
+        () -> "the processor refuses as the runtime path: " + errors + " / " + runtime
+      );
+      return "REFUSED " + runtime;
+    }
+    final var generated = ApplyColumns.loader(processed);
+    assertEquals(
+      runtime,
+      ApplyColumns.run(generated, "sroot.Run", "run"),
+      "the generated class answers as the runtime path"
+    );
+    final var explained = ApplyColumns.run(generated, "sroot.Run", "explained");
+    assertTrue(explained.contains("generated code, sroot.Mappers_VIEW"), explained);
+    return runtime;
+  }
+
+  private static final String MAPPER =
+    "  static final Mapper<Payment, PaymentView> VIEW = map(Payment.class).to(PaymentView.class);";
+
+  @Test
+  @DisplayName("records, a bean and a case of a case, each converted as its own pair, null as null")
+  void cases() {
+    assertEquals(
+      "CardView:CardView[number=4242, amount=7] | CashView:cash 3 | GiftView:GiftView[code=g1] | " +
+        "PromoView:PromoView[code=p1, off=5] | null | CardView:CardView[number=4242, amount=7]",
+      both(
+        model(
+          MAPPER,
+          PAYMENTS,
+          "public record Card(String number, int amount) implements Payment {}",
+          "public record Cash(int amount) implements Payment {}",
+          "public sealed interface Voucher extends Payment permits Gift, Promo {}",
+          "public record Gift(String code) implements Voucher {}",
+          "public record Promo(String code, int off) implements Voucher {}",
+          "public sealed interface PaymentView permits CardView, CashView, VoucherView {}",
+          "public record CardView(String number, int amount) implements PaymentView {}",
+          """
+          public final class CashView implements PaymentView {
+            private int amount;
+            public int getAmount() { return amount; }
+            public void setAmount(int v) { amount = v; }
+            @Override public String toString() { return "cash " + amount; }
+          }
+          """,
+          "public sealed interface VoucherView extends PaymentView permits GiftView, PromoView {}",
+          "public record GiftView(String code) implements VoucherView {}",
+          "public record PromoView(String code, int off) implements VoucherView {}",
+          """
+          public final class Samples {
+            private Samples() {}
+            static final List<Payment> SENT = List.of(new Card("4242", 7), new Cash(3), new Gift("g1"), new Promo("p1", 5));
+          }
+          """
+        )
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("an enum and a record among the permitted classes")
+  void enumAndRecord() {
+    assertEquals(
+      "CardView:CardView[number=4242, amount=7] | NoneView:NONE | null | CardView:CardView[number=4242, amount=7]",
+      both(
+        model(
+          MAPPER,
+          "public sealed interface Payment permits Card, None {}",
+          "public record Card(String number, int amount) implements Payment {}",
+          "public enum None implements Payment { NONE }",
+          "public sealed interface PaymentView permits CardView, NoneView {}",
+          "public record CardView(String number, int amount) implements PaymentView {}",
+          "public enum NoneView implements PaymentView { NONE }",
+          """
+          public final class Samples {
+            private Samples() {}
+            static final List<Payment> SENT = List.of(new Card("4242", 7), None.NONE);
+          }
+          """
+        )
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a case of the source no case of the target takes is refused, on both paths, in one sentence")
+  void caseWithNoTarget() {
+    final var answer = both(
+      model(
+        MAPPER,
+        "public sealed interface Payment permits Card, Cash {}",
+        "public record Card(String number, int amount) implements Payment {}",
+        "public record Cash(int amount, String till) implements Payment {}",
+        "public sealed interface PaymentView permits CardView {}",
+        "public record CardView(String number, int amount) implements PaymentView {}",
+        """
+        public final class Samples {
+          private Samples() {}
+          static final List<Payment> SENT = List.of(new Card("4242", 7));
+        }
+        """
+      )
+    );
+    assertTrue(answer.startsWith("REFUSED "), answer);
+  }
+
+  @Test
+  @DisplayName("mapAll over a sealed root refuses a case property nothing reads, on both paths")
+  void readsEverything() {
+    final var answer = both(
+      model(
+        "  static final Mapper<Payment, PaymentView> VIEW = mapAll(Payment.class).to(PaymentView.class);",
+        "public sealed interface Payment permits Card {}",
+        "public record Card(String number, int amount, String holder) implements Payment {}",
+        "public sealed interface PaymentView permits CardView {}",
+        "public record CardView(String number, int amount) implements PaymentView {}",
+        """
+        public final class Samples {
+          private Samples() {}
+          static final List<Payment> SENT = List.of(new Card("4242", 7, "ann"));
+        }
+        """
+      )
+    );
+    assertTrue(answer.startsWith("REFUSED "), answer);
+  }
+
+  @Test
+  @DisplayName("a sealed root mapped through a mapper another field declares for a case runs its generated class")
+  void caseNamedByAMapper() {
+    assertEquals(
+      "CardView:CardView[number=4242, amount=7] | CashView:CashView[amount=3] | null | " +
+        "CardView:CardView[number=4242, amount=7]",
+      both(
+        model(
+          "  static final Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class);\n" + MAPPER,
+          "public sealed interface Payment permits Card, Cash {}",
+          "public record Card(String number, int amount) implements Payment {}",
+          "public record Cash(int amount) implements Payment {}",
+          "public sealed interface PaymentView permits CardView, CashView {}",
+          "public record CardView(String number, int amount) implements PaymentView {}",
+          "public record CashView(int amount) implements PaymentView {}",
+          """
+          public final class Samples {
+            private Samples() {}
+            static final List<Payment> SENT = List.of(new Card("4242", 7), new Cash(3));
+          }
+          """
+        )
+      )
+    );
+  }
+}

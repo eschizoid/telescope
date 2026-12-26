@@ -438,7 +438,7 @@ class ExplainTest {
   }
 
   @Test
-  @DisplayName("a chain whose own pair is two sealed interfaces says it runs at run time, and why, on both paths")
+  @DisplayName("a chain whose own pair is two sealed interfaces runs its generated class, and says so")
   void sealedRoot() throws IOException {
     final var mappers = "Mapper<Payment, PaymentView> X = map(Payment.class).to(PaymentView.class);";
     final var table = """
@@ -452,10 +452,7 @@ class ExplainTest {
 
         RUNS AS     %s""";
     assertEquals(
-      table.formatted(
-        "at run time: telescope-codegen compiled shop.M, and a mapper whose own pair is two sealed interfaces" +
-          " converts at run time"
-      ),
+      table.formatted("generated code"),
       explained(mappers, PAYMENTS, true, null, "X").text(0)
     );
     assertEquals(table.formatted(NOT_COMPILED), explained(mappers, PAYMENTS, false, null, "X").text(0));
