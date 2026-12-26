@@ -1190,7 +1190,7 @@ public final class ChainWording {
   /**
    * {@code word} converting each element of {@code read}, of {@code gives}, into {@code written},
    * of {@code holds}, where an element is a wildcard or a type variable, of no class a mapper takes
-   * or makes.
+   * or makes. {@code line}, where not null, is the word that converts each element itself.
    */
   public static String eachUnnamed(
     final String field,
@@ -1198,18 +1198,19 @@ public final class ChainWording {
     final String read,
     final String gives,
     final String written,
-    final String holds
+    final String holds,
+    final String line
   ) {
-    return RefusalLayout.of(
+    final var layout = RefusalLayout.of(
       field +
         " cannot convert each element of " +
         read +
         ": an element of no class of its own is not what a mapper takes"
     )
       .side(read, gives)
-      .side(written, holds)
-      .write(UNKNOWN, "a class for the elements of both")
-      .text();
+      .side(written, holds);
+    if (line == null) return layout.write(UNKNOWN, "a class for the elements of both").text();
+    return layout.write(line, "one lambda over the list").text();
   }
 
   /**
@@ -1316,6 +1317,37 @@ public final class ChainWording {
       .write(line, optional ? "the mapper of the value, null where it is empty" : "a lambda that picks the one value");
     if (container != null) layout.write(container, "in " + target);
     return layout.text();
+  }
+
+  /**
+   * A {@code from(step, MAPPER)} filling property {@code property} of {@code owner}, which the
+   * owner types by its type variable {@code variable}: whoever names the owner's type arguments may
+   * make it narrower than {@code made}, the class the mapper makes.
+   */
+  public static String variableTarget(
+    final String field,
+    final String owner,
+    final String property,
+    final String variable,
+    final String made
+  ) {
+    return RefusalLayout.of(
+      field +
+        " cannot fill " +
+        property +
+        ": " +
+        owner +
+        "." +
+        property +
+        " is a " +
+        variable +
+        ", which may be narrower than the " +
+        made +
+        " the mapper makes"
+    )
+      .side(owner + "." + property, variable)
+      .write(made + " " + property, "in " + owner)
+      .text();
   }
 
   /**

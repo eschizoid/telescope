@@ -2081,6 +2081,26 @@ public final class ChainRules<T> {
     final T mapperSource,
     final T mapperTarget
   ) {
+    return eachRefusal(field, word, source, target, read, written, mapperSource, mapperTarget, null);
+  }
+
+  /**
+   * As {@link #eachRefusal(String, String, Object, Object, String, String, Object, Object)}, {@code
+   * mapper} the mapper as the word names it, as {@code M.ITEM}, or null where it has no name: a
+   * refusal of elements of no class of their own then proposes the lambda that converts each
+   * through it.
+   */
+  public String eachRefusal(
+    final String field,
+    final String word,
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final T mapperSource,
+    final T mapperTarget,
+    final String mapper
+  ) {
     final var sent = propertyOf(source, read);
     if (sent == null) return ChainWording.eachUnread(field, props.simpleName(source), props.simpleName(target), read);
     final var sourceView = rules.containerViewOf(sent.member());
@@ -2089,7 +2109,7 @@ public final class ChainRules<T> {
       word,
       props.simpleName(source),
       read,
-      shown(sent.declared()),
+      shown(sent.member()),
       "takes",
       props.simpleName(mapperSource)
     );
@@ -2105,7 +2125,7 @@ public final class ChainRules<T> {
       word,
       props.simpleName(target),
       written,
-      filled == null ? "missing" : shown(filled.declared()),
+      filled == null ? "missing" : shown(filled.member()),
       "makes",
       props.simpleName(mapperTarget)
     );
@@ -2119,24 +2139,41 @@ public final class ChainRules<T> {
       field,
       word,
       props.simpleName(source) + "." + read,
-      shown(sent.declared()),
+      shown(sent.member()),
       props.simpleName(target) + "." + written,
-      shown(filled.declared()),
+      shown(filled.member()),
       kinds
     );
     // An element of no class of its own, a type variable or a wildcard the target gives, is not
-    // what
-    // a mapper of one class takes or makes; a source wildcard's elements are of its upper bound.
-    if (
-      unnamed(bounded(sourceView.elementType())) || unnamed(targetView.elementType())
-    ) return ChainWording.eachUnnamed(
-      field,
-      word,
-      props.simpleName(source) + "." + read,
-      shown(sent.declared()),
-      props.simpleName(target) + "." + written,
-      shown(filled.declared())
-    );
+    // what a mapper of one class takes or makes; a source wildcard's elements are of its upper
+    // bound. Into a list, a lambda over the source's list converts each element through the mapper,
+    // cast to the class it takes.
+    if (unnamed(bounded(sourceView.elementType())) || unnamed(targetView.elementType())) {
+      final var line =
+        mapper == null || targetView.kind() != ContainerView.Kind.LIST
+          ? null
+          : "." +
+            "set(" +
+            props.simpleName(target) +
+            "::" +
+            ChainWording.accessor(written, props.isRecordType(target), false) +
+            ").from(s -> s." +
+            ChainWording.accessor(read, props.isRecordType(source), false) +
+            "().stream().map(item -> " +
+            mapper +
+            ".map((" +
+            props.simpleName(mapperSource) +
+            ") item)).toList())";
+      return ChainWording.eachUnnamed(
+        field,
+        word,
+        props.simpleName(source) + "." + read,
+        shown(sent.member()),
+        props.simpleName(target) + "." + written,
+        shown(filled.member()),
+        line
+      );
+    }
     return unvouched(
       field,
       word,
@@ -2352,12 +2389,23 @@ public final class ChainRules<T> {
       field,
       props.simpleName(source),
       read,
-      shown(sent.declared()),
+      shown(sent.member()),
       "takes",
       props.simpleName(mapperSource)
     );
     final var filled = propertyOf(target, written);
     if (filled == null) return null;
+    // A property the target types by a type variable may be given a narrower class by whoever
+    // names the target's type arguments, so no class the mapper makes is known to fit it. Its type
+    // is read as a member of the target, so a variable a superclass or an interface is given a
+    // class for is that class.
+    if (props.isTypeVariable(filled.member())) return ChainWording.variableTarget(
+      field,
+      props.simpleName(target),
+      written,
+      shown(filled.member()),
+      props.simpleName(mapperTarget)
+    );
     if (fits(props.boxed(mapperTarget), props.boxed(filled.member()))) return unvouched(
       field,
       "from",
@@ -2382,7 +2430,7 @@ public final class ChainRules<T> {
       field,
       props.simpleName(target),
       written,
-      shown(filled.declared()),
+      shown(filled.member()),
       "makes",
       props.simpleName(mapperTarget)
     );
