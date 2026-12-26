@@ -1475,8 +1475,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * The other chains the shared check refuses for a pair this chain converts by name and does not
    * name, as the processor refuses them, of what the running program can know of: the chain's
    * class, the classes nested in it and the interfaces it extends. Each is declared as a mapper of
-   * the pair it is asked for, named by its field, a field of the chain's own class declared after it
-   * by its class, as the chain's initializer has to name it, and says whether it has words. Read
+   * the pair it is asked for, named by its field, a field of the chain's own class declared after
+   * it by its class, as the chain's initializer has to name it, and says whether it has words. Read
    * from the declarations, so a field its class has not set yet is a mapper all the same, taken to
    * have words. Null for a chain no field holds.
    */
