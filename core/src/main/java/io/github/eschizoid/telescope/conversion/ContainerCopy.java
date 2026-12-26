@@ -300,66 +300,40 @@ public final class ContainerCopy {
   }
 
   /**
-   * How the elements of one collection property are tied to the owner that holds it: the owner's
-   * adder and remover, each null where it has none, and the element's back-reference, read and
-   * written, null where it has none. A write adds each new element through the adder where there is
-   * one; where there is none, every element the owner holds after the write has its back-reference
-   * set to the owner. An element the write takes out goes through the remover where there is one,
-   * and otherwise has its back-reference cleared where it still points at the owner. Where the
-   * collection the owner holds after the write has an element equal to one taken out, the taken
-   * one's back-reference is cleared and the remover is not called, since its own removal would take
-   * the equal element out.
+   * How the elements of one collection property are pointed back at the owner that holds it: the
+   * owner's getter for the collection and the element's setter for its back-reference, null where
+   * it has none. Once a conversion has built an owner, every element of the collection has its
+   * back-reference set to the owner.
    *
-   * <p>Codegen-support seam: a generated bridge declares one per collection it writes, and the
-   * runtime mapper builds the same from the same decision; not meant to be built by hand.
+   * <p>Codegen-support seam: a generated mapper declares one per collection whose elements it
+   * points back, and the runtime mapper builds the same from the same decision; not meant to be
+   * built by hand.
    */
   public static final class Links {
 
     private final Function<Object, Object> held;
-    private final BiConsumer<Object, Object> adder;
-    private final BiConsumer<Object, Object> remover;
-    private final Function<Object, Object> backRead;
     private final BiConsumer<Object, Object> backWrite;
 
-    private Links(
-      final Function<Object, Object> held,
-      final BiConsumer<Object, Object> adder,
-      final BiConsumer<Object, Object> remover,
-      final Function<Object, Object> backRead,
-      final BiConsumer<Object, Object> backWrite
-    ) {
+    private Links(final Function<Object, Object> held, final BiConsumer<Object, Object> backWrite) {
       this.held = held;
-      this.adder = adder;
-      this.remover = remover;
-      this.backRead = backRead;
       this.backWrite = backWrite;
     }
 
-    /** These links without the adder, for an owner built whole, which no adder fills. */
-    public Links withoutAdder() {
-      return adder == null ? this : new Links(held, null, remover, backRead, backWrite);
-    }
-
     /**
-     * Points every element of {@code elements} at {@code owner}, where no adder sets it and the
-     * elements have a back-reference.
+     * Points every element of {@code elements} at {@code owner}, where the elements have a
+     * back-reference.
      */
     void pointBack(final Object owner, final Object elements) {
-      if (adder != null || backWrite == null || !(elements instanceof Collection<?> all)) return;
+      if (backWrite == null || !(elements instanceof Collection<?> all)) return;
       for (final var element : all) if (element != null) backWrite.accept(element, owner);
     }
   }
 
   /**
    * The {@link Links} of one collection property: {@code held} reads the collection the owner
-   * holds, {@code adder} and {@code remover} are the owner's, each null where it has none, and
-   * {@code backRead} and {@code backWrite} read and write the element's back-reference, both null
-   * where it has none.
+   * holds, and {@code backWrite} writes the element's back-reference, null where it has none.
    *
    * @param held the owner's getter for the collection
-   * @param adder the owner's adder, or null
-   * @param remover the owner's remover, or null
-   * @param backRead the element's getter for its back-reference, or null
    * @param backWrite the element's setter for its back-reference, or null
    * @param <O> the owner's type
    * @param <E> the element type
@@ -368,37 +342,24 @@ public final class ContainerCopy {
   @SuppressWarnings("unchecked")
   public static <O, E> Links links(
     final Function<? super O, ?> held,
-    final BiConsumer<? super O, ? super E> adder,
-    final BiConsumer<? super O, ? super E> remover,
-    final Function<? super E, ?> backRead,
     final BiConsumer<? super E, ? super O> backWrite
   ) {
-    return new Links(
-      (Function<Object, Object>) held,
-      (BiConsumer<Object, Object>) adder,
-      (BiConsumer<Object, Object>) remover,
-      (Function<Object, Object>) backRead,
-      (BiConsumer<Object, Object>) backWrite
-    );
+    return new Links((Function<Object, Object>) held, (BiConsumer<Object, Object>) backWrite);
   }
 
   /**
    * The {@link Links} of collection {@code property} of {@code owner} where its declaration names
-   * {@code mappedBy} as the element's back-reference: through {@code mappedByRead} and {@code
-   * mappedByWrite} where the registered {@link Policy} answers {@code mappedBy} for it, and
-   * otherwise through {@code backRead} and {@code backWrite}, which may be null. This is how a
-   * generated bridge takes the back-reference the runtime mapper would take in the same runtime.
+   * {@code mappedBy} as the element's back-reference: through {@code mappedByWrite} where the
+   * registered {@link Policy} answers {@code mappedBy} for it, and otherwise through {@code
+   * backWrite}, which may be null. This is how a generated mapper takes the back-reference the
+   * runtime mapper would take in the same runtime.
    *
    * @param owner the owner's class
    * @param property the name of the collection property
    * @param mappedBy the element property the declaration names
    * @param held the owner's getter for the collection
-   * @param adder the owner's adder, or null
-   * @param remover the owner's remover, or null
-   * @param mappedByRead the element's getter for {@code mappedBy}
    * @param mappedByWrite the element's setter for {@code mappedBy}
-   * @param backRead the element's getter for the back-reference taken otherwise, or null
-   * @param backWrite the element's setter for that back-reference, or null
+   * @param backWrite the element's setter for the back-reference taken otherwise, or null
    * @param <O> the owner's type
    * @param <E> the element type
    * @return the links
@@ -408,16 +369,10 @@ public final class ContainerCopy {
     final String property,
     final String mappedBy,
     final Function<? super O, ?> held,
-    final BiConsumer<? super O, ? super E> adder,
-    final BiConsumer<? super O, ? super E> remover,
-    final Function<? super E, ?> mappedByRead,
     final BiConsumer<? super E, ? super O> mappedByWrite,
-    final Function<? super E, ?> backRead,
     final BiConsumer<? super E, ? super O> backWrite
   ) {
-    return mappedBy.equals(backReference(owner, property))
-      ? links(held, adder, remover, mappedByRead, mappedByWrite)
-      : links(held, adder, remover, backRead, backWrite);
+    return mappedBy.equals(backReference(owner, property)) ? links(held, mappedByWrite) : links(held, backWrite);
   }
 
   /**
@@ -1082,7 +1037,7 @@ public final class ContainerCopy {
    * it has built an owner.
    *
    * @param owner the value built
-   * @param links the links of each collection to point back, none with an adder that ran
+   * @param links the links of each collection to point back
    * @param <O> the owner's type
    * @return {@code owner}
    */

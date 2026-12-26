@@ -366,11 +366,6 @@ final class MirrorLinks {
   // The container policy telescope-jpa registers, which answers the same question at run time.
   private static final String JPA_POLICY = "io.github.eschizoid.telescope.jpa.LoadedContainers";
 
-  /** Whether {@code telescope-jpa} is on the class path, so that a mapper may make references. */
-  boolean persistencePresent() {
-    return elements.getTypeElement(JPA_POLICY) != null;
-  }
-
   /**
    * What the persistence mapping says of each class, as these links read it: the facts {@code
    * map(...).to(...)} and {@code apply(...).to(...)} take their shared decisions from.
@@ -425,21 +420,6 @@ final class MirrorLinks {
       if (annotated.contains(VERSION) || (identifier && generatorNamed(owner, property.name()))) names.add(
         property.name()
       );
-    }
-    return names;
-  }
-
-  /**
-   * The properties of {@code owner} its persistence mapping declares an {@code @Id} or
-   * {@code @EmbeddedId}, generated or assigned, as {@code telescope-jpa} reads them at run time.
-   * Empty where {@code telescope-jpa} is not on the class path.
-   */
-  List<String> identifiers(final TypeElement owner) {
-    if (elements.getTypeElement(JPA_POLICY) == null) return List.of();
-    final var names = new ArrayList<String>();
-    for (final var property : props.properties(owner.asType())) {
-      final var annotated = annotationsOf(owner, property.name());
-      if (annotated.contains(ID) || annotated.contains(EMBEDDED_ID)) names.add(property.name());
     }
     return names;
   }

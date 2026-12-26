@@ -17,8 +17,8 @@
  *       io.github.eschizoid.telescope.conversion.Mapper} (one direction, built by {@code
  *       map(A.class).to(B.class)}) and {@link io.github.eschizoid.telescope.conversion.Updater}
  *       (writes into a held object, built by {@code apply(Sent.class).to(Held.class)}).
- *   <li>{@link io.github.eschizoid.telescope.mapping} — the words a chain hands the engine, and
- *       sealed {@link io.github.eschizoid.telescope.mapping.MapExtractStep} backing {@link
+ *   <li>{@link io.github.eschizoid.telescope.mapping} — sealed {@link
+ *       io.github.eschizoid.telescope.mapping.MapExtractStep} backing {@link
  *       io.github.eschizoid.telescope.Telescope#fromMap} for untyped sources.
  *   <li>{@link io.github.eschizoid.telescope.effects} — {@link
  *       io.github.eschizoid.telescope.effects.Either} / {@link

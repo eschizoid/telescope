@@ -136,7 +136,7 @@ class SharedInstanceRuleTest {
   void theRefusalNamesTheReason() throws NoSuchMethodException {
     assertEquals(
       PairingMessages.viaMapperNeverFits("S", "T", "source", "a", "Integer"),
-      RULES.viaNeverFitsRefusal("S", "T", "source", "a", String.class, List.of(Integer.class), true, t -> "Integer")
+      RULES.viaNeverFitsRefusal("S", "T", "source", "a", String.class, List.of(Integer.class), t -> "Integer")
     );
     assertEquals(
       PairingMessages.viaMapperArgumentsNeverFit(
@@ -147,10 +147,9 @@ class SharedInstanceRuleTest {
         "java.lang.String",
         "java.lang.Comparable<java.lang.Integer>"
       ),
-      RULES.viaNeverFitsRefusal("S", "T", "source", "a", String.class, List.of(taken(0)), true, t -> "Comparable")
+      RULES.viaNeverFitsRefusal("S", "T", "source", "a", String.class, List.of(taken(0)), t -> "Comparable")
     );
-    assertNull(RULES.viaNeverFitsRefusal("S", "T", "source", "a", String.class, List.of(taken(1)), true, t -> "x"));
-    assertNull(RULES.viaNeverFitsRefusal("S", "T", "target", "a", String.class, List.of(taken(0)), false, t -> "x"));
+    assertNull(RULES.viaNeverFitsRefusal("S", "T", "source", "a", String.class, List.of(taken(1)), t -> "x"));
   }
 
   @Test

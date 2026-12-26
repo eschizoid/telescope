@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope;
 
-import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.effects.Either;
@@ -78,8 +77,7 @@ public sealed class Telescope<
   Telescope.SetTelescope,
   Telescope.MapTelescope,
   Telescope.OptionalTelescope,
-  Telescope.IterableTelescope,
-  Telescope.BridgeTelescope {
+  Telescope.IterableTelescope {
 
   /**
    * Serializable functional interface for the method references that drive field navigation ({@code
@@ -431,33 +429,6 @@ public sealed class Telescope<
    */
   static <S, A> Telescope<S, A> wrap(final Traversal<S, A> optic) {
     return new Telescope<>(optic);
-  }
-
-  /**
-   * A path that converts an {@code A} into a {@code B} with {@code fn.forward} and back with {@code
-   * fn.backward}, as {@link #as(Function, Function)} does for two functions. It is the form a
-   * generated bridge's {@code BRIDGE} constant takes: each bridge writes its own {@link BridgeFn}
-   * class, so a read through the constant calls that class directly, and {@link #read} and {@link
-   * #set} on the constant call {@code forward} and {@code backward} with nothing in between.
-   *
-   * @param fn the bidirectional conversion pair
-   * @param <A> source type
-   * @param <B> target type
-   * @see BridgeFn
-   */
-  public static <A, B> Telescope<A, B> bridge(final BridgeFn<A, B> fn) {
-    final Iso<A, B> iso = new Iso<>() {
-      @Override
-      public B to(final A source) {
-        return fn.forward(source);
-      }
-
-      @Override
-      public A from(final B value) {
-        return fn.backward(value);
-      }
-    };
-    return new BridgeTelescope<>(iso, fn);
   }
 
   /**
@@ -3832,39 +3803,5 @@ public sealed class Telescope<
         .map(StackWalker.StackFrame::getDeclaringClass)
         .orElse(null)
     );
-  }
-
-  /**
-   * The {@link BridgeFn} behind {@code bridge}, a constant {@link #bridge(BridgeFn)} built, or
-   * null.
-   */
-  static BridgeFn<?, ?> bridgeFnOf(final Object bridge) {
-    return bridge instanceof BridgeTelescope<?, ?> generated ? generated.fn : null;
-  }
-
-  // Specialised Telescope for generated constants. The parent's read/set terminals walk
-  // optic instanceof Lens → Iso.get default → anonymous Iso.to → BridgeFn.forward — three virtual
-  // hops to reach a static call. Holding the BridgeFn directly lets read/set fire fn.forward /
-  // fn.backward in one virtual hop. The Iso is still the underlying optic — composition (.then,
-  // .field, .each, .as, etc.) returns a regular Telescope and keeps lattice semantics intact; the
-  // fast path applies only when a terminal is invoked directly on the bridge constant.
-  private static final class BridgeTelescope<S, T> extends Telescope<S, T> {
-
-    private final BridgeFn<S, T> fn;
-
-    BridgeTelescope(final Iso<S, T> iso, final BridgeFn<S, T> fn) {
-      super(iso);
-      this.fn = fn;
-    }
-
-    @Override
-    public T read(final S source) {
-      return fn.forward(source);
-    }
-
-    @Override
-    public S set(final S source, final T value) {
-      return fn.backward(value);
-    }
   }
 }

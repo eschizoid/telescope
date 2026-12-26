@@ -18,13 +18,6 @@ import io.github.eschizoid.telescope.internal.pairing.ReadsAll;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import io.github.eschizoid.telescope.introspection.OpticNode;
-import io.github.eschizoid.telescope.mapping.Cases;
-import io.github.eschizoid.telescope.mapping.Compute;
-import io.github.eschizoid.telescope.mapping.ComputeFromSource;
-import io.github.eschizoid.telescope.mapping.Each;
-import io.github.eschizoid.telescope.mapping.MapStep;
-import io.github.eschizoid.telescope.mapping.Mapping;
-import io.github.eschizoid.telescope.mapping.Served;
 import java.io.Serializable;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
@@ -114,7 +107,40 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * @param <A> the source
    * @param <X> what it gives
    */
-  public interface Read<A, X> extends Accessor<A, X>, Mapping.FromSource<A, X> {}
+  public interface Read<A, X> extends Accessor<A, X>, FromSource<A, X> {}
+
+  /**
+   * A function of the source, written as a method reference or a lambda: {@code Names::full},
+   * {@code User::initials}, {@code (User user) -> ...}. It is {@code Serializable} so that building
+   * the mapper can read the class it takes and refuse one the source is not.
+   *
+   * @param <A> the class taken, the mapper's source or a type it extends
+   * @param <X> the value given
+   */
+  @FunctionalInterface
+  public interface FromSource<A, X> extends Function<A, X>, Serializable {}
+
+  /**
+   * What {@code fromService} calls on a service with the value a word hands on, written as a method
+   * reference: {@code Catalog::price} for {@code BigDecimal price(LineDto)} on {@code Catalog}. It
+   * is {@code Serializable} so that building the mapper can read the class of service it takes.
+   *
+   * @param <S> the service
+   * @param <A> the value handed on
+   * @param <X> what the function gives
+   */
+  @FunctionalInterface
+  public interface WithService<S, A, X> extends BiFunction<S, A, X>, Serializable {}
+
+  /**
+   * What {@code fromService} asks of a service alone, written as a method reference: {@code
+   * Clock::instant}.
+   *
+   * @param <S> the service
+   * @param <X> what the function gives
+   */
+  @FunctionalInterface
+  public interface FromService<S, X> extends Function<S, X>, Serializable {}
 
   /**
    * A step of {@code from} written as a lambda, whose value Java checks against the property, type
@@ -312,7 +338,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
      * @param <S> the bean's class
      * @return the chain, which takes an {@code orElse} next
      */
-    public <S> Sourced<A, B, X> fromService(final Mapping.WithService<S, ? super A, ? extends X> method) {
+    public <S> Sourced<A, B, X> fromService(final WithService<S, ? super A, ? extends X> method) {
       return chain.sourced(new ChainWord.Using(target, Objects.requireNonNull(method, "method"), false, null));
     }
 
@@ -325,7 +351,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
      * @return the chain, which takes an {@code orElse} next
      */
     @SuppressWarnings("overloads")
-    public <S> Sourced<A, B, X> fromService(final Mapping.FromService<S, ? extends X> method) {
+    public <S> Sourced<A, B, X> fromService(final FromService<S, ? extends X> method) {
       return chain.sourced(new ChainWord.Using(target, Objects.requireNonNull(method, "method"), true, null));
     }
 
@@ -913,7 +939,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     // which the processor knows by place, so nothing here decodes a step.
     final var steps = new ArrayList<Object>();
     for (final var word : words) if (word instanceof ChainWord.FromSource from) steps.addAll(from.steps());
-    final var fn = Telescope.bridgeFnOf(declaration.provider().bridge());
+    final var fn = (BridgeFn<?, ?>) declaration.provider().bridge();
     fn.withFunctions(steps);
     generatedFn = fn;
     final var name = field != null && caller != null ? caller.getSimpleName() + "." + field : unheldName();
@@ -1730,9 +1756,9 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       written,
       first != null && propertyType(source, first) != null ? first : written
     );
-    final Mapping.FromSource<Object, Object> function =
+    final FromSource<Object, Object> function =
       steps.size() == 1 && orElse == null && convert == null
-        ? (Mapping.FromSource<Object, Object>) steps.getFirst()
+        ? (FromSource<Object, Object>) steps.getFirst()
         : new ChainWord.Steps(steps, orElse, convert);
     return Mapping.compute(tgt, new ChainWord.Placed(function, place));
   }
@@ -1889,8 +1915,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   private static Mapping<?, ?> using(final ChainWord.Using using, final String place, final Supplier<?> fallback) {
     final Accessor tgt = using.target();
     final Mapping<?, ?> row = using.supplier()
-      ? Mapping.compute(tgt, Mapping.service((Mapping.FromService) using.method()))
-      : Mapping.compute(tgt, Mapping.service((Mapping.WithService) using.method()));
+      ? Mapping.compute(tgt, Mapping.service((FromService) using.method()))
+      : Mapping.compute(tgt, Mapping.service((WithService) using.method()));
     return switch (row) {
       case ComputeFromSource c when c.function() instanceof Served.Value value -> new ComputeFromSource(
         c.targetTelescope(),

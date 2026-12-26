@@ -19,8 +19,7 @@ import java.util.function.Function;
  * <p>Sealed. {@link Extract} fills its component from the map where the key carries a value and
  * from a type default where it does not, unless the target's registered {@code @FromMap(required =
  * ...)} lists the component and the row reads the component's own key, in which case the map is
- * refused. {@link Require} always refuses instead. Future expansions (nested extracts, conditional
- * gates) extend the same surface — the pattern {@link MapStep} uses.
+ * refused. {@link Require} always refuses instead.
  */
 public sealed interface MapExtractStep permits Extract, Require {
   /** The key to look up in the source {@code Map<String, Object>}. */
@@ -28,8 +27,8 @@ public sealed interface MapExtractStep permits Extract, Require {
 
   /**
    * Target accessor — the method reference that names the target component receiving the converted
-   * value. Recovered via {@code SerializedLambda} the same way the typed {@code Mapping.to(...)}
-   * row does, so the field name + type flow into the rebuild step without an explicit declaration.
+   * value. Recovered via {@code SerializedLambda}, as a chain's accessors are, so the field name
+   * and type flow into the rebuild step without an explicit declaration.
    */
   Accessor<?, ?> targetAccessor();
 

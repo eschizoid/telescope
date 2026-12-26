@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.MhIso;
-import io.github.eschizoid.telescope.mapping.MapStep;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;

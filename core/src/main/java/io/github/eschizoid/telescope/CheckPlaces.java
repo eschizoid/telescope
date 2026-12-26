@@ -13,10 +13,6 @@ import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
-import io.github.eschizoid.telescope.mapping.Compute;
-import io.github.eschizoid.telescope.mapping.ComputeFromSource;
-import io.github.eschizoid.telescope.mapping.MapStep;
-import io.github.eschizoid.telescope.mapping.Mapping;
 import java.io.Serial;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -361,7 +357,7 @@ final class CheckPlaces {
         case ComputeFromSource c when !(c.function() instanceof ChainWord.Placed) -> new ComputeFromSource(
           c.targetTelescope(),
           new Asked(
-            (Mapping.FromSource<Object, Object>) c.function(),
+            (MapChain.FromSource<Object, Object>) c.function(),
             propertyOf(target, c.targetTelescope().firstHopName())
           )
         );
@@ -389,9 +385,9 @@ final class CheckPlaces {
    * property.
    */
   private record Asked(
-    Mapping.FromSource<Object, Object> function,
+    MapChain.FromSource<Object, Object> function,
     String property
-  ) implements Mapping.FromSource<Object, Object> {
+  ) implements MapChain.FromSource<Object, Object> {
     @Serial
     private static final long serialVersionUID = 1L;
 
@@ -421,7 +417,7 @@ final class CheckPlaces {
     Class<?> source,
     String property,
     Class<?> wanted
-  ) implements Mapping.FromSource<Object, Object> {
+  ) implements MapChain.FromSource<Object, Object> {
     @Serial
     private static final long serialVersionUID = 1L;
 
