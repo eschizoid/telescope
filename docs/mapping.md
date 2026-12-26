@@ -126,9 +126,12 @@ Anything with the same name maps without a word from you, at every depth:
 | two sealed interfaces                                      | case by case: each case becomes the case of the other side whose fields it has                  |
 
 A bean's field is written through its setter. Where several methods carry the setter's name, the setter is the one Java
-would call with a value of the getter's type: one taking it as it is or widened, then one that boxes or unboxes it, then
-a variable-arity one, the most specific of them. Setters none of which takes the value, or several of which take it
-equally, stop the build and are named. A setter taking a primitive behind a boxed getter refuses a null.
+would call with a value of the getter's type, its type arguments included: one taking it as it is or widened, then one
+that boxes or unboxes it, then a variable-arity one, the most specific of them. Setters none of which takes the value,
+or several of which take it equally, stop the build and are named. Type arguments the getter leaves open, as an `Object`
+getter does, are judged by the value the source hands the setter: a check of a value's class cannot show its arguments,
+so `setTags(List<String>)` behind an `Object` getter refuses an `Object` source by name. A setter taking a primitive
+behind a boxed getter refuses a null.
 
 A class with no public way in is built through a constructor or a `builder()` only its own package calls when the mapper
 is declared in that package. Without the processor the mapper calls one from any package: generated Java can only call

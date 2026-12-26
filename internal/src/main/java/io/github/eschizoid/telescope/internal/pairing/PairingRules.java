@@ -1246,9 +1246,41 @@ public final class PairingRules<T> {
 
   /**
    * How a value of {@code property}, a bean property's read type, reaches {@code parameter}, the
-   * write type its setter takes. Both are read by their erasure. See {@link SetterFit}.
+   * write type its setter takes. Their classes decide it, read by their erasure, and then the type
+   * arguments the parameter gives its class: no value of the property is passed where its own
+   * arguments never fit them ({@link #argumentsNeverFit}), as a {@code List<String>} is no {@code
+   * List<Integer>}. Arguments the property's type leaves open, as {@code Object} or {@code List<?
+   * extends Number>} does, are judged by the value a mapper hands the setter ({@link
+   * #argumentsUnshown}). See {@link SetterFit}.
    */
   public SetterFit setterFit(final T property, final T parameter) {
+    final var fit = classFit(property, parameter);
+    return fit != SetterFit.DISJOINT && argumentsNeverFit(props.boxed(property), parameter) ? SetterFit.DISJOINT : fit;
+  }
+
+  /**
+   * Whether the type arguments {@code parameter} gives its class cannot be shown to hold for a
+   * value of {@code sent}, the type a mapper hands the setter: the parameter gives arguments, not
+   * only unbounded wildcards, and Java's containment does not show {@code sent} has them ({@link
+   * #argumentsFit}), as an {@code Object} or a {@code List<? extends Number>} is not shown to be a
+   * {@code List<Number>}. A check of a value's class cannot tell its arguments, so such a value is
+   * refused by name. A generic class used raw reaches a parameterized one through Java's unchecked
+   * conversion, and a type naming a type variable is left to its class, so neither is refused here.
+   */
+  public boolean argumentsUnshown(final T sent, final T parameter) {
+    if (props.isPrimitive(parameter) || props.typeArguments(parameter).stream().allMatch(this::unboundedWildcard)) {
+      return false;
+    }
+    final var sending = props.boxed(sent);
+    if (props.isWildcard(sending) || props.mentionsTypeVariable(sending) || props.mentionsTypeVariable(parameter)) {
+      return false;
+    }
+    if (props.typeArguments(sending).isEmpty() && !props.typeParameters(props.rawType(sending)).isEmpty()) return false;
+    return !argumentsFit(sending, parameter);
+  }
+
+  /** {@link #setterFit(Object, Object)} as the two types' classes decide it, arguments aside. */
+  private SetterFit classFit(final T property, final T parameter) {
     final var read = props.rawType(property);
     final var write = props.rawType(parameter);
     if (props.sameType(props.boxed(read), props.boxed(write))) return SetterFit.SAME;
@@ -1408,6 +1440,28 @@ public final class PairingRules<T> {
     return false;
   }
 
+  /**
+   * Whether the type arguments {@code parameter} gives its class keep a value of {@code property}
+   * from passing to it as Java's subtyping passes one, which its class lets in: the two classes are
+   * related, and seen as one class their arguments do not fit as Java's containment decides it
+   * ({@link #argumentsFit}). It decides which of several setters is the most specific. A primitive
+   * is read as its wrapper. A generic class used raw reaches a parameterized one through Java's
+   * unchecked conversion, and a type naming a type variable or a wildcard is left to its class, so
+   * neither is kept out here.
+   */
+  private boolean argumentsKeepOut(final T property, final T parameter) {
+    final var sending = props.boxed(property);
+    if (props.isPrimitive(parameter) || props.isWildcard(sending)) return false;
+    if (props.mentionsTypeVariable(sending) || props.mentionsTypeVariable(parameter)) return false;
+    final var sendingClass = props.rawType(sending);
+    final var receivingClass = props.rawType(parameter);
+    if (props.typeArguments(sending).isEmpty() && !props.typeParameters(sendingClass).isEmpty()) return false;
+    if (!props.isAssignable(sendingClass, receivingClass) && !props.isAssignable(receivingClass, sendingClass)) {
+      return false;
+    }
+    return !argumentsFit(sending, parameter);
+  }
+
   /** {@link #chooseSetter(Object, List, List)} over methods none of which is variable arity. */
   public int chooseSetter(final T property, final List<T> parameters) {
     return chooseSetter(property, parameters, Collections.nCopies(parameters.size(), null));
@@ -1428,16 +1482,15 @@ public final class PairingRules<T> {
    */
   public int chooseSetter(final T property, final List<T> parameters, final List<T> components) {
     if (parameters.size() == 1) return 0;
-    final var read = props.rawType(property);
     final var strict = new ArrayList<Integer>();
     final var loose = new ArrayList<Integer>();
     final var variable = new ArrayList<Integer>();
     for (var i = 0; i < parameters.size(); i++) {
-      final var write = props.rawType(parameters.get(i));
-      if (passesStrictly(read, write)) strict.add(i);
-      if (setterFit(read, write).compiles()) loose.add(i);
+      final var write = parameters.get(i);
+      if (passesStrictly(property, write)) strict.add(i);
+      if (setterFit(property, write).compiles()) loose.add(i);
       final var component = components.get(i);
-      if (component != null && setterFit(read, props.rawType(component)).compiles()) variable.add(i);
+      if (component != null && setterFit(property, component).compiles()) variable.add(i);
     }
     if (!strict.isEmpty()) return mostSpecific(strict, parameters);
     if (!loose.isEmpty()) return mostSpecific(loose, parameters);
@@ -1451,10 +1504,8 @@ public final class PairingRules<T> {
   private int mostSpecific(final List<Integer> applicable, final List<T> types) {
     var chosen = -1;
     for (final var i : applicable) {
-      final var mine = props.rawType(types.get(i));
-      final var most = applicable
-        .stream()
-        .allMatch(j -> j.equals(i) || passesStrictly(mine, props.rawType(types.get(j))));
+      final var mine = types.get(i);
+      final var most = applicable.stream().allMatch(j -> j.equals(i) || passesStrictly(mine, types.get(j)));
       if (!most) continue;
       if (chosen >= 0) return -1;
       chosen = i;
@@ -1464,15 +1515,21 @@ public final class PairingRules<T> {
 
   /**
    * Whether a value of {@code from} is passed to {@code to} without boxing or unboxing: the same
-   * type, a primitive widening, or a reference widening.
+   * type, a primitive widening, or a reference widening, its type arguments fitting.
    */
   private boolean passesStrictly(final T from, final T to) {
-    if (props.sameType(from, to)) return true;
-    if (props.isPrimitive(from) != props.isPrimitive(to)) return false;
-    if (props.isPrimitive(from)) {
-      return Scalar.ofPrimitive(props.typeName(from)).widensTo(Scalar.ofPrimitive(props.typeName(to)));
+    final var fromClass = props.rawType(from);
+    final var toClass = props.rawType(to);
+    if (props.isPrimitive(fromClass) != props.isPrimitive(toClass)) return false;
+    if (props.isPrimitive(fromClass)) {
+      return (
+        props.sameType(fromClass, toClass) ||
+        Scalar.ofPrimitive(props.typeName(fromClass)).widensTo(Scalar.ofPrimitive(props.typeName(toClass)))
+      );
     }
-    return props.isAssignable(from, to);
+    return (
+      (props.sameType(fromClass, toClass) || props.isAssignable(fromClass, toClass)) && !argumentsKeepOut(from, to)
+    );
   }
 
   /** The primitive each wrapper unboxes to, by type name. */

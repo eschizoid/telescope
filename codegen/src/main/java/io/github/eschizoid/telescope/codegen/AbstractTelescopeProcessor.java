@@ -1713,8 +1713,9 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
    * through. {@code members[i]} is the builder method or setter for {@code props[i]}, unused by a
    * constructor rebuild. {@code ctorOrder[j]} is the index of the property passed as the
    * constructor's {@code j}th argument, unused by the other two. {@code nullGuarded[i]} marks a
-   * setter call that must skip a null. {@code argumentTypes[i]} is the type a setter call's
-   * argument is declared as, as {@link SetterChoice#argumentType} gives it, or null.
+   * setter call that must skip a null. {@code setters[i]} is the setter choice of {@code props[i]},
+   * whose {@link MirrorSetters.SetterChoice#argumentType} a setter call's argument is declared as
+   * where it is not null, or null.
    */
   record BeanRebuild(
     BeanWriteStrategy strategy,
@@ -1722,7 +1723,7 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
     int[] ctorOrder,
     boolean[] nullGuarded,
     String[] nullDefaults,
-    String[] argumentTypes
+    MirrorSetters.SetterChoice[] setters
   ) {
     /**
      * The statement calling property {@code i}'s setter {@code member} on {@code receiver} with
@@ -1734,9 +1735,21 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
      * the null.
      */
     String setterCall(final int i, final String receiver, final String member, final String value) {
-      final var type = argumentTypes.length == 0 ? null : argumentTypes[i];
-      if (type == null) return receiver + "." + member + "(" + value + ");";
-      return "{ final " + type + " __arg = " + value + "; " + receiver + "." + member + "(__arg); }";
+      final var choice = setters.length == 0 ? null : setters[i];
+      if (choice == null || choice.argumentType() == null) return receiver + "." + member + "(" + value + ");";
+      return (
+        "{ final " +
+        choice.argumentType() +
+        " __arg = " +
+        value +
+        "; " +
+        receiver +
+        "." +
+        member +
+        "(" +
+        choice.passed("__arg") +
+        "); }"
+      );
     }
   }
 
@@ -1792,7 +1805,14 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
         ctorOrder[j] = index;
         guardPrimitiveMember(params.get(j).asType(), props.get(index), index, nullGuarded, nullDefaults);
       }
-      return new BeanRebuild(strategy, members, ctorOrder, nullGuarded, nullDefaults, new String[0]);
+      return new BeanRebuild(
+        strategy,
+        members,
+        ctorOrder,
+        nullGuarded,
+        nullDefaults,
+        new MirrorSetters.SetterChoice[0]
+      );
     }
     final var useBuilder = strategy == BeanWriteStrategy.BUILDER;
     for (var i = 0; i < props.size(); i++) {
@@ -1842,13 +1862,13 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
         );
       }
     }
-    final var argumentTypes = new String[props.size()];
+    final var setters = new MirrorSetters.SetterChoice[props.size()];
     if (!useBuilder) {
       for (var i = 0; i < props.size(); i++) {
-        if (members[i] != null) argumentTypes[i] = setterChoice(pojo, props.get(i).name()).argumentType();
+        if (members[i] != null) setters[i] = setterChoice(pojo, props.get(i).name());
       }
     }
-    return new BeanRebuild(strategy, members, new int[0], nullGuarded, nullDefaults, argumentTypes);
+    return new BeanRebuild(strategy, members, new int[0], nullGuarded, nullDefaults, setters);
   }
 
   /**

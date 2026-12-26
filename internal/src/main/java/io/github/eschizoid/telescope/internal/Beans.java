@@ -712,12 +712,16 @@ public final class Beans {
   }
 
   /**
-   * The class the setter {@link #capturedWriter} writes property {@code name} of {@code cls}
-   * through takes, or null where it writes through none.
+   * The class a single value is passed to the setter {@link #capturedWriter} writes property {@code
+   * name} of {@code cls} through as: its parameter, or the parameter's component where the value
+   * reaches a variable-arity setter only as the one element of its array. Null where it writes
+   * through none.
    */
   public static Class<?> setterParameter(final Class<?> cls, final String name) {
     final var choice = setterChoice(cls, name);
-    return choice.method() == null || !choice.fit().reflects() ? null : choice.method().getParameterTypes()[0];
+    if (choice.method() == null || !choice.fit().reflects()) return null;
+    final var parameter = choice.method().getParameterTypes()[0];
+    return choice.spreads() ? parameter.getComponentType() : parameter;
   }
 
   @SuppressWarnings("unchecked")
@@ -2044,7 +2048,7 @@ public final class Beans {
       final var member = PROPS.memberOf(m.getGenericParameterTypes()[0], m.getDeclaringClass(), cls);
       final var erased = erasureOr(member, m.getParameterTypes()[0]);
       writeTypes.add(member);
-      writeClasses.add(erased);
+      writeClasses.add(chosenAs(member, erased));
       components.add(m.isVarArgs() ? erased.getComponentType() : null);
     }
     final var all = List.copyOf(candidates);
@@ -2054,18 +2058,30 @@ public final class Beans {
         : new SetterChoice(null, null, null, all, null, false);
     }
     final var read = memberReturnClass(getter, cls);
-    final var index = RULES.chooseSetter(read, writeClasses, components);
+    final var readType = chosenAs(PROPS.memberOf(getter.getGenericReturnType(), getter.getDeclaringClass(), cls), read);
+    final var index = RULES.chooseSetter(readType, writeClasses, components);
     if (index < 0) return new SetterChoice(null, null, null, all, read, false);
     final var write = writeClasses.get(index);
     final var component = components.get(index);
     return new SetterChoice(
       candidates.get(index),
       writeTypes.get(index),
-      RULES.setterFit(read, write, component),
+      RULES.setterFit(readType, write, component),
       all,
       read,
-      RULES.spreads(read, write, component)
+      RULES.spreads(readType, write, component)
     );
+  }
+
+  /**
+   * {@code member}, a type as a member of a bean, as the setter choice reads it: with its type
+   * arguments where it is a class or a parameterized type naming no type variable, and as {@code
+   * erased} otherwise, whose class alone the choice can decide by.
+   */
+  private static Type chosenAs(final Type member, final Class<?> erased) {
+    final var exact =
+      member instanceof Class<?> || (member instanceof ParameterizedType && !PROPS.mentionsTypeVariable(member));
+    return exact ? member : erased;
   }
 
   /**
@@ -2104,6 +2120,35 @@ public final class Beans {
       name,
       setterSignature(choice.method()),
       readType,
+      choice.writeType().getTypeName()
+    );
+  }
+
+  /**
+   * {@link #setterRefusal(BeanWriter, Class, String)}, for a value of {@code sent} a mapper hands
+   * the setter unconverted, from the property of one name of the other side, where it is a value of
+   * the property's type; a value of the property's type otherwise. A setter whose type arguments
+   * that value is not shown to have ({@link PairingRules#argumentsUnshown}) is refused by name too,
+   * as a call written by hand that passes it does not compile.
+   */
+  public static String setterRefusal(
+    final BeanWriter<?> writer,
+    final Class<?> cls,
+    final String name,
+    final Type sent
+  ) {
+    final var refusal = setterRefusal(writer, cls, name);
+    if (refusal != null || !(writer instanceof SettersWriter<?>) || byAdder(writer, name)) return refusal;
+    final var choice = setterChoice(cls, name);
+    if (choice.method() == null || !getters(cls).containsKey(name)) return null;
+    final var read = memberPropertyType(cls, name);
+    final var value = PROPS.isAssignable(sent, read) ? sent : read;
+    if (!RULES.argumentsUnshown(value, choice.writeType())) return null;
+    return PairingMessages.setterCannotTake(
+      cls.getSimpleName(),
+      name,
+      setterSignature(choice.method()),
+      value.getTypeName(),
       choice.writeType().getTypeName()
     );
   }
@@ -2267,12 +2312,13 @@ public final class Beans {
 
   /**
    * The widening primitive conversion from the scalar of {@code read}, a primitive or its wrapper,
-   * to {@code primitive}, over boxed values; null where they are the same scalar.
+   * to {@code primitive}, over boxed values; null where they are the same scalar. A value widened
+   * already, as a write converting by method invocation hands it on, is widened again unchanged.
    */
   private static Function<Object, Object> widening(final Class<?> read, final Class<?> primitive) {
     final var scalar = read.isPrimitive() ? read : MethodType.methodType(read).unwrap().returnType();
     if (scalar == primitive || !scalar.isPrimitive()) return null;
-    final Function<Object, Number> number = scalar == char.class ? v -> (int) (Character) v : v -> (Number) v;
+    final Function<Object, Number> number = v -> v instanceof Character c ? (int) c.charValue() : (Number) v;
     if (primitive == short.class) return v -> number.apply(v).shortValue();
     if (primitive == int.class) return v -> number.apply(v).intValue();
     if (primitive == long.class) return v -> number.apply(v).longValue();

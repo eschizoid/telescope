@@ -244,18 +244,27 @@ final class TelescopeFixups {
 
   /**
    * The write of property {@code name} of a bean of class {@code owner}, through its setter, in
-   * place, the property left to the word by the bean's build where {@code leftToWord}: a value the
-   * setter does not take is refused naming the property.
+   * place, the property left to the word by the bean's build where {@code leftToWord}: a value is
+   * passed as Java's method invocation converts it, a wrapper widened where the setter takes a
+   * wider primitive, and a value the setter does not take is refused naming the property.
    */
   private record InPlace(
     Class<?> owner,
     String name,
     boolean leftToWord,
     BiConsumer<Object, Object> setter,
-    Class<?> takes
+    Class<?> takes,
+    Function<Object, Object> widening
   ) {
     InPlace(final Class<?> owner, final String name, final boolean leftToWord) {
-      this(owner, name, leftToWord, Beans.capturedWriter(owner, name), Beans.setterParameter(owner, name));
+      this(
+        owner,
+        name,
+        leftToWord,
+        Beans.capturedWriter(owner, name),
+        Beans.setterParameter(owner, name),
+        ViaResults.wideningInto(Beans.setterParameter(owner, name))
+      );
     }
 
     /**
@@ -269,7 +278,8 @@ final class TelescopeFixups {
         return leftToWord ? bean : ((Telescope<T, Object>) path).set(bean, value);
       }
       if (takes == null) return bean;
-      setter.accept(bean, ResultCheck.checked(value, MethodType.methodType(takes).wrap().returnType(), owner, name));
+      final var passed = widening == null ? value : widening.apply(value);
+      setter.accept(bean, ResultCheck.checked(passed, MethodType.methodType(takes).wrap().returnType(), owner, name));
       return bean;
     }
   }

@@ -774,6 +774,23 @@ final class ViaResults {
     return type instanceof Class<?> cls && cls.getTypeParameters().length > 0;
   }
 
+  /**
+   * The conversion a value goes through on its way into a member taking {@code member}, as Java's
+   * assignment converts it: a wrapper whose primitive widens to the member's primitive is widened
+   * to it, and any other value is handed on as it is, for the check of its class to refuse. Null
+   * where the member takes no primitive, or a boolean, which nothing widens to.
+   */
+  static Function<Object, Object> wideningInto(final Class<?> member) {
+    if (member == null || !member.isPrimitive() || member == boolean.class) return null;
+    return value -> {
+      if (value == null) return null;
+      final var unboxed = MethodType.methodType(value.getClass()).unwrap().returnType();
+      return unboxed != member && unboxed.isPrimitive() && ViaClasses.assignable(unboxed, member)
+        ? widened(value, member)
+        : value;
+    };
+  }
+
   /** {@code value}, a wrapper of a primitive that widens to {@code primitive}, widened to it. */
   private static Object widened(final Object value, final Class<?> primitive) {
     if (value == null) return null;

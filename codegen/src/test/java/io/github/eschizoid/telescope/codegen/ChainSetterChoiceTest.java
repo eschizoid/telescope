@@ -34,6 +34,9 @@ class ChainSetterChoiceTest {
   /** Words of the refusal for a setter that cannot take a value of the getter's type. */
   private static final String CANNOT_TAKE = "so a value of the property's type cannot be written through it";
 
+  /** Words of the refusal of a pair of property types no rule converts. */
+  private static final String NO_RULE = "no rule turns one into the other";
+
   /** Words of the refusal for setters no single one of which Java binds the value to. */
   private static final String SEVERAL = "has several setters";
 
@@ -48,7 +51,9 @@ class ChainSetterChoiceTest {
 
   private static final String[] CONVERTER = {
     "$.Conv",
-    "public final class Conv { public static Integer parse(final String s) { return" + " Integer.valueOf(s); } }",
+    "public final class Conv { public static Integer parse(final String s) { return" +
+    " Integer.valueOf(s); } public static Character first(final String s) { return s.charAt(0); }" +
+    " public static java.util.List<String> listed(final String s) { return java.util.List.of(s); } }",
   };
 
   /**
@@ -69,6 +74,12 @@ class ChainSetterChoiceTest {
 
   private static Case byName(final String name, final String type, final String setters, final String owed) {
     return new Case(name, type, setters, type, null, 5, owed, null);
+  }
+
+  /** A {@code List<String>} property read by name from a source holding {@code ["e"]}. */
+  private static Case listed(final String name, final String setters, final String owed) {
+    final var type = "java.util.List<String>";
+    return new Case(name, type, setters, type, null, List.of("e"), owed, null);
   }
 
   private static Case stepped(final String name, final String type, final String setters, final String owedNull) {
@@ -237,6 +248,113 @@ class ChainSetterChoiceTest {
         "  public <T> void setCount(final T c) { count = (Integer) c; }",
       "Ada/5"
     ),
+    // A variable-arity method is chosen only where no overload takes the value, boxed or not.
+    byName(
+      "a Long and a variable-arity long overload behind an int getter",
+      "int",
+      "public void setCount(final Long c) { count = -1; }\n" +
+        "  public void setCount(final long... c) { count = c.length == 1 ? (int) c[0] : -4; }",
+      "Ada/5"
+    ),
+    byName(
+      "a Number and a variable-arity long overload behind an int getter",
+      "int",
+      "public void setCount(final Number c) { count = c.intValue(); }\n" +
+        "  public void setCount(final long... c) { count = -4; }",
+      "Ada/5"
+    ),
+    // Type arguments decide whether a setter takes the value, as they decide it for Java.
+    listed(
+      "a List<Integer> setter behind a List<String> getter",
+      "public void setCount(final java.util.List<Integer> c) { count = null; }",
+      REFUSED + CANNOT_TAKE
+    ),
+    listed(
+      "a List<Integer> and a Collection<String> overload behind a List<String> getter",
+      "public void setCount(final java.util.List<Integer> c) { count = null; }\n" +
+        "  public void setCount(final java.util.Collection<String> c) { count = new java.util.ArrayList<>(c); }",
+      "Ada/[e]"
+    ),
+    listed(
+      "a Collection<String> and a List<? extends CharSequence> overload behind a List<String> getter",
+      "public void setCount(final java.util.Collection<String> c) { count = null; }\n" +
+        "  public void setCount(final java.util.List<? extends CharSequence> c) { count = null; }",
+      REFUSED + SEVERAL
+    ),
+    // Arguments the getter leaves open are judged by the value the source hands the setter. A
+    // source of another type than the getter's is a pair no rule converts, refused before
+    // that.
+    new Case(
+      "a List<String> setter behind an Object getter, from a List<String>",
+      "Object",
+      "public void setCount(final java.util.List<String> c) { count = c; }",
+      "java.util.List<String>",
+      null,
+      List.of("e"),
+      REFUSED + NO_RULE,
+      null
+    ),
+    new Case(
+      "a List<String> setter behind an Object getter, from an Object",
+      "Object",
+      "public void setCount(final java.util.List<String> c) { count = c; }",
+      "Object",
+      null,
+      List.of("e"),
+      REFUSED + CANNOT_TAKE,
+      null
+    ),
+    new Case(
+      "a step giving a List<String> into a List<String> setter behind an Object getter",
+      "Object",
+      "public void setCount(final java.util.List<String> c) { count = c; }",
+      "String",
+      "Conv::listed",
+      "5",
+      "Ada/[5]",
+      null
+    ),
+    new Case(
+      "a List<Number> setter behind a List<? extends Number> getter, from a List<Number>",
+      "java.util.List<? extends Number>",
+      "public void setCount(final java.util.List<Number> c) { count = c; }",
+      "java.util.List<Number>",
+      null,
+      List.of(1),
+      REFUSED + NO_RULE,
+      null
+    ),
+    new Case(
+      "a List<Number> setter behind a List<? extends Number> getter, from a List<? extends Number>",
+      "java.util.List<? extends Number>",
+      "public void setCount(final java.util.List<Number> c) { count = c; }",
+      "java.util.List<? extends Number>",
+      null,
+      List.of(1),
+      REFUSED + CANNOT_TAKE,
+      null
+    ),
+    new Case(
+      "a Comparable<Integer> setter behind a String getter",
+      "String",
+      "public void setCount(final Comparable<Integer> c) { count = \"-1\"; }",
+      "String",
+      null,
+      "s",
+      REFUSED + CANNOT_TAKE,
+      null
+    ),
+    new Case(
+      "a Comparable<Integer> and an Object overload behind a String getter",
+      "String",
+      "public void setCount(final Comparable<Integer> c) { count = \"-1\"; }\n" +
+        "  public void setCount(final Object c) { count = (String) c; }",
+      "String",
+      null,
+      "s",
+      "Ada/s",
+      "Ada/null"
+    ),
     // What the chosen setter takes decides a null, not what the getter gives.
     new Case(
       "an int setter behind an Integer getter, given a null",
@@ -330,24 +448,46 @@ class ChainSetterChoiceTest {
       "public void setCount(final int c) { count = -1; }\n" +
         "  public void setCount(final Object c) { count = (Integer) c; }",
       "Ada/null"
+    ),
+    new Case(
+      "a step into a char getter with int and long setters",
+      "char",
+      "public void setCount(final int c) { count = (char) c; }\n" +
+        "  public void setCount(final long c) { count = 'x'; }",
+      "String",
+      "Conv::first",
+      "c",
+      "Ada/c",
+      null
+    ),
+    new Case(
+      "a step into an int getter with two setters neither of which takes it",
+      "int",
+      "public void setCount(final String c) { count = -1; }\n" +
+        "  public void setCount(final java.util.Date c) { count = -3; }",
+      "String",
+      "Conv::parse",
+      "5",
+      REFUSED + SEVERAL,
+      null
+    ),
+    new Case(
+      "a step into an int getter with a String setter",
+      "int",
+      "public void setCount(final String c) { count = -1; }",
+      "String",
+      "Conv::parse",
+      "5",
+      REFUSED + CANNOT_TAKE,
+      null
+    ),
+    stepped(
+      "a step into an int getter with Long and variable-arity long setters",
+      "int",
+      "public void setCount(final Long c) { count = -1; }\n" +
+        "  public void setCount(final long... c) { count = c.length == 1 ? (int) c[0] : -4; }",
+      NEEDED + "a long)"
     )
-  );
-
-  /**
-   * Cases a path answers otherwise than the rule, each with what it does instead. A case here fails
-   * the test once both paths answer as the rule says, so the list cannot outlive its finds.
-   */
-  private static final Map<String, String> FINDS = Map.of(
-    "a variable-arity int setter behind an Integer getter, given a null",
-    "the runtime path skips the setter and leaves the property null",
-    "a step into an Integer getter with one variable-arity int setter",
-    "the runtime path checks the step's Integer against the setter's int[] and throws",
-    "a step into an int getter with variable-arity int and String setters",
-    "the runtime path checks the step's Integer against the setter's int[] and throws",
-    "a step into an int getter with long and Integer setters",
-    "the runtime path checks the step's Integer against the setter's Long and throws",
-    "a step into an int getter with Object and long setters",
-    "the runtime path checks the step's Integer against the setter's Long and throws"
   );
 
   @Test
@@ -369,11 +509,6 @@ class ChainSetterChoiceTest {
       final var answers = bothColumns(q, files, (classes, column) -> filled(classes, column, c.value()));
       final var nulls =
         c.owedNull() == null ? null : bothColumns(q + "n", files, (classes, column) -> filled(classes, column, null));
-      final var held = owes(c.owed(), answers) && (nulls == null || owes(c.owedNull(), nulls));
-      if (FINDS.containsKey(c.name())) {
-        if (held) failures.add(c.name() + ": answers as the rule says now; take it out of FINDS");
-        continue;
-      }
       if (!owes(c.owed(), answers)) failures.add(c.name() + ": owed " + c.owed() + ", got " + answers);
       if (nulls != null && !owes(c.owedNull(), nulls)) {
         failures.add(c.name() + ", a null: owed " + c.owedNull() + ", got " + nulls);
