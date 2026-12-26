@@ -9621,8 +9621,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     for (final var link : targetLinks.values()) warned.addAll(link.warnings());
     for (final var warning : warned) processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING, warning, source);
     final var declarations = new ArrayList<String>();
-    final var targetConstants = constants(target, targetLinks, "INTO_LINKS_", declarations);
-    final var forwardPointBack = pointBack(targetLinks, targetConstants, targetRebuild, "FORWARD_LINKS", declarations);
+    final var forwardPointBack = pointBack(target, targetLinks, targetRebuild, declarations);
     // What explain() reports for each collection, as the runtime mapper over the same rows reports
     // it.
     final var nodes = new LinkedHashSet<String>();
@@ -9681,36 +9680,30 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Declares in {@code declarations} a {@code ContainerCopy.Links} constant, named {@code prefix}
-   * and the property, for each collection of {@code owner} whose elements {@code links} tie to it,
-   * and answers the constants by property.
+   * Declares in {@code declarations} the {@code ContainerCopy.Links} of each collection of {@code
+   * owner} whose elements the build points back at it, a collection tied to its owner by a
+   * back-reference that no adder of the rebuild sets, as {@code INTO_LINKS_} and the property, and
+   * the {@code FORWARD_LINKS} array of them; answers the array's name, or null where there is none.
    */
-  private Map<String, String> constants(
+  private String pointBack(
     final TypeElement owner,
     final Map<String, MirrorLinks.Link> links,
-    final String prefix,
+    final Rebuild rebuild,
     final List<String> declarations
   ) {
-    final var constants = new LinkedHashMap<String, String>();
     final var types = processingEnv.getTypeUtils();
     final var ownerFq = types.erasure(owner.asType()).toString();
+    final var pointed = new ArrayList<String>();
     for (final var link : links.values()) {
-      if (!link.ties()) continue;
-      final var name = prefix + link.property().toUpperCase(Locale.ROOT);
+      final var back = link.backReference().property();
+      final var adderSets = link.adder() != null && rebuild.kind() == Rebuild.Kind.SETTERS;
+      if (!link.ties() || back == null || adderSets) continue;
+      final var name = "INTO_LINKS_" + link.property().toUpperCase(Locale.ROOT);
       final var elementFq = types.erasure(link.element().asType()).toString();
       final var held = ownerFq + "::" + getterName(owner, link.property(), propertyMember(owner, link.property()));
-      final var adder = link.adder() == null ? "null" : ownerFq + "::" + link.adder().getSimpleName();
-      final var remover = link.remover() == null ? "null" : ownerFq + "::" + link.remover().getSimpleName();
-      final var back = link.backReference().property();
-      final String expression;
-      if (link.mappedBy() != null) {
-        expression =
-          CONTAINER_COPY +
-          ".<" +
-          ownerFq +
-          ", " +
-          elementFq +
-          ">links(" +
+      final var head = CONTAINER_COPY + ".<" + ownerFq + ", " + elementFq + ">links(";
+      final var expression = link.mappedBy() != null
+        ? head +
           ownerFq +
           ".class, " +
           literal(link.property()) +
@@ -9719,74 +9712,23 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           ", " +
           held +
           ", " +
-          adder +
-          ", " +
-          remover +
-          ", " +
-          (mirrorLinks().getterOf(link.element(), link.mappedBy()) ? backRead(elementFq, link.mappedBy()) : "null") +
-          ", " +
           backWrite(elementFq, link.mappedBy()) +
-          ", null, null)";
-      } else {
-        expression =
-          CONTAINER_COPY +
-          ".<" +
-          ownerFq +
-          ", " +
-          elementFq +
-          ">links(" +
-          held +
-          ", " +
-          adder +
-          ", " +
-          remover +
-          ", " +
-          (back == null ? "null" : backRead(elementFq, back)) +
-          ", " +
-          (back == null ? "null" : backWrite(elementFq, back)) +
-          ")";
-      }
+          ", null)"
+        : head + held + ", " + backWrite(elementFq, back) + ")";
       declarations.add("  private static final " + CONTAINER_COPY + ".Links " + name + " = " + expression + ";");
-      constants.put(link.property(), name);
-    }
-    return constants;
-  }
-
-  /**
-   * Declares the {@code ContainerCopy.Links[]} constant {@code name} a direction points the
-   * elements of each value it builds back through: each collection of the side with a
-   * back-reference that no adder of the rebuild sets. Null where there is none.
-   */
-  private static String pointBack(
-    final Map<String, MirrorLinks.Link> links,
-    final Map<String, String> constants,
-    final Rebuild rebuild,
-    final String name,
-    final List<String> declarations
-  ) {
-    final var pointed = new ArrayList<String>();
-    for (final var link : links.values()) {
-      final var points = link.backReference().property() != null;
-      final var adderSets = link.adder() != null && rebuild.kind() == Rebuild.Kind.SETTERS;
-      if (points && !adderSets) pointed.add(constants.get(link.property()) + ".withoutAdder()");
+      pointed.add(name);
     }
     if (pointed.isEmpty()) return null;
     declarations.add(
       "  private static final " +
         CONTAINER_COPY +
-        ".Links[] " +
-        name +
-        " = new " +
+        ".Links[] FORWARD_LINKS = new " +
         CONTAINER_COPY +
         ".Links[] { " +
         String.join(", ", pointed) +
         " };"
     );
-    return name;
-  }
-
-  private static String backRead(final String elementFq, final String property) {
-    return elementFq + "::get" + capitalize(property);
+    return "FORWARD_LINKS";
   }
 
   private static String backWrite(final String elementFq, final String property) {

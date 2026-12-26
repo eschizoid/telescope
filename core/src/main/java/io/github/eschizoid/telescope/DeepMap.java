@@ -2705,15 +2705,7 @@ public final class DeepMap {
         final var adder = collection.members().adder();
         if (adder != null && bySetters) adders.put(collection.name(), adder);
         if (collection.backWrite() != null && (adder == null || !bySetters)) {
-          pointBack.add(
-            ContainerCopy.links(
-              Beans.capturedReader(owner, collection.name()),
-              null,
-              null,
-              collection.backRead(),
-              collection.backWrite()
-            )
-          );
+          pointBack.add(ContainerCopy.links(Beans.capturedReader(owner, collection.name()), collection.backWrite()));
         }
       }
       if (adders.isEmpty() && !offered) return new PairTies(null, pointBack.toArray(ContainerCopy.Links[]::new));

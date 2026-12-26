@@ -155,11 +155,6 @@ public final class ServiceNeeds {
     return List.copyOf(classes);
   }
 
-  /** Whether this is bound, or needs nothing. */
-  public boolean satisfied() {
-    return bound != null || needs().isEmpty();
-  }
-
   /** The bound values, in the order {@link #classes()} lists them; null when unbound. */
   public Object[] values() {
     return bound == null ? null : bound.clone();
