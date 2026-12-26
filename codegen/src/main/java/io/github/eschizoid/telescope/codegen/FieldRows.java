@@ -64,9 +64,9 @@ import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Elements;
 
 /**
- * Reads the words of a {@code map(...).to(...)} or {@code mapAll(...).to(...)} chain a static final
- * field holds into the configuration the emitter takes for its pair. A word the generated code
- * cannot express is refused by name, on the word.
+ * Reads the words of a {@code map(...).to(...)} or {@code mapStrict(...).to(...)} chain a static
+ * final field holds into the configuration the emitter takes for its pair. A word the generated
+ * code cannot express is refused by name, on the word.
  *
  * <p>The words are read during a processing round, when the class can still be written. The tree
  * API resolves a method reference there by attributing the expression on demand, so a word names
@@ -149,8 +149,9 @@ final class FieldRows {
     // For a chain, the mapper fields its each words name, each as Carrier#FIELD by the carrier's
     // qualified name. Empty for every other field.
     List<String> eachNamed,
-    // For a mapAll(...) chain, what it insists is read: whether it is one, what its words read,
-    // the chains it hands the whole source to, which read for it, and what its except names.
+    // For a mapStrict(...) chain, what it insists is read: whether it is one, what its words
+    // read,
+    // the chains it hands the whole source to, which read for it, and what its ignoring names.
     MapAll mapAll
   ) implements Result {}
 
@@ -802,7 +803,15 @@ final class FieldRows {
   );
 
   /** The words of a chain after {@code to(...)}. */
-  private static final Set<String> CHAIN_WORDS = Set.of("set", "from", "using", "to", "orElse", "each", "except");
+  private static final Set<String> CHAIN_WORDS = Set.of(
+    "set",
+    "from",
+    "fromService",
+    "to",
+    "orElse",
+    "each",
+    "ignoring"
+  );
 
   /**
    * A field's initializer read as a chain by the names written: {@code start} is {@code
@@ -812,9 +821,9 @@ final class FieldRows {
   record Chain(MethodInvocationTree start, MethodInvocationTree to, List<MethodInvocationTree> words) {}
 
   /**
-   * What a {@code mapAll(...)} chain insists is read, as the processor reads its words: whether the
-   * chain is one, the paths its words read, the chains it hands the whole source to, which read for
-   * it, and what its {@code except} names.
+   * What a {@code mapStrict(...)} chain insists is read, as the processor reads its words: whether
+   * the chain is one, the paths its words read, the chains it hands the whole source to, which read
+   * for it, and what its {@code ignoring} names.
    */
   record MapAll(
     boolean all,
@@ -973,7 +982,8 @@ final class FieldRows {
     }
     if (calls.isEmpty()) return null;
     final var root = calls.getFirst();
-    return (selectedName(root).equals("map") || selectedName(root).equals("mapAll")) && root.getArguments().size() == 1
+    return (selectedName(root).equals("map") || selectedName(root).equals("mapStrict")) &&
+      root.getArguments().size() == 1
       ? calls
       : null;
   }
@@ -1023,7 +1033,7 @@ final class FieldRows {
 
   /**
    * Whether the chain {@code field} is initialised by names no word after its {@code to} that
-   * changes what it makes: an {@code except} only says what a {@code mapAll} leaves unread.
+   * changes what it makes: an {@code ignoring} only says what a {@code mapStrict} leaves unread.
    */
   static boolean chainWordless(final Trees trees, final VariableElement field) {
     if (!(trees.getTree(field) instanceof VariableTree variable)) return false;
@@ -1033,7 +1043,7 @@ final class FieldRows {
       chain
         .words()
         .stream()
-        .allMatch(word -> selectedName(word).equals("except"))
+        .allMatch(word -> selectedName(word).equals("ignoring"))
     );
   }
 
@@ -1052,7 +1062,8 @@ final class FieldRows {
       final var name = selectedName(word);
       if (!CHAIN_WORDS.contains(name)) {
         return (
-          name + "(...) is not a word of a map(...).to(...) mapper, which takes set, from, using, to, orElse and each"
+          name +
+          "(...) is not a word of a map(...).to(...) mapper, which takes set, from, fromService, to, orElse and each"
         );
       }
     }
@@ -1072,8 +1083,8 @@ final class FieldRows {
   /**
    * The words of a chain, read into the configuration the class is emitted from: a {@code set}
    * reading one property as a pass-through, a path as a source path, a method of the source as a
-   * computed value, a {@code using} as a service call and an {@code each} as the conversion of each
-   * element through the generated bridge of the field it names.
+   * computed value, a {@code fromService} as a service call and an {@code each} as the conversion
+   * of each element through the generated bridge of the field it names.
    */
   private Result readChain(
     final CompilationUnitTree unit,
@@ -1096,7 +1107,7 @@ final class FieldRows {
     final var rows = new Rows(unit, source, target, pkg, chainSimpleName(field), fieldName);
     rows.chain = new ArrayList<>();
     rows.chainField = field;
-    rows.readsAll = selectedName(chain.start()).equals("mapAll");
+    rows.readsAll = selectedName(chain.start()).equals("mapStrict");
     // A step naming a method its class lacks is refused from the names written, before anything
     // attributes the chain, which would have javac report it first.
     for (final var word : chain.words()) {
@@ -1114,7 +1125,7 @@ final class FieldRows {
     final var kinds = new ArrayList<String>();
     final var words = new ArrayList<MethodInvocationTree>();
     for (final var word : chain.words()) {
-      if (!selectedName(word).equals("except")) {
+      if (!selectedName(word).equals("ignoring")) {
         words.add(word);
         continue;
       }
@@ -1189,7 +1200,7 @@ final class FieldRows {
         }
         refused = switch (selectedName(filler)) {
           case "from" -> rows.chainFrom(filler, word.getArguments().getFirst(), orElse);
-          case "using" -> rows.chainUsing(filler, word.getArguments().getFirst(), orElse);
+          case "fromService" -> rows.chainUsing(filler, word.getArguments().getFirst(), orElse);
           case "to" -> orElse == null
             ? rows.chainTo(filler, word.getArguments().getFirst())
             : Refused.javacReports(orElse);
@@ -1389,7 +1400,7 @@ final class FieldRows {
 
   /**
    * A lambda's parameter that would have a type Java cannot name, the type to write for it where it
-   * is known, else null, and whether the chain is a {@code mapAll}.
+   * is known, else null, and whether the chain is a {@code mapStrict}.
    */
   record Nameless(String parameter, String type, boolean all) {}
 
@@ -1416,7 +1427,7 @@ final class FieldRows {
     final var enclosing = (TypeElement) field.getEnclosingElement();
     final var source = ScopedTypes.resolve(env.getElementUtils(), unit, literal.getExpression().toString(), enclosing);
     if (source == null) return null;
-    final var all = selectedName(chain.start()).equals("mapAll");
+    final var all = selectedName(chain.start()).equals("mapStrict");
     final var found = new Nameless[1];
     new TreeScanner<Void, Void>() {
       @Override
@@ -1717,7 +1728,7 @@ final class FieldRows {
 
   /**
    * Whether {@code field}'s initializer is a chain started at {@code Telescope.map} or {@code
-   * Telescope.mapAll}, however the call is written: a class's own method of that name starts no
+   * Telescope.mapStrict}, however the call is written: a class's own method of that name starts no
    * chain.
    */
   boolean telescopeChain(final VariableElement field) {
@@ -1979,16 +1990,18 @@ final class FieldRows {
       return type instanceof DeclaredType declared && declared.getTypeArguments().stream().anyMatch(Rows::erroneous);
     }
 
-    /** Whether the chain is a {@code mapAll(...)}, which insists every source property is read. */
+    /**
+     * Whether the chain is a {@code mapStrict(...)}, which insists every source property is read.
+     */
     private boolean readsAll;
 
-    /** What the chain's words read, for a {@code mapAll}. */
+    /** What the chain's words read, for a {@code mapStrict}. */
     private final List<ReadsAll.Path<TypeMirror>> readPaths = new ArrayList<>();
 
     /** The chains a {@code from(MAPPER)} hands the whole source to, which read for this one. */
     private final List<Handed> wholeFrom = new ArrayList<>();
 
-    /** What the chain's {@code except} words name. */
+    /** What the chain's {@code ignoring} words name. */
     private final List<ExceptRules.Named<TypeMirror>> excepted = new ArrayList<>();
 
     /** The notes of what the chain's words count read without the build seeing the read. */
@@ -1997,7 +2010,7 @@ final class FieldRows {
     /** The methods the chain's words hand the whole source to, whose reads nobody sees. */
     private final List<String> readBlind = new ArrayList<>();
 
-    /** Reads the properties an {@code except} {@code word} names, each a method reference. */
+    /** Reads the properties an {@code ignoring} {@code word} names, each a method reference. */
     private Refused except(final MethodInvocationTree word, final MirrorProps props) {
       for (final var arg : word.getArguments()) {
         if (
@@ -2039,7 +2052,7 @@ final class FieldRows {
         if (!selectedName(word).equals("set") || i + 1 >= words.size()) continue;
         final var filler = words.get(++i);
         if (i + 1 < words.size() && selectedName(words.get(i + 1)).equals("orElse")) i++;
-        if (selectedName(filler).equals("using")) {
+        if (selectedName(filler).equals("fromService")) {
           // A bean's method taking the source is handed all of it, and reads what nobody sees.
           if (
             filler.getArguments().size() == 1 &&
@@ -2195,7 +2208,9 @@ final class FieldRows {
       return false;
     }
 
-    /** Whether {@code type} is a class of the application, whose properties a mapAll asks about. */
+    /**
+     * Whether {@code type} is a class of the application, whose properties a mapStrict asks about.
+     */
     private boolean reaches(final TypeMirror type) {
       if (
         !(env.getTypeUtils().asElement(type) instanceof TypeElement element) || element.getKind() == ElementKind.ENUM
@@ -2215,8 +2230,8 @@ final class FieldRows {
     }
 
     /**
-     * The target properties a chain's {@code from} or {@code using} fills, each with its word as a
-     * failure names it, as {@code set(CalendarEvent::start)}.
+     * The target properties a chain's {@code from} or {@code fromService} fills, each with its word
+     * as a failure names it, as {@code set(CalendarEvent::start)}.
      */
     private final Map<String, String> places = new HashMap<>();
 
@@ -4190,8 +4205,8 @@ final class FieldRows {
     }
 
     /**
-     * A chain's {@code using(...)}, filling the target property {@code tgtArg} names with what a
-     * method of a bean makes of the source, or gives.
+     * A chain's {@code fromService(...)}, filling the target property {@code tgtArg} names with
+     * what a method of a bean makes of the source, or gives.
      */
     Refused chainUsing(
       final MethodInvocationTree word,
@@ -4200,7 +4215,7 @@ final class FieldRows {
     ) {
       order++;
       final var function = word.getArguments().getFirst();
-      if (function instanceof LambdaExpressionTree lambda) return lambdaGiven("using", tgtArg, lambda);
+      if (function instanceof LambdaExpressionTree lambda) return lambdaGiven("fromService", tgtArg, lambda);
       final var helper = orElse == null ? null : orElseHelper(orElse, tgtArg);
       if (helper instanceof Refused refused) return refused;
       final var typed = trees.getTypeMirror(TreePath.getPath(unit, function));
@@ -4218,7 +4233,7 @@ final class FieldRows {
         function,
         s,
         supplier,
-        "set(" + accessorName(tgtArg) + ").using(" + s.name() + ")"
+        "set(" + accessorName(tgtArg) + ").fromService(" + s.name() + ")"
       );
       defaulted = null;
       if (refused != null) return refused;
@@ -4370,7 +4385,7 @@ final class FieldRows {
         at = select.getExpression();
       }
       final var fromParameter = at instanceof IdentifierTree && !steps.isEmpty();
-      final var shown = word.equals("using")
+      final var shown = word.equals("fromService")
         ? fromParameter && steps.size() == 1
           ? steps.getFirst()
           : "Bean::method"

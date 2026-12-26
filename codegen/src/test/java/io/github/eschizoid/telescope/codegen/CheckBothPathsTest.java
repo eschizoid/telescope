@@ -13,8 +13,9 @@ import org.junit.jupiter.api.Test;
  * a set, a map, a missing value for a primitive and a constructor's refusal; and a failure met
  * after a refusal wherever it is met, a step of an updater an {@code each} names, a mapper a lambda
  * calls, a lambda's parse into a record, into a bean, nested and in an element, and an object
- * {@code using} asks, whose own failure is thrown. Both paths give the same problems, kept failures
- * and warnings in the same order, and an object one of whose values is refused is never built.
+ * {@code fromService} asks, whose own failure is thrown. Both paths give the same problems, kept
+ * failures and warnings in the same order, and an object one of whose values is refused is never
+ * built.
  */
 class CheckBothPathsTest {
 
@@ -127,11 +128,11 @@ class CheckBothPathsTest {
         "package ck;\n\n" +
           HEAD +
           "public interface M {\n" +
-          "  Mapper<Line, LineR> LINE_R = map(Line.class).to(LineR.class).set(LineR::price).using(Prices::price);\n" +
+          "  Mapper<Line, LineR> LINE_R = map(Line.class).to(LineR.class).set(LineR::price).fromService(Prices::price);\n" +
           "  Mapper<Row, RowR> ROW_R = map(Row.class).to(RowR.class)\n" +
           "    .set(RowR::day).from(Row::day, LocalDate::parse)\n" +
           "    .each(RowR::lines, LINE_R);\n" +
-          "  Mapper<Line, LineB> LINE_B = map(Line.class).to(LineB.class).set(LineB::getPrice).using(Prices::price);\n" +
+          "  Mapper<Line, LineB> LINE_B = map(Line.class).to(LineB.class).set(LineB::getPrice).fromService(Prices::price);\n" +
           "  Mapper<Row, RowB> ROW_B = map(Row.class).to(RowB.class)\n" +
           "    .set(RowB::getDay).from(Row::day, LocalDate::parse)\n" +
           "    .each(RowB::getLines, LINE_B);\n" +
@@ -209,7 +210,7 @@ class CheckBothPathsTest {
           "    .set(Stay::day).from(Visit::day, LocalDate::parse).set(Stay::home).from(v -> HOME.map(v.ad()));\n" +
           "  Mapper<Ref, RefR> REF_STEP = map(Ref.class).to(RefR.class).set(RefR::u).from(Ref::u, UUID::fromString);\n" +
           "  Mapper<Ref, RefR> REF_LAMBDA = map(Ref.class).to(RefR.class).set(RefR::u).from(r -> UUID.fromString(r.u()));\n" +
-          "  Mapper<Ref, Named> PICKY = map(Ref.class).to(Named.class).set(Named::n).using(Picky::n);\n" +
+          "  Mapper<Ref, Named> PICKY = map(Ref.class).to(Named.class).set(Named::n).fromService(Picky::n);\n" +
           "  Mapper<Texts, Parsed> PARSED = map(Texts.class).to(Parsed.class)\n" +
           "    .set(Parsed::u).from(t -> UUID.fromString(t.u())).set(Parsed::k).from(t -> Kind.valueOf(t.k()))\n" +
           "    .set(Parsed::d).from(t -> LocalDate.parse(t.d()));\n" +
@@ -383,7 +384,7 @@ class CheckBothPathsTest {
     assertEquals("[u: not a UUID]", lines[10], "a step's parse is collected");
     assertEquals("[u: not a UUID]", lines[11], "a lambda's IllegalArgumentException is a refused value");
     assertEquals("threw IllegalArgumentException", lines[12], "map is unchanged");
-    assertEquals("threw IllegalArgumentException", lines[13], "an object using asks has its own failure thrown");
+    assertEquals("threw IllegalArgumentException", lines[13], "an object fromService asks has its own failure thrown");
     assertEquals("[u: not a UUID, k: not one of A, B, d: not a date]", lines[14], "lambdas into a record");
     assertEquals(lines[14], lines[15], "lambdas into a bean, named by its properties");
     assertEquals(

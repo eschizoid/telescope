@@ -78,12 +78,26 @@ class ExplainedTest {
         FIELD     COMES FROM
         sku       CartItem.sku
         quantity  CartItem.quantity
-        price     Catalog.price, asked for each CartItem; no Catalog handed over yet
+        price     the Catalog service's price, asked for each CartItem; no Catalog handed over yet
 
         RUNS AS   generated code"""
     );
     assertThat(OrderMappers.ITEM.with(new Catalog()).explain().toString()).isEqualTo(
       OrderMappers.ITEM.explain().toString().replace("; no Catalog handed over yet", "")
+    );
+    assertThat(OrderMappers.ORDER.with(new Catalog(), new Pricing()).explain().toString()).isEqualTo(
+      """
+      OrderMappers.ORDER makes an Order from a Checkout
+
+        FIELD     COMES FROM
+        number    Checkout.number
+        customer  Checkout.customer
+        shipTo    Checkout.shipTo
+        items     Checkout.items, each one by ITEM
+        payment   Checkout.payment
+        margin    the Pricing service's margin, asked for each Checkout
+
+        RUNS AS   generated code"""
     );
     assertThat(OrderMappers.STATUS.explain().toString()).isEqualTo(
       """

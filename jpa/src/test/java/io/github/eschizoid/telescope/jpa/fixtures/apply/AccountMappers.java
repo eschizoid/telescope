@@ -29,8 +29,8 @@ public final class AccountMappers {
   public static final Updater<AccountChanges, Account> RELAYED = apply(AccountChanges.class)
     .to(Account.class)
     .set(Account::getName)
-    .using(Relay::name)
-    .except(AccountChanges::name)
+    .fromService(Relay::name)
+    .ignoring(AccountChanges::name)
     .set(Account::getProfile)
     .from(AccountChanges::profile, PROFILE);
 

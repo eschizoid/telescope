@@ -15,7 +15,7 @@ public interface SrvMappers {
   Mapper<SrvPerson, SrvServedCard> SERVED = map(SrvPerson.class)
     .to(SrvServedCard.class)
     .set(SrvServedCard::full)
-    .using(SrvNamer::full);
+    .fromService(SrvNamer::full);
 
   /**
    * The same chains in a nested class, for which no code is written, so they run on the runtime
@@ -33,6 +33,6 @@ public interface SrvMappers {
     public static final Mapper<SrvPerson, SrvServedCard> SERVED = map(SrvPerson.class)
       .to(SrvServedCard.class)
       .set(SrvServedCard::full)
-      .using(SrvNamer::full);
+      .fromService(SrvNamer::full);
   }
 }

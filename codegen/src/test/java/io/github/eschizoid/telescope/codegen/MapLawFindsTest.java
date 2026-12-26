@@ -44,7 +44,7 @@ class MapLawFindsTest {
         "package u;\n\n" +
           HEAD +
           "public interface Mappers {\n" +
-          "  Mapper<S, T> MAP = map(S.class).to(T.class).set(T::label).using(Labels::label);\n\n" +
+          "  Mapper<S, T> MAP = map(S.class).to(T.class).set(T::label).fromService(Labels::label);\n\n" +
           "  static String run() {\n" +
           "    final var t = MAP.with(new Labels()).map(new S(List.of(\"b\", \"a\", \"b\")));\n" +
           "    return new TreeSet<>(t.tags()) + \" \" + t.label();\n" +
@@ -80,7 +80,7 @@ class MapLawFindsTest {
         "package w;\n\n" +
           HEAD +
           "public interface Mappers {\n" +
-          "  Mapper<S, T> MAP = map(S.class).to(T.class).set(T::label).using(Labels::label);\n\n" +
+          "  Mapper<S, T> MAP = map(S.class).to(T.class).set(T::label).fromService(Labels::label);\n\n" +
           "  static String run() {\n" +
           "    final var t = MAP.with(new Labels()).map(new S(List.of(\"2\", \"1\"), List.of(List.of(\"3\")), Map.of(\"k\", List.of(\"4\"))));\n" +
           "    return new TreeSet<>(t.tags()) + \" \" + t.rows() + \" \" + t.byKey() + \" \" + t.label();\n" +
@@ -118,7 +118,7 @@ class MapLawFindsTest {
             ";\n\n" +
             HEAD +
             "public interface M {\n" +
-            "  Mapper<S, T> ITEM = map(S.class).to(T.class).set(T::label).using(Labels::label);\n\n" +
+            "  Mapper<S, T> ITEM = map(S.class).to(T.class).set(T::label).fromService(Labels::label);\n\n" +
             "  static String run() {\n" +
             "    return ITEM.with(new Labels()).map(new S(\"n\")).label();\n" +
             "  }\n" +
@@ -184,7 +184,7 @@ class MapLawFindsTest {
         "package v;\n\n" +
           HEAD +
           "public interface Mappers {\n" +
-          "  Mapper<S, T> MAP = map(S.class).to(T.class).set(T::label).using(Labels::label);\n\n" +
+          "  Mapper<S, T> MAP = map(S.class).to(T.class).set(T::label).fromService(Labels::label);\n\n" +
           "  static String run() {\n" +
           "    final var t = MAP.with(new Labels()).map(new S(Optional.of(true)));\n" +
           "    return t.on() + \" \" + t.label();\n" +

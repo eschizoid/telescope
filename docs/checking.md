@@ -13,7 +13,7 @@ record CustomerRow(String number, String name, String country, String birthDate,
 
 record Customer(String number, String name, Country country, LocalDate birthDate, BigDecimal creditLimit) {}
 
-Mapper<CustomerRow, Customer> CUSTOMER = mapAll(CustomerRow.class).to(Customer.class)
+Mapper<CustomerRow, Customer> CUSTOMER = mapStrict(CustomerRow.class).to(Customer.class)
     .set(Customer::birthDate).from(CustomerRow::birthDate, LocalDate::parse);
 
 for (int i = 0; i < rows.size(); i++) {
@@ -41,9 +41,9 @@ throwing `new RefusedValueException("sku", "no product with SKU " + item.sku())`
 
 <!-- prettier-ignore -->
 ```java
-Mapper<CartItem, Item> ITEM = mapAll(CartItem.class).to(Item.class).set(Item::getPrice).using(Catalog::price);
+Mapper<CartItem, Item> ITEM = mapStrict(CartItem.class).to(Item.class).set(Item::getPrice).fromService(Catalog::price);
 
-Mapper<Checkout, Order> ORDER = mapAll(Checkout.class).to(Order.class)
+Mapper<Checkout, Order> ORDER = mapStrict(Checkout.class).to(Order.class)
     .set(Order::getDeliverOn).from(Checkout::deliverOn, LocalDate::parse)
     .each(Order::getItems, ITEM);
 
@@ -83,12 +83,12 @@ List<Customer> customers = CUSTOMER.checkEach(rows).orElseThrow();
   fills where a lambda reads several, and worded by what was wanted: `not a date`, `not a UUID`, and `not a valid value`
   where it wanted a class of the application, whose name means nothing to a client.
 - Also collected: text that fits no number, enum or `boolean` of the same name, a missing value for a primitive, and a
-  `RefusedValueException`, thrown by a step, by a method a lambda calls, or by an object `using` asks, which is the only
-  thing collected from such an object. A mapper a lambda calls refuses only its first value.
+  `RefusedValueException`, thrown by a step, by a method a lambda calls, or by an object `fromService` asks, which is
+  the only thing collected from such an object. A mapper a lambda calls refuses only its first value.
 - Anything else is thrown, as from `map`: the exception the step or the bean threw, with a note of where. In a loop over
   rows it ends the loop, as `map` would. If a value was refused before it, the refusal is thrown and the failure is
   attached to it, and logged once at `WARNING`, its class and stack without its message. `check` calls every row, so an
-  object `using` asks is asked even when an earlier row failed.
+  object `fromService` asks is asked even when an earlier row failed.
 - A null row is accepted, as null. Two bad elements of a set are two problems, both named by the set, which has no
   position to give. A map's element is named by its key, so a map keyed by a card number puts that number into the
   answer.

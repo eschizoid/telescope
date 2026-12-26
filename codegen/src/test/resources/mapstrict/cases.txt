@@ -10,7 +10,7 @@ public record S(Ad ad) {}
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.ad().city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> a.ad().city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -28,7 +28,7 @@ public record S(Ad ad) {}
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.ad() == null ? null : a.ad().city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> a.ad() == null ? null : a.ad().city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -46,7 +46,7 @@ public record S(Ad ad) {}
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.ad().city() + (a.ad() != null)); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> a.ad().city() + (a.ad() != null)); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -64,7 +64,7 @@ public record S(Ad ad) {}
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(S::ad, Ad::city); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(S::ad, Ad::city); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -82,7 +82,7 @@ public record S(Ad ad) {}
 //FILE m/T.java
 public record T(AdD ad) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -100,7 +100,7 @@ public record S(Ad ad) {}
 //FILE m/T.java
 public record T(AdD ad, boolean has) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::has).from(a -> a.ad() != null); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::has).from(a -> a.ad() != null); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -118,7 +118,7 @@ public record S(Ad ad) {}
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> F.c(a.ad())); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> F.c(a.ad())); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -136,7 +136,7 @@ public record S(Ad ad) {}
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(S::ad, F::c); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(S::ad, F::c); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -154,7 +154,7 @@ public record S(Ad ad) {}
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> Objects.requireNonNull(a.ad()).city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> Objects.requireNonNull(a.ad()).city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -172,7 +172,7 @@ public record S(List<Ad> ads) {}
 //FILE m/T.java
 public record T(List<String> c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.ads().stream().map(x -> x.city()).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> a.ads().stream().map(x -> x.city()).toList()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -190,7 +190,7 @@ public record S(List<Ad> ads) {}
 //FILE m/T.java
 public record T(List<AdD> ads) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -208,7 +208,7 @@ public record S(Optional<Ad> ad) {}
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.ad().map(Ad::city).orElse(null)); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> a.ad().map(Ad::city).orElse(null)); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -226,7 +226,7 @@ public record S(List<List<Ad>> ads) {}
 //FILE m/T.java
 public record T(List<List<AdD>> ads) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -244,7 +244,7 @@ public record S(Map<String,List<Ad>> ads) {}
 //FILE m/T.java
 public record T(Map<String,List<AdD>> ads) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -262,7 +262,7 @@ public record S(Map<String,Ad> ads) {}
 //FILE m/T.java
 public record T(Map<String,AdD> ads) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -280,7 +280,7 @@ public record S(Optional<Ad> ad) {}
 //FILE m/T.java
 public record T(Optional<AdD> ad) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -298,7 +298,7 @@ public record S(Ad[] ad) {}
 //FILE m/T.java
 public record T(AdD[] ad) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -316,7 +316,7 @@ public record S(List<Ad> ads) {}
 //FILE m/T.java
 public record T(List<AdD> ads) {}
 //FILE m/M.java
-public interface M { Mapper<Ad,AdD> AD = map(Ad.class).to(AdD.class); Mapper<S,T> R = mapAll(S.class).to(T.class).each(T::ads, AD); }
+public interface M { Mapper<Ad,AdD> AD = map(Ad.class).to(AdD.class); Mapper<S,T> R = mapStrict(S.class).to(T.class).each(T::ads, AD); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -334,7 +334,7 @@ public record S(Ad ad) {}
 //FILE m/T.java
 public record T(AdD x) {}
 //FILE m/M.java
-public interface M { Mapper<Ad,AdD> AD = map(Ad.class).to(AdD.class); Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::x).from(S::ad, AD); }
+public interface M { Mapper<Ad,AdD> AD = map(Ad.class).to(AdD.class); Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::x).from(S::ad, AD); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -352,7 +352,7 @@ public record S(Ad billing, Ad shipping) {}
 //FILE m/T.java
 public record T(String c, String d, String e) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.billing().city()).set(T::d).from(a -> a.billing().secret()).set(T::e).from(a -> a.shipping().city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> a.billing().city()).set(T::d).from(a -> a.billing().secret()).set(T::e).from(a -> a.shipping().city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -370,7 +370,7 @@ public record S(String secret, S next) {}
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.next().secret()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> a.next().secret()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -390,7 +390,7 @@ public record SI(String id, String secret) implements S {}
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::id).from(S::id); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::id).from(S::id); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -410,7 +410,7 @@ public record SI(String getId, String getSecret) implements S {}
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::id).from(S::getId); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::id).from(S::getId); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -432,7 +432,7 @@ public record S(Q q) {}
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::id).from(a -> a.q().id()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::id).from(a -> a.q().id()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -452,7 +452,7 @@ public class S extends B0 { public String getId(){return "i";} }
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -472,7 +472,7 @@ public class S extends B0<Ad> { public S(Ad a){super(a);} }
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.getP().city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> a.getP().city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -492,7 +492,7 @@ public record S(Box<Ad> box) {}
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.box().value().city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> a.box().value().city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -512,7 +512,7 @@ public record S(Box<Ad> box) {}
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.box().value().city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> a.box().value().city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -530,7 +530,7 @@ public class S { public String getId(){return "i";} public String secret(){retur
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -548,7 +548,7 @@ public class S { public String getId(){return "i";} public Boolean isSecret(){re
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -566,7 +566,7 @@ public class S { public String secret = "S"; public String getId(){return "i";} 
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -584,7 +584,7 @@ public record S(Map<Ad,String> m) {}
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.m().keySet().iterator().next().city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> a.m().keySet().iterator().next().city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -614,7 +614,7 @@ public record S(P p) {}
 //FILE m/T.java
 public record T(Q p) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -635,7 +635,7 @@ public record S(K ad) {}
 //FILE m/T.java
 public record T(String c) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.ad().city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(a -> a.ad().city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -653,7 +653,7 @@ public record S(List<? extends Ad> ads) {}
 //FILE m/T.java
 public record T(List<AdD> ads) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -665,7 +665,7 @@ public record S(String id, String secret) {}
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public class M { static Mapper<S,T> R() { return mapAll(S.class).to(T.class).set(T::id).from(a -> a.id()); } }
+public class M { static Mapper<S,T> R() { return mapStrict(S.class).to(T.class).set(T::id).from(a -> a.id()); } }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -677,7 +677,7 @@ public record S(String id, String x) { public String both(){return id+x;} }
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> ((S) a).x() + a.id()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> ((S) a).x() + a.id()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -689,7 +689,7 @@ public record S(String id, String x) { public String both(){return id+x;} }
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> (a).x() + a.id()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> (a).x() + a.id()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -701,7 +701,7 @@ public record S(String id, String x) { public String both(){return id+x;} }
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.id() + Optional.of(a).map(S::x).get()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.id() + Optional.of(a).map(S::x).get()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -713,7 +713,7 @@ public record S(String id, String x) { public String both(){return id+x;} }
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a instanceof S(var i, var x) ? i + x : ""); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a instanceof S(var i, var x) ? i + x : ""); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -729,7 +729,7 @@ public record N(String id, String x) {}
 //FILE m/T.java
 public record T(N v) {}
 //FILE m/M.java
-public interface M { Mapper<B0,N> IN = map(B0.class).to(N.class); Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(IN); }
+public interface M { Mapper<B0,N> IN = map(B0.class).to(N.class); Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(IN); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -745,7 +745,7 @@ public record N(String id, String x) {}
 //FILE m/T2.java
 public record T2(N v) {}
 //FILE m/M.java
-public interface M { Mapper<S,N> IN = of(S.class).as(s -> new N(s.id(), s.x()), n -> new S(n.id(), n.x())).asForwardMapper(S.class, N.class); Mapper<S,T2> R = mapAll(S.class).to(T2.class).set(T2::v).from(IN); }
+public interface M { Mapper<S,N> IN = of(S.class).as(s -> new N(s.id(), s.x()), n -> new S(n.id(), n.x())).asForwardMapper(S.class, N.class); Mapper<S,T2> R = mapStrict(S.class).to(T2.class).set(T2::v).from(IN); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -757,7 +757,7 @@ public record S(String id, String x) { public String both(){return id+x;} }
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> switch (a.id()) { case "i" -> a.x(); default -> ""; }); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> switch (a.id()) { case "i" -> a.x(); default -> ""; }); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -771,7 +771,7 @@ public class S extends B0 {}
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).except(B0::getSecret); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).ignoring(B0::getSecret); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -785,7 +785,7 @@ public record S(Ad a, Ad b) {}
 //FILE m/T.java
 public record T(String c, String z, String d) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(S::a, Ad::city).set(T::z).from(S::a, Ad::zip).set(T::d).from(S::b, Ad::city).except(Ad::zip); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::c).from(S::a, Ad::city).set(T::z).from(S::a, Ad::zip).set(T::d).from(S::b, Ad::city).ignoring(Ad::zip); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -797,7 +797,7 @@ public record S(String id, String a, String b, String c, String d, String e, Str
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -809,7 +809,7 @@ public class S { public String getId(){return "i";} public Boolean getOk(){retur
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -821,7 +821,7 @@ public record S(String id, String a, String b, String c, String d, String e, Str
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).except(S::a, S::b, S::c, S::d, S::e, S::f).except(S::g); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).ignoring(S::a, S::b, S::c, S::d, S::e, S::f).ignoring(S::g); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -833,7 +833,7 @@ public class S { public String getId(){return "i";} public Boolean getOk(){retur
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).except(S::getOk, S::isGood, S::isBad, S::getURL); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).ignoring(S::getOk, S::isGood, S::isBad, S::getURL); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -854,9 +854,9 @@ public record QP(String carrier) {}
 public record T(String id, Object payload) {}
 //FILE m/M.java
 public interface M {
-  Mapper<P, PP> PM = mapAll(P.class).to(PP.class).except(P::id);
-  Mapper<Q, QP> QM = mapAll(Q.class).to(QP.class).except(Q::id);
-  Mapper<E, T> R = mapAll(E.class).to(T.class).set(T::id).from(E::id).set(T::payload).from(e -> switch (e) { case P p -> PM.map(p); case Q q -> QM.map(q); });
+  Mapper<P, PP> PM = mapStrict(P.class).to(PP.class).ignoring(P::id);
+  Mapper<Q, QP> QM = mapStrict(Q.class).to(QP.class).ignoring(Q::id);
+  Mapper<E, T> R = mapStrict(E.class).to(T.class).set(T::id).from(E::id).set(T::payload).from(e -> switch (e) { case P p -> PM.map(p); case Q q -> QM.map(q); });
 }
 //FILE m/Main.java
 public class Main {
@@ -876,7 +876,7 @@ public record T(String id, Object payload) {}
 public class Fn { public static Object payload(E e) { return e instanceof P p ? p.lines() : ((Q) e).carrier(); } }
 //FILE m/M.java
 public interface M {
-  Mapper<E, T> R = mapAll(E.class).to(T.class).set(T::id).from(E::id).set(T::payload).from(Fn::payload);
+  Mapper<E, T> R = mapStrict(E.class).to(T.class).set(T::id).from(E::id).set(T::payload).from(Fn::payload);
 }
 //FILE m/Main.java
 public class Main {
@@ -893,7 +893,7 @@ public record S(Map<String,Ad> m) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().get("k").city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.m().get("k").city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -909,7 +909,7 @@ public record S(Ad[] ads) {}
 //FILE m/T.java
 public record T(List<String> v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Arrays.stream(a.ads()).map(Ad::city).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> Arrays.stream(a.ads()).map(Ad::city).toList()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -925,7 +925,7 @@ public record S(List<Ad> ads) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(S::ads, List::getFirst, Ad::city); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(S::ads, List::getFirst, Ad::city); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -941,7 +941,7 @@ public record S(Map.Entry<String,Ad> e) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.e().getValue().city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.e().getValue().city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -957,7 +957,7 @@ public record S(String id) { public String getSecret(){return "x";} public boole
 //FILE m/T.java
 public record T(String id) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -977,7 +977,7 @@ public record S(Pay pay) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.pay().getId()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.pay().getId()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -993,7 +993,7 @@ public record S(List<?> l, String id) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.id()).except(S::l); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.id()).ignoring(S::l); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -1009,7 +1009,7 @@ public record S(Map<String,Ad> m) {}
 //FILE m/T.java
 public record T(List<String> v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().values().stream().map(Ad::city).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.m().values().stream().map(Ad::city).toList()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -1025,7 +1025,7 @@ public record S(Map<String,Ad> m) {}
 //FILE m/T.java
 public record T(List<String> v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().map(e -> e.getKey() + e.getValue().city()).toList()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().map(e -> e.getKey() + e.getValue().city()).toList()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -1043,7 +1043,7 @@ public record S(Box<?> b) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.b().value().city()); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.b().value().city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -1061,7 +1061,7 @@ public class F { public static String s(Object o){return ""+o;} public static St
 //FILE m/T.java
 public record T(S v) {}
 //FILE m/M.java
-public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a); }
+public interface M {  Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -1075,7 +1075,7 @@ public record S(List<Ad> ads) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M { Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ads().subList(0, 1).getFirst().city()); }
+public interface M { Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ads().subList(0, 1).getFirst().city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -1089,7 +1089,7 @@ public record S(java.util.concurrent.atomic.AtomicReference<Ad> ref) {}
 //FILE m/T.java
 public record T(String v) {}
 //FILE m/M.java
-public interface M { Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ref().get().city()); }
+public interface M { Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::v).from(a -> a.ref().get().city()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -1103,7 +1103,7 @@ public record S(List<Ad> ads) {}
 //FILE m/T.java
 public record T(int n) {}
 //FILE m/M.java
-public interface M { Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::n).from(a -> a.ads().size()); }
+public interface M { Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::n).from(a -> a.ads().size()); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -1117,7 +1117,7 @@ public record S(List<Ad> ads) {}
 //FILE m/T.java
 public record T(int n) {}
 //FILE m/M.java
-public interface M { Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::n).from(a -> a.ads().size()).except(S::ads); }
+public interface M { Mapper<S,T> R = mapStrict(S.class).to(T.class).set(T::n).from(a -> a.ads().size()).ignoring(S::ads); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -1131,7 +1131,7 @@ public record Customer(String number, String name, Country country, String email
 //FILE m/PartnerCustomer.java
 public record PartnerCustomer(String number, String name, Country country) {}
 //FILE m/M.java
-public interface M { Mapper<Customer, PartnerCustomer> R = mapAll(Customer.class).to(PartnerCustomer.class).set(PartnerCustomer::name).to("***").except(Customer::name, Customer::email, Customer::birthDate); }
+public interface M { Mapper<Customer, PartnerCustomer> R = mapStrict(Customer.class).to(PartnerCustomer.class).set(PartnerCustomer::name).to("***").ignoring(Customer::name, Customer::email, Customer::birthDate); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -1146,7 +1146,7 @@ public record Customer(String number, String name, Country country, String email
 //FILE m/PartnerCustomer.java
 public record PartnerCustomer(String number, String name, Country country) {}
 //FILE m/M.java
-public interface M { Mapper<Customer, PartnerCustomer> R = mapAll(Customer.class).to(PartnerCustomer.class).set(PartnerCustomer::name).to("***").except(Customer::name, Customer::email, Customer::birthDate); }
+public interface M { Mapper<Customer, PartnerCustomer> R = mapStrict(Customer.class).to(PartnerCustomer.class).set(PartnerCustomer::name).to("***").ignoring(Customer::name, Customer::email, Customer::birthDate); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -1157,7 +1157,7 @@ public class Main {
 //FILE m/S.java
 public record S(String number, String name) {}
 //FILE m/M.java
-public interface M { Mapper<S, S> R = mapAll(S.class).to(S.class); }
+public interface M { Mapper<S, S> R = mapStrict(S.class).to(S.class); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -1179,7 +1179,7 @@ public record S(String name) {}
 //FILE m/T.java
 public record T(String name, String note) {}
 //FILE m/M.java
-public interface M { Mapper<S, T> R = mapAll(S.class).to(T.class).set(T::note).to(null); }
+public interface M { Mapper<S, T> R = mapStrict(S.class).to(T.class).set(T::note).to(null); }
 //FILE m/Main.java
 public class Main {
 //HELP
@@ -1191,7 +1191,7 @@ public record S(String name, String note) {}
 //FILE m/T.java
 public record T(String name, String note) {}
 //FILE m/M.java
-public interface M { Mapper<S, T> R = mapAll(S.class).to(T.class).set(T::note).to(null); }
+public interface M { Mapper<S, T> R = mapStrict(S.class).to(T.class).set(T::note).to(null); }
 //FILE m/Main.java
 public class Main {
 //HELP

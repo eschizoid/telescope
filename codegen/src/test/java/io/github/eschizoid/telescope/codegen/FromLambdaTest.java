@@ -139,14 +139,14 @@ class FromLambdaTest {
   }
 
   @Test
-  @DisplayName("a step of from, a using and an orElse that fail say where too, on both paths")
+  @DisplayName("a step of from, a fromService and an orElse that fail say where too, on both paths")
   void everyStepSaysWhere() {
     final var columns = new ApplyColumns(
       clinic(
         """
           Mapper<Appointment, CalendarEvent> ROOM = map(Appointment.class).to(CalendarEvent.class)
             .set(CalendarEvent::start).from(a -> a.startsAt().atZone(a.clinicZone()))
-            .set(CalendarEvent::title).using(Rooms::room)
+            .set(CalendarEvent::title).fromService(Rooms::room)
             .set(CalendarEvent::description).from(a -> Texts.bullets(a.prep())).orElse(Texts::nothing);
 
           static String room() {

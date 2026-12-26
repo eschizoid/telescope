@@ -31,7 +31,7 @@ class FromMapperShapesTest {
 
   private static final String HEAD =
     "import static io.github.eschizoid.telescope.Telescope.map;\n" +
-    "import static io.github.eschizoid.telescope.Telescope.mapAll;\n" +
+    "import static io.github.eschizoid.telescope.Telescope.mapStrict;\n" +
     "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
     "import java.util.*;\n";
 
@@ -264,7 +264,7 @@ class FromMapperShapesTest {
         .append(parts[2])
         .append("> ")
         .append(cell)
-        .append(parts[0].equals("A") ? " = mapAll(S_" : " = map(S_")
+        .append(parts[0].equals("A") ? " = mapStrict(S_" : " = map(S_")
         .append(parts[1])
         .append(".class).to(T_")
         .append(parts[2])
@@ -306,7 +306,8 @@ class FromMapperShapesTest {
   /** Holds every cell of {@code table} to one answer on both paths and its cells that convert. */
   private static void holds(final Table table) {
     final var q = CrossPathCorpusTest.PACKAGE + "." + table.pkg();
-    // Each pairing is said with map, F, and where the table says so with mapAll, A, which decide it
+    // Each pairing is said with map, F, and where the table says so with mapStrict, A, which decide
+    // it
     // once.
     final var cells = new ArrayList<String>();
     for (final var kind : table.kinds()) {

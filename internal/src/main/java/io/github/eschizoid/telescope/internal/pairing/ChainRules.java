@@ -52,7 +52,7 @@ public final class ChainRules<T> {
    * @param elementNotes the back-references at the chain's own pair it leaves null, which the
    *     processor notes unless an owner's {@code each} in the compilation names the chain, whose
    *     collection fills them
-   * @param byName what the chain's pairs of one name read, for a {@code mapAll}
+   * @param byName what the chain's pairs of one name read, for a {@code mapStrict}
    * @param <T> the world's type handle
    */
   public record Checked<T>(
@@ -1992,7 +1992,7 @@ public final class ChainRules<T> {
   /**
    * The refusal of two words of the chain {@code field} filling one property of {@code target}, or
    * null: {@code filledTargets} names the property each word fills, and {@code kinds} the word, as
-   * {@code from}, {@code to}, {@code using} or {@code each}.
+   * {@code from}, {@code to}, {@code fromService} or {@code each}.
    */
   public String filledTwice(
     final String field,

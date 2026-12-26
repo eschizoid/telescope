@@ -64,8 +64,8 @@ public abstract sealed class Served implements Serializable {
    * compute(OrderLine::getUnitPrice, service(Catalog::price))}.
    */
   public final String describe() {
-    if (row.equals("using")) {
-      return "set(" + named(accessors[accessors.length - 1]) + ").using(" + functionName() + ")";
+    if (row.equals("fromService")) {
+      return "set(" + named(accessors[accessors.length - 1]) + ").fromService(" + functionName() + ")";
     }
     final var out = new StringBuilder(row).append('(');
     for (final var accessor : accessors) out.append(named(accessor)).append(", ");
@@ -182,10 +182,11 @@ public abstract sealed class Served implements Serializable {
     }
 
     /**
-     * A copy of this function named as a chain's {@code set(...).using(...)}, which it stands for.
+     * A copy of this function named as a chain's {@code set(...).fromService(...)}, which it stands
+     * for.
      */
-    public Value using() {
-      return new Value(function(), service(), orElse, place, "using", accessors());
+    public Value fromService() {
+      return new Value(function(), service(), orElse, place, "fromService", accessors());
     }
 
     /** A copy of this function whose failure says it happened at {@code place}. */
@@ -252,10 +253,11 @@ public abstract sealed class Served implements Serializable {
     }
 
     /**
-     * A copy of this supplier named as a chain's {@code set(...).using(...)}, which it stands for.
+     * A copy of this supplier named as a chain's {@code set(...).fromService(...)}, which it stands
+     * for.
      */
-    public Supply using() {
-      return new Supply(function(), service(), orElse, place, "using", accessors());
+    public Supply fromService() {
+      return new Supply(function(), service(), orElse, place, "fromService", accessors());
     }
 
     /** A copy of this supplier whose failure says it happened at {@code place}. */

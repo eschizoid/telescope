@@ -78,7 +78,7 @@ final class Tables {
           if (depth == 0) closing.add(
             Columns.Row.of(
               Columns.Mark.NONE,
-              "on purpose".equals(comes.note()) ? "NOT USED, ON PURPOSE" : "NOT USED",
+              "on purpose".equals(comes.note()) ? "IGNORED" : "NOT USED",
               String.join(", ", comes.reads())
             )
           );

@@ -64,7 +64,7 @@ class IntrospectionGuideTest {
   @DisplayName("the test the guide shows is this one, and holds")
   void inATest() throws IOException {
     assertThat(Mappers.RECEIPT.explain().generated()).isTrue(); // the processor compiled this mapper
-    assertThat(Mappers.RECEIPT.explain().unread()).containsExactly("internalNote"); // or write mapAll, and the build asks
+    assertThat(Mappers.RECEIPT.explain().unread()).containsExactly("internalNote"); // or write mapStrict, and the build asks
     final var shown = fences(page(), "java").get(1);
     assertThat(squashed(Files.readString(TESTS.resolve("IntrospectionGuideTest.java")))).contains(squashed(shown));
   }

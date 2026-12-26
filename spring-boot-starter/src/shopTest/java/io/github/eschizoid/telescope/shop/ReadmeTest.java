@@ -91,7 +91,7 @@ class ReadmeTest {
     final var own = ownLines(mappers);
     assertInOrder(own.subList(1, own.size()), squashed(block), "ShippingMappers");
     assertThat(readme.replaceAll("\\s+", " ")).contains(
-      "A handful of words write any mapper: `map`, `to`, `set`, `from`, `using`, `each` and `orElse`."
+      "A handful of words write any mapper: `map`, `to`, `set`, `from`, `fromService`, `each` and `orElse`."
     );
   }
 

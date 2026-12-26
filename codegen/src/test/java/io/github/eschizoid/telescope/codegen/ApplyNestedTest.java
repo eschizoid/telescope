@@ -277,7 +277,7 @@ class ApplyNestedTest {
           Updater<FontChanges, Font> FONT = apply(FontChanges.class)
             .to(Font.class)
             .setOnce(Font::getSince)
-            .using(Clock::instant);
+            .fromService(Clock::instant);
 
           Updater<DisplayChanges, Display> DISPLAY = apply(DisplayChanges.class)
             .to(Display.class)
@@ -301,7 +301,7 @@ class ApplyNestedTest {
           Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class)
             .to(Settings.class)
             .setOnce(Settings::getSince)
-            .using(Clock::instant)
+            .fromService(Clock::instant)
             .set(Settings::getDisplay)
             .from(SettingsChanges::display, DISPLAY);
 
@@ -316,7 +316,7 @@ class ApplyNestedTest {
             .from(PlayerChanges::settings, SETTINGS)
             .orElse(Defaults::settings);
 
-          Updater<PetChanges, Pet> PET = apply(PetChanges.class).to(Pet.class).setOnce(Pet::getSince).using(Clock::instant);
+          Updater<PetChanges, Pet> PET = apply(PetChanges.class).to(Pet.class).setOnce(Pet::getSince).fromService(Clock::instant);
 
           Updater<KeeperChanges, Keeper> KEEPER = apply(KeeperChanges.class).to(Keeper.class).each(Keeper::getPets, PET);
 
@@ -459,8 +459,8 @@ class ApplyNestedTest {
             }
           }
 
-          public static String needs() {
-            return Mappers.PLAYER.needs() + " " + Mappers.SETTINGS.needs() + " " + Mappers.DISPLAY.needs();
+          public static String services() {
+            return Mappers.PLAYER.services() + " " + Mappers.SETTINGS.services() + " " + Mappers.DISPLAY.services();
           }
 
           private static Keeper keeper() {
@@ -672,8 +672,8 @@ class ApplyNestedTest {
 
   @Test
   @DisplayName("the services of a nested updater are the owner's, at every depth")
-  void needs() {
-    assertEquals("[class java.time.Clock] [class java.time.Clock] [class java.time.Clock]", run("needs"));
+  void services() {
+    assertEquals("[class java.time.Clock] [class java.time.Clock] [class java.time.Clock]", run("services"));
   }
 
   @Test
@@ -765,10 +765,10 @@ class ApplyNestedTest {
 
           PetChanges  has no since
 
-          Write  .setOnce(Pet::getSince).using(…)  in PETS, an updater of PetChanges into Pet, or .from(…), or \
+          Write  .setOnce(Pet::getSince).fromService(…)  in PETS, an updater of PetChanges into Pet, or .from(…), or \
       .to(null)
-          or     .protect(Pet::getSince)           in PETS, what new Pet() gives it
-          and    .each(Keeper::getPets, PETS)      naming PETS here""",
+          or     .protect(Pet::getSince)                 in PETS, what new Pet() gives it
+          and    .each(Keeper::getPets, PETS)            naming PETS here""",
       refused(
         "Updater<KeeperChanges, Keeper> M = apply(KeeperChanges.class).to(Keeper.class);",
         KEEPER,
@@ -788,8 +788,8 @@ class ApplyNestedTest {
           PetChanges  has no since
           Pet.since   String
 
-          Write  .setOnce(Pet::getSince).using(…)  a method of an object of yours, or .from(…), or .to(null)
-          or     .protect(Pet::getSince)           what new Pet() gives it""",
+          Write  .setOnce(Pet::getSince).fromService(…)  a method of an object of yours, or .from(…), or .to(null)
+          or     .protect(Pet::getSince)                 what new Pet() gives it""",
       refused(
         """
         Updater<PetChanges, Pet> PET = apply(PetChanges.class).to(Pet.class);
@@ -980,7 +980,7 @@ class ApplyNestedTest {
 
   private static final String GUIDE_MAPPERS = """
     Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)
-        .setOnce(Settings::getSince).using(Clock::instant);
+        .setOnce(Settings::getSince).fromService(Clock::instant);
     Updater<PlayerChanges, Player> PLAYER = apply(PlayerChanges.class).to(Player.class)
         .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS);
     """;
@@ -1035,7 +1035,7 @@ class ApplyNestedTest {
       "public final class Changes {\n  public record StepChanges(String name, StepChanges next) {}\n}\n";
     final var stepWords = """
       Updater<StepChanges, Step> STEP = apply(StepChanges.class).to(Step.class)
-          .setOnce(Step::getMadeAt).using(Clock::instant);
+          .setOnce(Step::getMadeAt).fromService(Clock::instant);
       """;
     for (final var line : stepWords.lines().toList()) {
       assertTrue(guide.contains(line.strip()), () -> "the guide no longer shows: " + line.strip());
@@ -1064,7 +1064,7 @@ class ApplyNestedTest {
 
           SettingsChanges  has no since
 
-          Write  .setOnce(Settings::getSince).using(…)                              in SETTINGS, an updater of \
+          Write  .setOnce(Settings::getSince).fromService(…)                        in SETTINGS, an updater of \
       SettingsChanges into Settings, or .from(…), or .to(null)
           or     .protect(Settings::getSince)                                       in SETTINGS, what new \
       Settings() gives it
@@ -1112,8 +1112,8 @@ class ApplyNestedTest {
           SettingsChanges  has no since
           Settings.since   String
 
-          Write  .setOnce(Settings::getSince).using(…)  a method of an object of yours, or .from(…), or .to(null)
-          or     .protect(Settings::getSince)           what new Settings() gives it""",
+          Write  .setOnce(Settings::getSince).fromService(…)  a method of an object of yours, or .from(…), or .to(null)
+          or     .protect(Settings::getSince)                 what new Settings() gives it""",
       refused(
         """
         Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class);
@@ -1243,9 +1243,9 @@ class ApplyNestedTest {
       """
       Mappers.M cannot make a new Node where child is made: nothing gives it a made
 
-          Write  .setOnce(Node::getMade).using(…)  in this updater, a method of an object of yours, or .from(…), or \
+          Write  .setOnce(Node::getMade).fromService(…)  in this updater, a method of an object of yours, or .from(…), or \
       .to(null)
-          or     .protect(Node::getMade)           what new Node() gives it""",
+          or     .protect(Node::getMade)                 what new Node() gives it""",
       refused("Updater<NodeChanges, Node> M = apply(NodeChanges.class).to(Node.class);", NODE, changes)
     );
     for (final var word : List.of(".setOnce(Node::getMade).to(\"today\")", ".setOnce(Node::getMade).to(null)")) {

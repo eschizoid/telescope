@@ -23,7 +23,7 @@ import javax.tools.JavaFileObject;
  *   <li>{@code to(a, b)} is {@code set(b).from(a)}, a path in {@code a} its steps, and a converter
  *       one more step: a method reference as it is, a class as its {@code forward} method;
  *   <li>{@code compute(t, f)} is {@code set(t).from(f)}, and {@code service(...)} in it {@code
- *       using};
+ *       fromService};
  *   <li>{@code constant(t, v)} is {@code set(t).to(v)}, {@code toOrElse} adds {@code orElse};
  *   <li>{@code via(a, b, M)} is {@code set(b).from(a, M)}, or {@code each(b, M)} on a collection;
  *   <li>{@code drop} and {@code cases} say nothing a chain needs said.
@@ -429,7 +429,9 @@ final class ChainForm {
         if (target.unsayable() != null) return target;
         final var f = args.get(1);
         final var service = Pattern.compile("^(?:[\\w.]+\\.)?service\\s*\\((.*)\\)$").matcher(f);
-        if (service.matches()) return said("\n    .set(" + target.word() + ").using(" + service.group(1).strip() + ")");
+        if (service.matches()) return said(
+          "\n    .set(" + target.word() + ").fromService(" + service.group(1).strip() + ")"
+        );
         if (METHOD_REF.matcher(f).matches() || LAMBDA.matcher(f).find()) {
           return said("\n    .set(" + target.word() + ").from(" + f + ")");
         }

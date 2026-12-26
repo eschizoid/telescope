@@ -48,7 +48,7 @@ class ChainFieldBeansTest {
       import io.github.eschizoid.telescope.conversion.Mapper;
 
       public interface ShopMappers {
-        Mapper<Line, Priced> PRICED = map(Line.class).to(Priced.class).set(Priced::price).using(Catalog::price);
+        Mapper<Line, Priced> PRICED = map(Line.class).to(Priced.class).set(Priced::price).fromService(Catalog::price);
       }
       """
     ),
@@ -127,7 +127,7 @@ class ChainFieldBeansTest {
         final var failure = context.getStartupFailure();
         assertNotNull(failure);
         assertEquals(
-          "The mapper ShopMappers.PRICED needs a bean of Catalog, for set(Priced::price).using(Catalog::price), and" +
+          "The mapper ShopMappers.PRICED needs a bean of Catalog, for set(Priced::price).fromService(Catalog::price), and" +
             " the application declares none. Declare a bean of cf.Catalog.",
           rootMessage(failure)
         );
@@ -143,7 +143,7 @@ class ChainFieldBeansTest {
         final var failure = context.getStartupFailure();
         assertNotNull(failure);
         assertEquals(
-          "The mapper ShopMappers.PRICED needs one bean of Catalog, for set(Priced::price).using(Catalog::price), and" +
+          "The mapper ShopMappers.PRICED needs one bean of Catalog, for set(Priced::price).fromService(Catalog::price), and" +
             " the application declares 2, catalog and spare, with none primary. Mark one primary, or keep one bean" +
             " of cf.Catalog.",
           rootMessage(failure)

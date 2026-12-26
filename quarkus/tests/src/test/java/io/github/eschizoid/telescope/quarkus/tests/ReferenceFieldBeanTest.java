@@ -47,7 +47,7 @@ class ReferenceFieldBeanTest {
   @Test
   @DisplayName("the injected updater is bound to the EntityManager and moves an item with one UPDATE")
   void theInjectedMapperMakesTheReference() {
-    assertThat(items.needs()).containsExactly(EntityManager.class);
+    assertThat(items.services()).containsExactly(EntityManager.class);
     assertThat(items.explain().toString()).isEqualTo(
       """
       ItemMappers.ITEMS changes an Item with an ItemChanges

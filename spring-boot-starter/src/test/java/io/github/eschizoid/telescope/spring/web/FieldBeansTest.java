@@ -76,15 +76,15 @@ class FieldBeansTest {
 
       public static final Mapper<LineChanges, Line> LINE = map(LineChanges.class)
         .to(Line.class)
-        .set(Line::getPrice).using(Catalog::price);
+        .set(Line::getPrice).fromService(Catalog::price);
 
       public static final Mapper<Line, LineView> VIEW = map(Line.class)
         .to(LineView.class)
-        .set(LineView::label).using(Labels::label);
+        .set(LineView::label).fromService(Labels::label);
 
       public static final Mapper<Tag, TagDto> TAG = map(Tag.class)
         .to(TagDto.class)
-        .set(TagDto::name).using(Labels::name);
+        .set(TagDto::name).fromService(Labels::name);
     }
     """;
 
@@ -708,7 +708,7 @@ class FieldBeansTest {
         assertNotNull(failure);
         assertTrue(
           causes(failure).contains(
-            "The mapper Shop.LINE needs a bean of Catalog, for set(Line::getPrice).using(Catalog::price), and the" +
+            "The mapper Shop.LINE needs a bean of Catalog, for set(Line::getPrice).fromService(Catalog::price), and the" +
               " application declares none. Declare a bean of fx.Catalog."
           ),
           () -> causes(failure)
@@ -726,7 +726,7 @@ class FieldBeansTest {
         assertNotNull(failure);
         assertTrue(
           causes(failure).contains(
-            "The mapper Shop.LINE needs one bean of Catalog, for set(Line::getPrice).using(Catalog::price), and the" +
+            "The mapper Shop.LINE needs one bean of Catalog, for set(Line::getPrice).fromService(Catalog::price), and the" +
               " application declares 2, catalog and spare, with none primary."
           ),
           () -> causes(failure)

@@ -132,11 +132,11 @@ neither.
 assertFalse(MAP.trace(s).toString().contains("✗")); assertTrue(MAP.trace(bad).toString().contains("✗"));
 ```
 
-**`mapAll` reads everything.** Every property of the source, and of every class its words read through, is read by a
-word or named in `except`. This law waits for `mapAll` (branch `feat/map-all`).
+**`mapStrict` reads everything.** Every property of the source, and of every class its words read through, is read by a
+word or named in `ignoring`. This law waits for `mapStrict` (branch `feat/map-all`).
 
 ```java
-assertEquals(Set.of(), unread(mapAll(S.class).to(T.class).except(S::note)));
+assertEquals(Set.of(), unread(mapStrict(S.class).to(T.class).ignoring(S::note)));
 ```
 
 **`set(x).to(null)` leaves a property empty on purpose.** Every other property is still filled; a primitive takes its
@@ -174,9 +174,9 @@ An object in which nothing was sent is nothing sent, at every depth: an object o
 held, nested, under a new key of a map of objects, or as an element of a matched list sent with no key. A primitive key
 of 0 reads as no key, so an element of nulls only with one is new: give the key an `Integer` or `Long`.
 
-Not true by design once a word fills a property with no source: under the rule that `set(...).using(...)` and
+Not true by design once a word fills a property with no source: under the rule that `set(...).fromService(...)` and
 `set(...).to(...)` run on every change, `update(h, NOTHING)` writes those properties, and the law becomes "changes
-nothing but what a `using` or a `to` fills".
+nothing but what a `fromService` or a `to` fills".
 
 **A property not sent keeps its value, at every depth.** Null is "not sent", in a scalar, a nested object, a matched
 element and a map entry.
@@ -204,7 +204,7 @@ assertEquals(U.update(copy(h), x), U.update(U.update(copy(h), x), x));
 ```
 
 Not true by design for an element sent with no key, which is added each time it is sent, and, under the new rule, for a
-bean a `using` asks that answers differently each time.
+bean a `fromService` asks that answers differently each time.
 
 **A refused change leaves the object exactly as it was**, whatever is refused and wherever: a value sent, a key, a step,
 a bean, a getter. However many values it refuses, one exception names every one, and both paths name the same ones in
@@ -314,8 +314,8 @@ var id = h.getId(); U.replace(h, x); assertEquals(id, h.getId());
 
 **The words of an updater.**
 
-- `set(H::x).using(Bean::m)` and `set(H::x).to(v)` run on every change, `update` and `replace` alike: after any change,
-  `x` holds what the word gives. `assertEquals(v, U.update(h, NOTHING).getX());`
+- `set(H::x).fromService(Bean::m)` and `set(H::x).to(v)` run on every change, `update` and `replace` alike: after any
+  change, `x` holds what the word gives. `assertEquals(v, U.update(h, NOTHING).getX());`
 - `setOnce(H::x)` writes a new element only: a held element keeps `x` through every change.
   `assertEquals(before.getX(), U.replace(h, x).getX());`
 - `protect(...)` becomes an optional guard: a property it names is never written, and naming it is no longer required of

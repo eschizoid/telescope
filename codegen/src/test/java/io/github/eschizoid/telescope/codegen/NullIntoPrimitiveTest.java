@@ -135,13 +135,13 @@ class NullIntoPrimitiveTest {
           "  Mapper<Box, One> FROM = map(Box.class).to(One.class).set(One::n).from(Box::qty);\n" +
           "  Mapper<Box, One> STEPS = map(Box.class).to(One.class).set(One::n).from(Box::inner, Inner::n);\n" +
           "  Mapper<Box, One> LAMBDA = map(Box.class).to(One.class).set(One::n).from(b -> b.qty());\n" +
-          "  Mapper<Box, One> USING = map(Box.class).to(One.class).set(One::n).using(Counter::count);\n" +
+          "  Mapper<Box, One> USING = map(Box.class).to(One.class).set(One::n).fromService(Counter::count);\n" +
           "  Mapper<Box, One> RENAMED_OPT = map(Box.class).to(One.class).set(One::n).from(Box::opt);\n" +
           "  Mapper<Box, One> RENAMED_TEXT = map(Box.class).to(One.class).set(One::n).from(Box::text);\n" +
           "  Mapper<Box, Wide> WIDENED = map(Box.class).to(Wide.class);\n" +
           "  Mapper<Box, One> OR_ELSE = map(Box.class).to(One.class).set(One::n).from(Box::qty).orElse(5);\n" +
           "  Mapper<Box, One> STEPS_OR_ELSE = map(Box.class).to(One.class).set(One::n).from(Box::inner, Inner::n).orElse(6);\n" +
-          "  Mapper<Box, One> USING_OR_ELSE = map(Box.class).to(One.class).set(One::n).using(Counter::count).orElse(7);\n" +
+          "  Mapper<Box, One> USING_OR_ELSE = map(Box.class).to(One.class).set(One::n).fromService(Counter::count).orElse(7);\n" +
           "  Mapper<Box, One> FIXED = map(Box.class).to(One.class).set(One::n).to(null);\n" +
           "  Mapper<Opt, One> OPTIONAL = map(Opt.class).to(One.class);\n" +
           "  Mapper<Text, One> TEXT = map(Text.class).to(One.class);\n" +

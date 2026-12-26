@@ -102,16 +102,16 @@ abstract class OrderMapper {
 
 <!-- prettier-ignore -->
 ```java
-Mapper<CartItem, Item> ITEM = mapAll(CartItem.class).to(Item.class)
-    .set(Item::getPrice).using(Catalog::price);
+Mapper<CartItem, Item> ITEM = mapStrict(CartItem.class).to(Item.class)
+    .set(Item::getPrice).fromService(Catalog::price);
 
-Mapper<Checkout, Order> ORDER = mapAll(Checkout.class).to(Order.class)
+Mapper<Checkout, Order> ORDER = mapStrict(Checkout.class).to(Order.class)
     .each(Order::getItems, ITEM)
-    .set(Order::getMargin).using(Pricing::margin);
+    .set(Order::getMargin).fromService(Pricing::margin);
 ```
 
-- The injected bean and its expression become `using(Catalog::price)`. The starter hands the mapper the application's
-  `Catalog` at startup, and a test hands it one with `ITEM.with(new Catalog())`.
+- The injected bean and its expression become `fromService(Catalog::price)`. The starter hands the mapper the
+  application's `Catalog` at startup, and a test hands it one with `ITEM.with(new Catalog())`.
 - `uses = ItemMapper.class` becomes `each(Order::getItems, ITEM)`. A telescope mapper uses only the mappers it names, so
   you can see on the mapper itself which one converts the items.
 
@@ -218,7 +218,7 @@ final class Notes {
 | `@Mapping(target = "total", expression = "java(order.total())")` | `.set(Receipt::total).from(Order::total)`                                              |
 | `dateFormat = "dd/MM/yyyy"`                                      | `.from(Shipment::shippedOn, DAY::format)`                                              |
 | `@Mapper(uses = ItemMapper.class)`                               | `.each(Order::getItems, ITEM)`                                                         |
-| an abstract mapper with the catalog injected                     | `.set(Item::getPrice).using(Catalog::price)`                                           |
+| an abstract mapper with the catalog injected                     | `.set(Item::getPrice).fromService(Catalog::price)`                                     |
 | `@ValueMapping(source = "ARCHIVED", target = "CLOSED")`          | `.set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED)`                        |
 | `@SubclassMapping` for each payment                              | nothing: the cases of a sealed interface match by their fields                         |
 | `@MappingTarget` to update an entity you already hold            | `ORDER_CHANGES.update(order, changes)`, in [changing an object](changing-an-object.md) |
@@ -236,7 +236,7 @@ final class Notes {
 | `@Condition`                                   | a method that gives null, then `.orElse(...)`                              |
 | `uses = OtherMapper.class`                     | `.each(T::xs, MAPPER)` for a collection, `.from(S::x, MAPPER)` for a value |
 | `@Mapping(target = "lines", source = "items")` | `.set(T::lines).from(S::items, LINE)`, `LINE` a mapper of one element      |
-| a bean injected into an abstract mapper        | `.set(T::x).using(Bean::method)`                                           |
+| a bean injected into an abstract mapper        | `.set(T::x).fromService(Bean::method)`                                     |
 | `@ValueMapping`                                | `.set(T.X).from(S.Y, S.Z)`                                                 |
 | `@SubclassMapping` on sealed types             | nothing: the cases match by their fields                                   |
 | `unmappedTargetPolicy = ReportingPolicy.ERROR` | always on: a field nothing fills stops the build                           |

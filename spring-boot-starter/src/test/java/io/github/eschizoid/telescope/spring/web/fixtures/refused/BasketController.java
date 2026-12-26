@@ -38,7 +38,10 @@ public class BasketController {
     }
   }
 
-  static final Mapper<ItemForm, Item> ITEM = map(ItemForm.class).to(Item.class).set(Item::price).using(Prices::price);
+  static final Mapper<ItemForm, Item> ITEM = map(ItemForm.class)
+    .to(Item.class)
+    .set(Item::price)
+    .fromService(Prices::price);
 
   static final Mapper<BasketForm, Basket> BASKET = map(BasketForm.class).to(Basket.class).each(Basket::items, ITEM);
 

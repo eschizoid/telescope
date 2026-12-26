@@ -173,7 +173,10 @@ class CheckTest {
 
   record Cart(LocalDate day, List<Line> lines) {}
 
-  static final Mapper<LineIn, Line> LINE = map(LineIn.class).to(Line.class).set(Line::price).using(Catalog::price);
+  static final Mapper<LineIn, Line> LINE = map(LineIn.class)
+    .to(Line.class)
+    .set(Line::price)
+    .fromService(Catalog::price);
 
   static final Mapper<CartIn, Cart> CART = map(CartIn.class)
     .to(Cart.class)
@@ -466,7 +469,7 @@ class CheckTest {
   static final Updater<LineIn, LineBean> MADE = apply(LineIn.class)
     .to(LineBean.class)
     .set(LineBean::getPrice)
-    .using(Pricing::price);
+    .fromService(Pricing::price);
 
   static final Mapper<CartIn, MadeCart> MADE_CART = map(CartIn.class)
     .to(MadeCart.class)

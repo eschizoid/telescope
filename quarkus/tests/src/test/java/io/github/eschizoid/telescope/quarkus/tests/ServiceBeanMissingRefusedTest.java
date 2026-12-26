@@ -25,7 +25,7 @@ class ServiceBeanMissingRefusedTest {
     )
     .assertException(
       refusedWith(
-        "The mapper ShopMappers.LINE needs a bean of Catalog, for set(Line::getPrice).using(Catalog::price), and" +
+        "The mapper ShopMappers.LINE needs a bean of Catalog, for set(Line::getPrice).fromService(Catalog::price), and" +
           " the application declares none. Declare a bean of" +
           " io.github.eschizoid.telescope.quarkus.tests.services.Catalog, or, if the application declares one that" +
           " Quarkus removed as unused, mark it @Unremovable."

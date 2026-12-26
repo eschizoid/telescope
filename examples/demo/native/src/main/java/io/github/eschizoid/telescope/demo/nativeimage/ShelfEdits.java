@@ -12,7 +12,7 @@ import io.github.eschizoid.telescope.conversion.Updater;
  * method reference.
  */
 public interface ShelfEdits {
-  Mapper<Restock, Shelf> STOCK = map(Restock.class).to(Shelf.class).set(Shelf::getBin).using(Bins::binFor);
+  Mapper<Restock, Shelf> STOCK = map(Restock.class).to(Shelf.class).set(Shelf::getBin).fromService(Bins::binFor);
 
-  Updater<Restock, Shelf> RESTOCK = apply(Restock.class).to(Shelf.class).set(Shelf::getBin).using(Bins::binFor);
+  Updater<Restock, Shelf> RESTOCK = apply(Restock.class).to(Shelf.class).set(Shelf::getBin).fromService(Bins::binFor);
 }

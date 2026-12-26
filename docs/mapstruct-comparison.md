@@ -97,7 +97,7 @@ MapStruct can generate a Spring, CDI, JSR-330 or Jakarta bean
 ([configuration options](https://mapstruct.org/documentation/1.6/reference/html/#configuration-options)). A mapper that
 needs one of your beans can be written as an abstract class with the bean injected, and an expression calls it.
 
-In telescope, `set(Item::getPrice).using(Catalog::price)` calls a method of your bean. The Spring Boot and Quarkus
+In telescope, `set(Item::getPrice).fromService(Catalog::price)` calls a method of your bean. The Spring Boot and Quarkus
 starters make each mapper a bean of its own type and hand it the beans it asks for at startup, and a test hands them
 over itself with `with(new Catalog())` ([beans](mapping.md#beans-and-testing-without-a-container)).
 

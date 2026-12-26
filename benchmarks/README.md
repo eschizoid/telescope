@@ -93,7 +93,7 @@ not of building them. The exceptions are `MapperConstructionBenchmark`, which me
 | `NestedPathBenchmark`          | Two values read two objects down through steps, with every object there and with the first missing, against code by hand.                           |
 | `FillBenchmark`                | A property filled by `to(value)` and another by `orElse(value)`, against code by hand.                                                              |
 | `NamedMapperBenchmark`         | A list mapped through a mapper `each` names, at 1 and 16 elements, against a loop by hand.                                                          |
-| `ServiceBenchmark`             | A property filled by `using`, a method of a bound bean, against one filled by a static method, and against code by hand.                            |
+| `ServiceBenchmark`             | A property filled by `fromService`, a method of a bound bean, against one filled by a static method, and against code by hand.                      |
 | `NullIntoPrimitiveBenchmark`   | Three `Integer`s written into `int`s, each checked for null, against a record built by hand.                                                        |
 | `CycleGuardBenchmark`          | A type that reaches itself mapped as a chain and as a ring of 8 and 64, against a recursive copy by hand.                                           |
 | `ContainerAllocationBenchmark` | A container whose elements change type, 0 to 4096 of them, for List, copy-on-write list, Map, Set and sorted Set, against a loop by hand.           |

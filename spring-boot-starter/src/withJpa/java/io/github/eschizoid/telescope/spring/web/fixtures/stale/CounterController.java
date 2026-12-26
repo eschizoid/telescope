@@ -21,7 +21,7 @@ public class CounterController {
 
   static final Updater<CounterChanges, Counter> CHANGES = apply(CounterChanges.class)
     .to(Counter.class)
-    .except(CounterChanges::version);
+    .ignoring(CounterChanges::version);
 
   static final Updater<CounterCount, Counter> COUNT = apply(CounterCount.class)
     .to(Counter.class)

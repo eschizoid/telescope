@@ -53,14 +53,14 @@ class ApplyReferencesTest {
 
     static final Updater<BinChanges, Bin> BIN = apply(BinChanges.class).to(Bin.class);
 
-    static final Updater<SpareChanges, Bin> SPARE = apply(SpareChanges.class).to(Bin.class).except(ProductRef::id);
+    static final Updater<SpareChanges, Bin> SPARE = apply(SpareChanges.class).to(Bin.class).ignoring(ProductRef::id);
 
     static final Updater<ItemLine, BasketItem> ITEM_LINE = apply(ItemLine.class)
       .to(BasketItem.class)
       .matching(BasketItem::getId)
       .set(BasketItem::getQuantity)
-      .using(Stock::take)
-      .except(ItemLine::quantity);
+      .fromService(Stock::take)
+      .ignoring(ItemLine::quantity);
 
     static final Updater<BasketLines, Basket> BASKET = apply(BasketLines.class)
       .to(Basket.class)
@@ -144,7 +144,7 @@ class ApplyReferencesTest {
   }
 
   @Test
-  @DisplayName("explain() and needs() name the reference and the EntityManager it is made through, bound or not")
+  @DisplayName("explain() and services() name the reference and the EntityManager it is made through, bound or not")
   void explainNamesTheReference() {
     final var said = """
       ReferenceMappers.ITEM changes a BasketItem with an ItemChanges
@@ -166,7 +166,7 @@ class ApplyReferencesTest {
       ReferenceMappers.ITEM.explain()::toString
     );
     for (final var path : Map.of("generated", ReferenceMappers.ITEM, "runtime", Runtime.ITEM).entrySet()) {
-      assertEquals(List.of(EntityManager.class), path.getValue().needs(), path.getKey());
+      assertEquals(List.of(EntityManager.class), path.getValue().services(), path.getKey());
       final var unbound = path
         .getValue()
         .explain()
@@ -232,7 +232,7 @@ class ApplyReferencesTest {
   @DisplayName("an association Hibernate's own cascade persists is built from what is sent, not referred to")
   void aCascadedAssociationIsBuilt() {
     for (final var path : Map.of("generated", ReferenceMappers.SPARE, "runtime", Runtime.SPARE).entrySet()) {
-      assertEquals(List.of(), path.getValue().needs(), path.getKey());
+      assertEquals(List.of(), path.getValue().services(), path.getKey());
       final var bin = path.getValue().update(new Bin(), new SpareChanges(new ProductRef(7L, "tea")));
       assertNull(bin.getSpare().getId(), path.getKey() + ": the identifier is the database's");
       assertEquals("tea", bin.getSpare().getName(), path.getKey());
@@ -363,8 +363,8 @@ class ApplyReferencesTest {
 
   @Test
   @DisplayName("an updater making a reference needs an EntityManager")
-  void needsAnEntityManager() {
-    assertEquals(List.of(EntityManager.class), ReferenceMappers.ITEM.needs());
-    assertEquals(List.of(EntityManager.class), Runtime.ITEM.needs());
+  void servicesNameAnEntityManager() {
+    assertEquals(List.of(EntityManager.class), ReferenceMappers.ITEM.services());
+    assertEquals(List.of(EntityManager.class), Runtime.ITEM.services());
   }
 }

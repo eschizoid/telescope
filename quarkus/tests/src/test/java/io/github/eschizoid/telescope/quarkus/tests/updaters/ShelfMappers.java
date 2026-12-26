@@ -10,7 +10,7 @@ public interface ShelfMappers {
     .to(Shelf.class)
     .matching(Shelf::getId)
     .set(Shelf::getPrice)
-    .using(ShelfPricer::price);
+    .fromService(ShelfPricer::price);
 
   /** The provider the processor generates for the updater, which an application registers. */
   String[] PROVIDERS = { "io.github.eschizoid.telescope.quarkus.tests.updaters.ShelfMappers_SHELF_CHANGESProvider" };

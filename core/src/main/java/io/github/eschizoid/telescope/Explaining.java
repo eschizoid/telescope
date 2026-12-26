@@ -495,10 +495,10 @@ final class Explaining {
 
   /**
    * The source places {@code chain} leaves unread, each as {@code Order.internalNote}: on a {@code
-   * mapAll}, those its {@code except} names, certainly; on a plain {@code map}, those no word and
-   * no pair of one name reads, certainly where every read is seen, and otherwise unseen, beside the
-   * methods handed the whole source and the lambdas whose reads nobody sees. The processor sees a
-   * lambda's reads, which the running program cannot.
+   * mapStrict}, those its {@code ignoring} names, certainly; on a plain {@code map}, those no word
+   * and no pair of one name reads, certainly where every read is seen, and otherwise unseen, beside
+   * the methods handed the whole source and the lambdas whose reads nobody sees. The processor sees
+   * a lambda's reads, which the running program cannot.
    */
   private static Unread notRead(final MapChain<?, ?> chain) {
     if (chain.source().isEnum() || chain.target().isEnum()) return Unread.NONE;
@@ -569,7 +569,7 @@ final class Explaining {
     return built.name() + GAP + pair(chain.sourceClass(), chain.targetClass()) + GAP + built.runs().text();
   }
 
-  /** The lines of {@code chain}, below its first, {@code unread} taking what its except names. */
+  /** The lines of {@code chain}, below its first, {@code unread} taking what its ignoring names. */
   private static List<Line> applyLines(
     final ApplyChain<?, ?> chain,
     final Context context,
@@ -1255,7 +1255,7 @@ final class Explaining {
           List.of(),
           null,
           given(using.orElse(), caller, given),
-          service + "." + LambdaIntrospection.methodNameOf(using.method()),
+          "the " + service + " service's " + LambdaIntrospection.methodNameOf(using.method()),
           null,
           null,
           bound ? null : "; no " + service + " handed over yet",

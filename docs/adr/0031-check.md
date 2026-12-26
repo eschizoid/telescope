@@ -2,6 +2,9 @@
 
 **Status:** Accepted · **Date:** 2026-12-25
 
+> **Note (2026-12-26, words renamed).** `using` is now `fromService`. The text below keeps the words it was written
+> with.
+
 ## Context
 
 `map` stops at the first value it cannot take and throws it. That is right for objects the application trusts, where a

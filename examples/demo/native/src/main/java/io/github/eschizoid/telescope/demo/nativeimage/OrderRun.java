@@ -656,8 +656,8 @@ public final class OrderRun {
   private static void shelfRestock() {
     expect(ShelfEdits.STOCK.explain().generated(), "the stock mapper is not on the generated path");
     expect(ShelfEdits.RESTOCK.explain().generated(), "the restock updater is not on the generated path");
-    expect(ShelfEdits.STOCK.needs().equals(List.of(Bins.class)), "services: " + ShelfEdits.STOCK.needs());
-    expect(ShelfEdits.RESTOCK.needs().equals(List.of(Bins.class)), "services: " + ShelfEdits.RESTOCK.needs());
+    expect(ShelfEdits.STOCK.services().equals(List.of(Bins.class)), "services: " + ShelfEdits.STOCK.services());
+    expect(ShelfEdits.RESTOCK.services().equals(List.of(Bins.class)), "services: " + ShelfEdits.RESTOCK.services());
     final var bins = new Bins("A3");
     final var created = ShelfEdits.STOCK.with(bins).map(new Restock("MUG-01", 24));
     expect("A3-MUG-01".equals(created.getBin()) && created.getCount() == 24, "map: " + created.getBin());

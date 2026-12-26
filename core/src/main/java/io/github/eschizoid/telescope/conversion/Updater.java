@@ -44,7 +44,7 @@ public abstract class Updater<P, E> {
 
   /**
    * <b>Module-internal seam — NOT public API.</b> The state of the updater a chain started by
-   * {@code Telescope.apply(...)} is: {@link #needs()} and {@link #with} answer through {@code
+   * {@code Telescope.apply(...)} is: {@link #services()} and {@link #with} answer through {@code
    * services}, and {@link #explain()} answers what {@code explained} gives.
    *
    * @throws IllegalArgumentException for any class but the chain's own
@@ -66,7 +66,7 @@ public abstract class Updater<P, E> {
 
   /**
    * Writes into {@code held} only what {@code sent} sends, at every depth, and returns {@code held}
-   * itself. A null was not sent, and a {@code using} or a {@code to} is no value sent, so the
+   * itself. A null was not sent, and a {@code fromService} or a {@code to} is no value sent, so the
    * property it writes stays as it is. A matched element is updated, a sent element with no key is
    * added, built whole, a held element not sent stays, and an empty collection changes nothing.
    * Nothing is written for a null {@code sent}.
@@ -97,16 +97,16 @@ public abstract class Updater<P, E> {
   }
 
   /**
-   * The classes of the objects this updater's {@code using} words call, then those of each updater
-   * an {@code each} names, each class once, which {@link #with} hands it. Empty for an updater
-   * calling none.
+   * The classes of the objects this updater's {@code fromService} words call, then those of each
+   * updater an {@code each} names, each class once, which {@link #with} hands it. Empty for an
+   * updater calling none.
    */
-  public final List<Class<?>> needs() {
+  public final List<Class<?>> services() {
     return services.classes();
   }
 
   /**
-   * A copy of this updater bound to {@code services}, one value for each class {@link #needs()}
+   * A copy of this updater bound to {@code services}, one value for each class {@link #services()}
    * lists. In an application on a telescope starter, the container injects the field's updater
    * already bound; {@code with} is for code with no container and for tests.
    *
@@ -121,7 +121,7 @@ public abstract class Updater<P, E> {
   /**
    * Says what this updater does: one line for each property of what it changes that something
    * writes or {@code protect} names, in the order its class declares them, each the word written
-   * for it, its {@code matching}, or {@code by name}; then the sent properties {@code except}
+   * for it, its {@code matching}, or {@code by name}; then the sent properties {@code ignoring}
    * names, and the properties nothing ever writes. The first line names the updater and says
    * whether it runs generated code. Worked out when it is asked for, and holding no value a change
    * sent.

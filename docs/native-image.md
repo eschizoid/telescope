@@ -207,7 +207,7 @@ does not check the order, so a real image's order is not verified. It matters on
 
 ## Words that call a service
 
-A chain's `using(Catalog::price)` word needs nothing beyond what a `from` word needs. The generated code takes the
+A chain's `fromService(Catalog::price)` word needs nothing beyond what a `from` word needs. The generated code takes the
 service as a parameter and calls it directly, and its provider records the service classes as class literals, so a chain
 running the generated code decodes nothing for the word and binds through `with(...)` or a container bean. The runtime
 path reads which class a service function takes from the function's `SerializedLambda`, as it reads every word's

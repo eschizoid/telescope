@@ -404,7 +404,7 @@ final class ApplyEmitter {
       needs.add(
         new Need(
           word.service(),
-          (word.once() ? "setOnce(" : "set(") + word.written() + ").using(" + called + ")",
+          (word.once() ? "setOnce(" : "set(") + word.written() + ").fromService(" + called + ")",
           null,
           read.held().getSimpleName() + "." + word.property() + ": computed by " + called,
           null
@@ -1981,7 +1981,7 @@ final class ApplyEmitter {
     /**
      * The lines of a word: for a new object ({@code update} null) writing into {@code made}, else
      * adding the write into {@code held} to {@code writes}. An update writes a {@code from} where
-     * its first step gives a value, and a {@code using} and a {@code to} as a replace does; a
+     * its first step gives a value, and a {@code fromService} and a {@code to} as a replace does; a
      * change and a new element refuse a null for a primitive they must write, which another new
      * object leaves at its default; and a word writing the key a {@code matching} names, or after
      * {@code setOnce}, writes a new object alone.
