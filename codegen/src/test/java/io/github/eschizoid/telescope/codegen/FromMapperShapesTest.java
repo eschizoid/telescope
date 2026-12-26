@@ -120,22 +120,33 @@ class FromMapperShapesTest {
     sources.put("list", "List<X>");
     sources.put("sb", "StrBase");
     sources.put("bs", "Base<String>");
+    sources.put("pbs", "PassBase<String>");
     sources.put("lbs", "List<Base<String>>");
     sources.put("lsb", "List<StrBase>");
+    sources.put("lpbs", "List<PassBase<String>>");
     final var targets = new LinkedHashMap<String, String>();
     targets.put("obj", "Y");
     targets.put("tbs", "Base<String>");
     targets.put("tbi", "Base<Integer>");
     targets.put("tsb", "StrBase");
+    targets.put("tpbs", "PassBase<String>");
     targets.put("list", "List<Y>");
     targets.put("tlbs", "List<Base<String>>");
     targets.put("tlbi", "List<Base<Integer>>");
     final var mappers = new LinkedHashMap<String, String>();
     mappers.put("LINE", "Mapper<X, Y> LINE = map(X.class).to(Y.class);");
     mappers.put("XSB", "Mapper<X, StrBase> XSB = map(X.class).to(StrBase.class);");
-    mappers.put("XPB", "@SuppressWarnings(\"rawtypes\") Mapper<X, PassBase> XPB = map(X.class).to(PassBase.class);");
+    mappers.put(
+      "XPB",
+      "@SuppressWarnings(\"rawtypes\") Mapper<X, PassBase> XPB = map(X.class).to(PassBase.class)" +
+        ".set(PassBase::getV).from(X::v);"
+    );
     mappers.put("SBY", "Mapper<StrBase, Y> SBY = map(StrBase.class).to(Y.class);");
-    mappers.put("BY", "@SuppressWarnings(\"rawtypes\") Mapper<Base, Y> BY = map(Base.class).to(Y.class);");
+    mappers.put(
+      "BY",
+      "@SuppressWarnings(\"rawtypes\") Mapper<Base, Y> BY = map(Base.class).to(Y.class)" +
+        ".set(Y::v).from(Base::getV, String::valueOf);"
+    );
     return new Table(
       "fmh",
       sources,
@@ -150,9 +161,11 @@ class FromMapperShapesTest {
         "F_sb_obj_SBY T_obj[p=Y[v=a]]",
         "F_sb_obj_BY T_obj[p=Y[v=a]]",
         "F_bs_obj_BY T_obj[p=Y[v=a]]",
+        "F_pbs_obj_BY T_obj[p=Y[v=a]]",
         "F_lbs_list_BY T_list[p=[Y[v=a]]]",
         "F_lsb_list_SBY T_list[p=[Y[v=a]]]",
-        "F_lsb_list_BY T_list[p=[Y[v=a]]]"
+        "F_lsb_list_BY T_list[p=[Y[v=a]]]",
+        "F_lpbs_list_BY T_list[p=[Y[v=a]]]"
       )
     );
   }
@@ -170,8 +183,10 @@ class FromMapperShapesTest {
       case "opt" -> Optional.of(x);
       case "sb" -> base(classes, q, "StrBase");
       case "bs" -> base(classes, q, "Base");
+      case "pbs" -> base(classes, q, "PassBase");
       case "lbs" -> List.of(base(classes, q, "Base"));
       case "lsb" -> List.of(base(classes, q, "StrBase"));
+      case "lpbs" -> List.of(base(classes, q, "PassBase"));
       default -> throw new IllegalArgumentException(shape);
     };
   }
