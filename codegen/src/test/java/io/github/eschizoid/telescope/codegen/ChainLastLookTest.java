@@ -73,7 +73,8 @@ class ChainLastLookTest {
       "java.util.Map<java.lang.String, " + item + "<X>>",
       "java.util.Map<java.lang.String, " + item + "<java.lang.String>>"
     );
-    // The generated refusal is led by "Deep map: ", which the runtime's drops; the rest is one text.
+    // The generated refusal is led by "Deep map: ", which the runtime's drops; the rest is one
+    // text.
     final var shared = owed.substring(owed.indexOf("component 'm'"));
     for (final var answer : answers) {
       assertTrue(answer.startsWith("refused: ") && answer.contains(shared), () -> answers + "\nowed: " + shared);
