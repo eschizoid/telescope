@@ -100,11 +100,12 @@ codegen navigators are the `SerializedLambda`-free alternatives that need no suc
   the property's, through the elements of a collection, the values of a map, the content of an optional and the cases of
   sealed types, with the enums on either side, the superclasses of each and a builder a static `builder()` gives; and
   every class a method reference or class literal of the chain names, with the class declaring the method a reference
-  reads. A class handed across unchanged, of one class on both sides, is never opened and is not registered, so a
-  library's value type costs nothing; a JDK class is registered by name alone. Each class declaring a chain is
-  registered for lambda serialization. So `map`, `update`, `check`, `trace` and `explain()` on such a field run in an
-  image with no registration of the application's own: `check`, `trace` and `explain()` read the classes reflectively
-  even where the conversion is generated.
+  reads; and, for an updater, a class a property of the class it writes into holds that has a collection of that class,
+  whose back-reference `explain()` reads. A class handed across unchanged, of one class on both sides, is never opened
+  and is not registered, so a library's value type costs nothing; a JDK class is registered by name alone. Each class
+  declaring a chain is registered for lambda serialization. So `map`, `update`, `check`, `trace` and `explain()` on such
+  a field run in an image with no registration of the application's own: `check`, `trace` and `explain()` read the
+  classes reflectively even where the conversion is generated.
 - **The folder's name.** `<name>` is the processor option `-Atelescope.module=<name>` where it is set, else the named
   module holding every class that declares a chain, else a hash of the names of those classes, so the files of two
   compilations packed into one jar do not overwrite each other. Under the hash, a compilation whose set of declaring

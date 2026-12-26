@@ -55,10 +55,11 @@ import javax.tools.StandardLocation;
  * cases of sealed types, with the enums on either side, the superclasses of each and a builder a
  * static {@code builder()} gives; and every class a method reference or class literal of the chain
  * names, with the class declaring the method a reference reads; the other classes a reference's
- * signature names, by name alone. A class handed across unchanged, of one class on both sides, is
- * not opened and is not registered; a class of the JDK is registered by name alone. {@code
- * serialization-config.json} registers each declaring class for lambda serialization, which reading
- * back a method reference it wrote needs.
+ * signature names, by name alone; and, for an updater, each class a property of the class it writes
+ * into holds that has a collection of that class, whose back-reference {@code explain()} reads. A
+ * class handed across unchanged, of one class on both sides, is not opened and is not registered; a
+ * class of the JDK is registered by name alone. {@code serialization-config.json} registers each
+ * declaring class for lambda serialization, which reading back a method reference it wrote needs.
  */
 final class ImageMetadata {
 
@@ -80,6 +81,9 @@ final class ImageMetadata {
   // The classes a method reference's signature names, which reading the reference back loads by
   // name.
   private final Set<String> loaded = new TreeSet<>();
+  // The classes updaters write into, whose owners explain() reads for the collection that sets a
+  // back-reference.
+  private final Set<String> held = new TreeSet<>();
   // What a set(...).from(...) word converts: the type its last step gives and the property's.
   private final List<TypeMirror[]> words = new ArrayList<>();
 
@@ -134,6 +138,14 @@ final class ImageMetadata {
       }
     }
       .scan(variable.getInitializer(), null);
+  }
+
+  /**
+   * Records that {@code type} is the class an updater writes into, whose explanation reads, for
+   * each property holding another class, whether that class has a collection of {@code type}.
+   */
+  void held(final TypeMirror type) {
+    if (typeOf(type) instanceof TypeElement found) held.add(found.getQualifiedName().toString());
   }
 
   /** Records a pair a word of a chain converts, as the elements of a collection it changes. */
@@ -223,6 +235,7 @@ final class ImageMetadata {
       walk(source.asType(), target.asType(), pair.renames(), whole, seen);
     }
     for (final var word : words) converted(word[0], word[1], whole, seen);
+    for (final var name : held) owners(name, whole);
     for (final var name : named) {
       final var type = env.getElementUtils().getTypeElement(name);
       if (type == null) continue;
@@ -268,6 +281,7 @@ final class ImageMetadata {
     named.clear();
     words.clear();
     loaded.clear();
+    held.clear();
   }
 
   /**
@@ -393,6 +407,34 @@ final class ImageMetadata {
   private static TypeMirror bound(final TypeMirror type) {
     if (type instanceof WildcardType wildcard) return wildcard.getExtendsBound();
     return type.getKind() == TypeKind.TYPEVAR ? null : type;
+  }
+
+  /**
+   * Opens each class a property of {@code name} holds that has a property holding a collection of
+   * {@code name}: the owner whose collection may set the property as a back-reference.
+   */
+  private void owners(final String name, final TreeMap<String, Boolean> whole) {
+    final var type = env.getElementUtils().getTypeElement(name);
+    if (type == null) return;
+    final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
+    final var types = env.getTypeUtils();
+    for (final var property : props.properties(type.asType())) {
+      final var owner = typeOf(property.member());
+      if (owner == null || jdk(owner)) continue;
+      for (final var collection : props.properties(owner.asType())) {
+        if (
+          collection.member() instanceof DeclaredType listed &&
+          jdk((TypeElement) listed.asElement()) &&
+          listed
+            .getTypeArguments()
+            .stream()
+            .anyMatch(argument -> types.isSameType(types.erasure(argument), types.erasure(type.asType())))
+        ) {
+          open(owner, whole);
+          break;
+        }
+      }
+    }
   }
 
   /** Opens {@code type} and, where it is sealed, every case below it. */

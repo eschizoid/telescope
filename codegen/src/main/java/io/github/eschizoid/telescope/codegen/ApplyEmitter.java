@@ -301,6 +301,7 @@ final class ApplyEmitter {
       }
     }
     metadata.chain(field, read.sent().asType(), read.held().asType(), readFrom);
+    metadata.held(read.held().asType());
     if (read.runtime() != null) {
       warn(
         field,

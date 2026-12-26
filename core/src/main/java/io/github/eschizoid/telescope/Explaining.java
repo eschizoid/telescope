@@ -610,7 +610,8 @@ final class Explaining {
     final var found = new LinkedHashMap<String, Back>();
     for (final var property : PROPS.properties(held)) {
       if (!(PROPS.rawType(property.member()) instanceof Class<?> owner) || owner.isPrimitive()) continue;
-      if (owner.getName().startsWith("java.")) continue;
+      // An owner a native image hides is one no conversion opens, and is not opened here either.
+      if (owner.getName().startsWith("java.") || !PROPS.readable(owner)) continue;
       final var collections = new ArrayList<String>();
       for (final var collection : PROPS.properties(owner)) {
         if (!(collection.member() instanceof ParameterizedType listed)) continue;
