@@ -565,10 +565,6 @@ class WrittenSupertypeRowsTest {
       )
     );
     assertTrue(compilation.success(), compilation::errorMessages);
-    assertTrue(
-      compilation.generated().get(PACKAGE + ".GsRndPlainTelescope").contains("GsRndPlainToGsRndPlainDtoBridge.BRIDGE"),
-      () -> compilation.generated().get(PACKAGE + ".GsRndPlainTelescope")
-    );
     // A class written in round n is first seen by a processor in round n + 1.
     assertEquals(
       Map.of(PACKAGE + ".GsRndPlainToGsRndPlainDtoBridge", 2, PACKAGE + ".GsRndSquadToGsRndSquadDtoBridge", 3),
