@@ -10675,12 +10675,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The derived getters of a pair nothing pairs with, which the class leaves out, once every other
-   * property of the pair has something to pair it with, as the shared spec decides it; null after
-   * refusing the first that has not by name: a target property no row writes, no {@code constant}
-   * or {@code compute} fills and no source property of its name pairs with, or a source property no
-   * row reads or drops and no target property of its name pairs with, where its class has a member
-   * to write it.
+   * The derived getters of a pair's source nothing pairs with, which the class leaves out, once
+   * every other property of the pair has something to pair it with, as the shared spec decides it;
+   * null after refusing the first that has not by name: a target property no row writes, no {@code
+   * constant} or {@code compute} fills and no source property of its name pairs with, or a source
+   * property no row reads or drops and no target property of its name pairs with, where its class
+   * has a member to write it.
    */
   private Unwritten paired(
     final TypeElement source,
@@ -10723,15 +10723,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var sources = new LinkedHashSet<String>();
     for (final var name : match.unmatchedSources()) if (noWriteMember(source, name)) sources.add(name);
-    final var targets = new LinkedHashSet<String>();
-    for (final var name : match.unmatchedTargets()) {
-      if (!injectedTargetFields.contains(name) && noWriteMember(target, name)) targets.add(name);
-    }
-    return new Unwritten(sources, targets);
+    return new Unwritten(sources);
   }
 
-  /** The derived getters of each side of a pair that nothing pairs with. */
-  private record Unwritten(Set<String> sources, Set<String> targets) {}
+  /** The derived getters of a pair's source that nothing pairs with. */
+  private record Unwritten(Set<String> sources) {}
 
   /** Whether bean {@code type} has no member that writes {@code property}, a derived getter. */
   private boolean noWriteMember(final TypeElement type, final String property) {
