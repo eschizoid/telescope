@@ -57,9 +57,9 @@ its id, `explain` and `trace`, and a class registered nowhere, refused by name.
 ## What the image needs
 
 telescope-codegen writes the reachability metadata of every chain and updater it compiles, in this module and in the
-demo's shared domain: every record, bean, enum and sealed case their pairs reach, the classes their words name, and the
-classes declaring them for lambda serialization. So the generated mappers and updaters need nothing of the application's
-own, and neither do `check`, `trace` and `explain()` on them, which read their classes reflectively.
+demo's shared domain: what their conversions open, the classes their words name, and the classes declaring them for
+lambda serialization. So the generated mappers and updaters need nothing of the application's own, and neither do
+`check`, `trace` and `explain()` on them, which read their classes reflectively.
 
 The chains `OrderRun` builds in its methods run on the runtime path, which the processor does not see, so this module
 registers what they need by hand, in
@@ -67,7 +67,8 @@ registers what they need by hand, in
 and
 [`serialization-config.json`](src/main/resources/META-INF/native-image/io.github.eschizoid/telescope-demo-native/serialization-config.json):
 
-- the records and beans those chains read and build that no compiled chain reaches, the builder class included;
+- the records and beans those chains read and build that no compiled chain opens, the builder class included;
+- a class whose method one of those chains' steps names and no compiled chain names, by its name alone;
 - in `serialization-config.json`, `OrderRun`, which writes those chains' method references, and the generated
   navigators.
 
