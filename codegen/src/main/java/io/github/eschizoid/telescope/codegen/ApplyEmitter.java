@@ -2824,6 +2824,11 @@ final class ApplyEmitter {
     public boolean remover(final TypeMirror owner, final String collection) {
       return links().membersOf(asElement(owner), collection).remover() != null;
     }
+
+    @Override
+    public String declaredMappedBy(final TypeMirror owner, final String collection) {
+      return links().declaredMappedBy(asElement(owner), collection);
+    }
   }
 
   /** Lines of source, two spaces to a level. */

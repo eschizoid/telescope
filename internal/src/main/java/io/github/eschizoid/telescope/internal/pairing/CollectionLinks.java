@@ -338,6 +338,62 @@ public final class CollectionLinks {
   }
 
   /**
+   * The refusal of collection {@code collection} of {@code owner}, whose {@code @OneToMany} names
+   * {@code declared} as its elements' back-reference, where no container policy answers it, so
+   * nothing takes it as one: each element made for the collection would point at no owner. Null
+   * where the elements are handed across, where the owner's adder points each at it, where each
+   * element is converted from a sent one that has a property of that name, or where the declaration
+   * names none.
+   *
+   * @param declared the property {@code @OneToMany(mappedBy)} names, read by the annotation's name,
+   *     or null
+   * @param answered whether a container policy answers {@code declared} as the back-reference
+   * @param converted whether the elements are converted rather than handed across
+   * @param adder whether the owner has an adder for the collection
+   * @param filled whether the sent element has a property named {@code declared}
+   */
+  public static String mappedByUnanswered(
+    final String declared,
+    final boolean answered,
+    final boolean converted,
+    final boolean adder,
+    final boolean filled,
+    final String owner,
+    final String collection,
+    final String element
+  ) {
+    if (declared == null || answered || !converted || adder || filled) return null;
+    return RefusalLayout.of(
+      "cannot fill " +
+        owner +
+        "." +
+        collection +
+        ": @OneToMany(mappedBy = \"" +
+        declared +
+        "\") says each " +
+        element +
+        " points back, and nothing here sets " +
+        element +
+        "." +
+        declared
+    )
+      .write("io.github.eschizoid:telescope-jpa", "on the class path")
+      .write("add" + element + "(" + element + ") to " + owner, "that sets " + element + "." + declared)
+      .text();
+  }
+
+  /**
+   * {@code refusal}, made by {@link #mappedByUnanswered} for collection {@code collection} of
+   * {@code owner}, led by the property it is about as the engine leads a refusal, so a mapper's
+   * name leads it where the mapper is built.
+   */
+  public static String ledByProperty(final String refusal, final String owner, final String collection) {
+    if (refusal == null) return null;
+    final var place = owner + "." + collection;
+    return "property '" + place + "': " + refusal.substring(("cannot fill " + place + ": ").length());
+  }
+
+  /**
    * The refusal of collection {@code collection} of {@code owner}, whose declaration names {@code
    * mappedBy} as its elements' back-reference, where {@code decided} takes none because the element
    * has no setter for it, and the owner has no adder either: nothing would point an element at its

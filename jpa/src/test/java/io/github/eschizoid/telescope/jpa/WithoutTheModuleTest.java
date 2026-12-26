@@ -17,7 +17,6 @@ import io.github.eschizoid.telescope.jpa.fixtures.apply.LineEdit;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderChanges;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderMappers;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Store;
-import jakarta.persistence.PersistenceException;
 import java.util.List;
 import java.util.ServiceLoader;
 import org.hibernate.Hibernate;
@@ -51,28 +50,34 @@ class WithoutTheModuleTest {
 
   @Test
   @DisplayName(
-    "an updater adding a line gives the order a new list through its setter, which Hibernate refuses at the flush"
+    "an updater adding a line to an order with no adder is refused, since nothing answers the back-reference its" +
+      " mappedBy names"
   )
-  void anUpdaterReplacesTheManagedCollection() {
+  void anUpdaterWithNothingToPointBackIsRefused() {
     final var store = Store.open("without-the-module-apply");
     try {
       final var ids = store.seed();
-      final var refused = assertThrows(PersistenceException.class, () ->
+      final var refused = assertThrows(RuntimeException.class, () ->
         store.withOrder(
           ids[0],
           session ->
-            order -> {
-              final var lines = order.getLines();
+            order ->
               OrderMappers.ORDER_CHANGES.with(new Catalog(), session).update(
                 order,
                 new OrderChanges(null, null, List.of(new LineEdit(null, "mug", 2)))
-              );
-              assertNotSame(lines, order.getLines(), "the managed collection is given up for a new one");
-              return null;
-            }
+              )
         )
       );
-      assertTrue(refused.getMessage().contains("no longer referenced"), refused::getMessage);
+      assertTrue(
+        refused
+          .getMessage()
+          .contains(
+            "cannot fill Order.lines: @OneToMany(mappedBy = \"order\") says each OrderLine points back, and nothing" +
+              " here sets OrderLine.order"
+          ),
+        refused::getMessage
+      );
+      assertTrue(refused.getMessage().contains("io.github.eschizoid:telescope-jpa"), refused::getMessage);
     } finally {
       store.close();
     }

@@ -3,11 +3,13 @@ package io.github.eschizoid.telescope.conversion;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.pairing.Allocation;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
+import io.github.eschizoid.telescope.internal.pairing.CollectionLinks;
 import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
 import io.github.eschizoid.telescope.internal.pairing.ContainerNotBuilt;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -415,9 +417,80 @@ public final class ContainerCopy {
     final Function<? super E, ?> backRead,
     final BiConsumer<? super E, ? super O> backWrite
   ) {
-    return mappedBy.equals(backReference(owner, property))
-      ? links(held, adder, remover, mappedByRead, mappedByWrite)
-      : links(held, adder, remover, backRead, backWrite);
+    if (mappedBy.equals(backReference(owner, property))) return links(
+      held,
+      adder,
+      remover,
+      mappedByRead,
+      mappedByWrite
+    );
+    if (backWrite == null) {
+      final var element = Beans.collectionElement(owner, property);
+      final var refusal = CollectionLinks.mappedByUnanswered(
+        mappedBy,
+        false,
+        true,
+        adder != null,
+        false,
+        owner.getSimpleName(),
+        property,
+        element == null ? "element" : element.getSimpleName()
+      );
+      if (refusal != null) throw new IllegalStateException(refusal);
+    }
+    return links(held, adder, remover, backRead, backWrite);
+  }
+
+  /** The name the persistence API gives the annotation of a collection of entities. */
+  private static final String ONE_TO_MANY = "jakarta.persistence.OneToMany";
+
+  /**
+   * The element property {@code @OneToMany(mappedBy)} names on collection {@code property} of
+   * {@code owner}, whether or not a {@link Policy} answers it: on the field of that name, the
+   * class's own first and then each superclass's, or on its getter. The annotation is read by its
+   * name, so core links no persistence API; null where none names one, or where the annotation
+   * cannot be read, as in a native image that registers none of its methods.
+   *
+   * @param owner the owner's class
+   * @param property the name of the collection property
+   * @return the element's property, or null
+   */
+  public static String declaredMappedBy(final Class<?> owner, final String property) {
+    final var getter = "get" + Character.toUpperCase(property.charAt(0)) + property.substring(1);
+    for (var type = owner; type != null && type != Object.class; type = type.getSuperclass()) {
+      try {
+        for (final var field : type.getDeclaredFields()) {
+          if (field.getName().equals(property)) {
+            final var named = mappedByOn(field.getAnnotations());
+            if (named != null) return named;
+          }
+        }
+        for (final var method : type.getDeclaredMethods()) {
+          if (method.getName().equals(getter) && method.getParameterCount() == 0) {
+            final var named = mappedByOn(method.getAnnotations());
+            if (named != null) return named;
+          }
+        }
+      } catch (final RuntimeException | LinkageError unreadable) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  /** What the {@code mappedBy} of a {@code @OneToMany} among {@code annotations} names, or null. */
+  private static String mappedByOn(final Annotation[] annotations) {
+    for (final var annotation : annotations) {
+      if (!annotation.annotationType().getName().equals(ONE_TO_MANY)) continue;
+      try {
+        // The persistence API is not linked, so its one attribute this reads is reached by name.
+        final var named = annotation.annotationType().getMethod("mappedBy").invoke(annotation);
+        return named instanceof String text && !text.isEmpty() ? text : null;
+      } catch (final ReflectiveOperationException unread) {
+        return null;
+      }
+    }
+    return null;
   }
 
   /**

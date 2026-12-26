@@ -62,6 +62,13 @@ public final class ApplyRules<T> {
      * Whether {@code owner} has a remover for the elements of its collection {@code collection}.
      */
     boolean remover(T owner, String collection);
+
+    /**
+     * The property {@code @OneToMany(mappedBy)} names on {@code owner}'s collection {@code
+     * collection}, read by the annotation's name whether or not a container policy answers it, or
+     * null where none does.
+     */
+    String declaredMappedBy(T owner, String collection);
   }
 
   /** What a word of the chain does. */
@@ -1152,6 +1159,25 @@ public final class ApplyRules<T> {
             heldName
         )
       );
+      return;
+    }
+    // Where no policy answers the back-reference the declaration names, nothing points a new
+    // element at its owner but the owner's adder.
+    final var unanswered =
+      mappedBy != null
+        ? null
+        : CollectionLinks.mappedByUnanswered(
+            facts.declaredMappedBy(held, name),
+            false,
+            true,
+            facts.adder(held, name),
+            false,
+            heldName,
+            name,
+            props.simpleName(element)
+          );
+    if (unanswered != null) {
+      refusals.add(field + " " + unanswered);
       return;
     }
     steps.add(new Each<>(name, sentAs, at, writable ? mappedBy : null));
