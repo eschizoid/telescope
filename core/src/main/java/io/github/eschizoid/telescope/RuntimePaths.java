@@ -72,9 +72,10 @@ final class RuntimePaths {
 
   /**
    * A static field of a class declared as a mapper of a pair, as the processor sees a chain's
-   * field: its name, the pair, and the chain it holds, or null where its class has not set it yet.
+   * field: its name, the pair, its modifiers, and the chain it holds, or null where its class has
+   * not set it yet.
    */
-  record DeclaredChain(String name, Class<?> source, Class<?> target, MapChain<?, ?> chain) {}
+  record DeclaredChain(String name, Class<?> source, Class<?> target, int modifiers, MapChain<?, ?> chain) {}
 
   /**
    * A field the processor recorded generating a bridge for: its name, the binary names of its pair
@@ -323,14 +324,16 @@ final class RuntimePaths {
     for (final var field : fields.get()) {
       if (field.bridged() || !field.chainTyped()) continue;
       Object value;
+      var modifiers = 0;
       try {
         final var declared = caller.getDeclaredField(field.name());
+        modifiers = declared.getModifiers();
         value = declared.canAccess(null) || declared.trySetAccessible() ? declared.get(null) : null;
       } catch (final ReflectiveOperationException | SecurityException | LinkageError e) {
         value = null;
       }
       if (value != null && !(value instanceof MapChain<?, ?>)) continue;
-      found.add(new DeclaredChain(field.name(), field.source(), field.target(), (MapChain<?, ?>) value));
+      found.add(new DeclaredChain(field.name(), field.source(), field.target(), modifiers, (MapChain<?, ?>) value));
     }
     return found;
   }

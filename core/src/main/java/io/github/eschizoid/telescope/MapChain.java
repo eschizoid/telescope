@@ -741,6 +741,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   Mapper<A, B> built() {
     var known = built;
     if (known == null) {
+      initialiseInterfaces();
       var first = false;
       synchronized (this) {
         known = built;
@@ -1516,20 +1517,20 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
 
   /**
    * The other chains the shared check refuses for a pair this chain converts by name and does not
-   * name, as the processor refuses them, of what the running program can know of: the chain's
-   * class, the classes nested in it and the interfaces it extends. Each is declared as a mapper of
-   * the pair it is asked for, named by its field, a field of the chain's own class declared after
-   * it by its class, as the chain's initializer has to name it, and says whether it has words. Read
-   * from the declarations, so a field its class has not set yet is a mapper all the same, taken to
-   * have words. Null for a chain no field holds.
+   * name, as the processor refuses them, of those the running program reads without initialising a
+   * class for it: the chain's class and the classes and interfaces it inherits from, each field one
+   * the chain's class can name. Each is declared as a mapper of the pair it is asked for, named by
+   * its field, a field of the chain's own class declared after it by its class, as the chain's
+   * initializer has to name it, and says whether it has words. A field of the pair not set yet, as
+   * when the chain is used while its class initialises, refuses that use, naming the field: whether
+   * it has words is not known yet, and nothing is kept of the answer. Null for a chain no field
+   * holds.
    */
   private BiFunction<Type, Type, List<ChainRules.Declared>> classMappers(final String name) {
     if (caller == null || name.indexOf('.') < 0) return null;
     final var own = name.substring(name.indexOf('.') + 1);
-    final var classes = new LinkedHashSet<Class<?>>();
-    reachedFrom(caller, classes);
     final var declared = new LinkedHashMap<Class<?>, List<RuntimePaths.DeclaredChain>>();
-    for (final var type : classes) declared.put(type, RuntimePaths.declaredChains(type));
+    for (final var type : inherited(caller)) declared.put(type, RuntimePaths.declaredChains(type));
     final var ownChains = declared.get(caller);
     var at = -1;
     for (var i = 0; i < ownChains.size(); i++) if (ownChains.get(i).name().equals(own)) at = i;
@@ -1542,14 +1543,17 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         for (var i = 0; i < chains.size(); i++) {
           final var other = chains.get(i);
           if (type == caller && other.name().equals(own)) continue;
-          if (other.source() != from || other.target() != to) continue;
+          if (other.source() != from || other.target() != to || !nameable(type, other.modifiers())) continue;
           final var label = type.getSimpleName() + "." + other.name();
+          if (other.chain() == null) throw new IllegalStateException(
+            name + ": used before " + (type == caller ? other.name() : label) + " is set"
+          );
           found.add(
             new ChainRules.Declared(
               label,
               type == caller && ownAt >= 0 && i > ownAt ? label : other.name(),
               type.getName(),
-              other.chain() != null && other.chain().words.isEmpty()
+              other.chain().words.isEmpty()
             )
           );
         }
@@ -1559,16 +1563,56 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /**
-   * {@code type}, every class nested in it and every interface it extends, added to {@code into}.
+   * Whether code in this chain's class can name a field of {@code owner}, a class it inherits from,
+   * with {@code modifiers}, as the processor decides it: a private one of its own outermost class,
+   * a public one or an interface's, or one of its package.
    */
-  private static void reachedFrom(final Class<?> type, final Set<Class<?>> into) {
-    if (!into.add(type)) return;
+  private boolean nameable(final Class<?> owner, final int modifiers) {
+    if (owner == caller) return true;
+    if (Modifier.isPrivate(modifiers)) return outermost(owner) == outermost(caller);
+    return (
+      Modifier.isPublic(modifiers) || owner.isInterface() || owner.getPackageName().equals(caller.getPackageName())
+    );
+  }
+
+  /** The top-level class enclosing {@code type}, or {@code type} itself. */
+  private static Class<?> outermost(final Class<?> type) {
+    var at = type;
     try {
-      for (final var nested : type.getDeclaredClasses()) reachedFrom(nested, into);
+      while (at.getEnclosingClass() != null) at = at.getEnclosingClass();
     } catch (final SecurityException | LinkageError e) {
-      // Nested classes the program cannot list are left out.
+      // A class whose enclosing class cannot be read stands for itself.
     }
-    for (final var parent : type.getInterfaces()) reachedFrom(parent, into);
+    return at;
+  }
+
+  /**
+   * {@code type}, its superclasses and every interface they extend, in that order: the classes a
+   * class has initialised before its own initialisation runs, and the interfaces it holds fields
+   * of. The classes nested in it or enclosing it are not among them, since reading their fields
+   * would initialise them.
+   */
+  private static Set<Class<?>> inherited(final Class<?> type) {
+    final var classes = new LinkedHashSet<Class<?>>();
+    for (var at = type; at != null && at != Object.class; at = at.getSuperclass()) classes.add(at);
+    final var all = new LinkedHashSet<Class<?>>(classes);
+    for (final var each : classes) interfaces(each, all);
+    return all;
+  }
+
+  /** Every interface {@code type} extends or implements, added to {@code into}. */
+  private static void interfaces(final Class<?> type, final Set<Class<?>> into) {
+    for (final var parent : type.getInterfaces()) if (into.add(parent)) interfaces(parent, into);
+  }
+
+  /**
+   * Initialises every interface this chain's class inherits from, which a class's own
+   * initialisation leaves alone, before the chain is built under its lock: an interface another
+   * thread initialises through this chain then finishes first, rather than wait on the lock.
+   */
+  private void initialiseInterfaces() {
+    if (caller == null) return;
+    for (final var type : inherited(caller)) if (type.isInterface()) RuntimePaths.declaredChains(type);
   }
 
   /**

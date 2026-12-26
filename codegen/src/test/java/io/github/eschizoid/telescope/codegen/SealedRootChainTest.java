@@ -357,19 +357,37 @@ class SealedRootChainTest {
   }
 
   @Test
-  @DisplayName("a case a mapper of a class nested in the chain's maps with words is refused on both paths")
+  @DisplayName(
+    "a case a mapper of a class nested in the chain's maps with words is refused by the processor; the running" +
+      " program does not read the nested class, which reading would initialise"
+  )
   void caseMappedInANestedClass() {
+    processorAlone(
+      MAPPER +
+        "\n  interface Cards {\n" +
+        "    Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class)\n" +
+        "      .set(CardView::holder).from(Card::holder, String::toUpperCase);\n" +
+        "  }",
+      null
+    );
+  }
+
+  @Test
+  @DisplayName("a case a mapper of the chain's superclass maps with words is refused on both paths")
+  void caseMappedInASuperclass() {
     assertEquals(
-      "REFUSED Mappers.VIEW: Mappers.VIEW maps Card of Payment to CardView by name, and Cards.CARD maps Card too," +
-        " with words Mappers.VIEW does not run\n  Write a method whose switch hands each case of Payment to its own" +
-        " mapper, Cards.CARD for Card, or take the words off Cards.CARD",
+      "REFUSED Mappers.VIEW: Mappers.VIEW maps Card of Payment to CardView by name, and CardMappers.CARD maps Card" +
+        " too, with words Mappers.VIEW does not run\n  Write a method whose switch hands each case of Payment to its" +
+        " own mapper, CardMappers.CARD for Card, or take the words off CardMappers.CARD",
       both(
         model(
-          MAPPER +
-            "\n  interface Cards {\n" +
-            "    Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class)\n" +
-            "      .set(CardView::holder).from(Card::holder, String::toUpperCase);\n" +
-            "  }",
+          "public final class Mappers extends CardMappers {\n  private Mappers() {}\n\n" + MAPPER + "\n}\n",
+          """
+          public abstract class CardMappers {
+            static final Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class)
+              .set(CardView::holder).from(Card::holder, String::toUpperCase);
+          }
+          """,
           "public sealed interface Payment permits Card, Cash {}",
           "public record Card(String number, String holder) implements Payment {}",
           "public record Cash(int amount) implements Payment {}",
@@ -426,7 +444,7 @@ class SealedRootChainTest {
       " program cannot know of it"
   )
   void caseMappedInAnotherClass() {
-    final var sources = model(
+    processorAlone(
       MAPPER,
       """
       public final class Cards {
@@ -435,20 +453,34 @@ class SealedRootChainTest {
         static final Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class)
           .set(CardView::holder).from(Card::holder, String::toUpperCase);
       }
-      """,
-      "public sealed interface Payment permits Card, Cash {}",
-      "public record Card(String number, String holder) implements Payment {}",
-      "public record Cash(int amount) implements Payment {}",
-      "public sealed interface PaymentView permits CardView, CashView {}",
-      "public record CardView(String number, String holder) implements PaymentView {}",
-      "public record CashView(int amount) implements PaymentView {}",
-      """
-      public final class Samples {
-        private Samples() {}
-        static final List<Payment> SENT = List.of(new Card("4242", "ann"), new Cash(3));
-      }
       """
     );
+  }
+
+  /**
+   * Checks that a card {@code Cards.CARD} maps with words, declared where the running program does
+   * not look, converts by name on the runtime path and is refused by the processor, which sees it.
+   */
+  private static void processorAlone(final String mappers, final String cards) {
+    final var classes = new ArrayList<String>();
+    if (cards != null) classes.add(cards);
+    classes.addAll(
+      List.of(
+        "public sealed interface Payment permits Card, Cash {}",
+        "public record Card(String number, String holder) implements Payment {}",
+        "public record Cash(int amount) implements Payment {}",
+        "public sealed interface PaymentView permits CardView, CashView {}",
+        "public record CardView(String number, String holder) implements PaymentView {}",
+        "public record CashView(int amount) implements PaymentView {}",
+        """
+        public final class Samples {
+          private Samples() {}
+          static final List<Payment> SENT = List.of(new Card("4242", "ann"), new Cash(3));
+        }
+        """
+      )
+    );
+    final var sources = model(mappers, classes.toArray(String[]::new));
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
     assertTrue(plain.success(), plain::errorMessages);
     assertEquals(

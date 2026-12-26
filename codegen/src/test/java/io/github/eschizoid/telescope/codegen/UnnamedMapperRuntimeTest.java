@@ -16,7 +16,8 @@ import org.junit.jupiter.params.provider.CsvSource;
  * maps that pair and the chain does not name it, is refused on both paths in one sentence: by the
  * processor when it compiles the class, and by the runtime path, with no processor, when the chain
  * is first used, whatever holds the pair: an object, the elements of a list, the values of a map or
- * an {@code Optional}, and whether the other chain is declared before the chain or after it.
+ * an {@code Optional}, and whether the other chain is declared before the chain, after it, or in
+ * the class the chain's class extends.
  */
 class UnnamedMapperRuntimeTest {
 
@@ -44,6 +45,7 @@ class UnnamedMapperRuntimeTest {
       "Optional<Line>,before",
       "Line,after",
       "List<Line>,after",
+      "Line,in the superclass",
     }
   )
   void refusedAlike(final String held, final String declared) {
@@ -57,10 +59,15 @@ class UnnamedMapperRuntimeTest {
       source("LineView", "public record LineView(String sku) {}\n"),
       source("Order", "public record Order(" + held + " line) {}\n"),
       source("OrderView", "public record OrderView(" + heldView + " line) {}\n"),
+      source("Lines", "public abstract class Lines {\n" + (declared.equals("in the superclass") ? line : "") + "}\n"),
       source(
         "Mappers",
-        "public final class Mappers {\n  private Mappers() {}\n\n" +
-          (declared.equals("before") ? line + order : order + line) +
+        "public final class Mappers extends Lines {\n  private Mappers() {}\n\n" +
+          switch (declared) {
+            case "before" -> line + order;
+            case "after" -> order + line;
+            default -> order;
+          } +
           "}\n"
       ),
       source(
