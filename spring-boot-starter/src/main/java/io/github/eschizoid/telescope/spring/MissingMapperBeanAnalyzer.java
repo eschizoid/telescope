@@ -127,11 +127,10 @@ public final class MissingMapperBeanAnalyzer
         source.getSimpleName() +
         ".class).to(" +
         target.getSimpleName() +
-        ".class), or in the older form mark the field holding it with @Bridge, and put telescope-codegen on the" +
-        " annotation processor path of the module that compiles it.",
+        ".class), and put telescope-codegen on the annotation processor path of the module that compiles it.",
       cause
     );
-    if (type.resolve() == Updater.class) return new FailureAnalysis(
+    return new FailureAnalysis(
       missing +
         "telescope registers a bean for each updater telescope-codegen compiled, and none was registered for " +
         pair +
@@ -143,24 +142,12 @@ public final class MissingMapperBeanAnalyzer
         ".class), and put telescope-codegen on the annotation processor path of the module that compiles it.",
       cause
     );
-    return new FailureAnalysis(
-      missing +
-        "telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and" +
-        " none was registered for " +
-        pair +
-        ".",
-      "Mark the static final field holding the " +
-        asked +
-        " with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles" +
-        " it.",
-      cause
-    );
   }
 
   /**
-   * The providers of the {@code @Bridge} fields converting {@code source} to {@code target} that
-   * are declared as another mapper type than {@code asked}, by the binary name of the field, each
-   * with the name the starter gives its bean.
+   * The providers of the mapper fields converting {@code source} to {@code target} that are
+   * declared as another mapper type than {@code asked}, by the binary name of the field, each with
+   * the name the starter gives its bean.
    */
   private Map<BridgeProvider, String> fieldsOfThePair(
     final Class<?> asked,

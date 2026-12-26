@@ -87,8 +87,8 @@ public class TelescopeProcessor {
   );
   // The service ArC fires the startup event in, which builds the startup beans.
   private static final String STARTUP_EVENT = "io.quarkus.arc.startup-event";
-  // Every service telescope reads through ServiceLoader: the generated bridges @Bridge fields run
-  // on, the generated @FromMap binders, and telescope-jpa's container policy and proxy resolver.
+  // Every service telescope reads through ServiceLoader: the generated code mapper fields run on,
+  // the generated @FromMap binders, and telescope-jpa's container policy and proxy resolver.
   // A Quarkus native image finds no provider the build does not register.
   private static final List<String> SERVICES = List.of(
     BridgeProvider.class.getName(),
@@ -367,25 +367,6 @@ public class TelescopeProcessor {
   }
 
   /**
-   * Registers for reflection, with their fields, the generated bridge holders of the application's
-   * index, classes named {@code ...Bridge} with a {@code BRIDGE} field: {@code
-   * Telescope.mapperForward} finds a pair's holder by its name and reads that field, which a native
-   * image allows only for a registered class, and without it maps the pair by name.
-   */
-  @BuildStep
-  void bridgeHolders(final CombinedIndexBuildItem index, final BuildProducer<ReflectiveClassBuildItem> reflective) {
-    final var holders = new ArrayList<String>();
-    for (final var type : index.getIndex().getKnownClasses())
-      if (type.name().local().endsWith("Bridge") && type.field("BRIDGE") != null) holders.add(type.name().toString());
-    if (!holders.isEmpty()) reflective.produce(
-      ReflectiveClassBuildItem.builder(holders.toArray(String[]::new))
-        .fields()
-        .reason("generated bridge holder")
-        .build()
-    );
-  }
-
-  /**
    * Registers for reflection, the class alone and none of its members, each class the startup
    * service initialises by name when the {@code telescope.require-generated} system property is
    * set. The switch is set at launch, so the build cannot tell whether it is on and registers them
@@ -407,14 +388,14 @@ public class TelescopeProcessor {
 
   /**
    * Fails the build, in place of the container's own report, when an injection point asks for a
-   * {@code TwoWayMapper}, {@code Mapper} or {@code Updater} of a pair and no bean has a type the
+   * {@code Mapper}, {@code MapChain} or {@code Updater} of a pair and no bean has a type the
    * container's own rules make assignable to it, wildcards included, saying why: the extension
    * registers a bean only for a mapper or updater field that telescope-codegen compiled, of the
    * field's own type, so it names every such field of the pair declared as another of the mapper
    * types, by binary name. It runs once every bean, the synthetic field beans included, is
    * registered, and before the container resolves injection points, since it is among the producers
    * of a build item the container's validation consumes; that resolution fails on the first
-   * unsatisfied point with no word of {@code @Bridge}. A point naming a bean with {@code @Named}
+   * unsatisfied point with no word of the mapper fields. A point naming a bean with {@code @Named}
    * and no other qualifier, where the beans of its type, or the mapper fields of its pair and type
    * outside the index, have other names, is refused naming them. Any other point a bean of an
    * assignable type exists for is left to the container, whatever its qualifiers.
@@ -600,49 +581,28 @@ public class TelescopeProcessor {
         );
         continue;
       }
-      final var forward =
-        type.name().equals(DotName.createSimple(Mapper.class)) ||
-        type.name().equals(DotName.createSimple(MapChain.class));
-      if (forward) {
-        missing.add(
-          "No bean of type " +
-            asked +
-            " for " +
-            point.getTargetInfo() +
-            ": telescope registers a bean for each mapper telescope-codegen compiled, and none was registered for " +
-            source +
-            " → " +
-            target +
-            ". Declare the mapper as a static final field initialised by map(" +
-            source +
-            ".class).to(" +
-            target +
-            ".class), or in the older form mark the field holding it with @Bridge, and put telescope-codegen on" +
-            " the annotation processor path of the module that compiles it."
-        );
-        continue;
-      }
       missing.add(
         "No bean of type " +
           asked +
           " for " +
           point.getTargetInfo() +
-          ": telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and" +
-          " none was registered for " +
+          ": telescope registers a bean for each mapper telescope-codegen compiled, and none was registered for " +
           source +
           " → " +
           target +
-          ". Mark the static final field holding it with @Bridge, and put telescope-codegen on the annotation" +
-          " processor path of the module that compiles it."
+          ". Declare the mapper as a static final field initialised by map(" +
+          source +
+          ".class).to(" +
+          target +
+          ".class), and put telescope-codegen on the annotation processor path of the module that compiles it."
       );
     }
     if (!missing.isEmpty()) throw new DeploymentException(String.join("\n", missing));
   }
 
   /**
-   * The {@code @Bridge} fields among {@code providers} converting {@code source} to {@code target}
-   * that are declared as another mapper type than {@code asked}, sorted by the binary name of the
-   * field.
+   * The mapper fields among {@code providers} converting {@code source} to {@code target} that are
+   * declared as another mapper type than {@code asked}, sorted by the binary name of the field.
    */
   static List<BridgeProvider> fieldsOfAnotherType(
     final List<BridgeProvider> providers,

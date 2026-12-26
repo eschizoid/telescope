@@ -18,7 +18,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Stream;
 import javax.annotation.processing.Processor;
 import javax.tools.JavaFileObject;
 import org.junit.jupiter.api.AfterEach;
@@ -45,43 +44,18 @@ import org.springframework.core.io.support.SpringFactoriesLoader.ArgumentResolve
 
 /**
  * The starter's side of which path a mapper field runs. With the {@code
- * telescope.require-generated} system property set, a context initialises every class the processor
- * recorded before any singleton, so a field whose provider is missing fails startup with no bean
- * touching it, and a bean initialising an uncompiled {@code @Bridge} field fails startup naming it.
- * An injection point asking for a mapper no bean has the type of is explained by naming
- * {@code @Bridge}, or every field of the pair declared as another mapper type; two beans of the
- * type, a bean whose qualifier does not match, and a bean of the type in a parent context are left
- * to Spring Boot's own report. Each model is compiled into a loader of its own, so its classes are
- * initialised in each test afresh.
+ * telescope.require-generated} system property set, a context fails startup on the chains with no
+ * generated code, together. An injection point asking for a mapper no bean has the type of is
+ * explained by naming {@code map} or {@code apply} and the processor, or every field of the pair
+ * declared as another mapper type; two beans of the type, a bean whose qualifier does not match,
+ * and a bean of the type in a parent context are left to Spring Boot's own report. Each model is
+ * compiled into a loader of its own, so its classes are initialised in each test afresh.
  */
 class RequireGeneratedTest {
 
   private static final List<JavaFileObject> UNPROCESSED = List.of(
     ProcessorHarness.source("ns.Item", "package ns; public record Item(String name) {}"),
     ProcessorHarness.source("ns.ItemDto", "package ns; public record ItemDto(String name) {}"),
-    ProcessorHarness.source(
-      "ns.Mappers",
-      """
-      package ns;
-      import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.annotations.Bridge;
-      import io.github.eschizoid.telescope.conversion.Mapper;
-      public final class Mappers {
-        private Mappers() {}
-        @Bridge
-        public static final Mapper<Item, ItemDto> DTO = Telescope.mapperForward(Item.class, ItemDto.class);
-      }
-      """
-    ),
-    ProcessorHarness.source(
-      "ns.Uses",
-      """
-      package ns;
-      public class Uses {
-        public final Object mapper = Mappers.DTO;
-      }
-      """
-    ),
     ProcessorHarness.source(
       "ns.Injects",
       """
@@ -155,30 +129,6 @@ class RequireGeneratedTest {
   private static final List<JavaFileObject> PROCESSED = List.of(
     ProcessorHarness.source("nr.Coin", "package nr; public record Coin(String name) {}"),
     ProcessorHarness.source("nr.CoinDto", "package nr; public record CoinDto(String name) {}"),
-    ProcessorHarness.source(
-      "nr.Coins",
-      """
-      package nr;
-      import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.annotations.Bridge;
-      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
-      public final class Coins {
-        private Coins() {}
-        @Bridge
-        public static final TwoWayMapper<Coin, CoinDto> COIN = Telescope.mapper(Coin.class, CoinDto.class);
-      }
-      """
-    ),
-    ProcessorHarness.source(
-      "nr.WantsMapper",
-      """
-      package nr;
-      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
-      public class WantsMapper {
-        public WantsMapper(final TwoWayMapper<Coin, CoinDto> coins) {}
-      }
-      """
-    ),
     ProcessorHarness.source(
       "nr.WantsQualifiedMapper",
       """
@@ -340,65 +290,8 @@ class RequireGeneratedTest {
     )
   );
 
-  private static final String COINS_PROVIDER = """
-    package nm;
-    import io.github.eschizoid.telescope.conversion.BridgeProvider;
-    import io.github.eschizoid.telescope.conversion.TYPE;
-    public final class NAMEProvider implements BridgeProvider {
-      public Class<?> sourceType() { return Coin.class; }
-      public Class<?> targetType() { return CoinDto.class; }
-      public Class<?> declaringType() { return NAME.class; }
-      public String fieldName() { return "COIN"; }
-      public Class<?> fieldType() { return TYPE.class; }
-      public Object bridge() { return "no bridge"; }
-    }
-    """;
-
-  // Two fields of one pair, recorded by hand-written providers as two compilations would record
-  // them, the second listed first.
-  private static final List<JavaFileObject> TWO_FIELDS = List.of(
-    ProcessorHarness.source("nm.Coin", "package nm; public record Coin(String name) {}"),
-    ProcessorHarness.source("nm.CoinDto", "package nm; public record CoinDto(String name) {}"),
-    ProcessorHarness.source("nm.FirstCoins", "package nm; public final class FirstCoins {}"),
-    ProcessorHarness.source("nm.SecondCoins", "package nm; public final class SecondCoins {}"),
-    ProcessorHarness.source(
-      "nm.FirstCoinsProvider",
-      COINS_PROVIDER.replace("NAME", "FirstCoins").replace("TYPE", "Mapper")
-    ),
-    ProcessorHarness.source(
-      "nm.SecondCoinsProvider",
-      COINS_PROVIDER.replace("NAME", "SecondCoins").replace("TYPE", "Updater")
-    ),
-    ProcessorHarness.source(
-      "nm.WantsMapper",
-      """
-      package nm;
-      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
-      public class WantsMapper {
-        public WantsMapper(final TwoWayMapper<Coin, CoinDto> coins) {}
-      }
-      """
-    )
-  );
-
-  // A third field of the pair, declared as the same type as the first, so naming a type no longer
-  // picks one bean.
-  private static final List<JavaFileObject> THREE_FIELDS = Stream.concat(
-    TWO_FIELDS.stream(),
-    Stream.of(
-      ProcessorHarness.source("nm.ThirdCoins", "package nm; public final class ThirdCoins {}"),
-      ProcessorHarness.source(
-        "nm.ThirdCoinsProvider",
-        COINS_PROVIDER.replace("NAME", "ThirdCoins").replace("TYPE", "Mapper")
-      )
-    )
-  ).toList();
-
   private static Path unprocessed;
-  private static Path twoFields;
-  private static Path threeFields;
   private static Path processed;
-  private static Path unregistered;
   private static Path chains;
   private static Path generated;
   private static Path ungenerated;
@@ -409,20 +302,10 @@ class RequireGeneratedTest {
     unprocessed = compiled(UNPROCESSED, List.of());
     processed = compiled(PROCESSED, List.of(new BridgeProcessor()));
     chains = compiled(CHAINS, List.of(new BridgeProcessor()));
-    unregistered = compiled(PROCESSED, List.of(new BridgeProcessor()));
-    Files.delete(unregistered.resolve("META-INF/services/" + BridgeProvider.class.getName()));
     generated = compiled(COINS, List.of(new BridgeProcessor()));
     ungenerated = compiled(COINS, List.of(new BridgeProcessor()));
     hidden = compiled(HIDDEN, List.of(new BridgeProcessor()));
     Files.delete(ungenerated.resolve("META-INF/services/" + BridgeProvider.class.getName()));
-    twoFields = compiled(TWO_FIELDS, List.of());
-    final var services = twoFields.resolve("META-INF/services/" + BridgeProvider.class.getName());
-    Files.createDirectories(services.getParent());
-    Files.writeString(services, "nm.SecondCoinsProvider\nnm.FirstCoinsProvider\n");
-    threeFields = compiled(THREE_FIELDS, List.of());
-    final var three = threeFields.resolve("META-INF/services/" + BridgeProvider.class.getName());
-    Files.createDirectories(three.getParent());
-    Files.writeString(three, "nm.ThirdCoinsProvider\nnm.SecondCoinsProvider\nnm.FirstCoinsProvider\n");
   }
 
   /**
@@ -468,29 +351,6 @@ class RequireGeneratedTest {
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static ApplicationContextRunner runner(final ClassLoader loader, final String bean) throws Exception {
     return runner(loader).withBean((Class) loader.loadClass(bean));
-  }
-
-  @Test
-  @DisplayName("required, a field whose provider is missing fails startup with no bean touching its class")
-  void requiredInitialisesTheRecordedClasses() throws Exception {
-    System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true");
-    try (final var loader = loader(unregistered)) {
-      runner(loader).run(context -> {
-        final var failure = context.getStartupFailure();
-        assertNotNull(failure, "the context started");
-        assertTrue(
-          messages(failure).contains(
-            "telescope.require-generated is set, and the @Bridge field nr.Coins.COIN (Coin → CoinDto) would run on" +
-              " the runtime path: telescope-codegen generated nr.CoinToCoinDtoBridge from its rows, but" +
-              " ServiceLoader finds no provider for it. Keep" +
-              " META-INF/services/io.github.eschizoid.telescope.conversion.BridgeProvider in the jar and in the" +
-              " native image, and in a named module declare nr.CoinToCoinDtoBridgeProvider in its provides" +
-              " directive."
-          ),
-          () -> messages(failure)
-        );
-      });
-    }
   }
 
   @Test
@@ -598,43 +458,7 @@ class RequireGeneratedTest {
   }
 
   @Test
-  @DisplayName("not required, the same context starts and initialises no recorded class")
-  void notRequiredTheContextStarts() throws Exception {
-    try (final var loader = loader(unregistered)) {
-      runner(loader).run(context -> assertNull(context.getStartupFailure()));
-    }
-  }
-
-  @Test
-  @DisplayName("required, a bean initialising an uncompiled @Bridge field fails startup naming it")
-  void requiredRefusesTheFieldABeanInitialises() throws Exception {
-    System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true");
-    try (final var loader = loader(unprocessed)) {
-      runner(loader, "ns.Uses").run(context -> {
-        final var failure = context.getStartupFailure();
-        assertNotNull(failure, "the context started");
-        assertTrue(
-          messages(failure).contains(
-            "telescope.require-generated is set, and the @Bridge field ns.Mappers.DTO (Item → ItemDto) would run" +
-              " on the runtime path: telescope-codegen did not compile ns.Mappers, so no bridge was generated from" +
-              " its rows. Put telescope-codegen on the annotation processor path of the module that compiles it."
-          ),
-          () -> messages(failure)
-        );
-      });
-    }
-  }
-
-  @Test
-  @DisplayName("not required, a bean initialising an uncompiled @Bridge field starts on the runtime path")
-  void notRequiredTheFieldRunsOnTheRuntimePath() throws Exception {
-    try (final var loader = loader(unprocessed)) {
-      runner(loader, "ns.Uses").run(context -> assertNull(context.getStartupFailure()));
-    }
-  }
-
-  @Test
-  @DisplayName("a mapper no bean has the type of is explained by naming @Bridge and the processor")
+  @DisplayName("a mapper no bean has the type of is explained by naming map and the processor")
   void aMissingMapperBeanIsExplained() throws Exception {
     try (final var loader = loader(unprocessed)) {
       final var factory = new AtomicReference<BeanFactory>();
@@ -650,9 +474,8 @@ class RequireGeneratedTest {
             analysis.getDescription()
           );
           assertEquals(
-            "Declare the mapper as a static final field initialised by map(Item.class).to(ItemDto.class), or in the" +
-              " older form mark the field holding it with @Bridge, and put telescope-codegen on the annotation" +
-              " processor path of the module that compiles it.",
+            "Declare the mapper as a static final field initialised by map(Item.class).to(ItemDto.class), and put" +
+              " telescope-codegen on the annotation processor path of the module that compiles it.",
             analysis.getAction()
           );
         });
@@ -678,30 +501,6 @@ class RequireGeneratedTest {
           assertEquals(
             "Declare the updater as a static final field initialised by apply(ItemDto.class).to(Item.class), and" +
               " put telescope-codegen on the annotation processor path of the module that compiles it.",
-            analysis.getAction()
-          );
-        });
-    }
-  }
-
-  @Test
-  @DisplayName("a mapper type a @Bridge field of the pair is not declared as names the field and its type")
-  void aFieldOfAnotherTypeIsNamed() throws Exception {
-    try (final var loader = loader(processed)) {
-      final var factory = new AtomicReference<BeanFactory>();
-      runner(loader, "nr.WantsForward")
-        .withInitializer(context -> factory.set(context.getBeanFactory()))
-        .run(context -> {
-          final var analysis = analysis(context.getStartupFailure(), factory.get());
-          assertEquals(
-            "Parameter 0 of constructor in nr.WantsForward required a bean of type" +
-              " 'io.github.eschizoid.telescope.conversion.Mapper<nr.Coin, nr.CoinDto>' that could not be" +
-              " found.\n\nThe @Bridge field nr.Coins.COIN converts Coin → CoinDto, and its bean is of type" +
-              " TwoWayMapper<Coin, CoinDto>.",
-            analysis.getDescription()
-          );
-          assertEquals(
-            "Inject TwoWayMapper<Coin, CoinDto>, or declare nr.Coins.COIN as a Mapper<Coin, CoinDto>.",
             analysis.getAction()
           );
         });
@@ -747,83 +546,6 @@ class RequireGeneratedTest {
           );
           assertEquals(
             "Inject the type of one of them with @Qualifier and its bean name, as @Qualifier(\"MoreShelves.RESTOCK\").",
-            analysis.getAction()
-          );
-        });
-    }
-  }
-
-  @Test
-  @DisplayName("a @Bridge field declared as the asked type is not named, and the default report is given")
-  void aFieldOfTheAskedTypeIsNotNamed() throws Exception {
-    try (final var loader = loader(processed)) {
-      final var factory = new AtomicReference<BeanFactory>();
-      new ApplicationContextRunner()
-        .withClassLoader(loader)
-        .withBean(loader.loadClass("nr.WantsMapper"))
-        .withInitializer(context -> factory.set(context.getBeanFactory()))
-        .run(context -> {
-          final var analysis = analysis(context.getStartupFailure(), factory.get());
-          assertEquals(
-            "Parameter 0 of constructor in nr.WantsMapper required a bean of type" +
-              " 'io.github.eschizoid.telescope.conversion.TwoWayMapper<nr.Coin, nr.CoinDto>' that could not be" +
-              " found.\n\ntelescope registers a bean for each mapper field marked @Bridge that telescope-codegen" +
-              " compiled, and none was registered for Coin → CoinDto.",
-            analysis.getDescription()
-          );
-        });
-    }
-  }
-
-  @Test
-  @DisplayName("several @Bridge fields of the pair of other types are named together, by bean name")
-  void severalFieldsAreNamedTogether() throws Exception {
-    try (final var loader = loader(twoFields)) {
-      final var factory = new AtomicReference<BeanFactory>();
-      new ApplicationContextRunner()
-        .withClassLoader(loader)
-        .withBean(loader.loadClass("nm.WantsMapper"))
-        .withInitializer(context -> factory.set(context.getBeanFactory()))
-        .run(context -> {
-          final var analysis = analysis(context.getStartupFailure(), factory.get());
-          assertEquals(
-            "Parameter 0 of constructor in nm.WantsMapper required a bean of type" +
-              " 'io.github.eschizoid.telescope.conversion.TwoWayMapper<nm.Coin, nm.CoinDto>' that could not be" +
-              " found.\n\nThe @Bridge fields FirstCoins.COIN (Mapper<Coin, CoinDto>) and" +
-              " SecondCoins.COIN (Updater<Coin, CoinDto>) convert Coin → CoinDto, and none is a" +
-              " TwoWayMapper<Coin, CoinDto>.",
-            analysis.getDescription()
-          );
-          assertEquals(
-            "Inject the type of one of them, or declare one of them as a TwoWayMapper<Coin, CoinDto>.",
-            analysis.getAction()
-          );
-        });
-    }
-  }
-
-  @Test
-  @DisplayName("three fields, two of one type, are listed and picked by bean name with @Qualifier")
-  void fieldsSharingATypeArePickedByBeanName() throws Exception {
-    try (final var loader = loader(threeFields)) {
-      final var factory = new AtomicReference<BeanFactory>();
-      new ApplicationContextRunner()
-        .withClassLoader(loader)
-        .withBean(loader.loadClass("nm.WantsMapper"))
-        .withInitializer(context -> factory.set(context.getBeanFactory()))
-        .run(context -> {
-          final var analysis = analysis(context.getStartupFailure(), factory.get());
-          assertEquals(
-            "Parameter 0 of constructor in nm.WantsMapper required a bean of type" +
-              " 'io.github.eschizoid.telescope.conversion.TwoWayMapper<nm.Coin, nm.CoinDto>' that could not be" +
-              " found.\n\nThe @Bridge fields FirstCoins.COIN (Mapper<Coin, CoinDto>), SecondCoins.COIN" +
-              " (Updater<Coin, CoinDto>) and ThirdCoins.COIN (Mapper<Coin, CoinDto>) convert Coin →" +
-              " CoinDto, and none is a TwoWayMapper<Coin, CoinDto>.",
-            analysis.getDescription()
-          );
-          assertEquals(
-            "Inject the type of one of them with @Qualifier and its bean name, as" +
-              " @Qualifier(\"FirstCoins.COIN\"), or declare one of them as a TwoWayMapper<Coin, CoinDto>.",
             analysis.getAction()
           );
         });

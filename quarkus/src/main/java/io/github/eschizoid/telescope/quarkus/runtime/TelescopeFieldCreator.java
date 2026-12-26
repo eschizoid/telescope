@@ -10,13 +10,13 @@ import io.quarkus.arc.SyntheticCreationalContext;
 import java.util.ArrayList;
 
 /**
- * Builds the bean of a {@code @Bridge} field: the field's mapper, read from the provider the
- * {@code @Bridge} processor generated for it, bound, where its rows call a service, to the one bean
- * of each service the container holds. A service with no bean, or with several, fails the bean's
- * creation naming the field, the row and the service. The container makes one for each creation and
- * hands it the field's class as the {@link #DECLARING} parameter, the field's name as {@link
- * #FIELD} and the bean's name as {@link #NAME}. The provider is found through the loader of the
- * field's class, whichever thread first uses the bean.
+ * Builds the bean of a mapper field: the field's mapper, read from the provider the processor
+ * generated for it, bound, where its rows call a service, to the one bean of each service the
+ * container holds. A service with no bean, or with several, fails the bean's creation naming the
+ * field, the row and the service. The container makes one for each creation and hands it the
+ * field's class as the {@link #DECLARING} parameter, the field's name as {@link #FIELD} and the
+ * bean's name as {@link #NAME}. The provider is found through the loader of the field's class,
+ * whichever thread first uses the bean.
  */
 public final class TelescopeFieldCreator implements BeanCreator<Object> {
 
@@ -41,7 +41,7 @@ public final class TelescopeFieldCreator implements BeanCreator<Object> {
   private static Object bound(final Class<?> declaring, final String fieldName, final String name) {
     final var provider = BridgeRegistry.field(declaring, fieldName);
     if (provider == null) throw new IllegalStateException(
-      "No @Bridge field provider for the bean " + name + " is registered; re-run the @Bridge processor"
+      "No mapper field provider for the bean " + name + " is registered; re-run telescope-codegen"
     );
     final var field = provider.field();
     final var services = provider.services();

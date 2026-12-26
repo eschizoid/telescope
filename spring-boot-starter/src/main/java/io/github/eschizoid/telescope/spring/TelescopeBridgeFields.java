@@ -28,19 +28,18 @@ import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.core.ResolvableType;
 
 /**
- * Registers, for every {@code @Bridge} field, one singleton bean of the field's declared type,
- * {@code Updater<OrderChanges, Order>}, {@code Mapper<Order, OrderDto>} or {@code
- * TwoWayMapper<Order, OrderDto>}. Where the field's rows call a service, their own or through a
- * mapper they convert through, the bean holds the field's mapper bound to the one bean of each
- * service, and is built with the other singletons at startup; any other field's bean is the field's
- * own value, built only when something injects it. Where the context records its auto-configuration
- * packages, a field of a class outside them, as one of a library, is lazy whatever its rows: it is
- * built when a bean that injects it is, which for a singleton the context builds at startup is
- * startup, and never where nothing injects it, so a library's mapper the application does not use
- * costs nothing and asks for no service. The fields are the ones the {@code @Bridge} processor
- * recorded in its generated providers, which {@code ServiceLoader} finds; the field's value is read
- * from its provider, so nothing is scanned or read reflectively. A private field has no bean, since
- * no provider can read it.
+ * Registers, for every mapper field, one singleton bean of the field's declared type, {@code
+ * Updater<OrderChanges, Order>}, {@code Mapper<Order, OrderDto>} or {@code Mapper<Order,
+ * OrderDto>}. Where the field's rows call a service, their own or through a mapper they convert
+ * through, the bean holds the field's mapper bound to the one bean of each service, and is built
+ * with the other singletons at startup; any other field's bean is the field's own value, built only
+ * when something injects it. Where the context records its auto-configuration packages, a field of
+ * a class outside them, as one of a library, is lazy whatever its rows: it is built when a bean
+ * that injects it is, which for a singleton the context builds at startup is startup, and never
+ * where nothing injects it, so a library's mapper the application does not use costs nothing and
+ * asks for no service. The fields are the ones the processor recorded in its generated providers,
+ * which {@code ServiceLoader} finds; the field's value is read from its provider, so nothing is
+ * scanned or read reflectively. A private field has no bean, since no provider can read it.
  *
  * <p>Each bean is named as {@link #beanNames} names it, after the field as its class writes it,
  * {@code OrderMappers.EDITS}, or by its class's binary name, {@code shop.OrderMappers.EDITS}; the
@@ -171,10 +170,10 @@ public final class TelescopeBridgeFields
   }
 
   /**
-   * The value of the {@code @Bridge} field {@code field}, its class's binary name and the field's,
-   * {@code shop.OrderMappers.DTO}, read through the provider the processor generated for it; the
-   * bean of a field whose rows call no service. The class is loaded through {@code factory}'s bean
-   * class loader.
+   * The value of the mapper field {@code field}, its class's binary name and the field's, {@code
+   * shop.OrderMappers.DTO}, read through the provider the processor generated for it; the bean of a
+   * field whose rows call no service. The class is loaded through {@code factory}'s bean class
+   * loader.
    *
    * @throws IllegalStateException where no provider records the field
    */
@@ -183,9 +182,9 @@ public final class TelescopeBridgeFields
   }
 
   /**
-   * The mapper of the {@code @Bridge} field {@code field}, named as {@link #field} names it, bound
-   * to the one bean of each of its services in {@code factory}; the bean, named {@code name}, of a
-   * field whose rows call a service.
+   * The mapper of the field {@code field}, named as {@link #field} names it, bound to the one bean
+   * of each of its services in {@code factory}; the bean, named {@code name}, of a field whose rows
+   * call a service.
    *
    * @throws IllegalStateException where a service has no bean, or several with none primary
    */
@@ -225,11 +224,11 @@ public final class TelescopeBridgeFields
     try {
       declaring = Class.forName(field.substring(0, dot), false, factory.getBeanClassLoader());
     } catch (final ClassNotFoundException e) {
-      throw new IllegalStateException("The class of the @Bridge field " + field + " cannot be loaded", e);
+      throw new IllegalStateException("The class of the mapper field " + field + " cannot be loaded", e);
     }
     final var provider = BridgeRegistry.field(declaring, field.substring(dot + 1));
     if (provider == null) throw new IllegalStateException(
-      "No @Bridge field provider records " + field + "; re-run the @Bridge processor"
+      "No mapper field provider records " + field + "; re-run telescope-codegen"
     );
     return provider;
   }

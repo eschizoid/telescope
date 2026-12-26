@@ -1,6 +1,10 @@
 # ADR-0009: `@Bridge(lenient = true)` for the small-DTO → large-entity pattern
 
-**Status:** Accepted — shipped in #148 · **Date:** 2026-06-16 (accepted 2026-06-21)
+**Status:** Superseded · **Date:** 2026-06-16 (superseded 2026-12-26)
+
+> **Superseded (2026-12-26, 2.6.0).** `@Bridge(lenient = true)` is removed with `@Bridge`. A chain converts one way:
+> `map` fills every target property by name and leaves a source property unread, and `mapAll` also insists that every
+> source property is read (ADR-0028).
 
 > **Amendment (2026-10-29, after ADR-0022).** The per-field annotations this record's examples use are retired.
 > `lenient` stays on the class form of `@Bridge`; a lenient pair with rows is a `@Bridge` field initialised by

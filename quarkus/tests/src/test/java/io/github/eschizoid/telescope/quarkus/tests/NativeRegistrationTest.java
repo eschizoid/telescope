@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Order;
-import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrderRequest;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.SummaryMappers;
 import io.github.eschizoid.telescope.quarkus.unindexed.stock.StockMappers;
 import io.quarkus.builder.BuildContext;
@@ -21,10 +20,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * What the build registers for a native image, so every mapper field's bean runs its generated code
- * there: every telescope service provider, which ServiceLoader finds only when registered, and the
- * generated bridge holders of {@code @Bridge} fields, which {@code Telescope.mapperForward} finds
- * by name. A field of a module that carries no index is registered as one of the application's own.
- * The registrations are read off the build, so the test runs on the JVM.
+ * there: every telescope service provider, which ServiceLoader finds only when registered. A field
+ * of a module that carries no index is registered as one of the application's own. The
+ * registrations are read off the build, so the test runs on the JVM.
  */
 class NativeRegistrationTest {
 
@@ -65,12 +63,6 @@ class NativeRegistrationTest {
 
   private static List<String> registered(final String property) {
     return List.of(System.getProperty(property, "").split(","));
-  }
-
-  @Test
-  @DisplayName("a generated bridge holder is registered with its fields, so Telescope.mapperForward finds it by name")
-  void bridgeHoldersAreRegistered() {
-    assertThat(registered(CLASSES)).contains(PlaceOrderRequest.class.getName() + "ToPlaceOrderBridge");
   }
 
   @Test

@@ -27,9 +27,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * A field holding a {@code map(...).to(...)} chain, with no annotation, is a bean of the field's
- * generic type like a {@code @Bridge} field: two chains of one raw type and one source are told
- * apart by their target, one whose chain asks a bean for a property is bound to it, and one between
- * two sealed interfaces runs the class generated for it.
+ * generic type: two chains of one raw type and one source are told apart by their target, one whose
+ * chain asks a bean for a property is bound to it, and one between two sealed interfaces runs the
+ * class generated for it.
  */
 class ChainBeansTest {
 

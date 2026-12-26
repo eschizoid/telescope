@@ -71,9 +71,9 @@ public final class PairingRules<T> {
 
   /**
    * Decide the conversion for one (source type, target type) field pair. {@code forwardOnly} is
-   * true for a mapper with no backward direction to satisfy: {@code mapperForward}, and a lenient
-   * {@code @Bridge}, whose backward is documented as lossy. It changes only which enum pairs
-   * convert, since an enum pair converts in the directions the mapper runs. Never returns null.
+   * true for a mapper with no backward direction to satisfy, as every chain. It changes only which
+   * enum pairs convert, since an enum pair converts in the directions the mapper runs. Never
+   * returns null.
    */
   public PairDecision<T> decidePair(
     final T srcType,

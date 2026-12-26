@@ -4696,56 +4696,6 @@ class CrossPathCorpusTest {
     }
   }
 
-  @Test
-  @DisplayName(
-    "a conversion result of a type the property's type does not reach is refused by javac on its row, on both paths"
-  )
-  void aResultThePropertyDoesNotReachIsRefusedOnBothPaths() {
-    // A row is typed by the accessors it names, on a field as at run time: a converter returning
-    // Integer cannot convert into a property read as String, whatever setter overloads the target
-    // declares, so javac refuses the field's row and the runtime row alike, and the processor
-    // writes nothing.
-    final var prefix = "Goc";
-    final var head = "package " + PACKAGE + ";\n";
-    final var all = List.of(
-      valueBean("%1$sSrc", "String", "\"x\""),
-      transformedField(true, "getValue", "%1$sSrc, %1$sTgt, String, Integer"),
-      overloadedValueBean("Tgt", "q"),
-      transformFn("String", "Integer", "7", "String.valueOf(b)"),
-      runtimeRow(true, "getValue", "String", "Integer")
-    )
-      .stream()
-      .map(declaration -> declaration.formatted(prefix))
-      .map(code -> source(declaredName(code), head + code))
-      .toList();
-    final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
-      List.of(),
-      all.subList(0, 4).toArray(JavaFileObject[]::new)
-    );
-    assertFalse(processed.success(), "the field's row compiled");
-    // javac reports the row's refusal while the processor attributes the row, which may leave the
-    // diagnostic with no source file; it is never in a file the processor wrote.
-    assertTrue(
-      processed.hasError("bad return type in method reference") &&
-        processed
-          .errors()
-          .stream()
-          .allMatch(e -> e.getSource() == null || e.getSource().getName().endsWith(prefix + "SrcCarrier.java")),
-      () -> "javac owed a refusal of the field's row alone, saw " + describe(processed)
-    );
-    assertTrue(processed.generated().isEmpty(), () -> "no bridge is written: " + processed.generated().keySet());
-    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), all.toArray(JavaFileObject[]::new));
-    assertTrue(
-      !plain.success() &&
-        plain
-          .errors()
-          .stream()
-          .anyMatch(e -> e.getSource() != null && e.getSource().getName().endsWith(prefix + "Runtime.java")),
-      () -> "javac owed a refusal of the runtime row, saw " + describe(plain)
-    );
-  }
-
   /**
    * What {@code attempt}'s result holds as first, with that value's class, or the refusal with its
    * message.
@@ -13639,35 +13589,6 @@ class CrossPathCorpusTest {
   );
 
   @Test
-  @DisplayName("a lenient bridge leaves a kept field a rename takes the target of unread, backward too")
-  void aLenientBridgeLeavesAKeptFieldARenameTakesUnread() throws ReflectiveOperationException {
-    final var head = "package " + PACKAGE + ";\n";
-    final var sources = List.of(
-      "public record %1$sSrc(String n, String label) {}\n",
-      forwardFieldBridge("%1$sSrc", "%1$sTgt", "to(%1$sSrc::n, %1$sTgt::label)"),
-      "public record %1$sTgt(String label) {}\n"
-    )
-      .stream()
-      .map(declaration -> declaration.formatted("Rl0"))
-      .map(code -> source(declaredName(code), head + code))
-      .toArray(JavaFileObject[]::new);
-    final var compilation = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
-    assertTrue(compilation.success(), compilation::errorMessages);
-    final var classes = compilation.define(MethodHandles.lookup());
-    final var src = classes.get(PACKAGE + ".Rl0Src");
-    final var tgt = classes.get(PACKAGE + ".Rl0Tgt");
-    final var bridge = classes.get(PACKAGE + ".Rl0SrcToRl0TgtBridge");
-    final Attempt forward = () ->
-      bridge
-        .getMethod("forward", src)
-        .invoke(null, src.getConstructor(String.class, String.class).newInstance("7", "own"));
-    final Attempt backward = () ->
-      bridge.getMethod("backward", tgt).invoke(null, tgt.getConstructor(String.class).newInstance("q"));
-    assertEquals("#0(label=\"7\")", shapeOf(forward));
-    assertEquals("#0(n=\"q\", label=null)", shapeOf(backward));
-  }
-
-  @Test
   @DisplayName(
     "a conversion taking a class no value of a type-variable property can be is refused by javac on its row, on both paths"
   )
@@ -16521,86 +16442,6 @@ class CrossPathCorpusTest {
         REFUSED + "and no Integer is a String"
       )
     );
-  }
-
-  @Test
-  @DisplayName(
-    "a generic or raw via result converts on both paths where javac accepts the call written by hand, and is refused" +
-      " by name on both where it does not or where no value of it fits"
-  )
-  void aGenericOrRawViaResultAgreesWithJavacOnBothPaths() throws ReflectiveOperationException {
-    final var failures = new ArrayList<String>();
-    var index = 0;
-    for (final var row : GENERIC_RESULTS) {
-      final var prefix = "Xg" + index++;
-      final var what = prefix + " " + row.forward() + " from " + row.source() + " into " + row.target();
-      final var targetSample = row.target().equals("long") ? "0L" : "null";
-      final var declarations = List.of(
-        "public class %1$sChMap {\n" +
-          "  public static " +
-          row.forward() +
-          "\n  public static " +
-          row.source() +
-          " backward(final " +
-          row.target() +
-          " b) { return " +
-          (row.source().equals("int") ? "0" : "null") +
-          "; }\n}\n",
-        sampled("%1$sSrc", row.source() + " child", "new %1$sSrc(" + row.sample() + ")"),
-        forwardFieldBridge("%1$sSrc", "%1$sTgt", "via(%1$sSrc::child, %1$sTgt::child, %1$sChMap.class)"),
-        sampled("%1$sTgt", row.target() + " child", "new %1$sTgt(" + targetSample + ")"),
-        "public class %1$sRuntime {\n" +
-          "  public static Object mapper() {\n" +
-          "    return io.github.eschizoid.telescope.Telescope.mapperForward(%1$sSrc.class, %1$sTgt.class,\n" +
-          "      io.github.eschizoid.telescope.mapping.Mapping.<%1$sSrc, %1$sTgt>via(%1$sSrc::child," +
-          " %1$sTgt::child, %1$sChMap.class));\n  }\n}\n"
-      );
-      final var all = cellSources(prefix, declarations).toArray(JavaFileObject[]::new);
-      final var plain = ProcessorHarness.compileFully(List.of(), List.of(), all);
-      if (!plain.success()) {
-        failures.add(what + ": the pair should compile without the processor: " + plain.errorMessages());
-        continue;
-      }
-      final var pair = Arrays.copyOf(all, all.length - 1);
-      final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), pair);
-      final var classes = plain.define(MethodHandles.lookup());
-      final Attempt mapper = () -> classes.get(PACKAGE + "." + prefix + "Runtime").getMethod("mapper").invoke(null);
-      if (row.owed().startsWith(REFUSED)) {
-        final var fragment = row.owed().substring(REFUSED.length());
-        if (processed.success() || !processed.hasError("'child'") || !processed.hasError(fragment)) {
-          failures.add(what + ": the processor owed a refusal naming the row, saw " + describe(processed));
-        }
-        if (!errorsInGenerated(processed).isEmpty()) {
-          failures.add(what + ": and no error inside the generated file: " + errorsInGenerated(processed));
-        }
-        final var runtime = refusalOf(mapper);
-        if (runtime == null || !runtime.contains("'child'") || !runtime.contains(fragment)) {
-          failures.add(what + ": the runtime owed a refusal naming the row when it is built, saw " + runtime);
-        }
-        continue;
-      }
-      if (!processed.success()) {
-        failures.add(what + ": the generated bridge should compile: " + processed.errorMessages());
-        continue;
-      }
-      if (!processed.warningsInGenerated().isEmpty()) {
-        failures.add(what + ": the generated bridge warns: " + processed.warningsInGenerated());
-      }
-      final Class<Object> src = cast(classes.get(PACKAGE + "." + prefix + "Src"));
-      @SuppressWarnings("unchecked")
-      final Attempt runtime = () -> ((Mapper<Object, Object>) mapper.get()).map(src.getMethod("sample").invoke(null));
-      final var bridge = emitted(processed, plain, prefix);
-      final Attempt generated = () ->
-        bridge.getMethod("forward", src).invoke(null, src.getMethod("sample").invoke(null));
-      final var generatedShape = shapeOf(generated);
-      final var runtimeShape = shapeOf(runtime);
-      if (!generatedShape.equals(row.owed()) || !runtimeShape.equals(row.owed())) {
-        failures.add(
-          what + ": both paths owed " + row.owed() + ", generated " + generatedShape + ", runtime " + runtimeShape
-        );
-      }
-    }
-    assertTrue(failures.isEmpty(), () -> failures.size() + " row(s) failed:\n  " + String.join("\n  ", failures));
   }
 
   /** Whether a compilation succeeded, or the errors it reported. */

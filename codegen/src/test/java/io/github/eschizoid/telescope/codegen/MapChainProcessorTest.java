@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.TreeMap;
 import javax.annotation.processing.Processor;
@@ -1257,8 +1256,7 @@ class MapChainProcessorTest {
         import io.github.eschizoid.telescope.Telescope;
         public class Own {
           public static final class From<X> {
-            @SuppressWarnings({ "unchecked", "rawtypes" })
-            public <Y> Mapper<X, Y> to(Class<Y> y) { return Telescope.mapperForward((Class<X>) (Class) A.class, y); }
+            public <Y> Mapper<X, Y> to(Class<Y> y) { return null; }
           }
           static <X> From<X> map(Class<X> x) { return new From<>(); }
           public final Mapper<A, B> inst = map(A.class).to(B.class);
@@ -1336,25 +1334,6 @@ class MapChainProcessorTest {
       ),
       () -> String.join("\n", warnings)
     );
-  }
-
-  /**
-   * The sources {@code @Bridge} fields and classes generate, and the errors, of a compilation of
-   * {@code sources}: every generated source but a chain's.
-   */
-  private static Map<String, Object> oldStyle(final List<JavaFileObject> sources) {
-    final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
-      List.of(),
-      sources.toArray(JavaFileObject[]::new)
-    );
-    final var generated = new TreeMap<String, String>();
-    for (final var entry : compiled.generated().entrySet()) {
-      if (!entry.getKey().contains("_")) {
-        generated.put(entry.getKey(), entry.getValue());
-      }
-    }
-    return Map.of("generated", generated, "errors", errors(compiled));
   }
 
   // ---------------------------------------------------------------- enum constants

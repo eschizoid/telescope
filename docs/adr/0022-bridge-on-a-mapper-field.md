@@ -1,6 +1,11 @@
 # ADR-0022: `@Bridge` on a runtime mapper field
 
-**Status:** Accepted · **Date:** 2026-10-23
+**Status:** Superseded · **Date:** 2026-10-23 (superseded 2026-12-26)
+
+> **Superseded (2026-12-26, 2.6.0).** `@Bridge` on a mapper field is removed, with the `Telescope.mapper` and
+> `mapperForward` calls it compiled and their rows. A `static final` field initialised by `map(A.class).to(B.class)` is
+> compiled with no annotation (ADR-0028); the chain finds its generated code, as this record's factory found its bridge,
+> by its class and pair. A two-way mapper becomes two chains, one per direction.
 
 ## Context
 

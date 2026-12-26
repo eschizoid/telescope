@@ -1,8 +1,7 @@
 /**
- * Quarkus 4 extension module for telescope: a bean of every {@code @Bridge} mapper field, and the
- * answers Quarkus REST gives telescope's refusals. The build steps live in the {@code
- * telescope-quarkus-deployment} artifact. It exports no package; Quarkus loads its classes from the
- * class path.
+ * Quarkus 4 extension module for telescope: a bean of every mapper field, and the answers Quarkus
+ * REST gives telescope's refusals. The build steps live in the {@code telescope-quarkus-deployment}
+ * artifact. It exports no package; Quarkus loads its classes from the class path.
  */
 module io.github.eschizoid.telescope.quarkus {
   requires transitive io.github.eschizoid.telescope;
