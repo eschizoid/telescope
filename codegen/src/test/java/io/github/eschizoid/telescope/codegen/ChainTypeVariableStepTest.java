@@ -15,10 +15,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A {@code from(step, MAPPER)} over a property a class types by a type variable. A source property
- * typed by a variable is handed to a mapper of the variable's bound, whatever the bound, and a list
- * of it element by element. A variable with no bound promises no class the mapper takes, and a
- * target property typed by a variable may be given a narrower class than the mapper makes, so both
- * are refused by name. Each case gives one answer on both paths.
+ * typed by a variable is handed to a mapper of the variable's bound, whatever the bound. A list of
+ * it has elements of no class of their own, a variable with no bound promises no class the mapper
+ * takes, and a target property typed by a variable may be given a narrower class than the mapper
+ * makes, so each of those is refused by name. Each case gives one answer on both paths.
  */
 class ChainTypeVariableStepTest {
 
@@ -117,10 +117,13 @@ class ChainTypeVariableStepTest {
   }
 
   @Test
-  @DisplayName("a list of a variable is converted element by element through a mapper of its bound")
-  void aVariableInAList() throws ReflectiveOperationException {
+  @DisplayName("a list of a variable is refused element by element, as an element of no class of its own")
+  void aListOfAVariableIsRefused() throws ReflectiveOperationException {
     assertEquals(
-      both("converted: T[items=[InnerView[name=in]]]"),
+      both(
+        "refused: M.R cannot convert each element of S.items: an element of no class of its own is not what a mapper" +
+          " takes"
+      ),
       answers(
         "ctv2",
         "public record S<V extends Inner>(java.util.List<V> items) {}",
