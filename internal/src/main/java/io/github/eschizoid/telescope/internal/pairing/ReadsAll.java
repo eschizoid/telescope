@@ -202,7 +202,7 @@ public final class ReadsAll<T> {
       reads.blind().isEmpty()
         ? refusal
         : refusal +
-          "\n  " +
+          "\n\n    " +
           ChainWording.handedWhole(reads.blind(), sourceName, props.isSealedInterfaceType(props.rawType(source))),
       List.copyOf(notes)
     );

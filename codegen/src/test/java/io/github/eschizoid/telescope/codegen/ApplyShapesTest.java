@@ -236,8 +236,9 @@ class ApplyShapesTest {
     assertEquals("[1x9, 2x2] [1x1, 2x2, nullx3] [2x5]", both("Lines", "viewed"));
     assertEquals("[1x1, nullx3] [x]", both("Lines", "copied"));
     assertEquals(
-      "LinesMappers.STUCK: Stuck.tags holds no collection a change can write into, and there is no setTags(...) to give" +
-        " it one; nothing was written | [a]",
+      "LinesMappers.STUCK cannot write into Stuck.tags: it holds no collection; nothing was written\n" +
+        "\n" +
+        "    Write  public void setTags(… tags)  a setter to give it one | [a]",
       both("Lines", "stuck")
     );
   }

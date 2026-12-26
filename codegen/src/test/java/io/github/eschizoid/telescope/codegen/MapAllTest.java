@@ -126,9 +126,11 @@ class MapAllTest {
     );
     refusedAlike(
       said(BANK_MODEL, BANK, "ENTRY", BANK_LINE, "String purposeCode"),
-      "Job.ENTRY: mapAll reads every property of StatementLine and of what it reaches, and no word reads" +
-        " StatementLine.purposeCode\n  Read it in a word, or say it is not read on purpose:" +
-        " except(StatementLine::purposeCode)"
+      "Job.ENTRY does not use purposeCode: mapAll uses everything of StatementLine\n" +
+        "\n" +
+        "    StatementLine.purposeCode  not used\n" +
+        "\n" +
+        "    Write  .except(StatementLine::purposeCode)  not used, on purpose"
     );
     ranAlike(
       said(
@@ -179,8 +181,11 @@ class MapAllTest {
     ranAlike(said(CLINIC_MODEL, CLINIC, "EVENT", CLINIC_VISIT, null), EVENT_SEEN);
     refusedAlike(
       said(CLINIC_MODEL, CLINIC, "EVENT", CLINIC_VISIT, "String notes"),
-      "Job.EVENT: mapAll reads every property of Appointment and of what it reaches, and no word reads" +
-        " Appointment.notes\n  Read it in a word, or say it is not read on purpose: except(Appointment::notes)"
+      "Job.EVENT does not use notes: mapAll uses everything of Appointment\n" +
+        "\n" +
+        "    Appointment.notes  not used\n" +
+        "\n" +
+        "    Write  .except(Appointment::notes)  not used, on purpose"
     );
     refusedAlike(
       said(
@@ -190,8 +195,11 @@ class MapAllTest {
         CLINIC_VISIT.replace("/*P*/", ", null"),
         null
       ),
-      "Job.EVENT: mapAll reads every property of Appointment and of what it reaches, and no word reads" +
-        " Appointment.patient.phone\n  Read it in a word, or say it is not read on purpose: except(Patient::phone)"
+      "Job.EVENT does not use phone: mapAll uses everything of Appointment\n" +
+        "\n" +
+        "    Appointment.patient.phone  not used\n" +
+        "\n" +
+        "    Write  .except(Patient::phone)  not used, on purpose"
     );
   }
 
@@ -273,8 +281,11 @@ class MapAllTest {
     );
     refusedAlike(
       said(EXPORT_MODEL, EXPORT, "EXPORT", CUSTOMER, "String phone"),
-      "Job.EXPORT: mapAll reads every property of Customer and of what it reaches, and no word reads" +
-        " Customer.phone\n  Read it in a word, or say it is not read on purpose: except(Customer::phone)"
+      "Job.EXPORT does not use phone: mapAll uses everything of Customer\n" +
+        "\n" +
+        "    Customer.phone  not used\n" +
+        "\n" +
+        "    Write  .except(Customer::phone)  not used, on purpose"
     );
     refusedAlike(
       said(
@@ -284,8 +295,11 @@ class MapAllTest {
         CUSTOMER.replace("/*A*/", ", null"),
         null
       ),
-      "Job.EXPORT: mapAll reads every property of Customer and of what it reaches, and no word reads" +
-        " Customer.contact.address.country\n  Read it in a word, or say it is not read on purpose: except(Address::country)"
+      "Job.EXPORT does not use country: mapAll uses everything of Customer\n" +
+        "\n" +
+        "    Customer.contact.address.country  not used\n" +
+        "\n" +
+        "    Write  .except(Address::country)  not used, on purpose"
     );
   }
 
@@ -321,8 +335,11 @@ class MapAllTest {
     );
     refusedAlike(
       said(IMPORT_MODEL, IMPORT, "IMPORT", ROW, "String phone"),
-      "Job.IMPORT: mapAll reads every property of CustomerRow and of what it reaches, and no word reads" +
-        " CustomerRow.phone\n  Read it in a word, or say it is not read on purpose: except(CustomerRow::phone)"
+      "Job.IMPORT does not use phone: mapAll uses everything of CustomerRow\n" +
+        "\n" +
+        "    CustomerRow.phone  not used\n" +
+        "\n" +
+        "    Write  .except(CustomerRow::phone)  not used, on purpose"
     );
   }
 
@@ -347,8 +364,11 @@ class MapAllTest {
     ranAlike(said(EVENTS_MODEL, EVENTS, "FAILED", FAILURE, null), "FailedPayload[retry=true]");
     refusedAlike(
       said(EVENTS_MODEL, EVENTS, "FAILED", FAILURE, "String gateway"),
-      "Job.FAILED: mapAll reads every property of PaymentFailed and of what it reaches, and no word reads" +
-        " PaymentFailed.gateway\n  Read it in a word, or say it is not read on purpose: except(PaymentFailed::gateway)"
+      "Job.FAILED does not use gateway: mapAll uses everything of PaymentFailed\n" +
+        "\n" +
+        "    PaymentFailed.gateway  not used\n" +
+        "\n" +
+        "    Write  .except(PaymentFailed::gateway)  not used, on purpose"
     );
   }
 
@@ -368,10 +388,13 @@ class MapAllTest {
         FAILURE,
         null
       ),
-      "Job.FAILED: mapAll reads every property of PaymentFailed and of what it reaches, and no word reads" +
-        " PaymentFailed.attempt\n  Read it in a word, or say it is not read on purpose: except(PaymentFailed::attempt)\n" +
-        "  Whole.retry is handed the whole PaymentFailed, so telescope cannot see what it reads: read those properties" +
-        " in words or name them in except"
+      "Job.FAILED does not use attempt: mapAll uses everything of PaymentFailed\n" +
+        "\n" +
+        "    PaymentFailed.attempt  not used\n" +
+        "\n" +
+        "    Write  .except(PaymentFailed::attempt)  not used, on purpose\n" +
+        "\n" +
+        "    Whole.retry is handed the whole PaymentFailed, so telescope cannot see what it reads: read those properties in words or name them in except"
     );
   }
 
@@ -387,8 +410,11 @@ class MapAllTest {
       record Entry(String id, Card patient) {}
       """;
     final var refusal =
-      "Job.ENTRY: mapAll reads every property of Visit and of what it reaches, and no word reads Visit.patient.mrn\n" +
-      "  Read it in a word, or say it is not read on purpose: except(Patient::mrn)";
+      "Job.ENTRY does not use mrn: mapAll uses everything of Visit\n" +
+      "\n" +
+      "    Visit.patient.mrn  not used\n" +
+      "\n" +
+      "    Write  .except(Patient::mrn)  not used, on purpose";
     final var visit = "new Visit(\"V1\", new Patient(\"Ada\", \"MRN9\"))";
     refusedAlike(
       said(model, "  Mapper<Visit, Entry> ENTRY = mapAll(Visit.class).to(Entry.class);\n", "ENTRY", visit, null),
@@ -428,8 +454,11 @@ class MapAllTest {
       null
     );
     assertEquals(
-      "error: Job.EVENT: mapAll reads every property of Appointment and of what it reaches, and no word reads" +
-        " Appointment.patient.phone\n  Read it in a word, or say it is not read on purpose: except(Patient::phone)",
+      "error: Job.EVENT does not use phone: mapAll uses everything of Appointment\n" +
+        "\n" +
+        "    Appointment.patient.phone  not used\n" +
+        "\n" +
+        "    Write  .except(Patient::phone)  not used, on purpose",
       gained.generated()
     );
     assertEquals(seen, gained.runtime());
@@ -441,32 +470,42 @@ class MapAllTest {
     final var cells = List.of(
       List.of(
         BANK.replace("mapAll(", "map("),
-        "Job.ENTRY: except is a word of mapAll(...), which insists every property of the source is read\n" +
-          "  Write mapAll(...) in place of map(...), or take the except out"
+        "Job.ENTRY cannot use except: it is a word of mapAll(...)\n" +
+          "\n" +
+          "    Write  mapAll(...) in place of map(...)\n" +
+          "    or     take the except out"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, StatementLine::bankRef"),
-        "Job.ENTRY: except(StatementLine::bankRef) names a property the mapper reads, at" +
-          " set(JournalEntry::entryId)\n  Take it out of except, or out of that word"
+        "Job.ENTRY cannot leave out StatementLine::bankRef: set(JournalEntry::entryId) reads it\n" +
+          "\n" +
+          "    Write  take StatementLine::bankRef out of except\n" +
+          "    or     take it out of set(JournalEntry::entryId)"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::bookingDate"),
-        "Job.ENTRY: except(StatementLine::bookingDate) names a property the mapper reads, at" +
-          " its pair of one name\n  Take it out of except, or out of that word"
+        "Job.ENTRY cannot leave out StatementLine::bookingDate: its pair of one name reads it\n" +
+          "\n" +
+          "    Write  take StatementLine::bookingDate out of except\n" +
+          "    or     take it out of its pair of one name"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, StatementLine::valueDate"),
-        "Job.ENTRY: except names StatementLine::valueDate twice\n  Name it once"
+        "Job.ENTRY cannot leave out StatementLine::valueDate twice: except names it twice\n" +
+          "\n" +
+          "    Write  one of the two"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, Books::toString"),
-        "Job.ENTRY: except(Books::toString) names no property of Books\n" +
-          "  Name a property of Books: a record component, or a getter"
+        "Job.ENTRY cannot leave out Books::toString: it is no property of Books\n" +
+          "\n" +
+          "    Write  .except(Books::…)  a record component or a getter"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, Unused::note"),
-        "Job.ENTRY: except(Unused::note) names a property of Unused, a class StatementLine does not reach" +
-          " through its properties\n  Name a property of StatementLine, or of a class one of its properties holds"
+        "Job.ENTRY cannot leave out Unused::note: StatementLine does not reach Unused\n" +
+          "\n" +
+          "    Write  .except(StatementLine::…)  a property of StatementLine or of a class it holds"
       )
     );
     for (final var cell : cells) refusedAlike(said(BANK_MODEL, cell.get(0), "ENTRY", BANK_LINE, null), cell.get(1));

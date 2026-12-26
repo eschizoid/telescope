@@ -164,8 +164,12 @@ class MapReferenceRefusalTest {
   void wrongTypeByName() {
     assertEquals(
       """
-      Mappers.M: Order.customer refers to a Customer, and Sent.customer, a String, is not its id, a Long
-        Send the id of the Customer, or set(Order::getCustomer).from(...)""",
+      Mappers.M cannot refer to a Customer for Order.customer: Sent.customer is a String, and its id is a Long
+
+          Sent.customer  String
+
+          Write  …                                  the id of the Customer, sent
+          or     set(Order::getCustomer).from(...)""",
       refused(
         "Mapper<Sent, Order> M = map(Sent.class).to(Order.class);",
         "public record Sent(String customer, String note) {}"
@@ -178,9 +182,11 @@ class MapReferenceRefusalTest {
   void wrongTypeThroughFrom() {
     assertEquals(
       """
-      Mappers.M: Order.customer refers to a Customer, and set(Order::getCustomer).from(Sent::name), a String, \
-      is not its id, a Long
-        Send the id of the Customer""",
+      Mappers.M cannot refer to a Customer for Order.customer: set(Order::getCustomer).from(Sent::name) is a String, and its id is a Long
+
+          set(Order::getCustomer).from(Sent::name)  String
+
+          Write  …  the id of the Customer, sent""",
       refused(
         "Mapper<Sent, Order> M = map(Sent.class).to(Order.class).set(Order::getCustomer).from(Sent::name);",
         "public record Sent(String name, String note) {}"
@@ -229,9 +235,12 @@ class MapReferenceRefusalTest {
       "public record Sent(java.util.List<SentLine> lines) {}\n---\npublic record SentLine(Long id, Long ord, Integer quantity) {}";
     assertEquals(
       """
-      Mappers.M: each(Ord::getLines, Mappers.LINE) points each Line at its Ord, and Mappers.LINE would write \
-      Line.ord from SentLine.ord
-        Take ord out of SentLine, or name it in except(SentLine::ord) in Mappers.LINE""",
+      Mappers.M cannot let Mappers.LINE write Line.ord: each(Ord::getLines, Mappers.LINE) points each Line at its Ord
+
+          SentLine.ord  sent
+
+          Write  take ord out of SentLine
+          or     .except(SentLine::ord)    in Mappers.LINE""",
       refused(
         "Updater<SentLine, Line> LINE = apply(SentLine.class).to(Line.class).matching(Line::getId);\n" +
           "  Updater<Sent, Ord> M = apply(Sent.class).to(Ord.class).each(Ord::getLines, LINE);",
@@ -254,9 +263,11 @@ class MapReferenceRefusalTest {
   void mapperInEachWritingTheBackReferenceRefused() {
     assertEquals(
       """
-      Mappers.M: each(Ord::getLines, Mappers.LINE) points each Line at its Ord, and Mappers.LINE would write \
-      Line.ord from SentLine.ord
-        Take ord out of SentLine""",
+      Mappers.M cannot let Mappers.LINE write Line.ord: each(Ord::getLines, Mappers.LINE) points each Line at its Ord
+
+          SentLine.ord  sent
+
+          Write  take ord out of SentLine""",
       refused(
         "Mapper<SentLine, Line> LINE = map(SentLine.class).to(Line.class);\n" +
           "  Mapper<Sent, Ord> M = map(Sent.class).to(Ord.class).each(Ord::getLines, LINE);",

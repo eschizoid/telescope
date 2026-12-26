@@ -78,7 +78,7 @@ class ChainLastLookTest {
     );
     // The generated refusal is led by "Deep map: ", which the runtime's drops; the rest is one
     // text.
-    final var shared = owed.substring(owed.indexOf("component 'm'"));
+    final var shared = "cannot fill m: it" + owed.substring(owed.indexOf("component 'm'") + "component 'm'".length());
     for (final var answer : answers) {
       assertTrue(answer.startsWith("refused: ") && answer.contains(shared), () -> answers + "\nowed: " + shared);
     }

@@ -220,8 +220,11 @@ class FromLambdaTest {
         }
       """;
     final var refusal =
-      "Clinic.TYPED: set(CalendarEvent::start).from(...) ends in a lambda whose parameter is typed, so Java does" +
-      " not check what it gives against the property\n  Leave the type out, as from(a -> ...), or name a method";
+      "Clinic.TYPED cannot check the lambda in set(CalendarEvent::start).from(...): its parameter is typed\n" +
+      "\n" +
+      "    .set(CalendarEvent::start).from(...)\n" +
+      "\n" +
+      "    Write  .set(CalendarEvent::start).from(a -> …)  the parameter without its type, or a method";
     assertEquals(List.of(refusal), refusals(mapper));
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), clinic(mapper));
     assertTrue(plain.success(), plain::errorMessages);
@@ -236,8 +239,11 @@ class FromLambdaTest {
   void blockBodyRefused() {
     assertEquals(
       List.of(
-        "Clinic.BLOCK: set(CalendarEvent::title).from(...) is given a lambda with a block body, and a step of from" +
-          " is one expression\n  Move it to a method and name it: from(Owner::method)"
+        "Clinic.BLOCK cannot read the lambda for title: it has a block body\n" +
+          "\n" +
+          "    .set(CalendarEvent::title).from(a -> { ... })\n" +
+          "\n" +
+          "    Write  .set(CalendarEvent::title).from(…)  a method of yours holding the body, taking an Appointment"
       ),
       refusals(
         """
@@ -360,32 +366,28 @@ class FromLambdaTest {
           return run(MIXED, at(Instant.EPOCH, new Patient("Ada"), List.of()));
         }
       """;
-    final var lead =
-      "Clinic.MIXED: set(CalendarEvent::title).from(...) mixes a lambda with other steps, and a from is one" +
-      " lambda, or method references\n  ";
     assertEquals(
       List.of(
-        lead +
-          "Write it as method references, which skip a null between steps:" +
-          " set(CalendarEvent::title).from(Appointment::patient, Patient::name, String::trim), or as one lambda" +
-          " from the source, as from(a -> ...)"
+        "Clinic.MIXED cannot read set(CalendarEvent::title).from(...): a lambda is among other steps\n" +
+          "\n" +
+          "    Write  .set(CalendarEvent::title).from(Appointment::patient, Patient::name, String::trim)  method references, which skip a null\n" +
+          "    or     .set(CalendarEvent::title).from(a -> …)                                             one lambda from the source"
       ),
       refusals(mapper)
     );
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), clinic(mapper));
     assertTrue(plain.success(), plain::errorMessages);
     assertEquals(
-      "IllegalStateException: " +
-        lead +
-        "Write it as one lambda from the source, as from(a -> ...), or as method references, as" +
-        " from(Source::getX, X::getY), which skip a null between steps []",
+      "IllegalStateException: Clinic.MIXED cannot read set(CalendarEvent::title).from(...): a lambda is among other steps\n" +
+        "\n" +
+        "    Write  .set(CalendarEvent::title).from(a -> …)  one lambda from the source []",
       ApplyColumns.run(ApplyColumns.loader(plain), "lam.Clinic", "mixed")
     );
     assertEquals(
       List.of(
-        "Clinic.AMBIGUOUS: set(CalendarEvent::title).from(...) mixes a lambda with other steps, and a from is one" +
-          " lambda, or method references\n  Write it as one lambda from the source, as from(a -> ...), or as method" +
-          " references, as from(Source::getX, X::getY), which skip a null between steps"
+        "Clinic.AMBIGUOUS cannot read set(CalendarEvent::title).from(...): a lambda is among other steps\n" +
+          "\n" +
+          "    Write  .set(CalendarEvent::title).from(a -> …)  one lambda from the source"
       ),
       refusals(
         """

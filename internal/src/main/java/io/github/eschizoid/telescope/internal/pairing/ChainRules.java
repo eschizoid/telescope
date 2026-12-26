@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiFunction;
@@ -76,7 +77,8 @@ public final class ChainRules<T> {
   /**
    * Another mapper of a pair, as a refusal names it: {@code label} as {@code M.INNER}, {@code
    * field}, the name a chain writes to name it, or null where no field holds it, and {@code
-   * carrier}, the binary name of the class declaring it, or null where it is not known.
+   * carrier}, the binary name of the class declaring it, or null where it is not known; {@code
+   * wordless} where it has no words of its own, so it matches names alone.
    */
   public record Declared(String label, String field, String carrier, boolean wordless) {
     /** A mapper whose declaring class is not known. */
@@ -264,16 +266,59 @@ public final class ChainRules<T> {
         pairs.add(new PairWalk.Pair<>(sourceCase, qualifying.getFirst()));
         continue;
       }
-      final var source = props.simpleName(sourceRoot);
-      final var target = props.simpleName(targetRoot);
-      if (qualifying.isEmpty()) return ChainWording.caseUnpaired(field, source, target, props.simpleName(sourceCase));
+      final var shape = caseShape(sourceCase);
+      if (qualifying.isEmpty()) {
+        final var shapes = new ArrayList<ChainWording.CaseShape>();
+        final var missing = new ArrayList<List<String>>();
+        List<String> fewest = null;
+        T closest = null;
+        for (final var targetCase : targetCases) {
+          shapes.add(caseShape(targetCase));
+          final var lacking = new ArrayList<String>();
+          for (final var property : shownOrder(targetCase)) {
+            if (!shape.properties().contains(property.name())) lacking.add(property.name());
+          }
+          missing.add(lacking);
+          // Of the cases lacking as few, the one sharing the most properties with the source case.
+          if (
+            fewest == null ||
+            lacking.size() < fewest.size() ||
+            (lacking.size() == fewest.size() && props.properties(targetCase).size() > props.properties(closest).size())
+          ) {
+            fewest = lacking;
+            closest = targetCase;
+          }
+        }
+        final var declarations = new ArrayList<String>();
+        for (final var property : shownOrder(closest)) {
+          if (fewest.contains(property.name())) declarations.add(shown(property.declared()) + " " + property.name());
+        }
+        return ChainWording.caseUnpaired(field, props.simpleName(targetRoot), shape, shapes, missing, declarations);
+      }
       final var ordered = new ArrayList<>(qualifying);
       ordered.sort((a, b) -> Integer.compare(props.properties(b).size(), props.properties(a).size()));
-      final var names = new ArrayList<String>();
-      for (final var candidate : ordered) names.add(props.simpleName(candidate));
-      return ChainWording.caseAmbiguous(field, source, target, props.simpleName(sourceCase), names);
+      final var candidates = new ArrayList<ChainWording.CaseShape>();
+      for (final var candidate : ordered) candidates.add(caseShape(candidate));
+      return ChainWording.caseAmbiguous(field, shape, candidates);
     }
     return List.copyOf(pairs);
+  }
+
+  /** The case {@code type} of a sealed interface, by its simple name and its properties' names. */
+  private ChainWording.CaseShape caseShape(final T type) {
+    final var names = new ArrayList<String>();
+    for (final var property : shownOrder(type)) names.add(property.name());
+    return new ChainWording.CaseShape(props.simpleName(type), names);
+  }
+
+  /**
+   * The properties of {@code type} in the order a refusal lists them: as a record declares them,
+   * and by name for a bean, whose getters have no order both paths read alike.
+   */
+  private List<Property<T>> shownOrder(final T type) {
+    final var properties = new ArrayList<>(props.properties(type));
+    if (!props.isRecordType(type)) properties.sort((a, b) -> a.name().compareTo(b.name()));
+    return properties;
   }
 
   /**
@@ -621,7 +666,8 @@ public final class ChainRules<T> {
             name,
             ChainWording.accessor(name, record, primitiveBoolean),
             shown(property.declared()),
-            top
+            top,
+            top ? "" : placeOf(props.rawType(target), props.rawType(pair.target()))
           ),
           List.copyOf(cases)
         );
@@ -1138,7 +1184,8 @@ public final class ChainRules<T> {
     }
     String byNameDeclaration = null;
     String byNameWord = null;
-    if (byNamePasses && word != null && !words.isEmpty()) {
+    // A mapper of the pair with no words of its own matches names already, so none is offered.
+    if (byNamePasses && word != null && !words.isEmpty() && others.stream().noneMatch(Declared::wordless)) {
       final var plain = ChainWording.mapperFieldFor(to);
       var name = plain;
       // A field named as a class would shadow it where the declaration names the class.
@@ -1490,14 +1537,15 @@ public final class ChainRules<T> {
     final T holds,
     final String property
   ) {
-    return fromValue(field, word, source, steps, gives, holds, null, property);
+    return fromValue(field, word, source, steps, gives, holds, null, property, null);
   }
 
   /**
    * As {@link #fromValue(String, String, Object, int, Object, Object, String)}, where {@code owner}
    * is the class holding the target property: a value that names the entity the property refers to,
    * as these rules' {@link EntityFacts} answer it, makes a reference, as a property of the same
-   * name would, and one that cannot name it is refused.
+   * name would, and one that cannot name it is refused. {@code unknown} names the first step since
+   * which the type of the value is not known, where {@code gives} is null, or is null.
    */
   public FromValue fromValue(
     final String field,
@@ -1507,7 +1555,8 @@ public final class ChainRules<T> {
     final T gives,
     final T holds,
     final T owner,
-    final String property
+    final String property,
+    final String unknown
   ) {
     final var reference =
       entities == null || owner == null || gives == null ? null : entities.reference(owner, property);
@@ -1540,7 +1589,14 @@ public final class ChainRules<T> {
     if (gives == null) {
       if (anyObject(held)) return new Fits();
       return new Refused(
-        ChainWording.fromUnknown(field, word, property, shown(held), unknown(word, source, steps, held, property))
+        ChainWording.fromUnknown(
+          field,
+          word,
+          property,
+          shown(held),
+          unknown,
+          unknown(word, source, steps, held, property)
+        )
       );
     }
     final var given = props.boxed(gives);
@@ -1568,15 +1624,13 @@ public final class ChainRules<T> {
           property,
           String.join(" & ", each),
           steps < MOST_STEPS
-            ? "Write a static method that takes " +
-              ApplyWording.article(shown(given)) +
-              " and returns a class that is " +
-              String.join(" and ", each.stream().map(ApplyWording::article).toList()) +
-              ", and add it as a step: " +
-              open +
-              ", Conversions::to" +
-              methodPart(held) +
-              ")"
+            ? new ChainWording.Offer(
+                "." + open + ", " + ChainWording.UNKNOWN + ")",
+                "a static method of yours that takes " +
+                  ApplyWording.article(shown(given)) +
+                  " and returns a class that is " +
+                  String.join(" and ", each.stream().map(ApplyWording::article).toList())
+              )
             : wholeSource(word, source, held, property)
         )
       );
@@ -1652,7 +1706,8 @@ public final class ChainRules<T> {
    * a mapper of the pair.
    */
   public String lineFor(final String word, final T source, final T given, final T held, final String property) {
-    return proposal(word, source, 1, props.boxed(given), props.boxed(held), property);
+    final var offer = proposal(word, source, 1, props.boxed(given), props.boxed(held), property);
+    return "Write " + offer.line() + ", " + offer.note();
   }
 
   /** The decision of the pair, read for a value; {@code optionals} where an Optional converts. */
@@ -1711,7 +1766,7 @@ public final class ChainRules<T> {
    * else a method the developer writes. A proposal that cannot be written, past the longest {@code
    * from} or a mapper after more than one step, gives way to a method taking the whole source.
    */
-  private String proposal(
+  private ChainWording.Offer proposal(
     final String word,
     final T source,
     final int steps,
@@ -1719,32 +1774,39 @@ public final class ChainRules<T> {
     final T held,
     final String property
   ) {
-    final var open = word.substring(0, word.length() - 1);
+    final var open = "." + word.substring(0, word.length() - 1);
     final var givenName = shown(given);
     final var heldName = shown(held);
-    final var exact = exactStep(props.typeName(props.rawType(given)), props.typeName(props.rawType(held)));
+    final var givenType = props.typeName(props.rawType(given));
+    final var heldType = props.typeName(props.rawType(held));
+    final var exact = exactStep(givenType, heldType);
     if (exact != null && steps < MOST_STEPS) {
       final var verb = exact.endsWith("::toString")
-        ? "writing it as text"
-        : props.typeName(props.rawType(given)).equals("java.lang.String")
-          ? "parsing it"
-          : "narrowing it, which fails on a value that does not fit";
-      return "Add a step " + verb + ": " + open + ", " + exact + ")";
+        ? "writes it as text"
+        : givenType.equals("java.lang.String")
+          ? "parses it"
+          : "narrows it, and fails on a value that does not fit";
+      return new ChainWording.Offer(open + ", " + exact + ")", verb);
     }
     if (exact != null) return wholeSource(word, source, held, property);
-    final var method = "Conversions::to" + methodPart(held);
-    if (
-      NUMBERS.contains(props.typeName(props.rawType(given))) && NUMBERS.contains(props.typeName(props.rawType(held)))
-    ) {
-      final var lost =
-        capitalised(ApplyWording.article(heldName)) +
-        " holds only some of the values of " +
-        ApplyWording.article(givenName) +
-        ", and the JDK has no step that narrows it exactly, so a value can be lost: write the method that narrows" +
-        " it as you need";
+    // A Number gives each of the JDK's numbers by its own method, which narrows as Java does.
+    if (givenType.equals("java.lang.Number") && NUMBERS.contains(heldType) && steps < MOST_STEPS) {
+      final var primitive = heldType.equals("java.lang.Integer")
+        ? "int"
+        : heldType.substring(heldType.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+      return new ChainWording.Offer(open + ", Number::" + primitive + "Value)", "narrows it as Java does");
+    }
+    if (NUMBERS.contains(givenType) && NUMBERS.contains(heldType)) {
       return steps < MOST_STEPS
-        ? lost + ", and add it as a step: " + open + ", " + method + ")"
-        : lost + ".\n  " + wholeSource(word, source, held, property);
+        ? new ChainWording.Offer(
+            open + ", " + ChainWording.UNKNOWN + ")",
+            "a method of yours that narrows " +
+              ApplyWording.article(givenName) +
+              " into " +
+              ApplyWording.article(heldName) +
+              " as you need"
+          )
+        : wholeSource(word, source, held, property);
     }
     // A container of objects read alone converts each element through a mapper named after its
     // step, as each does for the source property of its name.
@@ -1756,37 +1818,30 @@ public final class ChainRules<T> {
       heldView.elementType() != null &&
       buildable(heldView.elementType())
     ) {
-      return (
-        "Convert each element through a mapper of " +
-        shown(givenView.elementType()) +
-        " to " +
-        shown(heldView.elementType()) +
-        ": " +
-        open +
-        ", MAPPER)"
+      return new ChainWording.Offer(
+        open + ", " + ChainWording.UNKNOWN + ")",
+        "a mapper of " + shown(givenView.elementType()) + " to " + shown(heldView.elementType()) + ", for each element"
       );
     }
     if (buildable(held)) {
       return steps == 1
-        ? "Convert it through a mapper of " + givenName + " to " + heldName + ": " + open + ", MAPPER)"
-        : "Declare a mapper of " +
-          props.simpleName(source) +
-          " to " +
-          heldName +
-          " that makes it, and name it: " +
-          word.substring(0, word.indexOf(").from(") + ").from(".length()) +
-          "MAPPER)";
+        ? new ChainWording.Offer(
+            open + ", " + ChainWording.UNKNOWN + ")",
+            "a mapper of " + givenName + " to " + heldName
+          )
+        : new ChainWording.Offer(
+            "." + word.substring(0, word.indexOf(").from(") + ").from(".length()) + ChainWording.UNKNOWN + ")",
+            "a mapper of " + props.simpleName(source) + " to " + heldName + " that makes it"
+          );
     }
     return steps < MOST_STEPS
-      ? "Write a static method that takes " +
-        ApplyWording.article(shown(given)) +
-        " and gives " +
-        ApplyWording.article(shown(held)) +
-        ", and add it as a step: " +
-        open +
-        ", " +
-        method +
-        ")"
+      ? new ChainWording.Offer(
+          open + ", " + ChainWording.UNKNOWN + ")",
+          "a static method of yours that takes " +
+            ApplyWording.article(givenName) +
+            " and gives " +
+            ApplyWording.article(heldName)
+        )
       : wholeSource(word, source, held, property);
   }
 
@@ -1795,14 +1850,20 @@ public final class ChainRules<T> {
    * map}, the mapper itself, which a chain names in {@code from(MAPPER)} or after one step in
    * {@code from(step, MAPPER)}, and which checks what it makes; else a method taking the source.
    */
-  private String unknown(final String word, final T source, final int steps, final T held, final String property) {
+  private ChainWording.Offer unknown(
+    final String word,
+    final T source,
+    final int steps,
+    final T held,
+    final String property
+  ) {
     final var mapped = "Mapper::map)";
-    if (word.endsWith("(" + mapped) && steps == 1) return (
-      "Name the mapper itself in place of its map: " + word.substring(0, word.length() - mapped.length()) + "MAPPER)"
-    );
-    if (word.endsWith(", " + mapped) && steps == 2) return (
-      "Name the mapper itself in place of its map: " + word.substring(0, word.length() - mapped.length()) + "MAPPER)"
-    );
+    if ((word.endsWith("(" + mapped) && steps == 1) || (word.endsWith(", " + mapped) && steps == 2)) {
+      return new ChainWording.Offer(
+        "." + word.substring(0, word.length() - mapped.length()) + ChainWording.UNKNOWN + ")",
+        "the mapper itself, in place of its map"
+      );
+    }
     return wholeSource(word, source, held, property);
   }
 
@@ -1810,18 +1871,14 @@ public final class ChainRules<T> {
    * The word filling property {@code property} from a static method taking the whole source, which
    * reads what it needs and gives a {@code held}.
    */
-  private String wholeSource(final String word, final T source, final T held, final String property) {
+  private ChainWording.Offer wholeSource(final String word, final T source, final T held, final String property) {
     final var target = word.substring(0, word.indexOf(").from(") + ").from(".length());
-    return (
-      "Write a static method that takes " +
-      ApplyWording.article(props.simpleName(source)) +
-      " and gives the " +
-      shown(held) +
-      ", and fill the property with it: " +
-      target +
-      "Conversions::" +
-      property +
-      ")"
+    return new ChainWording.Offer(
+      "." + target + ChainWording.UNKNOWN + ")",
+      "a static method of yours that takes " +
+        ApplyWording.article(props.simpleName(source)) +
+        " and gives the " +
+        shown(held)
     );
   }
 
@@ -1912,19 +1969,28 @@ public final class ChainRules<T> {
   }
 
   /**
-   * The refusal of the words of a chain that fill one target property twice, or null. {@code
-   * filledTargets} are the target properties each word fills, in the order written.
+   * The refusal of two words of the chain {@code field} filling one property of {@code target}, or
+   * null: {@code filledTargets} names the property each word fills, and {@code kinds} the word, as
+   * {@code from}, {@code to}, {@code using} or {@code each}.
    */
-  public String filledTwice(final String field, final T target, final List<String> filledTargets) {
-    final var seen = new HashSet<String>();
-    for (final var name : filledTargets) {
-      if (seen.add(name)) continue;
+  public String filledTwice(
+    final String field,
+    final T target,
+    final List<String> filledTargets,
+    final List<String> kinds
+  ) {
+    for (var i = 0; i < filledTargets.size(); i++) {
+      final var name = filledTargets.get(i);
+      final var first = filledTargets.indexOf(name);
+      if (first == i) continue;
       final var property = propertyOf(target, name);
+      final var accessor = property == null ? name : property.reader();
       return ChainWording.filledTwice(
         field,
         props.simpleName(target),
         name,
-        property == null ? "" : shown(property.declared())
+        accessor,
+        List.of(kinds.get(first), kinds.get(i))
       );
     }
     return null;
@@ -2008,6 +2074,11 @@ public final class ChainRules<T> {
     );
     final var filled = propertyOf(target, written);
     final var targetView = filled == null ? null : rules.containerViewOf(filled.member());
+    // A container read into a property holding one of what the mapper makes is no misfit of the
+    // mapper: the property holds no container.
+    if (targetView == null && filled != null && fits(props.boxed(mapperTarget), props.boxed(filled.member()))) {
+      return severalIntoOne(field, source, target, read, written, sent, sourceView.kind(), filled, mapperTarget);
+    }
     if (targetView == null || !fits(mapperTarget, targetView.elementType())) return ChainWording.eachMisfit(
       field,
       word,
@@ -2054,6 +2125,55 @@ public final class ChainRules<T> {
       mapperSource,
       mapperTarget,
       null
+    );
+  }
+
+  /**
+   * The refusal of a container {@code sent}, of {@code kind}, read into {@code filled}, a property
+   * holding one {@code made}: a lambda picks the one value, or the target holds the container's
+   * kind.
+   */
+  private String severalIntoOne(
+    final String field,
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final Property<T> sent,
+    final ContainerView.Kind kind,
+    final Property<T> filled,
+    final T made
+  ) {
+    final var set =
+      ".set(" +
+      props.simpleName(target) +
+      "::" +
+      ChainWording.accessor(written, props.isRecordType(target), false) +
+      ").from(";
+    final var line =
+      kind == ContainerView.Kind.OPTIONAL
+        ? set +
+          "s -> s." +
+          ChainWording.accessor(read, props.isRecordType(source), false) +
+          "().map(" +
+          ChainWording.UNKNOWN +
+          "::map).orElse(null))"
+        : set + "s -> " + ChainWording.UNKNOWN + ")";
+    final var container =
+      kind == ContainerView.Kind.MAP_VALUES || kind == ContainerView.Kind.COLLECTION
+        ? null
+        : props.simpleName(props.erasure(sent.declared())) + "<" + props.simpleName(made) + "> " + written;
+    return ChainWording.severalIntoOne(
+      field,
+      props.simpleName(source) + "." + read,
+      shown(sent.declared()),
+      props.simpleName(target) + "." + written,
+      written,
+      shown(filled.declared()),
+      kind == ContainerView.Kind.OPTIONAL,
+      line,
+      container,
+      props.simpleName(target)
     );
   }
 
@@ -2285,8 +2405,63 @@ public final class ChainRules<T> {
       read.reader(),
       ChainWording.accessor(written.name(), props.isRecordType(target), primitiveBoolean),
       props.sameType(props.rawType(source), rootSource) && props.sameType(props.rawType(target), rootTarget),
-      refusal.contains("'" + read.name() + "[*]")
+      refusal.contains("'" + read.name() + "[*]"),
+      variables(props.rawType(source), declaredOf(source, read), props.rawType(target), declaredOf(target, written))
     );
+  }
+
+  /**
+   * How the property's two declared types differ where either is a type variable of its class, the
+   * class {@code source} declaring it as {@code read} and {@code target} as {@code written}: by
+   * their place among the class's type variables, by their bounds, or one fixed and one left to a
+   * variable; null where neither is a variable.
+   */
+  private String variables(final T source, final T read, final T target, final T written) {
+    final var readVariable = props.isTypeVariable(read);
+    final var writtenVariable = props.isTypeVariable(written);
+    if (!readVariable && !writtenVariable) return null;
+    final var sourceName = props.simpleName(source);
+    final var targetName = props.simpleName(target);
+    if (!readVariable) return (
+      targetName + " leaves it to " + shown(written) + ", and " + sourceName + " fixes it to " + shown(read)
+    );
+    if (!writtenVariable) return (
+      sourceName + " leaves it to " + shown(read) + ", and " + targetName + " fixes it to " + shown(written)
+    );
+    final var readAt = place(props.typeParameters(source), read);
+    final var writtenAt = place(props.typeParameters(target), written);
+    if (readAt >= 0 && writtenAt >= 0 && readAt != writtenAt) {
+      return (
+        "it is the " +
+        ordinal(readAt) +
+        " type of " +
+        sourceName +
+        " and the " +
+        ordinal(writtenAt) +
+        " of " +
+        targetName
+      );
+    }
+    final var readBound = props.simpleName(props.erasure(read));
+    final var writtenBound = props.simpleName(props.erasure(written));
+    if (!readBound.equals(writtenBound)) {
+      return sourceName + " bounds " + shown(read) + " by " + readBound + ", and " + targetName + " by " + writtenBound;
+    }
+    return sourceName + " gives it " + shown(read) + ", and " + targetName + " " + shown(written);
+  }
+
+  /** The place of the type variable {@code variable} among {@code parameters}, by name, or -1. */
+  private int place(final List<T> parameters, final T variable) {
+    for (var i = 0; i < parameters.size(); i++) {
+      if (props.typeName(parameters.get(i)).equals(props.typeName(variable))) return i;
+    }
+    return -1;
+  }
+
+  /** {@code index}, counted from 0, said as a place: first, second, third, and so on. */
+  private static String ordinal(final int index) {
+    final var said = List.of("first", "second", "third", "fourth", "fifth", "sixth");
+    return index < said.size() ? said.get(index) : (index + 1) + "th";
   }
 
   /**
@@ -2300,7 +2475,7 @@ public final class ChainRules<T> {
   }
 
   /** {@code type} as a message shows it, by simple names, as {@code List<CartItem>}. */
-  private String shown(final T type) {
+  String shown(final T type) {
     // A type variable is shown by its name, as it is declared; its erasure would show its bound.
     if (props.isTypeVariable(type)) return props.typeName(type);
     // A wildcard is shown with its bound, as it is declared; its erasure would show another type.
@@ -2391,6 +2566,39 @@ public final class ChainRules<T> {
       List.of(props.simpleName(sourceOwner) + "." + property, shown(read.declared())),
       List.of(props.simpleName(targetOwner) + "." + property, shown(written.declared()))
     );
+  }
+
+  /**
+   * Where the class {@code held} sits below {@code root}, as the shortest path of property names
+   * reaching it, an element of a container written {@code [*]}, as {@code lines[*]}; empty where
+   * none reaches it.
+   */
+  private String placeOf(final T root, final T held) {
+    final var queue = new ArrayDeque<Map.Entry<T, String>>();
+    final var seen = new HashSet<String>();
+    queue.add(Map.entry(root, ""));
+    seen.add(props.typeName(root));
+    while (!queue.isEmpty()) {
+      final var at = queue.poll();
+      if (
+        at
+          .getValue()
+          .chars()
+          .filter(c -> c == '.')
+          .count() >
+        4
+      ) continue;
+      for (final var property : props.properties(at.getKey())) {
+        final var view = rules.containerViewOf(property.member());
+        final var element = view != null && view.elementType() != null;
+        final var type = props.rawType(element ? view.elementType() : property.member());
+        final var path =
+          (at.getValue().isEmpty() ? "" : at.getValue() + ".") + property.name() + (element ? "[*]" : "");
+        if (props.sameType(type, held)) return path;
+        if (seen.add(props.typeName(type))) queue.add(Map.entry(type, path));
+      }
+    }
+    return "";
   }
 
   private Property<T> propertyOf(final T owner, final String name) {

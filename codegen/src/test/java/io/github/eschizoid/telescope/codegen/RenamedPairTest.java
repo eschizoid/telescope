@@ -188,7 +188,7 @@ class RenamedPairTest {
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources.toArray(JavaFileObject[]::new));
     assertTrue(plain.success(), plain::errorMessages);
     final var runtime = ApplyColumns.run(ApplyColumns.loader(plain), "ro.Run", "run");
-    assertTrue(runtime.startsWith("Mappers.RENAMED: set(B::y).from(A::z) gives an A"), runtime);
+    assertTrue(runtime.startsWith("Mappers.RENAMED cannot fill y: A::z gives an A"), runtime);
     final var processed = ProcessorHarness.compileFully(
       List.of(new BridgeProcessor()),
       List.of(),
@@ -201,7 +201,7 @@ class RenamedPairTest {
       .map(d -> d.getMessage(null))
       .toList();
     assertTrue(
-      errors.stream().anyMatch(e -> e.startsWith("Mappers.RENAMED: set(B::y).from(A::z) gives an A")),
+      errors.stream().anyMatch(e -> e.startsWith("Mappers.RENAMED cannot fill y: A::z gives an A")),
       errors::toString
     );
   }

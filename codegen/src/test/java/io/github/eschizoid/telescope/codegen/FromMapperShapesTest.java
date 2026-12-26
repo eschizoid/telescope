@@ -327,7 +327,7 @@ class FromMapperShapesTest {
     for (final var error : all.errors()) {
       final var message = error.getMessage(Locale.ROOT);
       for (final var cell : cells) {
-        final var label = "M_" + cell.split("_")[1] + "." + cell + ": ";
+        final var label = "M_" + cell.split("_")[1] + "." + cell + " ";
         if (message.startsWith(label)) refusedAt.putIfAbsent(cell, message.lines().findFirst().orElse(""));
       }
     }

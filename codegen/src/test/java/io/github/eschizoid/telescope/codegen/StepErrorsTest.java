@@ -114,14 +114,20 @@ class StepErrorsTest {
       Arguments.of(
         "a method its class does not have, a property near the name",
         ".set(ExportRow::zip).from(Customer::contakt, Contact::address, Address::zip)",
-        "M.EXPORT: Customer has no method contakt, which Customer::contakt names\n" +
-          "  Write from(Customer::contact, Contact::address, Address::zip)"
+        "M.EXPORT cannot read Customer::contakt: Customer has no method contakt\n" +
+          "\n" +
+          "    Customer  number, contact, route, visits\n" +
+          "\n" +
+          "    Write  .from(Customer::contact, Contact::address, Address::zip)"
       ),
       Arguments.of(
         "a method its class does not have, no property near the name",
         ".set(ExportRow::zip).from(Customer::postcode)",
-        "M.EXPORT: Customer has no method postcode, which Customer::postcode names\n" +
-          "  Name one of its properties: number, contact, route, visits"
+        "M.EXPORT cannot read Customer::postcode: Customer has no method postcode\n" +
+          "\n" +
+          "    Customer  number, contact, route, visits\n" +
+          "\n" +
+          "    Write  Customer::…  one of those"
       ),
       Arguments.of(
         "an orElse the property cannot hold",

@@ -771,7 +771,7 @@ class CrossPathCorpusTest {
    */
   private static String unorderable(final String container, final String implementing) {
     return (
-      "IllegalStateException: Deep map: " +
+      "IllegalStateException: " +
       container +
       " keeps its elements in order, and %sA could not be ordered there, " +
       implementing +
@@ -17226,9 +17226,7 @@ class CrossPathCorpusTest {
       )
     );
     assertTrue(
-      processed.hasError(
-        "M.LINE: its code would be M_LINE, and the code of M.line is M_line, one name to a file system that ignores case"
-      ),
+      processed.hasError("M.LINE cannot have its code generated: it would be M_LINE, and M.line's is M_line"),
       processed::errorMessages
     );
   }
@@ -17711,41 +17709,29 @@ class CrossPathCorpusTest {
   /** The first line each chain mistake below is refused with, its classes led by {@code $}. */
   private static final Map<String, String> CHAIN_REFUSALS = Map.ofEntries(
     Map.entry("GIFT", "$Mappers.GIFT cannot fill giftNote: $Order has no giftNote"),
-    Map.entry("BOXED", "$Mappers.BOXED cannot fill bin: $Item has no bin"),
-    Map.entry(
-      "AMBIGUOUS",
-      "$Mappers.AMBIGUOUS: $Card of $Payment could become $Masked or $Plain of $Twice, since $Card has every property" +
-        " of each"
-    ),
-    Map.entry(
-      "UNPAIRED",
-      "$Mappers.UNPAIRED: no case of $Elsewhere can take $Card of $Payment, since each has a property $Card lacks"
-    ),
+    Map.entry("BOXED", "$Mappers.BOXED cannot fill items[*].bin: $Item has no bin"),
+    Map.entry("AMBIGUOUS", "$Mappers.AMBIGUOUS cannot choose a case for $Card: it fits both $Masked and $Plain"),
+    Map.entry("UNPAIRED", "$Mappers.UNPAIRED cannot map $Card: no case of $Elsewhere takes it"),
     Map.entry("TWICE", "$Mappers.TWICE fills label twice"),
     Map.entry(
       "EACH",
-      "$Mappers.EACH: each converts $Checkout.items, List<$CartItem>, through a mapper that takes $Item"
+      "$Mappers.EACH cannot convert items: the mapper each names takes $Item, and $Checkout.items is a" +
+        " List<$CartItem>"
     ),
     Map.entry(
       "LAMBDA",
-      "$Mappers.LAMBDA: set($Labelled::label).from(...) ends in a lambda whose parameter is typed, so Java does not" +
-        " check what it gives against the property"
+      "$Mappers.LAMBDA cannot check the lambda in set($Labelled::label).from(...): its parameter is typed"
     ),
     Map.entry(
       "OR_ELSE_NULL",
-      "$Mappers.OR_ELSE_NULL: orElse(null) for $Labelled::label fills nothing, since the property is null already" +
-        " when nothing else fills it"
+      "$Mappers.OR_ELSE_NULL cannot use orElse(null) for label: the field is null already when nothing fills it"
     ),
     Map.entry(
       "OR_ELSE_LAMBDA",
-      "$Mappers.OR_ELSE_LAMBDA: orElse for $Labelled::label is given a lambda, which the generated mapper cannot call" +
-        " and a native image cannot read"
+      "$Mappers.OR_ELSE_LAMBDA cannot use a lambda in orElse for $Labelled::label: the generated mapper and a native" +
+        " image take a method reference"
     ),
-    Map.entry(
-      "FORMAT",
-      "$Mappers.FORMAT: from for $Labelled::label calls format, a method of a DecimalFormat, which keeps state while" +
-        " it formats and is not safe across threads"
-    ),
+    Map.entry("FORMAT", "$Mappers.FORMAT cannot call format for label: a DecimalFormat is not safe across threads"),
     Map.entry("NOT_SET", "$Mappers.NOT_SET cannot set shout: it is no property of $Inner"),
     Map.entry("NOT_FROM", "$Mappers.NOT_FROM cannot read first: it is no property of $Src"),
     Map.entry("TYPES", "$Mappers.TYPES cannot fill day: a LocalDate needs a format to become a String"),
@@ -18130,13 +18116,13 @@ class CrossPathCorpusTest {
     "MISSING",
     "$Mappers.MISSING cannot map $Status.ARCHIVED and $Status.DELETED: $StatusView has no ARCHIVED or DELETED",
     "TWICE",
-    "$Mappers.TWICE: $Status.ARCHIVED is named twice",
+    "$Mappers.TWICE cannot map $Status.ARCHIVED: two words name it",
     "OFF_ENUM",
-    "$Mappers.OFF_ENUM: set(...) takes a constant only where the target is an enum, and $Labelled is not one",
+    "$Mappers.OFF_ENUM cannot set a constant of $Labelled: it is no enum",
     "FROM_TEXT",
-    "$Mappers.FROM_TEXT: from(...) takes constants of an enum, and String is not one",
+    "$Mappers.FROM_TEXT cannot read a constant of String: it is no enum",
     "PROPERTY",
-    "$Mappers.PROPERTY: $StatusView is an enum, so set($StatusView::name) has no property to fill",
+    "$Mappers.PROPERTY cannot fill set($StatusView::name): $StatusView is an enum, with no property",
     "INSIDE",
     "$Mappers.INSIDE cannot map $Status.ARCHIVED and $Status.DELETED: $StatusView has no ARCHIVED or DELETED",
     "MANY",
@@ -18144,8 +18130,7 @@ class CrossPathCorpusTest {
     "MAYBE",
     "$Mappers.MAYBE cannot map $Status.ARCHIVED and $Status.DELETED: $StatusView has no ARCHIVED or DELETED",
     "KEYS",
-    "$Mappers.KEYS: $Kept.notes is keyed by $Status and $KeptView.notes by $StatusView, and a mapper carries the keys" +
-      " of a map across unchanged"
+    "$Mappers.KEYS cannot fill notes: a map's keys are carried across as they are"
   );
 
   @Test

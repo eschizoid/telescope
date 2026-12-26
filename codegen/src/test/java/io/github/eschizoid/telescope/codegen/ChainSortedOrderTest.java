@@ -277,7 +277,7 @@ class ChainSortedOrderTest {
   @DisplayName("a sorted set whose converted elements cannot be ordered is refused, and converts once they can")
   void aSortedSetOfConvertedElementsNeedsThemOrderable() throws ReflectiveOperationException {
     final var failures = new ArrayList<String>();
-    final var refusal = "does not implement Comparable. The source's elements are converted to it";
+    final var refusal = "cannot order items: LeafDto is not Comparable";
     var index = 0;
     for (final var shape : List.of(
       List.of("java.util.SortedSet<Leaf>", "java.util.SortedSet<LeafDto>"),
@@ -319,7 +319,7 @@ class ChainSortedOrderTest {
   /** The refusal of a key a sorted map cannot order, which names the map, the key and the cast. */
   private static String unorderable(final String container, final String implementing) {
     return (
-      "IllegalStateException: Deep map: " +
+      "IllegalStateException: " +
       container +
       " keeps its keys in order, and $.K could not be ordered there, " +
       implementing +
@@ -431,7 +431,7 @@ class ChainSortedOrderTest {
       });
       final var refusedAtBuild = answers
         .stream()
-        .allMatch(answer -> answer.contains("a sorted map whose key $.K") && !answer.contains("<- "));
+        .allMatch(answer -> answer.contains("cannot order items: K is not Comparable") && !answer.contains("<- "));
       if (row.owed().equals(AT_BUILD) ? !refusedAtBuild : !answers.equals(List.of(row.owed(), row.owed()))) {
         failures.add(row.name() + ": " + answers);
       }

@@ -288,8 +288,9 @@ A `DecimalFormat` or a `SimpleDateFormat` held in a constant stops the build. Ea
 it formats, so two requests formatting at once can garble each other's text:
 
 ```text
-ShippingMappers.EMAIL: from for ShippingEmail::postage calls format, a method of a NumberFormat, which keeps state while it formats and is not safe across threads
-  Use a formatter that is, as java.time.format.DateTimeFormatter, or a static method that makes a NumberFormat for each call
+ShippingMappers.EMAIL cannot call format for postage: a NumberFormat is not safe across threads
+
+    Write  .set(ShippingEmail::postage).from(…)  its steps, the last a static method of yours that makes its own NumberFormat
 ```
 
 `Money.show` is that static method: it makes a new `NumberFormat` on every call. A `DateTimeFormatter` is safe to share,
@@ -321,7 +322,7 @@ a refused value is named where it was sent, `lines[1].quantity`. It takes a list
 and an `Optional`, and an `orElse` after it. The same list may fill several properties, each through a mapper of its
 own, `from` and `each` alike. What the mapper takes and makes is checked when the mapper is built, and a mapper of
 another class is refused by name, as
-`from converts CheckoutV2.lines, List<CartItem>, through a mapper that takes Customer`.
+`cannot convert lines: the mapper from names takes Customer, and CheckoutV2.lines is a List<CartItem>`.
 
 A mapper that makes a whole container or a generic class of your own, as a `Mapper<CartItem, List<Line>>`, names only
 `List`, which says nothing of what the list holds, so it is refused; call it in a lambda,
@@ -526,15 +527,25 @@ OrderMappers.STATUS cannot map Status.REFUNDED: StatusView has no REFUNDED
 **A sealed case that fits two cases.** Give `Card` an `email` and it has every field of both views:
 
 ```text
-OrderMappers.RECEIPT: Card of Payment could become CardView or PayPalView of PaymentView, since Card has every property of each
-  Give PayPalView a property Card lacks, so Card becomes CardView
+OrderMappers.RECEIPT cannot choose a case for Card: it fits both CardView and PayPalView
+
+    Card        last4, email
+    CardView    last4
+    PayPalView  email
+
+    Write  a property in PayPalView that Card lacks
 ```
 
 **A sealed case that fits none.** Give `PayPalView` a `payerId` that `PayPal` does not have:
 
 ```text
-OrderMappers.RECEIPT: no case of PaymentView can take PayPal of Payment, since each has a property PayPal lacks
-  Give one case of PaymentView only properties PayPal has
+OrderMappers.RECEIPT cannot map PayPal: no case of PaymentView takes it
+
+    PayPal      email
+    CardView    last4           PayPal has no last4
+    PayPalView  email, payerId  PayPal has no payerId
+
+    Write  String payerId  in PayPal
 ```
 
 **A case another mapper maps with words.** A mapper between two sealed interfaces converts each case by name, so a
@@ -550,7 +561,8 @@ one in the mapper's class and the classes it extends, and none elsewhere, nested
 ```text
 OrderMappers.RECEIPT fills total twice
 
-    Receipt.total  BigDecimal  filled by two words
+    .set(Receipt::total).from(…)
+    .set(Receipt::total).from(…)
 
     Write  one of the two
 ```
@@ -559,8 +571,11 @@ OrderMappers.RECEIPT fills total twice
 the build:
 
 ```text
-OrderMappers.RECEIPT: set(Receipt::customerName).from(...) is given a lambda with a block body, and a step of from is one expression
-  Move it to a method and name it: from(Owner::method)
+OrderMappers.RECEIPT cannot read the lambda for customerName: it has a block body
+
+    .set(Receipt::customerName).from(order -> { ... })
+
+    Write  .set(Receipt::customerName).from(…)  a method of yours holding the body, taking an Order
 ```
 
 `set`, `using` and `orElse` take method references only.
@@ -578,15 +593,19 @@ OrderMappers.RECEIPT cannot set toString: it is no property of Receipt
 **A private method.** A step calling a `private static` method of the interface, which the generated class cannot call:
 
 ```text
-ShippingMappers.EMAIL: the word for ShippingEmail::note calls ShippingMappers.unlessBlank, which the generated mapper in package 'com.example.shop' cannot reach
-  Make it public, or move it into that package
+ShippingMappers.EMAIL cannot call ShippingMappers.unlessBlank: it is private
+
+    .set(ShippingEmail::note).from(Shipment::note, ShippingMappers::unlessBlank)
+
+    Write  static String unlessBlank(String note)  without private
 ```
 
 **`orElse(null)`:**
 
 ```text
-ShippingMappers.EMAIL: orElse(null) for ShippingEmail::tracking fills nothing, since the property is null already when nothing else fills it
-  Leave orElse out, or give it a value
+ShippingMappers.EMAIL cannot use orElse(null) for tracking: the field is null already when nothing fills it
+
+    Write  .orElse(…)  a value, or no orElse at all
 ```
 
 The rest are above: [a mapper you did not name](#one-mapper-using-another), [a `java.text.Format`](#dates-and-numbers),
@@ -600,10 +619,10 @@ The rest are above: [a mapper you did not name](#one-mapper-using-another), [a `
   and the mapper works; the build says which lines to write:
 
   ```text
-  Parcels.PICKED: a mapper does not match the properties of an interface by name yet, so nothing fills Picked.sku and Picked.quantity from Picking
-    Write each of them:
-      set(Picked::sku).from(Picking::getSku)
-      set(Picked::quantity).from(Picking::getQuantity)
+  Parcels.PICKED cannot fill sku and quantity: Picking is an interface, whose properties are not matched by name
+
+      Write  .set(Picked::sku).from(Picking::getSku)
+      and    .set(Picked::quantity).from(Picking::getQuantity)
   ```
 
 - **Map in both directions.** A mapper goes one way. For a second direction, declare a second mapper; one test line,

@@ -195,7 +195,7 @@ class ChainInheritedPropertiesTest {
       "Mapper<Ren, AB> R",
       "map(Ren.class).to(AB.class).set(AB::getName).from(Ren::label).set(AB::getCode).from(Ren::key)",
       REN,
-      REFUSED + "AB is abstract"
+      REFUSED + "M.R cannot make an AB: it is abstract"
     )
   );
 

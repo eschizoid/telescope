@@ -198,14 +198,17 @@ class ChainWordsTest {
   void interfaceSource() throws IOException {
     final var mappers = "Mapper<V, B> X = map(V.class).to(B.class);";
     assertEquals(
-      "M.X: a mapper does not match the properties of an interface by name yet, so nothing fills B.s from V\n" +
-        "  Write each of them:\n    set(B::s).from(V::getS)",
+      "M.X cannot fill s: V is an interface, whose properties are not matched by name\n" +
+        "\n" +
+        "    Write  .set(B::s).from(V::getS)",
       refusal(mappers, "interface V { String getS(); }\nrecord B(String s) {}")
     );
     assertEquals(
-      "M.X: a mapper does not match the properties of an interface by name yet, so nothing fills B.s, B.ok and B.n" +
-        " from V\n  Write each of them:\n    set(B::s).from(V::getS)\n    set(B::ok).from(V::isOk)\n" +
-        "    set(B::n).from(...)",
+      "M.X cannot fill s, ok and n: V is an interface, whose properties are not matched by name\n" +
+        "\n" +
+        "    Write  .set(B::s).from(V::getS)\n" +
+        "    and    .set(B::ok).from(V::isOk)\n" +
+        "    and    .set(B::n).from(…)",
       refusal(mappers, "interface V { String getS(); boolean isOk(); }\nrecord B(String s, boolean ok, int n) {}")
     );
   }
@@ -271,14 +274,16 @@ class ChainWordsTest {
   @DisplayName("an abstract class or a plain interface to build is refused as one nothing can make")
   void cannotMake() throws IOException {
     assertEquals(
-      "M.X: B is abstract, so the mapper cannot make one\n  Map to a class the mapper can build: a record, a class" +
-        " with a builder or a constructor taking every field, or a class with setters",
+      "M.X cannot make a B: it is abstract\n" +
+        "\n" +
+        "    Write  …  a record or a class with a builder, a constructor of its fields or setters, in place of B",
       refusal(X, "record A(String c) {}\nabstract class B { public abstract String getC(); }")
     );
     assertEquals(
-      "M.X: B is an interface, so the mapper cannot make one\n  Map to a class the mapper can build: a record, a" +
-        " class with a builder or a constructor taking every field, or a class with setters; or seal B, so each" +
-        " case maps to a case",
+      "M.X cannot make a B: it is an interface\n" +
+        "\n" +
+        "    Write  …                             a record or a class with a builder, a constructor of its fields or setters, in place of B\n" +
+        "    or     sealed interface B permits …  each case mapped to a case",
       refusal(X, "record A(String c) {}\ninterface B { String getC(); }")
     );
   }

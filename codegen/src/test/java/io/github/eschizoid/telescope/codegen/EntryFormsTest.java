@@ -113,8 +113,11 @@ class EntryFormsTest {
       .toList();
     assertEquals(
       List.of(
-        "M.R: mapAll reads every property of S and of what it reaches, and no word reads S.secret\n" +
-          "  Read it in a word, or say it is not read on purpose: except(S::secret)"
+        "M.R does not use secret: mapAll uses everything of S\n" +
+          "\n" +
+          "    S.secret  not used\n" +
+          "\n" +
+          "    Write  .except(S::secret)  not used, on purpose"
       ),
       errors
     );

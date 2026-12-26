@@ -90,7 +90,7 @@ class WriteHintMessagesTest {
   @DisplayName("a property a hinted strategy cannot write names the strategy the hint names")
   void hintedStrategyDropsAProperty() {
     assertEquals(
-      "Deep map Src → Tgt: the mapper writes 'p' into Bean, and writeStrategy = SETTERS for it writes no 'p'" +
+      "Src → Tgt: the mapper writes 'p' into Bean, and writeStrategy = SETTERS for it writes no 'p'" +
         " into it, so the value would be dropped. Give Bean a member that writes 'p', or name a strategy that" +
         " writes it.",
       PairingMessages.beanPropertyUnwritable("Src", "Tgt", "Bean", "p", "SETTERS")
@@ -101,7 +101,7 @@ class WriteHintMessagesTest {
   @DisplayName("a property the strategy the shared order takes cannot write names no strategy")
   void takenStrategyDropsAProperty() {
     assertEquals(
-      "Deep map Src → Tgt: the mapper writes 'p' into Bean, and the way it is built writes no 'p' into" +
+      "Src → Tgt: the mapper writes 'p' into Bean, and the way it is built writes no 'p' into" +
         " it, so the value would be dropped. Give Bean a member that writes 'p', or make it in a step," +
         " set(...).from(..., step).",
       PairingMessages.beanPropertyUnwritable("Src", "Tgt", "Bean", "p", null)

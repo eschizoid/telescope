@@ -947,7 +947,6 @@ public final class PairingMessages {
     final String strategy
   ) {
     return (
-      "Deep map " +
       source +
       " → " +
       target +
@@ -1995,7 +1994,6 @@ public final class PairingMessages {
    */
   public static String noComparatorConstructor(final String implName) {
     return (
-      "Deep map: " +
       implName +
       " declares no public constructor taking a Comparator, so the source's ordering cannot be carried" +
       " into it. Declare one, declare the field as the interface, or build it in a step, " +
@@ -2036,7 +2034,6 @@ public final class PairingMessages {
    */
   public static String noDefaultImplementation(final String declared, final String familyDefault) {
     return (
-      "Deep map: " +
       declared +
       " has no instance of its own, and the class a rebuild builds in its place, " +
       familyDefault +
@@ -2073,7 +2070,6 @@ public final class PairingMessages {
    */
   public static String noReachableConstructor(final String declared) {
     return (
-      "Deep map: " +
       declared +
       " has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a" +
       " package-private or protected one only by a rebuild generated into its own package. Declare one," +
@@ -2089,7 +2085,6 @@ public final class PairingMessages {
    */
   public static String noReachableBuilder(final String declared) {
     return (
-      "Deep map: " +
       declared +
       " has no builder() a rebuild can call. A public one is called from anywhere, and a package-private" +
       " or protected one only by a rebuild generated into its own package. Declare one, or build it in a" +
@@ -2105,7 +2100,6 @@ public final class PairingMessages {
    */
   public static String noReachableFieldsConstructor(final String declared) {
     return (
-      "Deep map: " +
       declared +
       " has no constructor taking its fields a rebuild can call. A public one is called from anywhere, and" +
       " a package-private or protected one only by a rebuild generated into its own package. Declare one," +
@@ -2118,7 +2112,6 @@ public final class PairingMessages {
   /** A container built from the class of its keys, declared without naming one. */
   public static String noKeyClass(final String declared) {
     return (
-      "Deep map: " +
       declared +
       " is built from the class of its keys, and this declaration names none. Declare its key type, or" +
       " build it in a step, " +
@@ -2135,7 +2128,7 @@ public final class PairingMessages {
    * pieces around the expression that will.
    */
   public static String unorderableInsertHead(final String container, final boolean map) {
-    return "Deep map: " + container + (map ? " keeps its keys in order, and " : " keeps its elements in order, and ");
+    return container + (map ? " keeps its keys in order, and " : " keeps its elements in order, and ");
   }
 
   /** The middle of that refusal, after the class of the value it could not order. */
@@ -3124,7 +3117,7 @@ public final class PairingMessages {
     final String fixedClass
   ) {
     return (
-      "Deep map: property '" +
+      "property '" +
       propertyName +
       "' of " +
       ownerClass +
@@ -3212,7 +3205,6 @@ public final class PairingMessages {
     final String targetGives
   ) {
     return (
-      "Deep map " +
       source +
       " → " +
       target +

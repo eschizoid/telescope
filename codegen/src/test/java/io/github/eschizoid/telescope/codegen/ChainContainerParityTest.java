@@ -104,7 +104,7 @@ class ChainContainerParityTest {
       "AbsElems<A>",
       "AbsElems<B>",
       false,
-      REFUSED + "$.AbsElems has no instance of its own"
+      REFUSED + "an AbsElems has no instance of its own"
     )
   );
 

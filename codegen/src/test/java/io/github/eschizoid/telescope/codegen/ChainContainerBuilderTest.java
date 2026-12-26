@@ -307,7 +307,7 @@ class ChainContainerBuilderTest {
     );
     final var answers = columns(PACKAGE + ".ccbs", files, false);
     assertTrue(
-      owes(REFUSED + NO_INSTANCE, answers) && answers.get(0).startsWith(REFUSED + "M.R: field 'items'"),
+      owes(REFUSED + NO_INSTANCE, answers) && answers.get(0).startsWith(REFUSED + "M.R cannot make"),
       answers::toString
     );
   }

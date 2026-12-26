@@ -121,8 +121,13 @@ or named in `protect`. What `telescope-jpa` fills and the back-reference the own
 gives nowhere stops the build:
 
 ```text
-OrderMappers.ORDER_LINE: a new OrderLine gets no unitPrice
-    Write setOnce(OrderLine::getUnitPrice).using(...), or .to(null) to leave it empty, or protect(OrderLine::getUnitPrice) to keep what new OrderLine() gives it
+OrderMappers.ORDER_LINE cannot make a new OrderLine: nothing gives it a unitPrice
+
+    LineEdit             has no unitPrice
+    OrderLine.unitPrice  BigDecimal
+
+    Write  .setOnce(OrderLine::getUnitPrice).using(…)  a method of an object of yours, or .from(…), or .to(null)
+    or     .protect(OrderLine::getUnitPrice)           what new OrderLine() gives it
 ```
 
 An updater named after a step changes what the step gives, or each element where it gives several. Where the change
@@ -179,8 +184,13 @@ they were set sends only the theme, so settings made by name, where the player h
 build stops there:
 
 ```text
-PlayerMappers.PLAYER: a new Settings gets no since
-    Declare an Updater<SettingsChanges, Settings> with setOnce(Settings::getSince).using(...), or .to(null) to leave it empty, or protect(Settings::getSince) to keep what new Settings() gives it, and name it: set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)
+PlayerMappers.PLAYER cannot make a new Settings: nothing gives it a since
+
+    SettingsChanges  has no since
+
+    Write  .setOnce(Settings::getSince).using(…)                              in SETTINGS, an updater of SettingsChanges into Settings, or .from(…), or .to(null)
+    or     .protect(Settings::getSince)                                       in SETTINGS, what new Settings() gives it
+    and    .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)  naming SETTINGS here
 ```
 
 Declare the updater, and name it for the settings:
@@ -207,8 +217,11 @@ named this way gives a new object every property, with a `matching` or without, 
 object is found by its place:
 
 ```text
-PlayerMappers.PLAYER: set(Player::getSettings).from(..., PlayerMappers.SETTINGS) names PlayerMappers.SETTINGS, which has a matching, and a nested object has no key
-    Take the matching out of PlayerMappers.SETTINGS
+PlayerMappers.PLAYER cannot change a nested object through PlayerMappers.SETTINGS: it has a matching
+
+    .set(Player::getSettings).from(..., PlayerMappers.SETTINGS)
+
+    Write  take .matching(...) out  in PlayerMappers.SETTINGS; a nested object is found by its place
 ```
 
 The objects of a map are written the same way, the key finding the one held: `each(Player::getPets, PET)` changes the
@@ -229,8 +242,10 @@ Updater<StepChanges, Step> STEP = apply(StepChanges.class).to(Step.class)
 A step held keeps its `madeAt`, and a `next` the change makes gets one. Without the word, the build stops:
 
 ```text
-TrailMappers.STEP: a new Step gets no madeAt where next is made
-    Write setOnce(Step::getMadeAt).using(...) here, or .to(null) to leave it empty, or protect(Step::getMadeAt) to keep what new Step() gives it
+TrailMappers.STEP cannot make a new Step where next is made: nothing gives it a madeAt
+
+    Write  .setOnce(Step::getMadeAt).using(…)  in this updater, a method of an object of yours, or .from(…), or .to(null)
+    or     .protect(Step::getMadeAt)           what new Step() gives it
 ```
 
 Every word of the updater counts below it, not `setOnce` alone: a `set(Step::getSeenAt).using(Clock::instant)` writes
@@ -352,8 +367,14 @@ reads on its own, as the version the client read, is named in `except(OrderChang
 on purpose. Without the processor the updater throws the same words the first time it is used:
 
 ```text
-OrderMappers.ORDER_CHANGES: OrderChanges.giftNote is sent, and nothing reads it
-    Read it with set(...).from(OrderChanges::giftNote), or name it in except(OrderChanges::giftNote) and read it in your service
+OrderMappers.ORDER_CHANGES cannot use OrderChanges.giftNote: Order has no giftNote
+
+    OrderChanges.giftNote  String
+    Order                  has no giftNote
+
+    Write  String giftNote                    in Order, with its setter
+    or     .except(OrderChanges::giftNote)    read in your service
+    or     take giftNote out of OrderChanges
 ```
 
 The build stops as well, each time with the line to write, for:
