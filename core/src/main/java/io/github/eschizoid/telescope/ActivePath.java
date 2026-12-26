@@ -51,7 +51,7 @@ final class ActivePath extends IdentityHashMap<Object, IdentityHashMap<Object, B
   /** The objects being converted from {@code from} into {@code into}, created when first asked. */
   IdentityHashMap<Object, Boolean> objects(final Class<?> from, final Class<?> into) {
     var pair = pairs;
-    while (pair != null && pair.from != from) pair = pair.next;
+    while (pair != null && (pair.from != from || pair.into != into)) pair = pair.next;
     if (pair == null) {
       pair = new Pair(from, into, pairs);
       pairs = pair;
