@@ -10590,7 +10590,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private String builderAllocExpr(final TypeMirror container, final FieldPlan.Kind kind, final String bridgePkg) {
     if (!needsBuilderRoute(container, kind, bridgePkg)) return null;
-    if (!allocation.builderKeepsPromise(container)) return null;
+    if (allocation.promisesOrder(container)) return null;
     final var route = builderRouteFor(container, bridgePkg);
     // Through Object, because two parameterizations of one type are unrelated: a build() declared
     // to return Buildable<Object> cannot be cast straight to Buildable<E>, and the raw type would

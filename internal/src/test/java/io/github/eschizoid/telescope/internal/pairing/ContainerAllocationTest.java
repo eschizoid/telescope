@@ -440,9 +440,9 @@ class ContainerAllocationTest {
   @Test
   @DisplayName("a builder keeps what a container promises, unless it promises an order a builder cannot take")
   void aBuilderKeepsNoOrder() {
-    assertTrue(ALLOCATION.builderKeepsPromise(ArrayList.class));
-    assertTrue(ALLOCATION.builderKeepsPromise(Set.class));
-    assertFalse(ALLOCATION.builderKeepsPromise(TreeSet.class));
-    assertFalse(ALLOCATION.builderKeepsPromise(SortedMap.class));
+    assertFalse(ALLOCATION.promisesOrder(ArrayList.class));
+    assertFalse(ALLOCATION.promisesOrder(Set.class));
+    assertTrue(ALLOCATION.promisesOrder(TreeSet.class));
+    assertTrue(ALLOCATION.promisesOrder(SortedMap.class));
   }
 }

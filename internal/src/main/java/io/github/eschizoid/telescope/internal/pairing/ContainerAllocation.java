@@ -17,8 +17,8 @@ import io.github.eschizoid.telescope.internal.pairing.PropertySystem.WellKnown;
  *
  * <p>A pair whose elements pass through unchanged can also be built by copy constructor, which
  * {@link #copiesInPlace} decides. A container reached through a static {@code builder()} is not
- * answered here, beyond {@link #builderKeepsPromise}: both worlds try one only where this refuses,
- * so a refusal is final once neither finds a builder.
+ * answered here, beyond {@link #promisesOrder}: both worlds try one only where this refuses, so a
+ * refusal is final once neither finds a builder.
  *
  * @param <T> the world's type handle
  */
@@ -33,15 +33,14 @@ public final class ContainerAllocation<T> {
   }
 
   /**
-   * Whether a container declared as {@code declared} keeps what its type promises when its static
-   * {@code builder()} builds it: not where it promises an order, a {@code SortedSet} or a {@code
-   * SortedMap}, since a builder takes no comparator, so the order it builds would be its own rather
-   * than the source's. Both worlds ask before they call a builder, and refuse the pair in the
-   * allocation's words where it does not.
+   * Whether a container declared as {@code declared} promises an order, a {@code SortedSet} or a
+   * {@code SortedMap}, which its static {@code builder()} cannot be handed, since a builder takes
+   * no comparator. A source promising one may hold a comparator a builder's container would drop,
+   * so a pair whose two sides promise an order is never built through a builder.
    */
-  public boolean builderKeepsPromise(final T declared) {
+  public boolean promisesOrder(final T declared) {
     final var raw = props.rawType(declared);
-    return !props.isSubtypeOf(raw, WellKnown.SORTED_SET) && !props.isSubtypeOf(raw, WellKnown.SORTED_MAP);
+    return props.isSubtypeOf(raw, WellKnown.SORTED_SET) || props.isSubtypeOf(raw, WellKnown.SORTED_MAP);
   }
 
   /**

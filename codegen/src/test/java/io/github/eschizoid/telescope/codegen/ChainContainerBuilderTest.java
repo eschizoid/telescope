@@ -312,6 +312,32 @@ class ChainContainerBuilderTest {
     );
   }
 
+  @Test
+  @DisplayName("a container promising an order, filled from a set promising none, is built through its builder")
+  void anOrderedContainerFromAPlainSetIsBuilt() throws ReflectiveOperationException {
+    final var files = join(
+      new String[] {
+        "$.C",
+        SORTED,
+        "$.Src",
+        "public record Src(java.util.Set<String> items) {}",
+        "$.Tgt",
+        "public record Tgt(C<String> items) {}",
+      },
+      holder("M", "  Mapper<Src, Tgt> R = map(Src.class).to(Tgt.class);\n")
+    );
+    final var answers = columns(PACKAGE + ".ccbp", files, false);
+    // Registered: generated code passes a builder over for a container promising an order without
+    // reading the source, and the runtime path, which reads it, builds one where the source holds
+    // no order to keep.
+    assertTrue(
+      answers.get(0).startsWith(REFUSED) &&
+        answers.get(0).contains(NO_INSTANCE) &&
+        answers.get(1).equals("[a] in $.C$Impl"),
+      answers::toString
+    );
+  }
+
   /** A container reached only through a builder type of its package that is not public. */
   private static final String[] VEILED = {
     "$.demo.C",

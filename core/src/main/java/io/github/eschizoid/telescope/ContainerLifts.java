@@ -102,7 +102,7 @@ final class ContainerLifts {
    * source's order is carried into it where the class keeps one.
    */
   private static Function<Object, Object> copyAllocator(final Class<?> cls, final ContainerView.Kind kind) {
-    return allocatorFor(cls, cls, kind);
+    return allocatorFor(cls, cls, kind, cls);
   }
 
   /** Map ↔ Map element-copy Iso. Mirror of {@link #collectionCopyIso} via {@code putAll}. */
@@ -261,8 +261,8 @@ final class ContainerLifts {
     final boolean copies = !converts && copiesBothWays(srcRaw, srcType, srcKind, tgtRaw, tgtType, tgtKind);
     final var srcCopy = copies ? copyConstructorIfRefused(srcRaw, srcType, srcKind, tgtRaw) : null;
     final var tgtCopy = copies ? copyConstructorIfRefused(tgtRaw, tgtType, tgtKind, srcRaw) : null;
-    final var srcAlloc = srcCopy != null ? null : liftAllocatorFor(srcRaw, srcType, srcKind);
-    final var tgtAlloc = tgtCopy != null ? null : liftAllocatorFor(tgtRaw, tgtType, tgtKind);
+    final var srcAlloc = srcCopy != null ? null : liftAllocatorFor(srcRaw, srcType, srcKind, tgtType);
+    final var tgtAlloc = tgtCopy != null ? null : liftAllocatorFor(tgtRaw, tgtType, tgtKind, srcType);
     // Only the side being built has an ordering to establish, so only that side gives up its fused
     // loop. Asking the pair instead would cost the other direction its fusion to buy nothing: the
     // forward half of a sorted-source-to-unsorted-target conversion inserts into a container that
@@ -709,8 +709,8 @@ final class ContainerLifts {
       elementIso == Iso.<Object>identity() && copiesBothWays(srcRaw, srcType, kind, tgtRaw, tgtType, kind);
     final var srcCopy = copies ? copyConstructorIfRefused(srcRaw, srcType, kind, tgtRaw) : null;
     final var tgtCopy = copies ? copyConstructorIfRefused(tgtRaw, tgtType, kind, srcRaw) : null;
-    final var srcAlloc = srcCopy != null ? null : allocatorFor(srcRaw, srcType, kind);
-    final var tgtAlloc = tgtCopy != null ? null : allocatorFor(tgtRaw, tgtType, kind);
+    final var srcAlloc = srcCopy != null ? null : allocatorFor(srcRaw, srcType, kind, tgtType);
+    final var tgtAlloc = tgtCopy != null ? null : allocatorFor(tgtRaw, tgtType, kind, srcType);
     // MethodHandle entry-loop over the value element's raw handle when it is a composed-handle
     // leaf;
     // keys pass through verbatim. Null value Iso => keep the Java loop.
@@ -841,13 +841,15 @@ final class ContainerLifts {
    * carried into it where it keeps one.
    *
    * <p>Where the rules refuse, a static {@code builder()} is the one route left, as it is on the
-   * generated path, for a container whose type promises nothing a builder cannot keep; a class with
-   * none is refused in the rules' words, while the plan is built.
+   * generated path, unless both the container and {@code from}, the other side's declared type,
+   * promise an order a builder could drop; a class with none is refused in the rules' words, while
+   * the plan is built.
    */
   private static Function<Object, Object> allocatorFor(
     final Class<?> raw,
     final Type declared,
-    final ContainerView.Kind kind
+    final ContainerView.Kind kind,
+    final Type from
   ) {
     final var decision = ALLOCATION.allocate(declared, kind, null);
     if (decision instanceof Allocation.Build build) {
@@ -858,7 +860,7 @@ final class ContainerLifts {
       final var ctor = Beans.noArgConstructor(raw);
       if (ctor != null && ctor.get() != null) return orderingAware(raw, declared, kind, ignored -> ctor.get());
     }
-    if (ALLOCATION.builderKeepsPromise(declared)) {
+    if (!ALLOCATION.promisesOrder(declared) || !ALLOCATION.promisesOrder(from)) {
       final var builder = Beans.intermediateAllocator(raw);
       if (builder.get() != null) return orderingAware(raw, declared, kind, ignored -> built(builder.get(), raw));
     }
@@ -886,10 +888,11 @@ final class ContainerLifts {
   private static Function<Object, Object> liftAllocatorFor(
     final Class<?> raw,
     final Type declared,
-    final ContainerView.Kind kind
+    final ContainerView.Kind kind,
+    final Type from
   ) {
     final var staged = copyOnWriteAllocator(raw);
-    return staged != null ? staged : allocatorFor(raw, declared, kind);
+    return staged != null ? staged : allocatorFor(raw, declared, kind, from);
   }
 
   /**
