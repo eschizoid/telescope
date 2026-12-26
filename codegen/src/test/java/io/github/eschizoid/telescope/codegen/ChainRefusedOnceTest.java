@@ -39,6 +39,14 @@ class ChainRefusedOnceTest {
 
         Write  .set(W::l).from(Q::l, …)  a method that says what happens when it does not fit""";
 
+  /**
+   * {@code refusal} as javac prints it: every line after the first indented by two more spaces, so
+   * it stands under the line of source the error points at.
+   */
+  private static String printed(final String refusal) {
+    return refusal.replace("\n", "\n  ");
+  }
+
   /** Every error javac prints for {@code files}, the processor running. */
   private static List<String> errors(final String q, final String[] files) {
     final var compiled = ProcessorHarness.compileFully(
@@ -57,7 +65,7 @@ class ChainRefusedOnceTest {
   @DisplayName("a chain naming a refused chain for its elements adds no refusal of its own")
   void eachNamingARefusedChain() {
     assertEquals(
-      List.of(REFUSAL),
+      List.of(printed(REFUSAL)),
       errors(
         "cro0",
         join(
@@ -82,7 +90,7 @@ class ChainRefusedOnceTest {
   @DisplayName("a chain naming a refused chain for one property adds no refusal of its own")
   void fromNamingARefusedChain() {
     assertEquals(
-      List.of(REFUSAL),
+      List.of(printed(REFUSAL)),
       errors(
         "cro1",
         join(
@@ -159,7 +167,7 @@ class ChainRefusedOnceTest {
   @DisplayName("an enum wrapped into an Optional of an enum missing one of its constants is refused naming it")
   void anEnumIntoAnOptional() throws ReflectiveOperationException {
     assertEquals(
-      List.of(MISSING, MISSING),
+      List.of(printed(MISSING), MISSING),
       refusals("cro2", "public record S(Status s) {}", "public record T(java.util.Optional<Shown> s) {}")
     );
   }
@@ -168,7 +176,7 @@ class ChainRefusedOnceTest {
   @DisplayName("an Optional of an enum into an Optional of one missing one of its constants is refused naming it")
   void anOptionalIntoAnOptional() throws ReflectiveOperationException {
     assertEquals(
-      List.of(MISSING, MISSING),
+      List.of(printed(MISSING), MISSING),
       refusals(
         "cro3",
         "public record S(java.util.Optional<Status> s) {}",
