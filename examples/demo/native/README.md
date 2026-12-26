@@ -19,7 +19,7 @@ The output ends like this, one line per step:
 PASS  the public view hides what only the shop sees, through OrderMappers.DTO
 PASS  a PATCH changes only what it sends, written into the entity in place
 ...
-ALL 26 STEPS PASSED
+ALL 30 STEPS PASSED
 ```
 
 This module compiles the [order-service demo](../README.md) to a GraalVM native image. It is a command, not a server, so
@@ -49,9 +49,10 @@ hop:
 
 The second part covers shapes the native-image gate has to carry that the service itself does not use, each over a small
 type of this module: a record path that capitalises a city, record-to-record, record-to-bean and record-to-builder
-mappers built at run time, a class-level `@Bridge` constant, a pick list cleaned by navigator paths alone, a webhook
-envelope read as the class its type argument names, and a restocking batch converted through a runtime `via` row naming
-a class. These are the capabilities the earlier native verifier checked, kept so the gate keeps checking them.
+mappers built at run time, a parcel through its generated mapper, a pick list cleaned by navigator paths alone, a
+webhook envelope read as the class its type argument names, a restocking batch whose renamed list a step converts at run
+time, `check` naming two values it refuses, an updater changing the slot a change names by its id, and `explain` and
+`trace`.
 
 ## What the image needs
 
@@ -61,16 +62,15 @@ reflection, though, so they need the reachability metadata any GraalVM applicati
 and
 [`serialization-config.json`](src/main/resources/META-INF/native-image/io.github.eschizoid/telescope-demo-native/serialization-config.json):
 
-- the entities and the DTOs that a `path`, `compute` or `ofBean` row reads through at run time;
+- the entities and the DTOs that a step on the runtime path reads through;
 - the records the runtime mappers read and build, the builder class included;
-- `ItemsV2` with its declared methods, which the runtime `via` row chooses from;
-- the classes a row typed by a type argument loads by name, `String` among them;
 - in `serialization-config.json`, every class that holds a method reference read back at run time: `OrderRun`,
   `OrderMappers` and the generated navigators.
 
-Two steps run over types neither file names. The version 2 request and its items are converted only by the code
-generated for `RequestMappers.V2` and the mapper back, whose words are never read back. The pick list is rebuilt only
-through the setters the navigators generate. A mapper that fell back to the runtime path would fail those steps.
+Several steps run over types neither file names. The version 2 request and its items are converted only by the code
+generated for `RequestMappers.V2` and the mapper back, whose words are never read back; the stock count, the parcel and
+the rack's slots go through their generated code alone. The pick list is rebuilt only through the setters the navigators
+generate. A mapper that fell back to the runtime path would fail those steps.
 [docs/native-image.md](../../docs/native-image.md) explains each requirement.
 
 ## Tests

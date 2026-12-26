@@ -54,10 +54,6 @@
     "allDeclaredFields": true
   },
   {
-    "name": "io.github.eschizoid.telescope.demo.api.ItemsV2",
-    "allDeclaredMethods": true
-  },
-  {
     "name": "io.github.eschizoid.telescope.demo.nativeimage.ShelfCount",
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true,
@@ -128,11 +124,5 @@
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true,
     "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.nativeimage.TrackingCode"
-  },
-  {
-    "name": "java.lang.String"
   }
 ]
