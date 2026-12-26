@@ -31,6 +31,7 @@ class FromMapperShapesTest {
 
   private static final String HEAD =
     "import static io.github.eschizoid.telescope.Telescope.map;\n" +
+    "import static io.github.eschizoid.telescope.Telescope.mapAll;\n" +
     "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
     "import java.util.*;\n";
 
@@ -40,6 +41,7 @@ class FromMapperShapesTest {
    */
   private record Table(
     String pkg,
+    List<String> kinds,
     Map<String, String> sources,
     Map<String, String> targets,
     Map<String, String> mappers,
@@ -82,6 +84,8 @@ class FromMapperShapesTest {
     sources.put("opt", "Optional<X>");
     sources.put("raw", "List");
     sources.put("ext", "List<? extends X>");
+    sources.put("mext", "Map<String, ? extends X>");
+    sources.put("oxt", "Optional<? extends X>");
     final var targets = new LinkedHashMap<String, String>();
     targets.put("obj", "Y");
     targets.put("gen", "By<String>");
@@ -96,6 +100,7 @@ class FromMapperShapesTest {
     mappers.put("OTHER", "Mapper<Z, Y> OTHER = map(Z.class).to(Y.class);");
     return new Table(
       "fms",
+      List.of("F", "A"),
       sources,
       targets,
       mappers,
@@ -109,7 +114,9 @@ class FromMapperShapesTest {
         "F_map_map_LINE T_map[p={k=Y[v=a]}]",
         "F_opt_opt_LINE T_opt[p=Optional[Y[v=a]]]",
         "F_ext_list_LINE T_list[p=[Y[v=a]]]",
-        "F_ext_set_LINE T_set[p=[Y[v=a]]]"
+        "F_ext_set_LINE T_set[p=[Y[v=a]]]",
+        "F_mext_map_LINE T_map[p={k=Y[v=a]}]",
+        "F_oxt_opt_LINE T_opt[p=Optional[Y[v=a]]]"
       )
     );
   }
@@ -124,13 +131,20 @@ class FromMapperShapesTest {
     sources.put("lbs", "List<Base<String>>");
     sources.put("lsb", "List<StrBase>");
     sources.put("lpbs", "List<PassBase<String>>");
+    sources.put("lext", "List<? extends StrBase>");
+    sources.put("oext", "Optional<? extends StrBase>");
     final var targets = new LinkedHashMap<String, String>();
     targets.put("obj", "Y");
     targets.put("tbs", "Base<String>");
     targets.put("tbi", "Base<Integer>");
+    targets.put("tbn", "Base<? extends Number>");
+    targets.put("tbq", "Base<?>");
+    targets.put("tbc", "Base<? extends CharSequence>");
     targets.put("tsb", "StrBase");
     targets.put("tpbs", "PassBase<String>");
     targets.put("list", "List<Y>");
+    targets.put("tcol", "Collection<Y>");
+    targets.put("topt", "Optional<Y>");
     targets.put("tlbs", "List<Base<String>>");
     targets.put("tlbi", "List<Base<Integer>>");
     final var mappers = new LinkedHashMap<String, String>();
@@ -149,23 +163,38 @@ class FromMapperShapesTest {
     );
     return new Table(
       "fmh",
+      List.of("F"),
       sources,
       targets,
       mappers,
       List.of(
         "F_obj_obj_LINE T_obj[p=Y[v=a]]",
         "F_obj_tbs_XSB T_tbs[p=StrBase[a]]",
+        "F_obj_tbq_XSB T_tbq[p=StrBase[a]]",
+        "F_obj_tbq_XPB T_tbq[p=PassBase[a]]",
+        "F_obj_tbc_XSB T_tbc[p=StrBase[a]]",
         "F_obj_tsb_XSB T_tsb[p=StrBase[a]]",
         "F_list_list_LINE T_list[p=[Y[v=a]]]",
+        "F_list_tcol_LINE T_tcol[p=[Y[v=a]]]",
         "F_list_tlbs_XSB T_tlbs[p=[StrBase[a]]]",
         "F_sb_obj_SBY T_obj[p=Y[v=a]]",
         "F_sb_obj_BY T_obj[p=Y[v=a]]",
         "F_bs_obj_BY T_obj[p=Y[v=a]]",
         "F_pbs_obj_BY T_obj[p=Y[v=a]]",
         "F_lbs_list_BY T_list[p=[Y[v=a]]]",
+        "F_lbs_tcol_BY T_tcol[p=[Y[v=a]]]",
         "F_lsb_list_SBY T_list[p=[Y[v=a]]]",
         "F_lsb_list_BY T_list[p=[Y[v=a]]]",
-        "F_lpbs_list_BY T_list[p=[Y[v=a]]]"
+        "F_lsb_tcol_SBY T_tcol[p=[Y[v=a]]]",
+        "F_lsb_tcol_BY T_tcol[p=[Y[v=a]]]",
+        "F_lpbs_list_BY T_list[p=[Y[v=a]]]",
+        "F_lpbs_tcol_BY T_tcol[p=[Y[v=a]]]",
+        "F_lext_list_SBY T_list[p=[Y[v=a]]]",
+        "F_lext_list_BY T_list[p=[Y[v=a]]]",
+        "F_lext_tcol_SBY T_tcol[p=[Y[v=a]]]",
+        "F_lext_tcol_BY T_tcol[p=[Y[v=a]]]",
+        "F_oext_topt_SBY T_topt[p=Optional[Y[v=a]]]",
+        "F_oext_topt_BY T_topt[p=Optional[Y[v=a]]]"
       )
     );
   }
@@ -179,14 +208,16 @@ class FromMapperShapesTest {
       case "gen" -> classes.get(q + ".Bx").getConstructors()[0].newInstance("a");
       case "list", "raw", "ext" -> List.of(x);
       case "set" -> Set.of(x);
-      case "map" -> Map.of("k", x);
-      case "opt" -> Optional.of(x);
+      case "map", "mext" -> Map.of("k", x);
+      case "opt", "oxt" -> Optional.of(x);
       case "sb" -> base(classes, q, "StrBase");
       case "bs" -> base(classes, q, "Base");
       case "pbs" -> base(classes, q, "PassBase");
       case "lbs" -> List.of(base(classes, q, "Base"));
       case "lsb" -> List.of(base(classes, q, "StrBase"));
       case "lpbs" -> List.of(base(classes, q, "PassBase"));
+      case "lext" -> List.of(base(classes, q, "StrBase"));
+      case "oext" -> Optional.of(base(classes, q, "StrBase"));
       default -> throw new IllegalArgumentException(shape);
     };
   }
@@ -233,7 +264,7 @@ class FromMapperShapesTest {
         .append(parts[2])
         .append("> ")
         .append(cell)
-        .append(" = map(S_")
+        .append(parts[0].equals("A") ? " = mapAll(S_" : " = map(S_")
         .append(parts[1])
         .append(".class).to(T_")
         .append(parts[2])
@@ -275,10 +306,15 @@ class FromMapperShapesTest {
   /** Holds every cell of {@code table} to one answer on both paths and its cells that convert. */
   private static void holds(final Table table) {
     final var q = CrossPathCorpusTest.PACKAGE + "." + table.pkg();
+    // Each pairing is said with map, F, and where the table says so with mapAll, A, which decide it
+    // once.
     final var cells = new ArrayList<String>();
-    for (final var source : table.sources().keySet()) {
-      for (final var target : table.targets().keySet()) {
-        for (final var mapper : table.mappers().keySet()) cells.add("F_" + source + "_" + target + "_" + mapper);
+    for (final var kind : table.kinds()) {
+      for (final var source : table.sources().keySet()) {
+        for (final var target : table.targets().keySet()) {
+          for (final var mapper : table.mappers().keySet())
+            cells.add(kind + "_" + source + "_" + target + "_" + mapper);
+        }
       }
     }
     // The processor refuses some cells; each refusal names its cell, and the rest are generated.
@@ -328,7 +364,9 @@ class FromMapperShapesTest {
       if (!onRuntime.startsWith("refused")) converts.add(cell + " " + onRuntime);
     }
     assertTrue(differ.isEmpty(), () -> differ.size() + " cells differ:\n  " + String.join("\n  ", differ));
-    assertEquals(table.converts(), converts);
+    final var owed = new ArrayList<String>(table.converts());
+    if (table.kinds().contains("A")) for (final var cell : table.converts()) owed.add("A" + cell.substring(1));
+    assertEquals(owed, converts);
   }
 
   @Test

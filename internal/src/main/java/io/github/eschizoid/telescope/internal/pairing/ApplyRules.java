@@ -789,6 +789,19 @@ public final class ApplyRules<T> {
     // The updater takes what the step gives and changes what the property holds, checked by name,
     // since the word's types no longer say it.
     final var sentProperty = word.reads() == null ? null : sentProps.get(word.reads());
+    if (rawGeneric(word.elementHeld(), property.member())) {
+      refusals.add(
+        ApplyWording.rawUpdater(
+          field,
+          wordText,
+          word.mapper(),
+          props.simpleName(props.erasure(word.elementHeld())),
+          heldName + "." + name,
+          shownType(property.member())
+        )
+      );
+      return;
+    }
     if (
       !props.isAssignable(props.erasure(word.elementHeld()), props.erasure(property.member())) ||
       // An updater changes only an object of its class: one of a subclass cannot change what the
@@ -938,6 +951,25 @@ public final class ApplyRules<T> {
     return container(read) || (held != null && container(held));
   }
 
+  /**
+   * Whether an updater of the class {@code changes}, a generic class it names raw, writes what a
+   * property declares as {@code held}, giving that class type arguments: the updater says nothing
+   * of them, so what it writes may be of others.
+   */
+  private boolean rawGeneric(final T changes, final T held) {
+    if (changes == null || held == null) return false;
+    return !props.typeParameters(props.erasure(changes)).isEmpty() && !props.typeArguments(held).isEmpty();
+  }
+
+  /** {@code type} as a message shows it, by simple names, as {@code Base<Integer>}. */
+  private String shownType(final T type) {
+    final var arguments = props.typeArguments(type);
+    if (arguments.isEmpty()) return props.simpleName(props.erasure(type));
+    final var shown = new ArrayList<String>(arguments.size());
+    for (final var argument : arguments) shown.add(props.isWildcard(argument) ? "?" : shownType(argument));
+    return props.simpleName(props.erasure(type)) + "<" + String.join(", ", shown) + ">";
+  }
+
   /** Whether {@code type} is a collection or a map. */
   private boolean container(final T type) {
     return map(type) || props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.COLLECTION);
@@ -1018,6 +1050,19 @@ public final class ApplyRules<T> {
           props.simpleName(word.elementHeld()),
           sentElement == null ? props.simpleName(sentProperty.member()) : props.simpleName(props.erasure(sentElement)),
           heldElement == null ? props.simpleName(heldType) : props.simpleName(props.erasure(heldElement))
+        )
+      );
+      return;
+    }
+    if (rawGeneric(word.elementHeld(), heldElement)) {
+      refusals.add(
+        ApplyWording.rawUpdater(
+          field,
+          wordText,
+          word.mapper(),
+          props.simpleName(props.erasure(word.elementHeld())),
+          heldName + "." + name,
+          shownType(heldType)
         )
       );
       return;

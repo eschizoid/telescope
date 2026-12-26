@@ -484,6 +484,36 @@ public final class ApplyWording {
   }
 
   /**
+   * {@code word} naming {@code mapper}, an updater of {@code changes}, a generic class named raw,
+   * for {@code place}, of {@code held}, which gives that class type arguments the updater says
+   * nothing of.
+   */
+  public static String rawUpdater(
+    final String field,
+    final String word,
+    final String mapper,
+    final String changes,
+    final String place,
+    final String held
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " names " +
+      mapper +
+      ", which changes " +
+      changes +
+      " with no type arguments, and " +
+      place +
+      " holds " +
+      held +
+      ", whose arguments it says nothing of" +
+      "\n  Name an updater of a class that is not generic, or give the property no type arguments"
+    );
+  }
+
+  /**
    * {@code word}, an {@code each} or a {@code from(step, UPDATER)}, changing each element of the
    * held collection or map {@code held} from {@code sent}, a {@code type} that holds no elements an
    * each can match or key, as an {@code Optional}: an each changes the elements of a collection or

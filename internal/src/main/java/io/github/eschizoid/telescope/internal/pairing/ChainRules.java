@@ -2105,7 +2105,9 @@ public final class ChainRules<T> {
       final var argument = held.get(i);
       if (props.isWildcard(argument)) {
         final var upper = props.upperBound(argument);
+        final var lower = props.lowerBound(argument);
         if (upper != null && !props.isAssignable(props.erasure(fixed.get(i)), props.erasure(upper))) return false;
+        if (lower != null && !props.isAssignable(props.erasure(lower), props.erasure(fixed.get(i)))) return false;
         continue;
       }
       if (!props.sameType(fixed.get(i), argument)) return false;
@@ -2113,10 +2115,17 @@ public final class ChainRules<T> {
     return true;
   }
 
-  /** Whether {@code type} gives a type argument that is no wildcard. */
+  /**
+   * Whether {@code type} gives a type argument that says something: a type, or a wildcard bounded
+   * by a class other than {@code Object}, above or below.
+   */
   private boolean namesArguments(final T type) {
     if (type == null) return false;
-    for (final var argument : props.typeArguments(type)) if (!props.isWildcard(argument)) return true;
+    for (final var argument : props.typeArguments(type)) {
+      if (!props.isWildcard(argument) || props.lowerBound(argument) != null) return true;
+      final var upper = props.upperBound(argument);
+      if (upper != null && !props.typeName(props.erasure(upper)).equals("java.lang.Object")) return true;
+    }
     return false;
   }
 

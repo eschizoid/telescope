@@ -1222,11 +1222,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * is a class of the application.
    */
   private static boolean holdsApplication(final Type type) {
-    if (type == null) return false;
-    if (reaches(type)) return true;
-    if (!(type instanceof ParameterizedType parameterized)) return false;
-    for (final var argument : parameterized.getActualTypeArguments()) if (holdsApplication(argument)) return true;
-    return false;
+    // The shared reading of what a type holds, wildcards and arrays seen through.
+    return type != null && READS.inside(type) != null;
   }
 
   /** Whether {@code type} holds a class of the application, outside the JDK and no enum. */

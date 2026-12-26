@@ -473,17 +473,61 @@ class RenamedEachTest {
 
   @Test
   @DisplayName("an updater of a subclass named for a property held as its superclass is refused, naming both")
-  @SuppressWarnings("unchecked")
   void anUpdaterOfASubclassIsRefused() throws ReflectiveOperationException {
+    final var refused = holderRefusal(
+      "resub",
+      "public class Part { private String name; public Part() {}" +
+        " public String getName() { return name; } public void setName(final String v) { name = v; } }",
+      "public class SubPart extends Part { public SubPart() {} }",
+      "Part",
+      "Updater<PartEdit, SubPart> SUB = apply(PartEdit.class).to(SubPart.class);"
+    );
+    assertTrue(refused.contains("which changes SubPart") && refused.contains("holds Part"), refused);
+  }
+
+  @Test
+  @DisplayName("a raw updater of a generic class named for a property giving it type arguments is refused, saying why")
+  void aRawUpdaterOfAGenericClassIsRefused() throws ReflectiveOperationException {
+    final var refused = holderRefusal(
+      "reraw",
+      "public class Part<T> { private String name; public Part() {}" +
+        " public String getName() { return name; } public void setName(final String v) { name = v; } }",
+      "public class SubPart { public SubPart() {} }",
+      "Part<Integer>",
+      "@SuppressWarnings(\"rawtypes\") Updater<PartEdit, Part> SUB = apply(PartEdit.class).to(Part.class);"
+    );
+    assertTrue(
+      refused.contains("which changes Part with no type arguments") && refused.contains("Part<Integer>"),
+      refused
+    );
+  }
+
+  /**
+   * The first two lines of the refusal, alike on both paths, of an updater changing a {@code
+   * Holder}'s {@code part}, held as {@code held}, through {@code updater}, named {@code SUB}.
+   */
+  @SuppressWarnings("unchecked")
+  private static String holderRefusal(
+    final String name,
+    final String part,
+    final String subPart,
+    final String held,
+    final String updater
+  ) throws ReflectiveOperationException {
     final var files = new String[] {
       "$.Part",
-      "public class Part { private String name; public Part() {}" +
-      " public String getName() { return name; } public void setName(final String v) { name = v; } }",
+      part,
       "$.SubPart",
-      "public class SubPart extends Part { public SubPart() {} }",
+      subPart,
       "$.Holder",
-      "public class Holder { private Part part; public Holder() {}" +
-      " public Part getPart() { return part; } public void setPart(final Part v) { part = v; } }",
+      "public class Holder { private " +
+      held +
+      " part; public Holder() {}" +
+      " public " +
+      held +
+      " getPart() { return part; } public void setPart(final " +
+      held +
+      " v) { part = v; } }",
       "$.PartEdit",
       "public record PartEdit(String name) {}",
       "$.HolderEdit",
@@ -491,26 +535,26 @@ class RenamedEachTest {
       "$.W",
       "import static io.github.eschizoid.telescope.Telescope.apply;\n" +
       "import io.github.eschizoid.telescope.conversion.Updater;\n" +
-      "public interface W {\n" +
-      "  Updater<PartEdit, SubPart> SUB = apply(PartEdit.class).to(SubPart.class);\n" +
-      "  Updater<HolderEdit, Holder> WRONG = apply(HolderEdit.class).to(Holder.class)\n" +
+      "public interface W {\n  " +
+      updater +
+      "\n  Updater<HolderEdit, Holder> WRONG = apply(HolderEdit.class).to(Holder.class)\n" +
       "    .set(Holder::getPart).from(HolderEdit::part, SUB);\n" +
       "}\n",
     };
-    final var q = CrossPathCorpusTest.PACKAGE + ".resub";
+    final var q = CrossPathCorpusTest.PACKAGE + "." + name;
     final var processed = ProcessorHarness.compileFully(
       List.of(new BridgeProcessor()),
       List.of(),
       CrossPathCorpusTest.sourcesOf(q, files)
     );
-    assertFalse(processed.success(), "the processor refuses an updater of a subclass");
+    assertFalse(processed.success(), "the processor refuses the updater");
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), CrossPathCorpusTest.sourcesOf(q, files));
     assertTrue(plain.success(), plain::errorMessages);
     final var classes = CrossPathCorpusTest.loadedApart(plain);
-    final var updater = (Updater<Object, Object>) classes.get(q + ".W").getField("WRONG").get(null);
+    final var wrong = (Updater<Object, Object>) classes.get(q + ".W").getField("WRONG").get(null);
     String thrown;
     try {
-      updater.update(
+      wrong.update(
         classes.get(q + ".Holder").getConstructor().newInstance(),
         classes
           .get(q + ".HolderEdit")
@@ -522,7 +566,7 @@ class RenamedEachTest {
     }
     final var compiled = firstTwo(processed.errors().getFirst().getMessage(Locale.ROOT));
     assertEquals(compiled, firstTwo(thrown));
-    assertTrue(compiled.contains("which changes SubPart") && compiled.contains("holds Part"), compiled);
+    return compiled;
   }
 
   @Test
