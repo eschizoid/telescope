@@ -2081,6 +2081,26 @@ public final class ChainRules<T> {
     final T mapperSource,
     final T mapperTarget
   ) {
+    return eachRefusal(field, word, source, target, read, written, mapperSource, mapperTarget, null);
+  }
+
+  /**
+   * As {@link #eachRefusal(String, String, Object, Object, String, String, Object, Object)}, {@code
+   * mapper} the mapper as the word names it, as {@code M.ITEM}, or null where it has no name: a
+   * refusal of elements of no class of their own then proposes the lambda that converts each
+   * through it.
+   */
+  public String eachRefusal(
+    final String field,
+    final String word,
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final T mapperSource,
+    final T mapperTarget,
+    final String mapper
+  ) {
     final var sent = propertyOf(source, read);
     if (sent == null) return ChainWording.eachUnread(field, props.simpleName(source), props.simpleName(target), read);
     final var sourceView = rules.containerViewOf(sent.member());
@@ -2125,18 +2145,35 @@ public final class ChainRules<T> {
       kinds
     );
     // An element of no class of its own, a type variable or a wildcard the target gives, is not
-    // what
-    // a mapper of one class takes or makes; a source wildcard's elements are of its upper bound.
-    if (
-      unnamed(bounded(sourceView.elementType())) || unnamed(targetView.elementType())
-    ) return ChainWording.eachUnnamed(
-      field,
-      word,
-      props.simpleName(source) + "." + read,
-      shown(sent.declared()),
-      props.simpleName(target) + "." + written,
-      shown(filled.declared())
-    );
+    // what a mapper of one class takes or makes; a source wildcard's elements are of its upper
+    // bound. Into a list, a lambda over the source's list converts each element through the mapper,
+    // cast to the class it takes.
+    if (unnamed(bounded(sourceView.elementType())) || unnamed(targetView.elementType())) {
+      final var line =
+        mapper == null || targetView.kind() != ContainerView.Kind.LIST
+          ? null
+          : "." +
+            "set(" +
+            props.simpleName(target) +
+            "::" +
+            ChainWording.accessor(written, props.isRecordType(target), false) +
+            ").from(s -> s." +
+            ChainWording.accessor(read, props.isRecordType(source), false) +
+            "().stream().map(item -> " +
+            mapper +
+            ".map((" +
+            props.simpleName(mapperSource) +
+            ") item)).toList())";
+      return ChainWording.eachUnnamed(
+        field,
+        word,
+        props.simpleName(source) + "." + read,
+        shown(sent.declared()),
+        props.simpleName(target) + "." + written,
+        shown(filled.declared()),
+        line
+      );
+    }
     return unvouched(
       field,
       word,

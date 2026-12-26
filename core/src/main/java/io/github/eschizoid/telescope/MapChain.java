@@ -1483,7 +1483,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       read,
       written,
       mapper.sourceClass(),
-      mapper.targetClass()
+      mapper.targetClass(),
+      mapper instanceof MapChain<?, ?> chain ? chain.label() : null
     );
     if (refusal != null) throw new IllegalStateException(refusal);
     final var mapperLabel =

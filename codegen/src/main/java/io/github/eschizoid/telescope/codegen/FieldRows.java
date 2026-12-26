@@ -4027,7 +4027,8 @@ final class FieldRows {
         s.property(),
         t.property(),
         mapperSource,
-        mapperTarget
+        mapperTarget,
+        mapperField.getEnclosingElement().getSimpleName() + "." + mapperField.getSimpleName()
       );
       if (misfit != null) return new Refused(word, misfit);
       final var mapperLabel = mapperField.getEnclosingElement().getSimpleName() + "." + mapperField.getSimpleName();

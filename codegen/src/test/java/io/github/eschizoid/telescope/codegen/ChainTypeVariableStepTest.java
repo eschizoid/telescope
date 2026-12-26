@@ -5,6 +5,7 @@ import static io.github.eschizoid.telescope.codegen.ChainColumnEdgesTest.holder;
 import static io.github.eschizoid.telescope.codegen.ChainColumnEdgesTest.join;
 import static io.github.eschizoid.telescope.codegen.CrossPathCorpusTest.PACKAGE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
 import java.lang.reflect.InvocationTargetException;
@@ -35,6 +36,16 @@ class ChainTypeVariableStepTest {
    * What {@code M.R} makes of the source {@code input} builds, or the first line of its refusal.
    */
   private static String answer(final Map<String, Class<?>> classes, final String q, final Input input) {
+    return answer(classes, q, input, false);
+  }
+
+  /** As {@link #answer}, with the whole refusal where {@code whole}. */
+  private static String answer(
+    final Map<String, Class<?>> classes,
+    final String q,
+    final Input input,
+    final boolean whole
+  ) {
     try {
       @SuppressWarnings("unchecked")
       final var chain = (Mapper<Object, Object>) classes.get(q + ".M").getField("R").get(null);
@@ -47,7 +58,8 @@ class ChainTypeVariableStepTest {
       ) {
         cause = cause.getCause();
       }
-      return "refused: " + String.valueOf(cause.getMessage()).lines().findFirst().orElse("");
+      final var message = String.valueOf(cause.getMessage());
+      return "refused: " + (whole ? message : message.lines().findFirst().orElse(""));
     }
   }
 
@@ -68,6 +80,18 @@ class ChainTypeVariableStepTest {
     final String chain,
     final Input input
   ) throws ReflectiveOperationException {
+    return answers(q, source, target, chain, input, false);
+  }
+
+  /** As {@link #answers}, the runtime path's refusal whole where {@code whole}. */
+  private static List<String> answers(
+    final String q,
+    final String source,
+    final String target,
+    final String chain,
+    final Input input,
+    final boolean whole
+  ) throws ReflectiveOperationException {
     final var files = join(
       SIDES,
       new String[] { "$.S", source, "$.T", target },
@@ -79,7 +103,7 @@ class ChainTypeVariableStepTest {
           ";\n"
       )
     );
-    return bothColumns(PACKAGE + "." + q, files, (classes, column) -> answer(classes, column, input));
+    return bothColumns(PACKAGE + "." + q, files, (classes, column) -> answer(classes, column, input, whole));
   }
 
   private static List<String> both(final String answer) {
@@ -117,21 +141,23 @@ class ChainTypeVariableStepTest {
   }
 
   @Test
-  @DisplayName("a list of a variable is refused element by element, as an element of no class of its own")
+  @DisplayName("a list of a variable is refused, offering the lambda over the list, which converts on both paths")
   void aListOfAVariableIsRefused() throws ReflectiveOperationException {
-    assertEquals(
-      both(
-        "refused: M.R cannot convert each element of S.items: an element of no class of its own is not what a mapper" +
-          " takes"
-      ),
-      answers(
-        "ctv2",
-        "public record S<V extends Inner>(java.util.List<V> items) {}",
-        "public record T(java.util.List<InnerView> items) {}",
-        ".set(T::items).from(S::items, VIEW)",
-        (classes, q) -> classes.get(q + ".S").getConstructors()[0].newInstance(List.of(inner(classes, q)))
-      )
-    );
+    final var source = "public record S<V extends Inner>(java.util.List<V> items) {}";
+    final var target = "public record T(java.util.List<InnerView> items) {}";
+    final Input input = (classes, q) ->
+      classes.get(q + ".S").getConstructors()[0].newInstance(List.of(inner(classes, q)));
+    final var head =
+      "refused: M.R cannot convert each element of S.items: an element of no class of its own is not what a" +
+      " mapper takes";
+    final var said = answers("ctv2", source, target, ".set(T::items).from(S::items, VIEW)", input, true);
+    assertEquals(head, said.get(0));
+    final var whole = said.get(1);
+    final var line = ".set(T::items).from(s -> s.items().stream().map(item -> M.VIEW.map((Inner) item)).toList())";
+    for (final var shown : List.of(head, "S.items  List<V>", "T.items  List<InnerView>", "Write  " + line)) {
+      assertTrue(whole.contains(shown), () -> "the runtime path says " + shown + ": " + whole);
+    }
+    assertEquals(both("converted: T[items=[InnerView[name=in]]]"), answers("ctv2w", source, target, line, input));
   }
 
   @Test
