@@ -10,7 +10,6 @@ import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
-import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.Columns;
 import io.github.eschizoid.telescope.internal.pairing.ContainerView;
 import io.github.eschizoid.telescope.internal.pairing.PairDecision;
@@ -76,16 +75,20 @@ final class Explaining {
   private static final String GAP = "  ";
 
   /**
-   * A line keyed by a property, and the blocks shown below it; a line of no key, as a case of a
-   * sealed interface, shows its text alone, and what is below it two columns right. {@code head} is
-   * what fills the property, as a trace names it: {@code by name}, or the head of the word, as
-   * {@code set(Receipt::day)}; null for a line saying something of the whole mapper, as {@code not
-   * read}, or naming a case. {@code comes} is where the line's value comes from, in parts; null for
-   * a line naming a case.
+   * A line keyed by a field, or by what it says of the whole mapper, as {@code not read}, with the
+   * blocks shown below it and where its value comes from, in parts; a line of no key is a case of a
+   * sealed interface, its fields below it, and its {@code comes} null where the case was met above.
    */
-  record Line(String key, String text, List<Block> below, String head, Comes comes) {
-    Line(final String key, final String text, final List<Block> below, final Comes comes) {
-      this(key, text, below, null, comes);
+  record Line(String key, List<Block> below, Comes comes) {
+    /** Whether the line is of a field, which a trace shows a place of what was made for. */
+    boolean field() {
+      return (
+        key != null &&
+        comes != null &&
+        comes.kind() != Kind.NOT_READ &&
+        comes.kind() != Kind.NOT_SEEN &&
+        comes.kind() != Kind.NEVER_WRITTEN
+      );
     }
   }
 
@@ -299,7 +302,6 @@ final class Explaining {
     Line line() {
       return new Line(
         property,
-        "set by " + owner.getSimpleName() + "." + collection + ", to the " + owner.getSimpleName() + " holding it",
         List.of(),
         new Comes(
           Kind.SET_BY,
@@ -325,12 +327,7 @@ final class Explaining {
     /** The lines saying it: {@code not read}, and {@code not seen} with who may read those. */
     void lines(final List<Line> lines) {
       if (!certain.isEmpty()) lines.add(
-        new Line(
-          "not read",
-          String.join(", ", certain),
-          List.of(),
-          Comes.of(Kind.NOT_READ, certain).noted(onPurpose ? "on purpose" : null)
-        )
+        new Line("not read", List.of(), Comes.of(Kind.NOT_READ, certain).noted(onPurpose ? "on purpose" : null))
       );
       if (unseen.isEmpty()) return;
       final var who =
@@ -340,7 +337,6 @@ final class Explaining {
       lines.add(
         new Line(
           "not seen",
-          String.join(", ", unseen) + ", which " + who + " may read",
           List.of(),
           new Comes(Kind.NOT_SEEN, unseen, readers, null, null, null, null, null, null, false, null)
         )
@@ -439,9 +435,7 @@ final class Explaining {
           lines.add(
             new Line(
               property.name(),
-              mapWord(word, chain, context),
               belowWord(word, target, context),
-              traceHead(word, target, chain.caller()),
               comes(word, target, source, chain.caller(), chain, given(chain, word), context.bound)
             )
           );
@@ -490,16 +484,9 @@ final class Explaining {
             .sources()
         );
         if (byName) sources.add(name);
-        lines.add(
-          new Line(
-            name,
-            mapWord(word, chain, context) + also,
-            List.of(),
-            Comes.of(Kind.CONSTANT, sources).reading(chain.source())
-          )
-        );
+        lines.add(new Line(name, List.of(), Comes.of(Kind.CONSTANT, sources).reading(chain.source())));
       } else if (table.containsValue(name)) lines.add(
-        new Line(name, "by name", List.of(), Comes.of(Kind.CONSTANT, List.of(name)).reading(chain.source()))
+        new Line(name, List.of(), Comes.of(Kind.CONSTANT, List.of(name)).reading(chain.source()))
       );
     }
     return lines;
@@ -534,29 +521,6 @@ final class Explaining {
     }
     if (chain.readsAll() || readers.isEmpty()) return new Unread(places, List.of(), List.of(), chain.readsAll());
     return new Unread(List.of(), places, readers, false);
-  }
-
-  /**
-   * The text of {@code word} of {@code chain}, as written, a lambda's as the generated code holds
-   * it.
-   */
-  private static String mapWord(final ChainWord word, final MapChain<?, ?> chain, final Context context) {
-    if (word instanceof ChainWord.FromSource from && from.steps().stream().anyMatch(LambdaIntrospection::isLambda)) {
-      final var steps = new ArrayList<String>(from.steps().size());
-      for (var i = 0; i < from.steps().size(); i++) {
-        final var step = from.steps().get(i);
-        final var text = LambdaIntrospection.isLambda(step) ? chain.lambdaText(from, i) : null;
-        steps.add(text != null ? text : reference(step, chain.caller()));
-      }
-      return (
-        head(word, chain.target()) +
-        ".from(" +
-        String.join(", ", steps) +
-        ")" +
-        orElse(from.orElse(), chain.caller(), given(chain, word))
-      );
-    }
-    return text(word, chain.target(), chain.source(), chain.caller(), context.bound, given(chain, word));
   }
 
   /**
@@ -630,15 +594,7 @@ final class Explaining {
     if (!excepted.isEmpty()) {
       final var at =
         lines.size() > 0 && lines.getLast().key().equals("never written") ? lines.size() - 1 : lines.size();
-      lines.add(
-        at,
-        new Line(
-          "not read",
-          String.join(", ", excepted),
-          List.of(),
-          Comes.of(Kind.NOT_READ, excepted).noted("on purpose")
-        )
-      );
+      lines.add(at, new Line("not read", List.of(), Comes.of(Kind.NOT_READ, excepted).noted("on purpose")));
     }
     return lines;
   }
@@ -705,17 +661,16 @@ final class Explaining {
       if (step != null) {
         lines.add(stepLine(step, property, sentProperties, held, steps, plan, chain, matching, context, pairs));
       } else if (protects.containsKey(name)) {
-        lines.add(new Line(name, protects.get(name), List.of(), Comes.of(Kind.PROTECTED, List.of())));
+        lines.add(new Line(name, List.of(), Comes.of(Kind.PROTECTED, List.of())));
       } else if (top && matching != null && name.equals(steps.keyHeld())) {
         // A key no change writes, as a generated identifier, still finds the element.
-        lines.add(new Line(name, matchingText(matching, held, sent), List.of(), matched(matching, held, sent)));
+        lines.add(new Line(name, List.of(), matched(matching, held, sent)));
       } else if (top && back != null && name.equals(back.property())) lines.add(back.line());
       else never.add(name);
     }
     if (!never.isEmpty()) lines.add(
       new Line(
         "never written",
-        String.join(", ", never),
         List.of(),
         Comes.of(
           Kind.NEVER_WRITTEN,
@@ -747,9 +702,6 @@ final class Explaining {
     return switch (step) {
       case ApplyRules.Copy<Type> copy -> new Line(
         name,
-        copy.key() && matching != null
-          ? matchingText(matching, held, sent)
-          : "by name" + converted(sentProperties.get(copy.sent()), property),
         List.of(),
         copy.key() && matching != null
           ? matched(matching, held, sent)
@@ -757,34 +709,28 @@ final class Explaining {
       );
       case ApplyRules.Nested<Type> nested -> new Line(
         name,
-        "by name" + converted(sentProperties.get(nested.sent()), property),
         nestedPlan(nested.pair(), steps, plan, chain, context, pairs),
         byName(sentProperties.get(nested.sent()), nested.sent(), property).reading(sent)
       );
       case ApplyRules.Values<Type> values -> new Line(
         name,
-        "by name" + converted(sentProperties.get(values.sent()), property),
         List.of(),
         byName(sentProperties.get(values.sent()), values.sent(), property).reading(sent)
       );
       case ApplyRules.Entries<Type> entries -> new Line(
         name,
-        "by name" + converted(sentProperties.get(entries.sent()), property),
         nestedPlan(entries.pair(), steps, plan, chain, context, pairs),
         byName(sentProperties.get(entries.sent()), entries.sent(), property).reading(sent)
       );
       case ApplyRules.Refer<Type> refer -> new Line(
         name,
-        referText(held, refer, context.bound),
         List.of(),
         referred(held, refer, context.bound).reading(sent)
       );
       case ApplyRules.Worded<Type> worded -> {
         final var word = plan.words().get(worded.word());
-        final var text = text(word, held, sent, chain.caller(), context.bound, null);
         yield new Line(
           name,
-          worded.key() && matching != null ? matchingText(matching, held, sent) + ", " + text : text,
           belowWord(word, held, context),
           comes(word, held, sent, chain.caller(), null, null, context.bound)
         );
@@ -828,28 +774,6 @@ final class Explaining {
     );
   }
 
-  /**
-   * The text of {@code refer}, a reference to an entity written into a property of {@code held}:
-   * what it refers to and by which identifier, the service it is made through, and whether one is
-   * bound, as {@code by name, a reference to Product by id through EntityManager, no EntityManager
-   * bound}.
-   */
-  private static String referText(final Class<?> held, final ApplyRules.Refer<Type> refer, final boolean bound) {
-    final var resolver = ContainerCopy.reference(held, refer.property()).resolver().getSimpleName();
-    return (
-      "by name, a reference to " +
-      PROPS.simpleName(refer.reference().entity()) +
-      " by " +
-      refer.reference().identifier() +
-      " through " +
-      resolver +
-      ", " +
-      (bound ? "" : "no ") +
-      resolver +
-      " bound"
-    );
-  }
-
   /** The line of the {@code each} {@code word} writing held property {@code name}. */
   private static Line eachLine(
     final String name,
@@ -861,7 +785,6 @@ final class Explaining {
   ) {
     return new Line(
       name,
-      text(word, held, sent, chain.caller(), context.bound, null),
       belowWord(word, held, context),
       comes(word, held, sent, chain.caller(), null, null, context.bound)
     );
@@ -887,18 +810,6 @@ final class Explaining {
     } finally {
       pairs.remove(key);
     }
-  }
-
-  /** {@code matching(Held::key)}, and the {@code from} naming the sent key after it. */
-  private static String matchingText(final ChainWord.Matching matching, final Class<?> held, final Class<?> sent) {
-    return (
-      "matching(" +
-      held.getSimpleName() +
-      "::" +
-      ApplyChain.nameOf(matching.held()) +
-      ")" +
-      (matching.sent() == null ? "" : ".from(" + sent.getSimpleName() + "::" + ApplyChain.nameOf(matching.sent()) + ")")
-    );
   }
 
   // ---------------------------------------------------------------- by name
@@ -928,9 +839,7 @@ final class Explaining {
     nested(decision, paired.source(), paired.target(), pairs, below);
     return new Line(
       written.name(),
-      "by name" + converted(read, written),
       below,
-      "by name",
       Comes.byName(read.name(), conversion(decision, paired.source(), paired.target(), below)).reading(source)
     );
   }
@@ -1005,18 +914,6 @@ final class Explaining {
   private static String joined(final String first, final String second) {
     if (first == null) return second;
     return second == null ? first : first + ", " + second;
-  }
-
-  /**
-   * {@code , S → T} where the types of {@code read} and {@code written} read apart, else nothing.
-   */
-  private static String converted(final Property<Type> read, final Property<Type> written) {
-    if (read == null) return "";
-    final var from = typeText(read.member());
-    final var to = typeText(written.member());
-    // A primitive and its box hold the same value: no conversion between them is shown.
-    if (from.equals(to) || boxed(read.member()).equals(boxed(written.member()))) return "";
-    return ", " + from + " → " + to;
   }
 
   /** {@code type}, a primitive as its box. */
@@ -1108,7 +1005,7 @@ final class Explaining {
    */
   private static List<Line> cases(final Type source, final Type target, final Set<String> pairs) {
     final var key = key(source, target);
-    if (!pairs.add(key)) return List.of(new Line(null, pair(source, target) + GAP + "as above", List.of(), null));
+    if (!pairs.add(key)) return List.of(new Line(null, List.of(), null));
     try {
       if (!(CHAIN_RULES.casePairs("", source, target) instanceof List<?> cases)) return List.of();
       final var lines = new ArrayList<Line>();
@@ -1118,14 +1015,13 @@ final class Explaining {
         final var to = (Type) cased.target();
         final var below = new ArrayList<Block>();
         if (pairs.contains(key(from, to))) {
-          lines.add(new Line(null, pair(from, to) + GAP + "as above", List.of(), null));
+          lines.add(new Line(null, List.of(), null));
           continue;
         }
         pairBelow(from, to, pairs, below);
         lines.add(
           new Line(
             null,
-            pair(from, to),
             below,
             new Comes(
               Kind.CASE,
@@ -1167,110 +1063,6 @@ final class Explaining {
   }
 
   // ---------------------------------------------------------------- words
-
-  /**
-   * The text of {@code word}, a word filling a property of {@code target} from a {@code source}, as
-   * written: method references by their class, a mapper by its field, a value given to {@code to}
-   * or {@code orElse} as Java writes a string, a character or an enum constant, and by its {@code
-   * toString()} otherwise.
-   */
-  private static String text(
-    final ChainWord word,
-    final Class<?> target,
-    final Class<?> source,
-    final Class<?> caller,
-    final boolean bound,
-    final String given
-  ) {
-    return switch (word) {
-      case ChainWord.Once once -> "setOnce" +
-      text(once.word(), target, source, caller, bound, given).substring("set".length());
-      case ChainWord.FromSource from -> {
-        final var steps = new ArrayList<String>(from.steps().size());
-        for (final var step : from.steps()) steps.add(reference(step, caller));
-        yield head(word, target) + ".from(" + String.join(", ", steps) + ")" + orElse(from.orElse(), caller, given);
-      }
-      case ChainWord.Using using -> head(word, target) +
-      ".using(" +
-      reference(using.method(), caller) +
-      ")" +
-      orElse(using.orElse(), caller, given) +
-      boundText(using, bound);
-      case ChainWord.Fixed fixed -> head(word, target) + ".to(" + (given != null ? given : value(fixed.value())) + ")";
-      case ChainWord.Through through -> head(word, target) +
-      ".from(" +
-      (through.step() == null ? "" : reference(through.step(), caller) + ", ") +
-      mapperName(through.mapper(), caller) +
-      ")" +
-      orElse(through.orElse(), caller, given);
-      case ChainWord.Updating updating -> head(word, target) +
-      ".from(" +
-      reference(updating.step(), caller) +
-      ", " +
-      mapperName(updating.updater(), caller) +
-      ")" +
-      orElse(updating.orElse(), caller, given);
-      case ChainWord.EachOf each -> "each(" +
-      target.getSimpleName() +
-      "::" +
-      LambdaIntrospection.methodNameOf(each.target()) +
-      ", " +
-      mapperName(each.named(), caller) +
-      ")";
-      case ChainWord.EachEdit each -> "each(" +
-      target.getSimpleName() +
-      "::" +
-      LambdaIntrospection.methodNameOf(each.target()) +
-      ", " +
-      mapperName(each.mapper(), caller) +
-      ")";
-      case ChainWord.Constants constants -> {
-        final var sources = new ArrayList<String>(constants.sources().size());
-        for (final var each : constants.sources()) sources.add(value(each));
-        yield "set(" + value(constants.constant()) + ").from(" + String.join(", ", sources) + ")";
-      }
-      case ChainWord.Matching matching -> matchingText(matching, target, source);
-      case ChainWord.Protect __ -> "protect";
-      case ChainWord.Except __ -> "except";
-    };
-  }
-
-  /**
-   * What fills a property {@code word} fills, as a trace names it: {@code set(Target::accessor)},
-   * or the {@code each} itself, its mapper named.
-   */
-  private static String traceHead(final ChainWord word, final Class<?> target, final Class<?> caller) {
-    return word instanceof ChainWord.EachOf || word instanceof ChainWord.EachEdit
-      ? text(word, target, null, caller, false, null)
-      : head(word, target);
-  }
-
-  /**
-   * {@code set(Target::accessor)}, the head of {@code word}, as a failure in it names its place.
-   */
-  private static String head(final ChainWord word, final Class<?> target) {
-    return ChainWording.setWord(target.getSimpleName(), LambdaIntrospection.methodNameOf(word.target()));
-  }
-
-  /**
-   * Whether the bean {@code using} calls is bound, as {@code , Catalog bound} or {@code , no
-   * Catalog bound}: the field's own mapper is bound to none, and the copy a container injects, or
-   * {@code with} makes, to one.
-   */
-  private static String boundText(final ChainWord.Using using, final boolean bound) {
-    final var service = LambdaIntrospection.serviceOf(using.method()).service().getSimpleName();
-    return ", " + (bound ? "" : "no ") + service + " bound";
-  }
-
-  /**
-   * {@code .orElse(...)} for {@code given}, or nothing: a supplier as written, and a value as the
-   * generated code holds its text, {@code written}, else as {@link #value} says it.
-   */
-  private static String orElse(final ChainWord.Default given, final Class<?> caller, final String written) {
-    if (given == null) return "";
-    if (given.supplier() != null) return ".orElse(" + reference(given.supplier(), caller) + ")";
-    return ".orElse(" + (written != null ? written : value(given.value())) + ")";
-  }
 
   /**
    * The method reference {@code function} as written: {@code Owner::method}, a bound receiver by
@@ -1320,21 +1112,6 @@ final class Explaining {
           : "the mapper of " + mapper.sourceClass().getSimpleName() + " to " + mapper.targetClass().getSimpleName();
       }
       default -> String.valueOf(named);
-    };
-  }
-
-  /**
-   * A value given to {@code to} or {@code orElse}, as the running program may say it: a number, a
-   * boolean and an enum constant as Java writes them, and anything else by its class alone, as
-   * {@code a String}, since a text may be a secret the log would carry.
-   */
-  private static String value(final Object value) {
-    return switch (value) {
-      case null -> "null";
-      case Number number -> String.valueOf(number);
-      case Boolean flag -> String.valueOf(flag);
-      case Enum<?> constant -> constant.getDeclaringClass().getSimpleName() + "." + constant.name();
-      default -> "a " + value.getClass().getSimpleName();
     };
   }
 
@@ -1624,8 +1401,9 @@ final class Explaining {
   }
 
   /**
-   * What {@code given}, an {@code orElse}, gives, as {@link #orElse} says it without the word; null
-   * where there is none.
+   * What {@code given}, an {@code orElse}, gives: the method a supplier is, the source text {@code
+   * written} where the generated code holds it, a number, a boolean or an enum constant, or {@link
+   * #A_DEFAULT} for any other value; null where there is no {@code orElse}.
    */
   private static String given(final ChainWord.Default given, final Class<?> caller, final String written) {
     if (given == null) return null;
@@ -1737,7 +1515,7 @@ final class Explaining {
         for (final var line : lines) {
           // A case is walked through to its fields; a line of the whole mapper fills no field.
           if (line.key() == null) for (final var below : line.below()) block(below, prefix, from, depth);
-          else if (line.head() != null) place(line, prefix + line.key(), from, depth);
+          else if (line.field()) place(line, prefix + line.key(), from, depth);
         }
       } finally {
         for (final var name : names) above.remove(name);
