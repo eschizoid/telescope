@@ -40,17 +40,21 @@ class MapChainRuntimePathTest {
     Mapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
   }
 
-  /** A chain held by a field whose from lambda captures a value a method of its class was given. */
+  /**
+   * A chain its class's initialiser builds whose from lambda captures a value the initialiser
+   * binds, here a pattern variable.
+   */
   static final class Captured {
 
-    static final Mapper<Order, PickList> PICK_LIST = numbered("#");
+    private static final Object PREFIX = "#";
 
-    private static Mapper<Order, PickList> numbered(final String prefix) {
-      return map(Order.class)
-        .to(PickList.class)
-        .set(PickList::number)
-        .from(order -> prefix + order.getNumber());
-    }
+    static final Mapper<Order, PickList> PICK_LIST =
+      PREFIX instanceof String prefix
+        ? map(Order.class)
+            .to(PickList.class)
+            .set(PickList::number)
+            .from(order -> prefix + order.getNumber())
+        : null;
   }
 
   /** The warnings telescope logs while {@code run} runs. */
