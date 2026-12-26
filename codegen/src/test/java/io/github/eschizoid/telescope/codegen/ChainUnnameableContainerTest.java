@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -433,9 +432,10 @@ class ChainUnnameableContainerTest {
 
   /**
    * A change whose words read through a step giving a container nested in a class that is not
-   * public, which a second step then reads: a {@code set} with an {@code orElse}, a {@code
-   * setOnce}, and, in the elements an {@code each} changes, the key a {@code matching} names and a
-   * {@code set}.
+   * public, which a second step then reads: a {@code set} with an {@code orElse}, and, in the
+   * elements an {@code each} changes, the key a {@code matching} names, a {@code set} and a {@code
+   * setOnce}. A new element is sent with no key, since a key the owner holds no element of is
+   * refused, and a {@code setOnce} writes a new element alone.
    */
   private static final String[] STEPPED = {
     "$.q.Hid",
@@ -447,30 +447,29 @@ class ChainUnnameableContainerTest {
     " public static int size(final Hid.Bag<String> bag) { return bag.size(); }" +
     " public static String first(final Hid.Bag<String> bag) { return bag.get(0); } }",
     "$.q.Part",
-    "public class Part { private String id; private int n; public Part() {} public String getId() { return id; }" +
-    " public void setId(final String id) { this.id = id; } public int getN() { return n; }" +
-    " public void setN(final int n) { this.n = n; } public String toString() { return id + \"/\" + n; } }",
+    "public class Part { private String id; private int n; private int m; public Part() {} public String getId()" +
+    " { return id; } public void setId(final String id) { this.id = id; } public int getN() { return n; }" +
+    " public void setN(final int n) { this.n = n; } public int getM() { return m; } public void setM(final int m)" +
+    " { this.m = m; } public String toString() { return id + \"/\" + n + \"/\" + m; } }",
     "$.q.Held",
-    "public class Held { private int n; private int m; private java.util.List<Part> parts = new" +
-    " java.util.ArrayList<>(); public Held() {} public int getN() { return n; } public void setN(final int n)" +
-    " { this.n = n; } public int getM() { return m; } public void setM(final int m) { this.m = m; } public" +
+    "public class Held { private int n; private java.util.List<Part> parts = new java.util.ArrayList<>();" +
+    " public Held() {} public int getN() { return n; } public void setN(final int n) { this.n = n; } public" +
     " java.util.List<Part> getParts() { return parts; } public void setParts(final java.util.List<Part> parts)" +
-    " { this.parts = parts; } public String toString() { return n + \" \" + m + \" \" + parts; } }",
+    " { this.parts = parts; } public String toString() { return n + \" \" + parts; } }",
     "$.p.PartSent",
-    "public record PartSent(String id, java.util.List<String> items) {}",
+    "public record PartSent(String id, java.util.List<String> items, java.util.List<String> other) {}",
     "$.p.Sent",
-    "public record Sent(java.util.List<String> items, java.util.List<String> other, java.util.List<PartSent>" +
-    " parts) {}",
+    "public record Sent(java.util.List<String> items, java.util.List<PartSent> parts) {}",
     "$.p.M",
     "import static io.github.eschizoid.telescope.Telescope.apply;\n" +
     "import io.github.eschizoid.telescope.conversion.Updater;\n" +
     "public interface M {\n" +
     "  Updater<PartSent, $.q.Part> P = apply(PartSent.class).to($.q.Part.class).matching($.q.Part::getId)" +
     ".set($.q.Part::getId).from(PartSent::items, $.q.ToBag::bag, $.q.ToBag::first)" +
-    ".set($.q.Part::getN).from(PartSent::items, $.q.ToBag::bag, $.q.ToBag::size).orElse(0);\n" +
+    ".set($.q.Part::getN).from(PartSent::items, $.q.ToBag::bag, $.q.ToBag::size).orElse(0)" +
+    ".setOnce($.q.Part::getM).from(PartSent::other, $.q.ToBag::bag, $.q.ToBag::size);\n" +
     "  Updater<Sent, $.q.Held> U = apply(Sent.class).to($.q.Held.class)" +
     ".set($.q.Held::getN).from(Sent::items, $.q.ToBag::bag, $.q.ToBag::size).orElse(0)" +
-    ".setOnce($.q.Held::getM).from(Sent::other, $.q.ToBag::bag, $.q.ToBag::size)" +
     ".each($.q.Held::getParts, P);\n" +
     "}",
   };
@@ -484,31 +483,20 @@ class ChainUnnameableContainerTest {
       final var held = classes.get(column + ".q.Held").getConstructors()[0];
       @SuppressWarnings("unchecked")
       final var change = (Updater<Object, Object>) classes.get(column + ".p.M").getField("U").get(null);
-      final var parts = List.of(part.newInstance("c", List.of("c", "d", "e")));
-      final var filled = sent.newInstance(List.of("a", "b"), List.of("x"), parts);
-      final var empty = sent.newInstance(null, null, List.of());
-      final var updated = held.newInstance();
-      final var replaced = held.newInstance();
-      final var emptied = held.newInstance();
+      final var made = sent.newInstance(
+        List.of("a", "b"),
+        List.of(part.newInstance(null, List.of("c", "d", "e"), List.of("x")))
+      );
       return (
-        outcome(() -> change.update(updated, filled)) +
+        change.update(held.newInstance(), made) +
         " | " +
-        outcome(() -> change.replace(replaced, filled)) +
+        change.replace(held.newInstance(), made) +
         " | " +
-        outcome(() -> change.replace(emptied, empty))
+        change.replace(held.newInstance(), sent.newInstance(null, List.of()))
       );
     });
-    // Both paths give the same answer, the generated one from a class that compiles.
-    assertTrue(answers.get(0).equals(answers.get(1)) && !answers.get(0).startsWith("refused: "), answers::toString);
-  }
-
-  /** What {@code change} gives, or the class and message of what it throws. */
-  private static String outcome(final Supplier<Object> change) {
-    try {
-      return String.valueOf(change.get());
-    } catch (final RuntimeException e) {
-      return e.getClass().getSimpleName() + ": " + e.getMessage();
-    }
+    final var owed = "2 [c/3/1] | 2 [c/3/1] | 0 []";
+    assertTrue(answers.equals(List.of(owed, owed)), answers::toString);
   }
 
   /**
