@@ -1,5 +1,7 @@
 package io.github.eschizoid.telescope.shop;
 
+import io.github.eschizoid.telescope.shop.explaining.changes.Prices;
+import java.time.Clock;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 
@@ -18,5 +20,15 @@ class ShopApplication {
   @Bean
   Orders orders() {
     return new Orders();
+  }
+
+  @Bean
+  Clock clock() {
+    return Clock.systemUTC();
+  }
+
+  @Bean
+  Prices prices() {
+    return new Prices();
   }
 }

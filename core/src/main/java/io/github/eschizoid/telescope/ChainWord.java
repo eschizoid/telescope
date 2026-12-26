@@ -168,9 +168,24 @@ sealed interface ChainWord {
     public Object apply(final Object source) {
       try {
         return function.apply(source);
-      } catch (final RuntimeException failure) {
-        throw MappedAt.at(failure, place);
+      } catch (final Exception failure) {
+        throw failedAt(failure, place);
       }
+    }
+
+    /**
+     * {@code failure}, which a word's function threw, noted with {@code place}, to be thrown again:
+     * itself, a checked exception the function throws without declaring it included, thrown here.
+     */
+    static RuntimeException failedAt(final Exception failure, final String place) {
+      if (failure instanceof RuntimeException unchecked) return MappedAt.at(unchecked, place);
+      throw Placed.<RuntimeException>thrownAsItIs(MappedAt.noted(failure, place));
+    }
+
+    /** Throws {@code e} as it is, a checked exception included, which the compiler cannot see. */
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> RuntimeException thrownAsItIs(final Throwable e) throws T {
+      throw (T) e;
     }
   }
 

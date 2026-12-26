@@ -9,6 +9,6 @@ public record Receipt(
   String customerName,
   LocalDate day,
   String shop,
-  String label,
-  List<LineView> lines
+  List<LineView> lines,
+  String giftNote
 ) {}
