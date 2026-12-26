@@ -124,8 +124,9 @@ A bean's field is written through its setter. Where several methods carry the se
 would call with a value of the getter's type, its type arguments included: one taking it as it is or widened, then one
 that boxes or unboxes it, then a variable-arity one, the most specific of them. Setters none of which takes the value,
 or several of which take it equally, stop the build and are named. Type arguments the getter leaves open, as an `Object`
-getter does, are judged by the value the source hands the setter: `setTags(List<String>)` takes a `List<String>` source
-and refuses an `Object` one. A setter taking a primitive behind a boxed getter refuses a null.
+getter does, are judged by the value the source hands the setter: a check of a value's class cannot show its arguments,
+so `setTags(List<String>)` behind an `Object` getter refuses an `Object` source by name. A setter taking a primitive
+behind a boxed getter refuses a null.
 
 The pick list needs no words at all. Its items are the order's items, and each `Picked` takes the item's `sku` and
 `quantity`:

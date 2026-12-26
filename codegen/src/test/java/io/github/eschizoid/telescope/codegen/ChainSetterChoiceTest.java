@@ -34,6 +34,9 @@ class ChainSetterChoiceTest {
   /** Words of the refusal for a setter that cannot take a value of the getter's type. */
   private static final String CANNOT_TAKE = "so a value of the property's type cannot be written through it";
 
+  /** Words of the refusal of a pair of property types no rule converts. */
+  private static final String NO_RULE = "no rule turns one into the other";
+
   /** Words of the refusal for setters no single one of which Java binds the value to. */
   private static final String SEVERAL = "has several setters";
 
@@ -277,7 +280,8 @@ class ChainSetterChoiceTest {
         "  public void setCount(final java.util.List<? extends CharSequence> c) { count = null; }",
       REFUSED + SEVERAL
     ),
-    // Arguments the getter leaves open are judged by the value the source hands the setter.
+    // Arguments the getter leaves open are judged by the value the source hands the setter. A
+    // source of another type than the getter's is a pair no rule converts, refused before that.
     new Case(
       "a List<String> setter behind an Object getter, from a List<String>",
       "Object",
@@ -285,7 +289,7 @@ class ChainSetterChoiceTest {
       "java.util.List<String>",
       null,
       List.of("e"),
-      "Ada/[e]",
+      REFUSED + NO_RULE,
       null
     ),
     new Case(
@@ -305,7 +309,7 @@ class ChainSetterChoiceTest {
       "java.util.List<Number>",
       null,
       List.of(1),
-      "Ada/[1]",
+      REFUSED + NO_RULE,
       null
     ),
     new Case(
