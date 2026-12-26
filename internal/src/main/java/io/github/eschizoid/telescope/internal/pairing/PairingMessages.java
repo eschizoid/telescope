@@ -1118,25 +1118,6 @@ public final class PairingMessages {
   }
 
   /**
-   * The refusal of the merge {@code from(...)} row at {@code index} whose reader {@code reference}
-   * is not an accessor of a source class, which names no source the merge could look up. Both paths
-   * refuse with these words.
-   */
-  public static String mergeReaderNotAnAccessor(final int index, final String reference) {
-    return (
-      "Telescope.merge: step at index " +
-      index +
-      " reads through " +
-      reference +
-      ", which is not an accessor of a source: a from(...) row reads its source through an instance method" +
-      " of the source's class taking no argument, the class the merge looks the source up by, and a static" +
-      " method or a method of another object names no source. Read it through an accessor of a source" +
-      " class, as from(Customer::name, Profile::name); a value computed from a source belongs in an accessor" +
-      " of that source, or of a holder record given as one more source."
-    );
-  }
-
-  /**
    * A mapper's {@code into} handed a {@code bean} whose container {@code property} nothing can
    * write: the bean holds no container for it, or one of class {@code container} that cannot be
    * changed, and has no setter to give it a new one. {@code container} is null where it holds none.

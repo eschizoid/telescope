@@ -59,7 +59,6 @@ dependencies {
     // jakarta.persistence is on the class path, so an application with JPA gets it with no setup. It is
     // on the compile class path too, where the processor reads which properties it generates.
     api(project(":jpa"))
-    annotationProcessor("org.springframework.boot:spring-boot-configuration-processor:$springBootVersion")
 
     // Optional integrations: each is guarded by @ConditionalOnClass, so none reaches a consumer's classpath.
     compileOnly(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
