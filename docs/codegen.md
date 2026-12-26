@@ -1,10 +1,7 @@
 # Compile-time codegen
 
-> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
-> `map(...).to(...)`, which [mappers](mapping.md) explains.
-
-The `@Focus` / `@BeanFocus` / `@Bridge` processors: what they generate, how to install them, processor ordering with
-Lombok, and the JPMS story. [← back to README](../README.md)
+The `@Focus` / `@BeanFocus` processors and the processor that compiles every mapper field: what they generate, how to
+install them, processor ordering with Lombok, and the JPMS story. [← back to README](../README.md)
 
 ## Compile-time, reflection-free navigation (`@Focus` / `@BeanFocus`)
 
@@ -87,8 +84,8 @@ constructor whose parameters are named after its properties, or a no-arg constru
 rebuilds through the first of those the POJO offers, in that order, which is the order runtime `Telescope.ofBean` takes;
 the runtime can match a constructor's parameters by name only when the class is compiled with `-parameters` or `-g`. A
 POJO that exposes none of them is a compile error. Neither path writes a private field. The runtime `ofBean` 3-level
-path runs an order of magnitude slower than a generated `@Bridge` conversion in the benchmark — the navigator gets you
-the same reflection-free win for navigation.
+path runs an order of magnitude slower than a generated conversion in the benchmark — the navigator gets you the same
+reflection-free win for navigation.
 
 ```java
 import io.github.eschizoid.telescope.annotations.BeanFocus;
@@ -99,133 +96,39 @@ import io.github.eschizoid.telescope.annotations.BeanFocus;
 UserBeanTelescope.of().email().update(user, String::toLowerCase);   // direct getter + setter dispatch
 ```
 
-## A generated mapper declared on its field (`@Bridge`)
+## A generated mapper
 
-`@Bridge` on a `static final` field initialised by `Telescope.mapper(...)` or `Telescope.mapperForward(...)` is the
-whole declaration of a generated mapper. The processor reads the rows of that call and compiles them into a bridge named
-after its pair, in the package of the class declaring the field (`UserToUserDtoBridge` for `User.DTO`), and the factory
-returns a mapper over that bridge when the field is initialised. Nothing references the generated class.
+A `static final` field initialised by `map(A.class).to(B.class)`, `mapAll(A.class).to(B.class)` or
+`apply(Sent.class).to(Held.class)` needs no annotation: with `telescope-codegen` on the annotation processor path, the
+processor compiles the chain's words into a plain Java class named after the field, as `OrderMappers_RECEIPT`, beside
+the class declaring it, and registers it through `ServiceLoader`. [Mappers](mapping.md#what-is-generated) shows what is
+written and what is refused while the code compiles.
 
 ```java
-import static io.github.eschizoid.telescope.Telescope.mapper;
-import static io.github.eschizoid.telescope.mapping.Mapping.*;
+import static io.github.eschizoid.telescope.Telescope.map;
 
-public record User(Long id, String email, String nickname, String passwordHash, Address address) {
-  @Bridge
-  static final TwoWayMapper<User, UserDto> DTO = mapper(
-    User.class,
-    UserDto.class,
-    to(User::id, UserDto::userId), // a rename
-    to(User::email, UserDto::contact, EmailFn.class), // a rename converted by one BridgeFn
-    toOrElse(User::nickname, UserDto::nickname, "anonymous"),
-    via(User::address, UserDto::address, Address.DTO),
-    drop(User::passwordHash)
-  );
+public interface UserMappers {
+  Mapper<User, UserDto> DTO = map(User.class).to(UserDto.class).set(UserDto::fullName).from(User::name);
 }
 ```
 
-The field can sit on the source, as here, or with other mappers in a class or an interface of their own, whose fields
-are `static final` without saying so.
-
-The rows the processor compiles are `to` (with no converter, with a forward and a backward method reference, or with one
-`BridgeFn` class or `static final` field), `toOneWay`, `toOrElse`, `toOrElseGet`, `via` naming another `@Bridge` field
-or a class's static `forward` and `backward`
-(`via(Order::lines, OrderDto::lines, LineMap::forward, LineMap::backward)`), or the class itself
-(`via(Order::lines, OrderDto::lines, LineMap.class)`, whose methods are chosen for the property's types), `drop`,
-`constant` and `compute`, with the write hints `writeBean` and `writeBeans`. A `to` row may read its source through a
-path written in place, `to(Telescope.of(Order.class).field(Order::customer).field(Customer::city), OrderDto::city)`, or
-write its source property into the target through one,
-`to(Order::city, Telescope.of(OrderDto.class).field(OrderDto::customer).field(CustomerDto::city))`. Either path may be
-written as `Telescope.path(Order::customer, Customer::city)`, qualified or imported statically, and generates the same
-code as the `field` chain it stands for. A read through the path compiles into a null-safe chain of locals, and a write
-into direct calls that build a null object on the way unless the value is null; a source path is written back on a
-`Telescope.mapper` field only. A converter or supplier is a reference to a static method, to an unbound instance method
-such as `String::trim`, or to a constructor; a constant or default is a literal or an enum constant. Any other row is a
-compile error on the row, naming what to write instead. `explain()` on the mapper says which path runs it and, when it
-is the runtime path although a field declares it, why.
-
-A row's service form, `compute(OrderLine::getUnitPrice, service(Catalog::price))`, and likewise for `compute`'s
-supplier, `when`'s predicate, `toOrElseGet` and `toOneWay`, compiles when the function is a reference to an instance
-method of the service, to a static method taking the service first, or a `static final` field holding one; an inline
-lambda is refused on the row. The generated bridge then takes the services after each operation's own arguments, by one
-name in every bridge, derived from the service's class, as `forward(LineDto s, shop.Catalog __svc_shop_Catalog)`, and
-calls `__svc_shop_Catalog.price(s)` directly. A bridge calling one that takes services, the bridge of an element pair or
-of a field a `via` row names, takes them too and hands them on. Each public operation keeps a form without the services,
-which refuses, so code calling the bridge directly still compiles and fails naming the row. The bridge's `BridgeFn`
-holds the services in final fields and answers `bind(services)` with a copy over the ones given, which `with(...)` on
-the field's mapper calls; the provider records its services. A service field is declared package-private or wider, since
-a starter binds it to the container's beans through its provider. The bridge's `BRIDGE` constant is bound to no service,
-so a read through the constant refuse with an `IllegalStateException` naming a row that calls the service missing.
-Convert through the field's bound mapper instead, or through `asTelescope()` on it.
-
-The provider of every field but a `private` one records the field's name and its type and reads its value, so both
-starters register each such field as a bean of the field's own type without reading the field reflectively.
-
-A field's bridge is its pair's own bridge, so a pair is declared once in a compilation, and a navigator of the source
-hops through it. The factory finds the bridge by the static initialiser that calls it, so the class that declares the
-field builds every other mapper as a static field initialised in place, naming literal classes of a pair no `@Bridge`
-field of the class declares. Any other call to `Telescope.mapper` or `mapperForward` in the class, or reference to
-either, is a compile error; build such a mapper in another class.
-
-The rows are read through the javac tree API. Under a compiler without it, Eclipse's for one, the processor warns on
-each `@Bridge` field and the mapper runs on the runtime path from the same rows.
-
 ## Which path a mapper runs
 
-A `@Bridge` field runs the bridge generated from its rows when `telescope-codegen` compiled its class, and builds the
-same mapper from its rows at run time when it did not. The call site is the same either way, so a build that lost the
-processor keeps working at the runtime path's speed, and on Spring and Quarkus the field has no bean. Three things say
-which path runs:
+A mapper field runs the code generated for it when `telescope-codegen` compiled its class, and works out each conversion
+as it runs when it did not. The call site is the same either way, so a build that lost the processor keeps working at
+the runtime path's speed, and on Spring and Quarkus the field has no bean. Three things say which path runs:
 
-- `explain()` on a `@Bridge` field's mapper starts `Runs: generated` or `Runs: runtime`, with the reason when it is the
-  runtime path.
-- A `@Bridge` field on the runtime path logs one `WARNING` per class and pair, under the
-  `io.github.eschizoid.telescope.Telescope` logger, naming the field, the pair, why and the fix. Two fields of one pair
-  in one class are named in one warning. There are four reasons. The processor did not compile the class:
+- `explain()` on the field's mapper starts `Runs: generated` or `Runs: runtime`, with the reason when it is the runtime
+  path.
+- A field on the runtime path logs one `WARNING` per class and pair, under the `io.github.eschizoid.telescope.Telescope`
+  logger, saying why it has no generated code: the processor did not compile the class, it did and `ServiceLoader` finds
+  no provider for the class it wrote, or the class on the class path was generated from other words.
+- A mapper built in a method, a lambda or a test is the runtime mapper on purpose, and is not warned on.
 
-  ```text
-  The @Bridge field shop.OrderMappers.EDITS (OrderChanges → Order) runs on the runtime path: telescope-codegen did not compile shop.OrderMappers, so no bridge was generated from its rows. Put telescope-codegen on the annotation processor path of the module that compiles it.
-  ```
-
-  The processor compiled the class, but `ServiceLoader` finds no provider for the bridge, as when a shaded jar drops
-  `META-INF/services` or a native image leaves the registration out:
-
-  ```text
-  The @Bridge field shop.OrderMappers.EDITS (OrderChanges → Order) runs on the runtime path: telescope-codegen generated shop.OrderChangesToOrderBridge from its rows, but ServiceLoader finds no provider for it. Keep META-INF/services/io.github.eschizoid.telescope.conversion.BridgeProvider in the jar and in the native image, and in a named module declare shop.OrderChangesToOrderBridgeProvider in its provides directive.
-  ```
-
-  The bridge on the class path was generated from other rows, as when an IDE build stopped running the processor and an
-  older bridge stayed behind:
-
-  ```text
-  The @Bridge field shop.OrderMappers.EDITS (OrderChanges → Order) runs on the runtime path: the bridge on the class path was generated from the rows [SameTypedTo], but the mapper is built from [SameTypedTo, Drop]; re-run the annotation processor on shop.OrderMappers.
-  ```
-
-  The class was compiled by a compiler without the javac tree API, such as Eclipse's, so the processor could not read
-  the rows:
-
-  ```text
-  The @Bridge field shop.OrderMappers.EDITS (OrderChanges → Order) runs on the runtime path: shop.OrderMappers was compiled without the javac tree API, so the rows of its @Bridge fields were not compiled into a bridge; compile it with javac to generate one.
-  ```
-
-- A mapper built in a method, a lambda or a test is the runtime mapper on purpose, and so is a `static` mapper field
-  without `@Bridge`, which never asked for generated code: neither is warned on.
-
-`@Bridge` is kept at run time for this. The factory reads the static fields of the class whose static initialiser called
-it, once, only after it has found no generated bridge, to tell a `@Bridge` field from a plain one. Only a field whose
-own initializer calls `Telescope.mapper` or `mapperForward` is seen: a field filled through a helper method,
-`static final TwoWayMapper<Order, OrderDto> DTO = make();`, has the helper as the factory's caller, and is neither
-warned on nor refused. The field is found by its type and its pair, so a static initialiser's other call for a pair one
-of the class's mapper fields declares, such as
-`static final Function<Order, OrderDto> VIEW = mapperForward(Order.class, OrderDto.class)::map;` beside that field, is
-taken as the field's. The processor also records, under `META-INF/telescope/bridge-fields/`, the fields it generated a
-bridge for, which is how a missing provider is told from a processor that never ran.
-
-Inside a native image the fields are not read; the record is, and `telescope-core` includes it in the image. So there a
-field is warned on, and refused when generated code is required, only when the record names its pair and no provider is
-found for it. A class the processor recorded nothing of is left alone in an image, which is why a field the JVM refuses
-for having no `@Bridge`, or for a processor that never ran, is not refused there; the JVM run of the same build is where
-those are caught.
+The processor records, under `META-INF/telescope/bridge-fields/`, the fields it generated code for, which is how a
+missing provider is told from a processor that never ran. Inside a native image the fields are not read; the record is,
+and `telescope-core` includes it in the image. So there a field is warned on, and refused when generated code is
+required, only when the record names its pair and no provider is found for it.
 
 ### Requiring the generated path
 
@@ -354,8 +257,8 @@ package containing your records / beans / POJOs:
 module com.acme.app {
   requires io.github.eschizoid.telescope;
 
-  // Needed by typed paths and runtime mappers (Telescope.of, .ofBean, .map, .mapper, .fromMap, .merge) and by the
-  // navigators @Focus / @BeanFocus generate. Generated @Bridge converters and @FromMap binders need none.
+  // Needed by typed paths and runtime mappers (Telescope.of, .ofBean, .map, .apply, .fromMap) and by the
+  // navigators @Focus / @BeanFocus generate. Generated mappers and @FromMap binders need none.
   opens com.acme.model to io.github.eschizoid.telescope.internal;
 }
 ```
@@ -377,13 +280,12 @@ are the same.
 qualified-exported to `telescope-core` only, so you cannot accidentally reference internal lattice types from your own
 code. `telescope-codegen` is compile-time-only and isn't on the runtime module path.
 
-**What codegen needs.** A generated `@Bridge` converter and a generated `@FromMap` binder read components and call
-constructors, builders and setters directly, with no `privateLookupIn`, no `LambdaMetafactory` and no `opens`
-requirement. If adding the `opens` is awkward (e.g., a downstream module you don't own), those two sidestep the JPMS
-constraint entirely. A navigator generated by `@Focus` or `@BeanFocus` does not: it builds its lenses from method
-references when its class initializes, and reading a method reference back needs the package open to
-`io.github.eschizoid.telescope.internal`, like a runtime mapper. Without it, the navigator's first use fails with the
-same `opens` message. See
+**What codegen needs.** A generated mapper and a generated `@FromMap` binder read components and call constructors,
+builders and setters directly, with no `privateLookupIn`, no `LambdaMetafactory` and no `opens` requirement. If adding
+the `opens` is awkward (e.g., a downstream module you don't own), those two sidestep the JPMS constraint entirely. A
+navigator generated by `@Focus` or `@BeanFocus` does not: it builds its lenses from method references when its class
+initializes, and reading a method reference back needs the package open to `io.github.eschizoid.telescope.internal`,
+like a runtime mapper. Without it, the navigator's first use fails with the same `opens` message. See
 [Compile-time, reflection-free navigation](#compile-time-reflection-free-navigation-focus--beanfocus).
 
 **Classpath users (no `module-info.java`).** No `opens` needed — the JVM grants unnamed-module access automatically. The
@@ -413,4 +315,4 @@ The precise ledger — "reflection-free" claims are scoped to these rows:
 | Runtime POJO navigation   | getter/setter scans + method-ref decode                        | LMF getters/setters/builders          | none           | same gate                                                              |
 | Runtime mapper            | reflective pair discovery, cached per type pair                | composed MethodHandle / LMF leaves    | none           | verified by the CI native binary                                       |
 | `@Focus` / `@BeanFocus`   | one cached method-ref decode when a path object is first built | direct method-ref + constructor calls | yes            | generated navigator class goes in `serialization-config` (CI-verified) |
-| `@Bridge`                 | none (wraps a concrete generated function)                     | direct calls                          | yes            | zero-config, CI-verified                                               |
+| a mapper field            | none (wraps a concrete generated function)                     | direct calls                          | yes            | zero-config, CI-verified                                               |

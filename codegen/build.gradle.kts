@@ -47,11 +47,6 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
-    // EntityGuideTest reads the entity guide, so an edit to it alone has to rerun the tests rather
-    // than take their outcome from the build cache.
-    inputs.file(rootProject.file("docs/changing-an-entity.md")).withPathSensitivity(PathSensitivity.NONE)
-    // RowMistakeErrorsTest holds javac's messages to the ones the conversion docs quote.
-    inputs.file(rootProject.file("docs/type-conversion.md")).withPathSensitivity(PathSensitivity.NONE)
     // The test classes compile in the test JVM and write only to temporary directories and
     // in-memory databases of their own, so they can run in several JVMs at once. One unless
     // `-Ptelescope.codegenTestForks=N` asks for more: each fork is a JVM of its own, which a laptop
@@ -164,11 +159,11 @@ dependencies {
     // sources that carry Jackson's annotations.
     testImplementation(project(":jackson"))
     testImplementation(libs.jacksonDatabind)
-    // The cross-path corpus holds both paths to telescope-jpa's merge of a collection of entities,
-    // over sources that carry the persistence annotations, with the module's policy registered.
+    // The tests compile sources that carry the persistence annotations, with telescope-jpa's policy
+    // registered.
     testImplementation(libs.jakartaPersistenceApi)
     testRuntimeOnly(project(":jpa"))
-    // EntityGuideTest persists the entity guide's order through each path and counts the statements.
+    // The entity tests persist what each path writes and count the statements.
     testImplementation(libs.hibernateCore)
     testRuntimeOnly(libs.h2)
     testImplementation(platform(libs.junitBom))

@@ -371,8 +371,8 @@ Company lowered = emails.update(company, String::toLowerCase);   // a new Compan
 - [Changing an object](docs/changing-an-object.md): `update`, `replace`, and what each refuses.
 - [Every problem at once](docs/checking.md): `check`, for what a client sent, names every value it cannot take.
 - [MapStruct comparison](docs/mapstruct-comparison.md) and [migration](docs/mapstruct-migration.md).
-- [Codegen](docs/codegen.md), [introspection](docs/introspection.md), [POJOs](docs/pojos.md),
-  [native image](docs/native-image.md), and [type conversion](docs/type-conversion.md), the earlier annotation form.
+- [Codegen](docs/codegen.md), [introspection](docs/introspection.md), [POJOs](docs/pojos.md) and
+  [native image](docs/native-image.md).
 - [`examples/demo/`](examples/demo/README.md): an order service on Spring Boot, on Quarkus and as a native image.
 - [Design decisions](docs/adr/), one record each.
 
