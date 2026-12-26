@@ -81,6 +81,16 @@ public final class Changes {
   }
 
   /**
+   * {@code value}, a value generated code worked out and stored, as the type of {@code type}, an
+   * expression the code never evaluates, which names that type where no package of the
+   * application's could write it.
+   */
+  @SuppressWarnings("unchecked")
+  public static <T> T stored(final Object value, final T type) {
+    return (T) value;
+  }
+
+  /**
    * {@code refused} with {@code one} added, a new list where {@code refused} is null: generated
    * code holds no list of refusals until its first, so a change nothing refuses allocates none.
    */

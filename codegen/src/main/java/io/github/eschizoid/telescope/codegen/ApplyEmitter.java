@@ -832,22 +832,6 @@ final class ApplyEmitter {
     return name(asElement(types.erasure(type))) + "<" + String.join(", ", arguments) + ">";
   }
 
-  /**
-   * The type {@code type} as the generated code declares a local of it, boxed where it is
-   * primitive: as {@link #boxedText} writes it where every type argument is a class, and as the
-   * compiler prints it where one is a wildcard, an array or a type variable.
-   */
-  private String declarable(final TypeMirror type) {
-    return type.getKind().isPrimitive() || plainArguments(type) ? boxedText(type) : type.toString();
-  }
-
-  /** Whether {@code type} is a class whose type arguments, at every depth, are classes. */
-  private static boolean plainArguments(final TypeMirror type) {
-    if (!(type instanceof DeclaredType declared)) return false;
-    for (final var argument : declared.getTypeArguments()) if (!plainArguments(argument)) return false;
-    return true;
-  }
-
   /** A new set of the objects a sent object's test for nothing has met, by identity. */
   private static final String NEW_SEEN = "java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>())";
 
@@ -946,12 +930,14 @@ final class ApplyEmitter {
         final var copy = (ApplyRules.Copy<TypeMirror>) step;
         final var property = copy.property();
         final var value = fresh();
-        out.line("    " + declarable(propertyType(sent, copy.sent())) + " " + value + " = null;");
+        // Each local takes the type of what it will hold from an expression never evaluated, so no
+        // type a package of the application's cannot name is written.
+        out.line("    var " + value + " = true ? null : " + sentRead(copy.sent()) + ";");
         final String written;
         final String converting;
         if (copy.converts() != null) {
           final var converted = fresh();
-          out.line("    " + declarable(copy.type()) + " " + converted + " = null;");
+          out.line("    var " + converted + " = true ? null : " + copied(copy, value, update) + ";");
           converting = converted + " = " + copied(copy, value, update) + "; ";
           written = converted;
         } else {
@@ -1503,9 +1489,14 @@ final class ApplyEmitter {
           verb +
           "} checked, from the values it stored. */"
       );
-      out.line("  @SuppressWarnings(\"unchecked\")");
       out.line(
-        "  public static void write" + verb + "(final " + name(held) + " held, final Object[] values, final int at) {"
+        "  public static void write" +
+          verb +
+          "(final " +
+          name(held) +
+          " held, final " +
+          name(sent) +
+          " sent, final Object[] values, final int at) {"
       );
       var slot = 0;
       for (final var step : plan.steps()) {
@@ -1514,19 +1505,19 @@ final class ApplyEmitter {
         final var stored = fresh();
         final var value = fresh();
         out.line("    final var " + stored + " = values[at + " + slot++ + "];");
-        final var type =
-          copy.converts() != null ? declarable(copy.type()) : declarable(propertyType(sent, copy.sent()));
+        // The value takes its type from what check stored it as, read off sent in an expression
+        // never evaluated, so no type a package of the application's cannot name is written.
+        final var raw = sentRead(copy.sent());
+        final var type = copy.converts() != null ? copied(copy, raw, update) : raw;
         final var write =
           (update ? "if (" + stored + " != Matching.UNSENT) " : "") +
-          "{ final " +
-          type +
-          " " +
+          "{ final var " +
           value +
-          " = (" +
-          type +
-          ") " +
+          " = Changes.stored(" +
           stored +
-          "; held." +
+          ", true ? null : " +
+          type +
+          "); held." +
           setter(copy.property()) +
           "(" +
           (copy.converts() != null ? value : copied(copy, value, update)) +

@@ -173,4 +173,87 @@ class ApplyDirectWritesTest {
     );
     assertTrue(compiled.success(), compiled::errorMessages);
   }
+
+  @Test
+  @DisplayName("a copied property of a type its package cannot name compiles, as a single object and as an element")
+  void unnameableTypeCompiles() {
+    final var compiled = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      ProcessorHarness.source(
+        "hid.Hidden",
+        """
+        package hid;
+
+        class Hidden {
+          public static final class En {}
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "hid.Model",
+        """
+        package hid;
+
+        import java.util.ArrayList;
+        import java.util.List;
+
+        public final class Model {
+          private Model() {}
+
+          public record S(Hidden.En en) {}
+
+          public record LineSent(Long id, Hidden.En en) {}
+
+          public record Lines(List<LineSent> lines) {}
+
+          public static class H {
+            private Hidden.En en;
+            public Hidden.En getEn() { return en; }
+            public void setEn(final Hidden.En v) { en = v; }
+          }
+
+          public static class Line {
+            private Long id;
+            private Hidden.En en;
+            public Long getId() { return id; }
+            public void setId(final Long v) { id = v; }
+            public Hidden.En getEn() { return en; }
+            public void setEn(final Hidden.En v) { en = v; }
+          }
+
+          public static class Order {
+            private List<Line> lines = new ArrayList<>();
+            public List<Line> getLines() { return lines; }
+            public void setLines(final List<Line> v) { lines = v; }
+          }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "x.M",
+        """
+        package x;
+
+        import static io.github.eschizoid.telescope.Telescope.apply;
+
+        import hid.Model;
+        import io.github.eschizoid.telescope.conversion.Updater;
+
+        interface M {
+          Updater<Model.S, Model.H> R = apply(Model.S.class).to(Model.H.class);
+
+          Updater<Model.LineSent, Model.Line> LINE = apply(Model.LineSent.class)
+            .to(Model.Line.class)
+            .matching(Model.Line::getId);
+
+          Updater<Model.Lines, Model.Order> LINES = apply(Model.Lines.class)
+            .to(Model.Order.class)
+            .each(Model.Order::getLines, LINE);
+        }
+        """
+      )
+    );
+    assertTrue(compiled.success(), compiled::errorMessages);
+  }
 }

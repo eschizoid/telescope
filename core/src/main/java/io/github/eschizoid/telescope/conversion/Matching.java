@@ -538,11 +538,15 @@ public final class Matching<H, S> {
    * in {@code values} from {@code at} on set, reading nothing sent again.
    *
    * @param <H> a held element
+   * @param <S> a sent element
    */
   @FunctionalInterface
-  public interface Write<H> {
-    /** Writes into {@code held} the values stored from {@code at} on. */
-    void write(H held, Object[] values, int at);
+  public interface Write<H, S> {
+    /**
+     * Writes into {@code held} the values stored from {@code at} on; {@code sent}, the element they
+     * were worked out of, gives the generated code the types of those values, and is not read.
+     */
+    void write(H held, S sent, Object[] values, int at);
   }
 
   /**
@@ -565,7 +569,7 @@ public final class Matching<H, S> {
   public void prepare(
     final Change<? super H, ? super S> change,
     final Check<? super H, ? super S> check,
-    final Write<? super H> write,
+    final Write<? super H, ? super S> write,
     final int slots,
     final Writes writes
   ) {
@@ -592,7 +596,7 @@ public final class Matching<H, S> {
     }
     writesInPlace = any;
     if (any) writes.add(() -> {
-      for (var i = 0; i < count; i++) write.write(heldAt(i), values, i * slots);
+      for (var i = 0; i < count; i++) write.write(heldAt(i), sentAt(i), values, i * slots);
       return KEPT;
     });
   }
