@@ -1464,10 +1464,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         );
       if (checked.unnamed().size() > 1) {
         for (final var unnamed : checked.unnamed()) error(field, unnamed);
+        refusedChainPairs.add(
+          new TypePair(parsed.source().getQualifiedName().toString(), parsed.target().getQualifiedName().toString())
+        );
         return;
       }
       if (checked.refusal() != null) {
         error(field, checked.refusal());
+        refusedChainPairs.add(
+          new TypePair(parsed.source().getQualifiedName().toString(), parsed.target().getQualifiedName().toString())
+        );
         return;
       }
       for (final var note : checked.notes())
@@ -1490,6 +1496,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         }
         if (verdict.refusal() != null) {
           error(field, verdict.refusal());
+          refusedChainPairs.add(
+            new TypePair(parsed.source().getQualifiedName().toString(), parsed.target().getQualifiedName().toString())
+          );
           return;
         }
       }
@@ -1994,6 +2003,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final Set<TypePair> seen
   ) {
     final var cfg = configOf(lanePair(source.getQualifiedName().toString(), target.getQualifiedName().toString()));
+    if (
+      cfg == null &&
+      refusedChainPairs.contains(
+        new TypePair(source.getQualifiedName().toString(), target.getQualifiedName().toString())
+      )
+    ) return;
     final var previous = fieldOrigin;
     fieldOrigin = cfg == null || cfg.declaringField() == null ? null : cfg.carrierFq() + "#" + cfg.declaringField();
     try {
@@ -9183,6 +9198,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /** The chain fields refused for a step naming a method its class lacks, not read again. */
   private final Set<String> refusedSteps = new HashSet<>();
+
+  /**
+   * The pairs of the chains refused by their own words. Another chain converting such a pair
+   * through the refused chain has no bridge of the pair to call, and is refused by that chain's
+   * refusal alone: the pair is not planned again under no chain's words.
+   */
+  private final Set<TypePair> refusedChainPairs = new HashSet<>();
 
   /**
    * The verdict on the chain {@code label}, as {@code parsed} reads it: for a plain {@code map},

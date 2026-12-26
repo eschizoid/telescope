@@ -799,6 +799,28 @@ public final class ChainRules<T> {
     }
     final var fromView = rules.containerViewOf(paired.source());
     final var toView = rules.containerViewOf(paired.target());
+    // An enum into an Optional of another enum is wrapped, its constant converted by name as one
+    // already in an Optional is.
+    if (
+      fromView == null &&
+      toView != null &&
+      toView.kind() == ContainerView.Kind.OPTIONAL &&
+      toView.elementType() != null &&
+      differentEnums(paired.source(), toView.elementType())
+    ) {
+      return enumHeld(
+        field,
+        pair,
+        read.name(),
+        paired.source(),
+        toView.elementType(),
+        Held.OPTIONAL,
+        declaredBy,
+        below,
+        rootSource,
+        rootTarget
+      );
+    }
     if (fromView == null || toView == null) return null;
     if (
       fromView.kind() == ContainerView.Kind.MAP_VALUES &&
