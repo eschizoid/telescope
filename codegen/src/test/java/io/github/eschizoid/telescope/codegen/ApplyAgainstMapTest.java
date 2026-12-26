@@ -254,7 +254,7 @@ class ApplyAgainstMapTest {
         if (!matched.find()) continue;
         final var message =
           (matched.group(2) == null ? "" : "GENERATED CODE: ") +
-          diagnostic.getMessage(Locale.ROOT).replace("\n    ", "\n  ");
+          diagnostic.getMessage(Locale.ROOT).replace("\n  ", "\n");
         refusedAtCompile.merge(matched.group(1), message, (x, y) -> x);
         left.add(matched.group(1));
       }

@@ -206,7 +206,7 @@ class MappingHowToTest {
       .diagnostics()
       .stream()
       .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
-      .map(d -> d.getMessage(null).replace("\n    ", "\n  "))
+      .map(d -> d.getMessage(null).replace("\n  ", "\n"))
       .toList();
     final var birthDate =
       "Birthdays.PERSON: set(Person::birthDate).from(Row::born) gives a String, which the birthDate property, a" +
@@ -303,18 +303,22 @@ class MappingHowToTest {
     assertEquals(
       List.of(
         """
-        Shop.RECEIPT: Order.items maps Item to Line by name, and Warehouse.LINE and Returns.LINE map them too, which \
-        this mapper does not name
-          Write each(Receipt::items, Warehouse.LINE) to convert it through Warehouse.LINE
-          or each(Receipt::items, Returns.LINE) to convert it through Returns.LINE
-          To map it by name here, declare Mapper<Item, Line> LINE = map(Item.class).to(Line.class)
-          and name it in each(Receipt::items, LINE)"""
+        Shop.RECEIPT cannot choose how to fill items: Warehouse.LINE and Returns.LINE also map Item to Line, and \
+        RECEIPT does not name them
+
+            Order.items    List<Item>
+            Receipt.items  List<Line>
+
+            Write  .each(Receipt::items, Warehouse.LINE)                     through Warehouse.LINE
+            or     .each(Receipt::items, Returns.LINE)                       through Returns.LINE
+            or     .each(Receipt::items, LINE)                               a second mapper that only matches names
+            with   Mapper<Item, Line> LINE = map(Item.class).to(Line.class)"""
       ),
       refused
         .diagnostics()
         .stream()
         .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
-        .map(d -> d.getMessage(null).replace("\n    ", "\n  "))
+        .map(d -> d.getMessage(null).replace("\n  ", "\n"))
         .toList()
     );
     // The two lines the refusal offers last, typed as shown.

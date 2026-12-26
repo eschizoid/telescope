@@ -491,7 +491,8 @@ class ReadmeTest {
   /**
    * The diagnostics of {@code kind} the processor reports for the shop's model, with each change
    * applied to the source of the class it is keyed by, and {@code extra} sources compiled beside
-   * it. The service, which needs Lombok, is left out; no mapper reads it.
+   * it, each as the processor wrote it: javac indents every line after the first by two spaces of
+   * its own, which is taken off. The service, which needs Lombok, is left out; no mapper reads it.
    */
   static List<String> diagnostics(
     final Map<String, UnaryOperator<String>> changes,
@@ -513,7 +514,7 @@ class ReadmeTest {
       .diagnostics()
       .stream()
       .filter(d -> d.getKind() == kind)
-      .map(d -> d.getMessage(Locale.ROOT))
+      .map(d -> d.getMessage(Locale.ROOT).replace("\n  ", "\n"))
       .toList();
   }
 
