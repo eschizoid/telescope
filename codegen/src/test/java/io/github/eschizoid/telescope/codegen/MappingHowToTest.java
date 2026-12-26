@@ -206,7 +206,7 @@ class MappingHowToTest {
       .diagnostics()
       .stream()
       .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
-      .map(d -> d.getMessage(null).replace("\n    ", "\n  "))
+      .map(d -> d.getMessage(null).replace("\n  ", "\n"))
       .toList();
     final var birthDate =
       "Birthdays.PERSON: set(Person::birthDate).from(Row::born) gives a String, which the birthDate property, a" +
@@ -314,7 +314,7 @@ class MappingHowToTest {
         .diagnostics()
         .stream()
         .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
-        .map(d -> d.getMessage(null).replace("\n    ", "\n  "))
+        .map(d -> d.getMessage(null).replace("\n  ", "\n"))
         .toList()
     );
     // The two lines the refusal offers last, typed as shown.

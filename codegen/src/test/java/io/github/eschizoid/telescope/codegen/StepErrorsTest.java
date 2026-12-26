@@ -124,7 +124,7 @@ class StepErrorsTest {
       .diagnostics()
       .stream()
       .filter(d -> d.getKind() == Diagnostic.Kind.ERROR || d.getKind() == Diagnostic.Kind.WARNING)
-      .map(d -> d.getMessage(Locale.ROOT).replace("\n    ", "\n  "))
+      .map(d -> d.getMessage(Locale.ROOT).replace("\n  ", "\n"))
       .toList();
     assertEquals(List.of(error), reported, mistake);
   }

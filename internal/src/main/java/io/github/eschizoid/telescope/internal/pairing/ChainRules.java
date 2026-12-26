@@ -1109,7 +1109,11 @@ public final class ChainRules<T> {
     if (byNamePasses && word != null && !words.isEmpty()) {
       final var plain = ChainWording.mapperFieldFor(to);
       var name = plain;
-      for (var i = 2; taken.contains(name) || this.taken.test(name); i++) name = plain + "_BY_NAME" + (i == 2 ? "" : i);
+      // A field named as a class would shadow it where the declaration names the class.
+      final var classes = Set.of(from, to, sourceOwner, targetOwner);
+      for (var i = 2; taken.contains(name) || this.taken.test(name) || classes.contains(name); i++) {
+        name = plain + "_BY_NAME" + (i == 2 ? "" : i);
+      }
       byNameDeclaration =
         "Mapper<" + from + ", " + to + "> " + name + " = map(" + from + ".class).to(" + to + ".class)";
       byNameWord = word.apply(name);

@@ -78,7 +78,7 @@ class MapAllTest {
   private static List<String> errors(final ProcessorHarness.Compilation compiled) {
     final var errors = new ArrayList<String>();
     for (final var d : compiled.diagnostics()) {
-      if (d.getKind() == Diagnostic.Kind.ERROR) errors.add(d.getMessage(Locale.ROOT).replace("\n    ", "\n  "));
+      if (d.getKind() == Diagnostic.Kind.ERROR) errors.add(d.getMessage(Locale.ROOT).replace("\n  ", "\n"));
     }
     return errors;
   }

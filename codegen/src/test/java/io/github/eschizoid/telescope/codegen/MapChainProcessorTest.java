@@ -1019,7 +1019,7 @@ class MapChainProcessorTest {
       ),
       errors(hidden)
         .stream()
-        .map(e -> e.replace("\n    ", "\n  "))
+        .map(e -> e.replace("\n  ", "\n"))
         .toList()
     );
   }
@@ -1077,7 +1077,7 @@ class MapChainProcessorTest {
       ),
       errors(refused)
         .stream()
-        .map(e -> e.replace("\n    ", "\n  "))
+        .map(e -> e.replace("\n  ", "\n"))
         .toList()
     );
     // What the refusal offers, written as offered, builds.
@@ -1098,7 +1098,7 @@ class MapChainProcessorTest {
       ),
       errors(compiled)
         .stream()
-        .map(e -> e.replace("\n    ", "\n  "))
+        .map(e -> e.replace("\n  ", "\n"))
         .toList()
     );
     final var collection = compileNested(
@@ -1113,7 +1113,7 @@ class MapChainProcessorTest {
       ),
       errors(collection)
         .stream()
-        .map(e -> e.replace("\n    ", "\n  "))
+        .map(e -> e.replace("\n  ", "\n"))
         .toList()
     );
     final var named = compileNested(
@@ -1182,7 +1182,7 @@ class MapChainProcessorTest {
       ),
       errors(compiled)
         .stream()
-        .map(e -> e.replace("\n    ", "\n  "))
+        .map(e -> e.replace("\n  ", "\n"))
         .toList()
     );
   }
@@ -1347,7 +1347,7 @@ class MapChainProcessorTest {
     final var warnings = new ArrayList<String>();
     for (final var diagnostic : compiled.diagnostics()) {
       if (diagnostic.getKind() == Diagnostic.Kind.WARNING) warnings.add(
-        diagnostic.getMessage(Locale.ROOT).replace("\n    ", "\n  ")
+        diagnostic.getMessage(Locale.ROOT).replace("\n  ", "\n")
       );
     }
     assertTrue(
@@ -1617,7 +1617,7 @@ class MapChainProcessorTest {
       List.of(owed),
       errors(enums(mappers))
         .stream()
-        .map(e -> e.replace("\n    ", "\n  "))
+        .map(e -> e.replace("\n  ", "\n"))
         .toList()
     );
     // The runtime path reads the value it is handed, so the same chain runs there.
@@ -1648,7 +1648,7 @@ class MapChainProcessorTest {
       ),
       errors(compiled)
         .stream()
-        .map(e -> e.replace("\n    ", "\n  "))
+        .map(e -> e.replace("\n  ", "\n"))
         .toList()
     );
   }

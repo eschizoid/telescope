@@ -109,7 +109,7 @@ class EntryFormsTest {
       .diagnostics()
       .stream()
       .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
-      .map(d -> d.getMessage(Locale.ROOT).replace("\n    ", "\n  "))
+      .map(d -> d.getMessage(Locale.ROOT).replace("\n  ", "\n"))
       .toList();
     assertEquals(
       List.of(

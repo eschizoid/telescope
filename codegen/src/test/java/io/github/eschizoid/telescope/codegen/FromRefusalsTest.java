@@ -76,7 +76,7 @@ class FromRefusalsTest {
       .diagnostics()
       .stream()
       .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
-      .map(d -> d.getMessage(Locale.ROOT).replace("\n    ", "\n  "))
+      .map(d -> d.getMessage(Locale.ROOT).replace("\n  ", "\n"))
       .toList();
     assertEquals(1, errors.size(), () -> "one error: " + errors);
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
