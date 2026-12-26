@@ -1505,7 +1505,58 @@ public final class Beans {
     // pass null into the constructor under the lookup `valueByName("url")`.
     final var nameMatchedConstructor = sole != null && allParameterNamesMatchProperties(sole, props);
     final var builderType = builderTypeOf(cls);
-    final var chosen = BeanWriteStrategy.auto(
+    final var chosen = autoStrategy(cls, props, builderType, nameMatchedConstructor);
+    if (chosen.isPresent()) {
+      return switch (chosen.get()) {
+        case BUILDER -> builderWriter(cls);
+        case CONSTRUCTOR -> constructorWriter(cls, props.length);
+        case SETTERS -> settersWriter(cls);
+      };
+    }
+    // With no public way in, a builder() or a constructor taking every property that only the
+    // class's own package calls is taken, in the same order, as a mapper generated into that
+    // package takes it; reaching it needs the package open to telescope, as a no-argument
+    // constructor of any access does.
+    final var packageBuilder = builderType != null ? builderType : packageBuilderTypeOf(cls);
+    final var packageConstructor = soleConstructor(cls, props.length);
+    final var packageChosen = autoStrategy(
+      cls,
+      props,
+      packageBuilder,
+      packageConstructor != null &&
+        packageOnly(packageConstructor.getModifiers()) &&
+        allParameterNamesMatchProperties(packageConstructor, props)
+    );
+    if (packageChosen.isPresent() && packageChosen.get() != BeanWriteStrategy.SETTERS) {
+      return switch (packageChosen.get()) {
+        case BUILDER -> builderWriter(cls);
+        default -> constructorWriter(cls, props.length);
+      };
+    }
+    // A usable builder that was passed over with nothing else to fall to: it cannot carry some
+    // property, and building through it anyway would drop that property's value without a word.
+    if (builderType != null) throw new IllegalStateException(builderCannotCarryMessage(cls, builderType, props));
+    // A class that declares a constructor taking arguments has a constructor write path, so it gets
+    // the constructor advice below, which names -parameters and the CONSTRUCTOR hint.
+    if (hasNoArgConstructor(cls) && !declaresConstructorWithParameters(cls)) {
+      throw new IllegalStateException(onlyPrivateFieldsMessage(cls));
+    }
+    throw new IllegalStateException(PairingMessages.noNameBasedWriteStrategy(cls.getName(), props.length));
+  }
+
+  /**
+   * The strategy an unhinted rebuild of {@code cls}, with the properties {@code props}, takes,
+   * where {@code builderType} is the builder its {@code builder()} returns, or null, and {@code
+   * nameMatchedConstructor} says whether a constructor taking the properties by name is one to
+   * call.
+   */
+  private static Optional<BeanWriteStrategy> autoStrategy(
+    final Class<?> cls,
+    final String[] props,
+    final Class<?> builderType,
+    final boolean nameMatchedConstructor
+  ) {
+    return BeanWriteStrategy.auto(
       new BeanWriteStrategy.Shape() {
         @Override
         public List<String> properties() {
@@ -1547,36 +1598,6 @@ public final class Beans {
         }
       }
     );
-    if (chosen.isPresent()) {
-      return switch (chosen.get()) {
-        case BUILDER -> builderWriter(cls);
-        case CONSTRUCTOR -> constructorWriter(cls, props.length);
-        case SETTERS -> settersWriter(cls);
-      };
-    }
-    // A usable builder that was passed over with nothing else to fall to: it cannot carry some
-    // property, and building through it anyway would drop that property's value without a word.
-    if (builderType != null) throw new IllegalStateException(builderCannotCarryMessage(cls, builderType, props));
-    // A class that declares a constructor taking arguments has a constructor write path, so it gets
-    // the constructor advice below, which names -parameters and the CONSTRUCTOR hint.
-    if (hasNoArgConstructor(cls) && !declaresConstructorWithParameters(cls)) {
-      throw new IllegalStateException(onlyPrivateFieldsMessage(cls));
-    }
-    // A builder() or a constructor taking every property that only its own package calls is no way
-    // in from here, which the refusal says, as the generated bridge says it.
-    for (final var method : cls.getDeclaredMethods()) {
-      if (method.getName().equals("builder") && method.getParameterCount() == 0 && packageOnly(method.getModifiers())) {
-        throw new IllegalStateException(PairingMessages.noReachableBuilder(cls.getName()));
-      }
-    }
-    for (final var constructor : cls.getDeclaredConstructors()) {
-      if (
-        props.length > 0 && constructor.getParameterCount() == props.length && packageOnly(constructor.getModifiers())
-      ) {
-        throw new IllegalStateException(PairingMessages.noReachableFieldsConstructor(cls.getName()));
-      }
-    }
-    throw new IllegalStateException(PairingMessages.noNameBasedWriteStrategy(cls.getName(), props.length));
   }
 
   /**
@@ -1668,6 +1689,20 @@ public final class Beans {
       found = cast;
     }
     return found; // non-null only if the unique declared ctor of that arity is public
+  }
+
+  /**
+   * The only constructor of {@code arity} {@code cls} declares, whatever its access, or null where
+   * it declares none or several.
+   */
+  private static Constructor<?> soleConstructor(final Class<?> cls, final int arity) {
+    Constructor<?> found = null;
+    for (final var c : cls.getDeclaredConstructors()) {
+      if (c.getParameterCount() != arity) continue;
+      if (found != null) return null;
+      found = c;
+    }
+    return found;
   }
 
   private static boolean allParameterNamesMatchProperties(final Constructor<?> ctor, final String[] propertyNames) {
@@ -1859,7 +1894,34 @@ public final class Beans {
    */
   private static Class<?> builderTypeOf(final Class<?> cls) {
     try {
-      final var factory = cls.getMethod("builder");
+      return usableBuilderType(cls, cls.getMethod("builder"));
+    } catch (final NoSuchMethodException e) {
+      return null;
+    }
+  }
+
+  /**
+   * The type a usable static {@code builder()} that only the package of {@code cls} calls returns,
+   * as {@link #builderTypeOf} asks of a public one, or {@code null}.
+   */
+  private static Class<?> packageBuilderTypeOf(final Class<?> cls) {
+    final var factory = packageBuilder(cls);
+    return factory == null ? null : usableBuilderType(cls, factory);
+  }
+
+  /** The static no-argument {@code builder()} only the package of {@code cls} calls, or null. */
+  private static Method packageBuilder(final Class<?> cls) {
+    try {
+      final var factory = cls.getDeclaredMethod("builder");
+      return packageOnly(factory.getModifiers()) && Modifier.isStatic(factory.getModifiers()) ? factory : null;
+    } catch (final NoSuchMethodException e) {
+      return null;
+    }
+  }
+
+  /** The type {@code factory}, a {@code builder()} of {@code cls}, returns, where it is usable. */
+  private static Class<?> usableBuilderType(final Class<?> cls, final Method factory) {
+    try {
       if (!Modifier.isStatic(factory.getModifiers())) return null;
       final var builderType = factory.getReturnType();
       final var build = builderType.getMethod("build");
@@ -2485,6 +2547,10 @@ public final class Beans {
     // once; after a few calls the JIT specializes the call site against the observed shape.
     private final Map<String, Object> setterInvokers = new ConcurrentHashMap<>();
 
+    /**
+     * A writer through the public static {@code builder()} of {@code cls}, or, where it has none,
+     * through one only its package calls, reached as a constructor of any access is.
+     */
     BuilderWriter(final Class<P> cls) {
       Method factory = null;
       try {
@@ -2493,6 +2559,7 @@ public final class Beans {
       } catch (final NoSuchMethodException ignored) {
         // fall through to the error below
       }
+      if (factory == null) factory = packageBuilder(cls);
       if (factory == null) throw new IllegalStateException(
         "writeBean(" + cls.getName() + ", BUILDER) requires a static builder() method"
       );

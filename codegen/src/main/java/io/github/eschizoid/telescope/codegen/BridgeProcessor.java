@@ -13293,9 +13293,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (to.getKind() == ElementKind.RECORD) return new Rebuild(Rebuild.Kind.RECORD, null, null);
     final var auto = "AUTO".equals(writeStrategy);
     final var names = toFields.stream().map(Field::name).toList();
-    final var constructor = auto ? nameMatchedConstructor(to, names) : namedConstructor(to, toFields, bridgePackage);
+    // With no public way in, the generated class calls a builder() or a constructor taking the
+    // fields that only the class's own package calls, where it stands in that package.
+    final var from = bridgePackage;
+    final var constructor = auto
+      ? nameMatchedConstructor(to, names, from)
+      : namedConstructor(to, toFields, bridgePackage);
     final var hasNoArgConstructor = hasNoArgConstructorFrom(to, bridgePackage);
-    final var builder = staticBuilderMethod(to);
+    final var builder = staticBuilderMethod(to, from);
     final var builderType =
       builder != null && builder.getReturnType().getKind() == TypeKind.DECLARED
         ? (TypeElement) ((DeclaredType) builder.getReturnType()).asElement()
@@ -13308,7 +13313,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         to,
         names,
         name -> toFields.get(names.indexOf(name)).type(),
-        hasNoArgConstructor
+        hasNoArgConstructor,
+        from
       ).orElse(null);
     };
     if (strategy == null) return new Rebuild(Rebuild.Kind.NONE, null, null);
@@ -13778,34 +13784,37 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           );
           return null;
         }
+        // The generated class stands in the package of the class declaring it; what only another
+        // package calls is refused for that, not for lacking a way in.
+        final var from = processingEnv.getElementUtils().getPackageOf(annotationSite);
         // A no-argument constructor that is neither public nor private is one a chain's generated
-        // class, in another package, cannot call: the class is refused for that, not for lacking a
-        // way in.
+        // class, in another package, cannot call.
         final var unreachable =
           chainLane() &&
           (writeStrategy == null || "AUTO".equals(writeStrategy)) &&
           ElementFilter.constructorsIn(to.getEnclosedElements())
             .stream()
-            .anyMatch(
-              c ->
-                c.getParameters().isEmpty() &&
-                !c.getModifiers().contains(Modifier.PUBLIC) &&
-                !c.getModifiers().contains(Modifier.PRIVATE)
-            );
-        // A builder() or a constructor taking every field that is neither public nor private is one
-        // the runtime path cannot call either, which both refuse in the same words.
+            .anyMatch(c -> c.getParameters().isEmpty() && hidden(c) && !callableFrom(c, from));
+        // A builder() or a constructor taking every field that is neither public nor private, in
+        // another package than the generated class's, is one it cannot call.
         final var auto = writeStrategy == null || "AUTO".equals(writeStrategy);
         final var hiddenBuilder =
           auto &&
           ElementFilter.methodsIn(to.getEnclosedElements())
             .stream()
-            .anyMatch(m -> m.getSimpleName().contentEquals("builder") && m.getParameters().isEmpty() && hidden(m));
+            .anyMatch(
+              m ->
+                m.getSimpleName().contentEquals("builder") &&
+                m.getParameters().isEmpty() &&
+                hidden(m) &&
+                !callableFrom(m, from)
+            );
         final var hiddenFieldsConstructor =
           auto &&
           !toFields.isEmpty() &&
           ElementFilter.constructorsIn(to.getEnclosedElements())
             .stream()
-            .anyMatch(c -> c.getParameters().size() == toFields.size() && hidden(c));
+            .anyMatch(c -> c.getParameters().size() == toFields.size() && hidden(c) && !callableFrom(c, from));
         error(
           annotationSite,
           unreachable
