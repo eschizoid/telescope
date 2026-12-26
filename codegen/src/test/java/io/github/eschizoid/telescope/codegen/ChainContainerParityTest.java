@@ -69,7 +69,7 @@ class ChainContainerParityTest {
       "java.util.SequencedCollection<A>",
       "java.util.SequencedCollection<B>",
       false,
-      REFUSED + "no rule turns one into the other"
+      REFUSED + "cannot fill items: nothing turns"
     ),
     new Case(
       "a SequencedSet, keeping its order",
