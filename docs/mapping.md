@@ -74,11 +74,10 @@ gains. An anonymizer that hands partners a customer without what is private read
 `record PartnerCustomer(String number, String name, Country country)`, with
 `mapStrict(Customer.class).to(PartnerCustomer.class).set(PartnerCustomer::name).to("***").ignoring(Customer::name, Customer::email, Customer::birthDate)`;
 `name` is named in `ignoring` too, since `"***"` fills it and no word reads it. When `Customer` gains `phone`, the build
-stops:
-`CustomerMappers.PARTNER: mapStrict reads every property of Customer and of what it reaches, and no word reads Customer.phone`.
-Mapped into itself, `mapStrict(Customer.class).to(Customer.class)` copies every property by name, and the build notes
-once that it cannot notice one `Customer` gains. A value of one class handed across whole, as a `Money` or an `Address`
-both sides hold, is ordinary and gets no note.
+stops: `CustomerMappers.PARTNER does not use phone: mapStrict(...) uses everything of Customer`. Mapped into itself,
+`mapStrict(Customer.class).to(Customer.class)` copies every property by name, and the build notes once that it cannot
+notice one `Customer` gains. A value of one class handed across whole, as a `Money` or an `Address` both sides hold, is
+ordinary and gets no note.
 
 `from(NAME)` hands the whole source to another mapper, which makes the nested object; the generated code calls `NAME`'s
 own, and the beans `NAME` asks come along.
@@ -242,8 +241,9 @@ Three more rules:
 - A null is never turned into 0 or false. A `null` `Integer` that would fill an `int`, whether by name, through a
   renamed property, steps, a lambda, an object of yours or a mapper, stops the mapping with an
   `IllegalArgumentException` naming where it was read,
-  `items[1].quantity: a value is needed here (Item.quantity is an int)`. An empty `Optional` counts as a null. Say the
-  default with `orElse`: `set(Item::quantity).from(CartItem::quantity).orElse(0)` gives 0 where the cart item has none.
+  `OrderMappers.ORDER could not make an Order: items[1].quantity (a value is needed here)`. An empty `Optional` counts
+  as a null. Say the default with `orElse`: `set(Item::quantity).from(CartItem::quantity).orElse(0)` gives 0 where the
+  cart item has none.
 - `set(...).to(null)` leaves a field empty on purpose. A field the source has nothing for is refused until you say so,
   as `set(Receipt::giftNote).to(null)` does. It writes null, or the default of a primitive:
   `set(Item::quantity).to(null)` writes 0 every time.
@@ -391,7 +391,10 @@ The mapper in the field never changes, so a test cannot leak its beans into anot
 refuses before it reads anything:
 
 ```text
-OrderMappers.ITEM needs a bound Catalog for set(Item::getPrice).fromService(Catalog::price), and none is bound. Inject the Mapper<CartItem, Item> bean, or bind one with OrderMappers.ITEM.with(catalog).
+OrderMappers.ITEM cannot run: it was handed no Catalog, which set(Item::getPrice).fromService(Catalog::price) calls
+
+    Write  OrderMappers.ITEM.with(catalog)         for code no container runs
+    or     inject the Mapper<CartItem, Item> bean  the container hands it over
 ```
 
 ## A list of objects
@@ -494,8 +497,9 @@ not fit.
 **Text that is no number**, when it runs, for a quantity sent as `"three"` into an `int`:
 
 ```text
-'quantity' got "three", not an int
-    If a client sent this value, call check in place of map: it names the field in a 422
+map(Typed.class).to(Picking.class) could not make a Picking: quantity (not a number)
+
+    check(value), in place of map(value), gives every problem at once, each with its place
 ```
 
 Where the value came from a client, `check` gives every such value at once, each named by its field:

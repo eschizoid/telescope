@@ -2096,7 +2096,7 @@ public final class ChainWording {
    * owner}.
    */
   public static String exceptNoProperty(final String field, final String written, final String owner) {
-    return RefusalLayout.of(field + " cannot leave out " + written + ": it is no property of " + owner)
+    return RefusalLayout.of(field + " cannot ignore " + written.replace("::", ".") + ": it is no property of " + owner)
       .write(".ignoring(" + owner + "::" + UNKNOWN + ")", "a record component or a getter")
       .text();
   }
@@ -2111,7 +2111,9 @@ public final class ChainWording {
     final String owner,
     final String source
   ) {
-    return RefusalLayout.of(field + " cannot leave out " + written + ": " + source + " does not reach " + owner)
+    return RefusalLayout.of(
+      field + " cannot ignore " + written.replace("::", ".") + ": " + source + " does not reach " + owner
+    )
       .write(".ignoring(" + source + "::" + UNKNOWN + ")", "a property of " + source + " or of a class it holds")
       .text();
   }
@@ -2122,7 +2124,9 @@ public final class ChainWording {
    * purpose, and not both.
    */
   public static String exceptReadByName(final String field, final String written, final String into) {
-    return RefusalLayout.of(field + " cannot leave out " + written + ": it is read by name into " + into)
+    return RefusalLayout.of(
+      field + " cannot ignore " + written.replace("::", ".") + ": it is read by name into " + into
+    )
       .write("take " + written + " out of ignoring(...)", "")
       .write("take it out of what is sent", "")
       .text();
@@ -2130,7 +2134,9 @@ public final class ChainWording {
 
   /** An {@code ignoring} of the mapper {@code field} naming {@code written} twice. */
   public static String exceptTwice(final String field, final String written) {
-    return RefusalLayout.of(field + " cannot leave out " + written + ": ignoring(...) names " + written + " twice")
+    return RefusalLayout.of(
+      field + " cannot ignore " + written.replace("::", ".") + ": ignoring(...) names " + written + " twice"
+    )
       .write("one of the two", "")
       .text();
   }
@@ -2140,10 +2146,16 @@ public final class ChainWording {
    * reads, at {@code word}: a property is read, or named as not read on purpose, and not both.
    */
   public static String exceptRead(final String field, final String written, final String word) {
-    return RefusalLayout.of(field + " cannot leave out " + written + ": " + word + " reads it")
-      .write("take " + written + " out of ignoring(...)", "")
-      .write("take it out of " + word, "")
-      .text();
+    final var paired = word.equals(ReadsAll.PAIR_OF_ONE_NAME);
+    final var place = word.matches("[A-Z][\\w$]*\\.[a-z][\\w$]*");
+    final var layout = RefusalLayout.of(
+      field +
+        " cannot ignore " +
+        written.replace("::", ".") +
+        ": " +
+        (paired ? "a property of its name is filled from it" : place ? word + " is filled from it" : word + " reads it")
+    ).write("take " + written + " out of ignoring(...)", "");
+    return (paired || place ? layout : layout.write("take it out of " + word, "")).text();
   }
 
   /**
@@ -2277,7 +2289,7 @@ public final class ChainWording {
       place +
       " read, since a lambda only compares it, and does not ask about the properties of " +
       type +
-      " there\n  Read them in a word, or say they are not read on purpose: ignoring(" +
+      " there\n  Read them in a word, or say they are not used on purpose: ignoring(" +
       String.join(", ", readers) +
       ")"
     );
@@ -2570,7 +2582,7 @@ public final class ChainWording {
    */
   public static String exceptOffMapAll(final String field) {
     return RefusalLayout.of(
-      field + " cannot write ignoring(...): only mapStrict(...) knows it, a map(...) never asks for unread fields"
+      field + " cannot write ignoring(...): only mapStrict(...) knows it, a map(...) never asks about fields not used"
     )
       .write("mapStrict(...) in place of map(...)", "")
       .write("the chain without ignoring(...)", "")

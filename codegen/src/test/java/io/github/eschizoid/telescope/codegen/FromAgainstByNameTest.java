@@ -333,7 +333,10 @@ class FromAgainstByNameTest {
         if (!byNameRefused) {
           failures.add(pair + ": from is refused where a property of its name gives\n  " + byName + "\n  " + from);
         }
-      } else if (!from.equals(byName) && !(byNameRefused && WIDER.contains(p.target()))) {
+      } else if (
+        !from.replace("MF" + i + ".M ", "MN" + i + ".M ").replace(": w (", ": v (").equals(byName) &&
+        !(byNameRefused && WIDER.contains(p.target()))
+      ) {
         failures.add(pair + ": from gives\n  " + from + "\nwhere a property of its name gives\n  " + byName);
       }
     }

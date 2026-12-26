@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.conversion;
 
 import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.internal.optics.Getter;
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.introspection.OpticReport;
 import java.util.LinkedHashMap;
@@ -380,7 +381,28 @@ public class Mapper<A, B> implements Function<A, B> {
   public B map(final A a) {
     requireBound();
     if (a == null) return null;
-    return forward.get(a);
+    // A chain's copy handed its services words a refused value as the chain does.
+    if (services == null || explained == null) return forward.get(a);
+    try {
+      return forward.get(a);
+    } catch (final IllegalArgumentException refused) {
+      throw refusedValue(refused, services.nameOf(this));
+    }
+  }
+
+  /**
+   * What the {@code map} of the chain {@code mapper} names, as {@code OrderMappers.RECEIPT}, throws
+   * for {@code refused}, on either path, where the chain or a copy of it handed its services calls
+   * the generated code or the runtime engine: a value telescope's own conversions refuse, in {@code
+   * check}'s words with its place, led by the mapper and what it could not make, as {@code trace}
+   * says it; {@code refused} itself for anything else, as what a step of the developer's own
+   * throws. A refusal coming out of a chain this one converts through is worded anew, with this
+   * one's name and the place from its own source, so the outermost chain's words are the ones
+   * thrown.
+   */
+  protected final RuntimeException refusedValue(final IllegalArgumentException refused, final String mapper) {
+    final var made = ValueRefused.worded(refused, mapper, targetClass);
+    return made == null ? refused : made;
   }
 
   /**

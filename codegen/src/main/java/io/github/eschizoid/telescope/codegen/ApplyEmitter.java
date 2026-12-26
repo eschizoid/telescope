@@ -306,7 +306,7 @@ final class ApplyEmitter {
       warn(
         field,
         read.label() +
-          ": no code is generated for this mapper, since " +
+          ": no code is generated for this updater, since " +
           read.runtime() +
           ", so it works out each change as it runs, which is slower"
       );
@@ -383,7 +383,7 @@ final class ApplyEmitter {
         warn(
           field,
           read.label() +
-            ": no code is generated for this mapper, since " +
+            ": no code is generated for this updater, since " +
             label(word.element()) +
             ", which it names, has none, so it works out each change as it runs, which is slower"
         );
@@ -2412,8 +2412,10 @@ final class ApplyEmitter {
             " = Matching.unkeyed("
         );
         keys.line("    \"" + escape(label) + "\",");
+        keys.line("    \"" + heldPath + "." + each.property() + "\",");
         keys.line("    \"" + sentPath + "." + each.sent() + "\",");
         keys.line("    \"" + word.elementSent().getSimpleName() + "\",");
+        keys.line("    \"" + word.elementHeld().getSimpleName() + "\",");
         // The word as written: an each, or a from(step, UPDATER) changing each element.
         final var written =
           word.reads() == null

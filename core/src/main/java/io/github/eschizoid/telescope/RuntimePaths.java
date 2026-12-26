@@ -298,9 +298,24 @@ final class RuntimePaths {
     final OpticNode.Declared declared,
     final String field
   ) {
+    return onChainRuntimePath(caller, source, target, declared, field, false);
+  }
+
+  /**
+   * As {@link #onChainRuntimePath(Class, Class, Class, OpticNode.Declared, String)}, for an updater
+   * where {@code updater}, which the words name as one, working out each change.
+   */
+  static OpticNode.Declared onChainRuntimePath(
+    final Class<?> caller,
+    final Class<?> source,
+    final Class<?> target,
+    final OpticNode.Declared declared,
+    final String field,
+    final boolean updater
+  ) {
     if (caller == null || field == null) return declared;
     final var pair = PairingMessages.className(source) + " → " + PairingMessages.className(target);
-    final var subject = "the mapper " + caller.getName() + "." + field;
+    final var subject = (updater ? "the updater " : "the mapper ") + caller.getName() + "." + field;
     final var reason = noCode(caller, field, source, target, declared);
     final var why = reason[0];
     final var fix = reason[1];
@@ -313,7 +328,9 @@ final class RuntimePaths {
         capitalised(subject) +
         " (" +
         pair +
-        ") has no generated code, so it works out each conversion as it runs, which is slower: " +
+        ") has no generated code, so it works out each " +
+        (updater ? "change" : "conversion") +
+        " as it runs, which is slower: " +
         why +
         "." +
         fix
@@ -358,7 +375,7 @@ final class RuntimePaths {
     if (declared != null) return new String[] { declared.why(), "" };
     final var left = leftReason(caller, field);
     if (left != null) return new String[] {
-      "telescope-codegen compiled " + caller.getName() + " and generated no code for this mapper, since " + left,
+      "telescope-codegen compiled " + caller.getName() + " and generated no code for it, since " + left,
       " The compiler's message on the field says what to write.",
     };
     if (isPrivate(caller, field)) return new String[] {

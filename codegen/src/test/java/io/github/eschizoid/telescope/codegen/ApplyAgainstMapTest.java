@@ -308,7 +308,8 @@ class ApplyAgainstMapTest {
         if (value.equals("null") && PRIMITIVES.contains(p.target())) {
           if (
             !byApply.startsWith("REFUSED!v: a value is needed here (H") ||
-            !byMap.startsWith("ValueRefused!v: a value is needed here (T")
+            !byMap.startsWith("ValueRefused!MM") ||
+            !byMap.contains(": v (a value is needed here)")
           ) failures.add(pair + " " + value + ": replace writes\n  " + byApply + "\nwhere map gives\n  " + byMap);
           continue;
         }

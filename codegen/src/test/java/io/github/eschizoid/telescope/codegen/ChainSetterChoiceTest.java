@@ -47,7 +47,8 @@ class ChainSetterChoiceTest {
   private static final String SAME = "the same refusal: ";
 
   /** How an owed refusal of a value begins, on both paths. */
-  private static final String NEEDED = "IllegalArgumentException: count: a value is needed here (Bean.count is ";
+  private static final String NEEDED =
+    "IllegalArgumentException: M.R could not make a Bean: count (a value is needed here)";
 
   private static final String[] CONVERTER = {
     "$.Conv",
@@ -364,7 +365,7 @@ class ChainSetterChoiceTest {
       null,
       5,
       "Ada/5",
-      NEEDED + "an int)"
+      NEEDED
     ),
     new Case(
       "a long setter behind an Integer getter, given a null",
@@ -374,7 +375,7 @@ class ChainSetterChoiceTest {
       null,
       5,
       "Ada/5",
-      NEEDED + "a long)"
+      NEEDED
     ),
     new Case(
       "a variable-arity int setter behind an Integer getter, given a null",
@@ -384,7 +385,7 @@ class ChainSetterChoiceTest {
       null,
       5,
       "Ada/5",
-      NEEDED + "an int)"
+      NEEDED
     ),
     new Case(
       "a variable-arity int and a long overload behind an Integer getter, given a null",
@@ -395,7 +396,7 @@ class ChainSetterChoiceTest {
       null,
       5,
       "Ada/5",
-      NEEDED + "a long)"
+      NEEDED
     ),
     new Case(
       "a long setter behind a Long getter, given a null",
@@ -405,7 +406,7 @@ class ChainSetterChoiceTest {
       null,
       5L,
       "Ada/5",
-      NEEDED + "a long)"
+      NEEDED
     ),
     // A step's result is written as a value of the getter's type,
     // through the setter Java binds that type to.
@@ -413,34 +414,34 @@ class ChainSetterChoiceTest {
       "a step into an int getter with int and Integer setters",
       "int",
       "public void setCount(final int c) { count = c; }\n" + "  public void setCount(final Integer c) { count = -1; }",
-      NEEDED + "an int)"
+      NEEDED
     ),
     stepped(
       "a step into an int getter with long and Integer setters",
       "int",
       "public void setCount(final long c) { count = (int) c; }\n" +
         "  public void setCount(final Integer c) { count = -1; }",
-      NEEDED + "a long)"
+      NEEDED
     ),
     stepped(
       "a step into an int getter with Object and long setters",
       "int",
       "public void setCount(final Object c) { count = -1; }\n" +
         "  public void setCount(final long c) { count = (int) c; }",
-      NEEDED + "a long)"
+      NEEDED
     ),
     stepped(
       "a step into an Integer getter with one variable-arity int setter",
       "Integer",
       "public void setCount(final int... c) { count = c.length == 1 ? c[0] : -4; }",
-      NEEDED + "an int)"
+      NEEDED
     ),
     stepped(
       "a step into an int getter with variable-arity int and String setters",
       "int",
       "public void setCount(final int... c) { count = c.length == 1 ? c[0] : -4; }\n" +
         "  public void setCount(final String c) { count = -1; }",
-      NEEDED + "an int)"
+      NEEDED
     ),
     stepped(
       "a step into an Integer getter with int and Object setters",
@@ -486,7 +487,7 @@ class ChainSetterChoiceTest {
       "int",
       "public void setCount(final Long c) { count = -1; }\n" +
         "  public void setCount(final long... c) { count = c.length == 1 ? (int) c[0] : -4; }",
-      NEEDED + "a long)"
+      NEEDED
     )
   );
 

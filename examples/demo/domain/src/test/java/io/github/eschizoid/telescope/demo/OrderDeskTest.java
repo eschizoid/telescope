@@ -292,7 +292,11 @@ class OrderDeskTest {
     );
     assertThatThrownBy(() -> RequestMappers.IMPORT.map(ImportedOrderFromMap.fromMap(payload)))
       .isInstanceOf(IllegalArgumentException.class)
-      .hasMessage("lines[0].quantity: a value is needed here (NewLine.quantity is an int)");
+      .hasMessage(
+        "RequestMappers.IMPORT could not make a PlaceOrder: lines[0].quantity (a value is needed here)\n" +
+          "\n" +
+          "    check(value), in place of map(value), gives every problem at once, each with its place"
+      );
     assertThat(ImportTrace.of(payload)).contains("qty=4").contains("ImportedLine[sku=CAP-03, quantity=null]");
   }
 

@@ -89,7 +89,7 @@ error names the mapper and the field.
 Changes.ORDER_CHANGES changes an Order with an OrderChanges
 
   FIELD        CHANGED BY
-  lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update
+  lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update; no Prices handed over yet
   updatedAt    the Clock service's instant, asked at every change; no Clock handed over yet
   margin       nothing, protected
 

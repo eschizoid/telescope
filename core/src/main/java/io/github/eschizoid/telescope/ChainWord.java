@@ -5,6 +5,7 @@ import io.github.eschizoid.telescope.conversion.MappedAt;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import java.io.Serial;
 import java.io.Serializable;
 import java.lang.reflect.Type;
@@ -177,6 +178,10 @@ sealed interface ChainWord {
      * itself, a checked exception the function throws without declaring it included, thrown here.
      */
     static RuntimeException failedAt(final Exception failure, final String place) {
+      // Text a built-in conversion of the word's value refuses names the word's property already,
+      // and the levels around it add theirs as it travels out.
+      final var text = failure instanceof RuntimeException unchecked ? ValueRefused.text(unchecked) : null;
+      if (text != null) return text;
       if (failure instanceof RuntimeException unchecked) return MappedAt.at(unchecked, place);
       throw Placed.<RuntimeException>thrownAsItIs(MappedAt.noted(failure, place));
     }

@@ -890,17 +890,48 @@ public final class ContainerCopy {
    * @throws RefusedValueException naming where the refused value was sent
    */
   public static <S, T> T located(final S value, final Function<S, T> convert, final String property) {
+    return located(value, convert, property, false);
+  }
+
+  /**
+   * {@link #located}, for a property holding nested objects, or a container of them, whose own
+   * properties are converted with no place of their own: a value refused as text is named by the
+   * property the text names, after this one.
+   *
+   * <p>Codegen-support seam, as {@link #located} is.
+   *
+   * @param value the source's property value
+   * @param convert its conversion
+   * @param property the name of the source's property
+   * @param <S> the property's type
+   * @param <T> what it converts into
+   * @return the converted value
+   * @throws RefusedValueException naming where the refused value was sent
+   */
+  public static <S, T> T locatedInside(final S value, final Function<S, T> convert, final String property) {
+    return located(value, convert, property, true);
+  }
+
+  /** {@link #located}, or {@link #locatedInside} where {@code inside}. */
+  private static <S, T> T located(
+    final S value,
+    final Function<S, T> convert,
+    final String property,
+    final boolean inside
+  ) {
     final var made = REFERENCES.get();
-    if (made == null) return placed(value, convert, property);
+    if (made == null) {
+      try {
+        return convert.apply(value);
+      } catch (final RuntimeException failure) {
+        throw inside ? inside(failure, property) : under(failure, property);
+      }
+    }
     made.under(property);
     try {
       return convert.apply(value);
-    } catch (final RefusedValueException refused) {
-      throw refused.under(property);
-    } catch (final ValueRefused refused) {
-      throw refused.under(property);
-    } catch (final ContainerNotBuilt failure) {
-      throw failure.under(property);
+    } catch (final RuntimeException failure) {
+      throw inside ? inside(failure, property) : under(failure, property);
     } finally {
       made.leave();
     }
@@ -952,19 +983,16 @@ public final class ContainerCopy {
   public static <S, T> T placed(final S value, final Function<S, T> convert, final String property) {
     try {
       return convert.apply(value);
-    } catch (final RefusedValueException refused) {
-      throw refused.under(property);
-    } catch (final ValueRefused refused) {
-      throw refused.under(property);
-    } catch (final ContainerNotBuilt failure) {
-      throw failure.under(property);
+    } catch (final RuntimeException failure) {
+      throw under(failure, property);
     }
   }
 
   /**
    * {@code failure} named by the source property {@code property} it was thrown under, where it is
    * a refused value, and {@code failure} itself otherwise: what a conversion naming refusals throws
-   * as a failure travels out of a property.
+   * as a failure travels out of a property. A value refused as text by the property's own
+   * conversion names the property already, an element's position included, and is given no more.
    *
    * @param failure the failure travelling out
    * @param property the name of the source's property
@@ -973,12 +1001,33 @@ public final class ContainerCopy {
   public static RuntimeException under(final RuntimeException failure, final String property) {
     if (failure instanceof ValueRefused needed) return needed.under(property);
     if (failure instanceof ContainerNotBuilt unbuilt) return unbuilt.under(property);
-    return failure instanceof RefusedValueException refused ? refused.under(property) : failure;
+    if (failure instanceof RefusedValueException refused) return refused.under(property);
+    final var text = ValueRefused.text(failure);
+    return text == null ? failure : text;
+  }
+
+  /**
+   * {@link #under}, for a property holding a nested object, or a container of them, whose own
+   * properties are converted with no place of their own: a value refused as text is named by the
+   * property the text names, after {@code property}.
+   *
+   * <p>Codegen-support seam: a generated bridge names a refusal travelling out of a nested object
+   * through it.
+   *
+   * @param failure the failure travelling out
+   * @param property the name of the source's property
+   * @return the failure to throw on
+   */
+  public static RuntimeException inside(final RuntimeException failure, final String property) {
+    final var text = ValueRefused.text(failure);
+    return text == null ? under(failure, property) : text.under(property);
   }
 
   /**
    * {@code failure} named by the {@code position} of the element it was thrown in, an index in a
-   * list or a key in a map, where it is a refused value, and {@code failure} itself otherwise.
+   * list or a key in a map, where it is a refused value, and {@code failure} itself otherwise. A
+   * value refused as text inside the element is named by the property the text names, after the
+   * position.
    *
    * @param failure the failure travelling out
    * @param position the element's index, or the value's key
@@ -986,7 +1035,9 @@ public final class ContainerCopy {
    */
   public static RuntimeException at(final RuntimeException failure, final Object position) {
     if (failure instanceof ValueRefused needed) return needed.at(position);
-    return failure instanceof RefusedValueException refused ? refused.at(position) : failure;
+    if (failure instanceof RefusedValueException refused) return refused.at(position);
+    final var text = ValueRefused.text(failure);
+    return text == null ? failure : text.at(position);
   }
 
   /**

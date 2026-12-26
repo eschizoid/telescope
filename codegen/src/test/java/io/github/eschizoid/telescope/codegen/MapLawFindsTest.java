@@ -158,7 +158,9 @@ class MapLawFindsTest {
       )
     );
     assertEquals(
-      "'a' got \"x1\", not an Integer\n    If a client sent this value, call check in place of map: it names the field in a 422",
+      "Mappers.MAP could not make a T: a (not a number)\n" +
+        "\n" +
+        "    check(value), in place of map(value), gives every problem at once, each with its place",
       both(columns, "c.Mappers")
     );
   }
@@ -262,8 +264,15 @@ class MapLawFindsTest {
       )
     );
     assertEquals(
-      "'b' got \"b1\", not an Integer\n    If a client sent this value, call check in place of map: it names the field in a 422 | 'a' got \"x1\", not an Integer\n    If a client sent this value, call check in place of map: it names the field in a 422" +
-        " | 'b' got \"b1\", not an Integer\n    If a client sent this value, call check in place of map: it names the field in a 422 | 'a' got \"x1\", not an Integer\n    If a client sent this value, call check in place of map: it names the field in a 422",
+      "Mappers.RECORD could not make a T: b (not a number)\n" +
+        "\n" +
+        "    check(value), in place of map(value), gives every problem at once, each with its place | Mappers.RECORD could not make a T: a (not a number)\n" +
+        "\n" +
+        "    check(value), in place of map(value), gives every problem at once, each with its place | Mappers.BEAN could not make a V: b (not a number)\n" +
+        "\n" +
+        "    check(value), in place of map(value), gives every problem at once, each with its place | Mappers.BEAN could not make a V: a (not a number)\n" +
+        "\n" +
+        "    check(value), in place of map(value), gives every problem at once, each with its place",
       both(columns, "o.Mappers")
     );
   }

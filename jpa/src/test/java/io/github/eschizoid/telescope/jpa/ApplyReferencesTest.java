@@ -130,8 +130,8 @@ class ApplyReferencesTest {
       final var session = other.openSession()
     ) {
       final var refusal =
-        " references Product, which the bound EntityManager's persistence unit does not manage. Bind the" +
-        " EntityManager of the unit that manages Product.";
+        " references Product, which the persistence unit of the EntityManager handed over does not manage. Hand" +
+        " over the EntityManager of the unit that manages Product.";
       assertEquals(
         "ReferenceMappers.ITEM" + refusal,
         assertThrows(IllegalArgumentException.class, () -> ReferenceMappers.ITEM.with(session)).getMessage()
@@ -190,7 +190,9 @@ class ApplyReferencesTest {
         path.getValue().update(new BasketItem(), new ItemChanges(new ProductRef(1L, null), null))
       );
       assertTrue(
-        refused.getMessage().contains("for BasketItem.product, a reference to Product by id, and none is bound"),
+        refused
+          .getMessage()
+          .contains("was handed no EntityManager, which BasketItem.product, a reference to Product by id"),
         path.getKey() + ": " + refused.getMessage()
       );
     }

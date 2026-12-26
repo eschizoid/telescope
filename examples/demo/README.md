@@ -247,8 +247,8 @@ public static final Mapper<ImportedOrder, PlaceOrder> IMPORT = map(ImportedOrder
 [`ImportTrace`](domain/src/main/java/io/github/eschizoid/telescope/demo/api/ImportTrace.java), the same binding built at
 run time over the parsed payload, which says for each field the key it read and the value it took. Only a refused
 payload is parsed into that map. A quantity sent as `qty` shows up as a line with `quantity=null`, next to the refusal
-`lines[0].quantity: a value is needed here (NewLine.quantity is an int)`: the mapper refuses a missing number rather
-than make it 0.
+`RequestMappers.IMPORT could not make a PlaceOrder: lines[0].quantity (a value is needed here)`: the mapper refuses a
+missing number rather than make it 0.
 
 ### 2. Service: domain rules, computed values and an invoice
 
