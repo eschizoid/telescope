@@ -292,7 +292,38 @@ class SealedRootChainTest {
   }
 
   @Test
-  @DisplayName("a sealed root mapped through a mapper another field declares for a case runs its generated class")
+  @DisplayName(
+    "a case another mapper of the chain's class maps with words is refused on both paths, naming both and the switch"
+  )
+  void caseMappedWithWords() {
+    assertEquals(
+      "REFUSED Mappers.VIEW: Mappers.VIEW maps Card of Payment to CardView by name, and Mappers.CARD maps Card too," +
+        " with words Mappers.VIEW does not run\n  Write a method whose switch hands each case of Payment to its own" +
+        " mapper, Mappers.CARD for Card, or take the words off Mappers.CARD",
+      both(
+        model(
+          "  static final Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class)\n" +
+            "    .set(CardView::holder).from(Card::holder, String::toUpperCase);\n" +
+            MAPPER,
+          "public sealed interface Payment permits Card, Cash {}",
+          "public record Card(String number, String holder) implements Payment {}",
+          "public record Cash(int amount) implements Payment {}",
+          "public sealed interface PaymentView permits CardView, CashView {}",
+          "public record CardView(String number, String holder) implements PaymentView {}",
+          "public record CashView(int amount) implements PaymentView {}",
+          """
+          public final class Samples {
+            private Samples() {}
+            static final List<Payment> SENT = List.of(new Card("4242", "ann"), new Cash(3));
+          }
+          """
+        )
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a case another mapper of the chain's class maps with no words converts by name, the same thing")
   void caseNamedByAMapper() {
     assertEquals(
       "CardView:CardView[number=4242, holder=ann] | CashView:CashView[amount=3] | null | " +

@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -293,6 +294,26 @@ final class RuntimePaths {
         " module that compiles it."
     );
     return null;
+  }
+
+  /**
+   * The chains the static mapper fields of {@code caller} hold, by field name, in the order the
+   * class declares them; none inside a native image, which reads no field, or where the fields
+   * cannot be read.
+   */
+  static Map<String, MapChain<?, ?>> chainsOf(final Class<?> caller) {
+    final var chains = new LinkedHashMap<String, MapChain<?, ?>>();
+    if (NativeImage.IN_IMAGE) return chains;
+    try {
+      for (final var field : caller.getDeclaredFields()) {
+        if (!Modifier.isStatic(field.getModifiers()) || !MAPPER_TYPES.contains(field.getType())) continue;
+        if (!field.canAccess(null) && !field.trySetAccessible()) continue;
+        if (field.get(null) instanceof MapChain<?, ?> chain) chains.put(field.getName(), chain);
+      }
+    } catch (final IllegalAccessException | SecurityException | LinkageError e) {
+      return chains;
+    }
+    return chains;
   }
 
   /**

@@ -1028,7 +1028,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         final var mapperField = new ChainRules.Declared(
           element.getEnclosingElement().getSimpleName() + "." + element.getSimpleName(),
           element.getSimpleName().toString(),
-          processingEnv.getElementUtils().getBinaryName((TypeElement) element.getEnclosingElement()).toString()
+          processingEnv.getElementUtils().getBinaryName((TypeElement) element.getEnclosingElement()).toString(),
+          FieldRows.chainWordless(Trees.instance(processingEnv), (VariableElement) element)
         );
         if (!known.contains(mapperField)) known.add(mapperField);
         declaredFields.put(mapperField, (VariableElement) element);
@@ -1808,7 +1809,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var field = declaredFields.get(other);
       final var later =
         field != null && field.getEnclosingElement().equals(chain.getEnclosingElement()) && members.indexOf(field) > at;
-      named.add(later ? new ChainRules.Declared(other.label(), other.label(), other.carrier()) : other);
+      named.add(
+        later ? new ChainRules.Declared(other.label(), other.label(), other.carrier(), other.wordless()) : other
+      );
     }
     return named;
   }
