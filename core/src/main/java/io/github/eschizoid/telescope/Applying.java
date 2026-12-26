@@ -15,6 +15,7 @@ import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.Records;
 import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
+import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
 import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
@@ -117,6 +118,7 @@ final class Applying implements ApplyCode<Object, Object> {
   };
 
   private static final ApplyRules<Type> RULES = new ApplyRules<>(PROPS, FACTS);
+  private static final ChainRules<Type> CHAINS = new ChainRules<>(PROPS);
 
   /**
    * The chain read and checked: the plan the shared rules decided, the words it refers to, and what
@@ -267,6 +269,25 @@ final class Applying implements ApplyCode<Object, Object> {
               )
             );
             case ChainWord.Through through -> {
+              // The mapper takes what the step gives and makes what the property holds, checked by
+              // name, since the word's types no longer say it.
+              final var reads = read(through.step(), sent);
+              final var misfit =
+                reads == null
+                  ? null
+                  : CHAINS.wholeRefusal(
+                      name,
+                      sent,
+                      held,
+                      reads,
+                      property,
+                      through.mapper().sourceClass(),
+                      through.mapper().targetClass()
+                    );
+              if (misfit != null) {
+                refusals.add(misfit);
+                continue;
+              }
               ruleWords.add(
                 new ApplyRules.Word<>(
                   ApplyRules.Kind.FROM,
@@ -310,7 +331,7 @@ final class Applying implements ApplyCode<Object, Object> {
                     nameOfMapper(mapper),
                     excepted(mapper),
                     false,
-                    false,
+                    updating.orElse() != null,
                     once,
                     matched ? List.of() : incomplete((ApplyChain<?, ?>) mapper)
                   )
@@ -897,6 +918,7 @@ final class Applying implements ApplyCode<Object, Object> {
           held,
           each,
           eachOf(plan.words().get(each.word())),
+          plan.words().get(each.word()),
           path,
           sentPath + "." + each.sent(),
           services
@@ -1623,6 +1645,7 @@ final class Applying implements ApplyCode<Object, Object> {
     final Class<?> held,
     final ApplyRules.Each<Type> each,
     final ChainWord.EachEdit word,
+    final ChainWord asWritten,
     final String path,
     final String sentPath,
     final Map<Class<?>, Object> services
@@ -1639,6 +1662,19 @@ final class Applying implements ApplyCode<Object, Object> {
       : ServiceNeeds.bindFrom(word.mapper(), ServiceNeeds.of(word.mapper()), services));
     final var mapperName = nameOfMapper(word.mapper());
     final var accessor = held.getSimpleName() + "::" + ApplyChain.nameOf(word.target());
+    // The word as written: an each, or a from(step, UPDATER) changing each element.
+    final var written =
+      (asWritten instanceof ChainWord.Once once ? once.word() : asWritten) instanceof ChainWord.Updating updating
+        ? "set(" +
+          accessor +
+          ").from(" +
+          sent.getSimpleName() +
+          "::" +
+          ApplyChain.nameOf(updating.step()) +
+          ", " +
+          mapperName +
+          ")"
+        : "each(" + accessor + ", " + mapperName + ")";
     final var elementClass = word.mapper().targetClass();
     final var sentElement = word.mapper().sourceClass().getSimpleName();
     final var backReference = each.backReference();
@@ -1669,14 +1705,7 @@ final class Applying implements ApplyCode<Object, Object> {
           s -> chain.code().key(s),
           false
         )
-      : Matching.unkeyed(
-          name,
-          sentPath,
-          sentElement,
-          "each(" + accessor + ", " + mapperName + ")",
-          mapperName,
-          RULES.matchingLine(elementClass)
-        );
+      : Matching.unkeyed(name, sentPath, sentElement, written, mapperName, RULES.matchingLine(elementClass));
     final var setter = setterOf(each.property());
     final var adder = members.adder();
     final var remover = members.remover();

@@ -677,6 +677,37 @@ public final class ChainWording {
   }
 
   /**
+   * A {@code from(step, MAPPER)} whose property {@code property} of {@code owner}, of type {@code
+   * type}, is not what the mapper {@code verb}s ({@code takes} or {@code makes}): {@code element}.
+   */
+  public static String throughMisfit(
+    final String field,
+    final String owner,
+    final String property,
+    final String type,
+    final String verb,
+    final String element
+  ) {
+    return (
+      field +
+      ": from converts " +
+      owner +
+      "." +
+      property +
+      ", " +
+      type +
+      ", through a mapper that " +
+      verb +
+      " " +
+      element +
+      "\n  Name a mapper that " +
+      verb +
+      " " +
+      type
+    );
+  }
+
+  /**
    * As {@link #eachMisfit(String, String, String, String, String, String)}, for the word {@code
    * word} converting each element, {@code each} or {@code from}.
    */

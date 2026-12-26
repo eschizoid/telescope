@@ -94,6 +94,36 @@ class RenamedEachTest {
       source("Edit", "public record Edit(Long id, String sku, Integer quantity) {}"),
       source("SameC", "public record SameC(List<Edit> lines) {}"),
       source("NewC", "public record NewC(List<Edit> items) {}"),
+      source("Label", "public record Label(String sku) {}"),
+      source(
+        "Over",
+        "public class Over {\n" +
+          "  private final List<I> items;\n" +
+          "  public Over(final List<I> items) { this.items = items; }\n" +
+          "  public List<I> getItems() { return items; }\n" +
+          "  public List<I> getItems(final String sku) { return items; }\n" +
+          "}"
+      ),
+      source(
+        "Base",
+        "public class Base<X> {\n" +
+          "  private final List<X> items;\n" +
+          "  public Base(final List<X> items) { this.items = items; }\n" +
+          "  public List<X> getItems() { return items; }\n" +
+          "}"
+      ),
+      source("Sub", "public class Sub extends Base<I> {\n  public Sub(final List<I> items) { super(items); }\n}"),
+      source("VL", "public record VL(List<L> lines) {}"),
+      source("V", "public record V(List<L> lines, List<Label> labels) {}"),
+      source("FS", "public record FS(List<I> lines) {}"),
+      source(
+        "Pair",
+        "public class Pair {\n" +
+          "  private List<Line> lines = new ArrayList<>(); private List<Line> copies = new ArrayList<>();\n" +
+          "  public List<Line> getLines() { return lines; } public void setLines(final List<Line> v) { lines = v; }\n" +
+          "  public List<Line> getCopies() { return copies; } public void setCopies(final List<Line> v) { copies = v; }\n" +
+          "}"
+      ),
       source(
         "M",
         "public interface M {\n" +
@@ -116,6 +146,19 @@ class RenamedEachTest {
           "  Updater<Edit, Line> EDIT = apply(Edit.class).to(Line.class).matching(Line::getId);\n" +
           "  Updater<SameC, Cart> CART_SAME = apply(SameC.class).to(Cart.class).each(Cart::getLines, EDIT);\n" +
           "  Updater<NewC, Cart> CART_RENAMED = apply(NewC.class).to(Cart.class).set(Cart::getLines).from(NewC::items, EDIT);\n" +
+          "  Mapper<I, Label> LABEL = map(I.class).to(Label.class);\n" +
+          "  Mapper<Over, VL> OVERLOADED = map(Over.class).to(VL.class).set(VL::lines).from(Over::getItems, LINE);\n" +
+          "  Mapper<Sub, VL> INHERITED = map(Sub.class).to(VL.class).set(VL::lines).from(Sub::getItems, LINE);\n" +
+          "  Updater<Edit, Line> UNKEYED = apply(Edit.class).to(Line.class);\n" +
+          "  Updater<NewC, Cart> CART_UNKEYED = apply(NewC.class).to(Cart.class).set(Cart::getLines).from(NewC::items, UNKEYED);\n" +
+          "  Mapper<FS, V> FAN = map(FS.class).to(V.class)\n" +
+          "    .set(V::lines).from(FS::lines, LINE).set(V::labels).from(FS::lines, LABEL);\n" +
+          "  Mapper<FS, V> FAN_EACH = map(FS.class).to(V.class)\n" +
+          "    .each(V::lines, LINE).set(V::labels).from(FS::lines, LABEL);\n" +
+          "  Mapper<FS, V> FAN_EACH_LAST = map(FS.class).to(V.class)\n" +
+          "    .set(V::labels).from(FS::lines, LABEL).each(V::lines, LINE);\n" +
+          "  Updater<NewC, Pair> PAIR = apply(NewC.class).to(Pair.class)\n" +
+          "    .set(Pair::getLines).from(NewC::items, EDIT).set(Pair::getCopies).from(NewC::items, EDIT);\n" +
           "}"
       ),
       source(
@@ -186,6 +229,31 @@ class RenamedEachTest {
           "      + of(M.CART_SAME.replace(cart(), new SameC(edits)).getLines()) + \" | \"\n" +
           "      + of(M.CART_RENAMED.update(cart(), new NewC(edits)).getLines()) + \" \"\n" +
           "      + of(M.CART_RENAMED.replace(cart(), new NewC(edits)).getLines());\n" +
+          "  }\n" +
+          "  public static String getters() {\n" +
+          "    final var lines = List.of(i(\"a\", 1));\n" +
+          "    return of(M.OVERLOADED.map(new Over(lines))) + \" \" + of(M.INHERITED.map(new Sub(lines)));\n" +
+          "  }\n" +
+          "  public static String unkeyed() {\n" +
+          "    return failure(() -> M.CART_UNKEYED.update(cart(), new NewC(List.of(new Edit(2L, null, 9)))));\n" +
+          "  }\n" +
+          "  public static String fanned() {\n" +
+          "    final var lines = List.of(i(\"a\", 1), i(\"b\", 2));\n" +
+          "    final var refused = new ArrayList<I>(); refused.add(i(\"a\", 1)); refused.add(i(\"b\", null));\n" +
+          "    return of(M.FAN.map(new FS(lines))) + \" \" + of(M.FAN_EACH.map(new FS(lines))) + \" \"\n" +
+          "      + of(M.FAN_EACH_LAST.map(new FS(lines))) + \" \" + of(M.FAN.map(new FS(null))) + \" \"\n" +
+          "      + failure(() -> M.FAN.map(new FS(refused))) + \" \" + failure(() -> M.FAN_EACH_LAST.map(new FS(refused)));\n" +
+          "  }\n" +
+          "  public static String fannedApply() {\n" +
+          "    final var pair = new Pair();\n" +
+          "    for (long id = 1; id <= 2; id++) {\n" +
+          "      final var line = new Line(); line.setId(id); line.setSku(\"s\" + id); line.setQuantity((int) id);\n" +
+          "      pair.getLines().add(line);\n" +
+          "      final var copy = new Line(); copy.setId(id); copy.setSku(\"c\" + id); copy.setQuantity((int) id);\n" +
+          "      pair.getCopies().add(copy);\n" +
+          "    }\n" +
+          "    M.PAIR.update(pair, new NewC(List.of(new Edit(2L, null, 9), new Edit(null, \"h\", 1))));\n" +
+          "    return pair.getLines() + \" \" + pair.getCopies();\n" +
           "  }\n" +
           "  public static String unknownKey() {\n" +
           "    final var edits = List.of(new Edit(2L, null, 9), new Edit(7L, null, 1));\n" +
@@ -319,6 +387,72 @@ class RenamedEachTest {
   }
 
   @Test
+  @DisplayName("one source list fills two targets through two mappers, by from or by each beside it, in either order")
+  void oneSourceListFillsTwoTargets() {
+    final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "fanned");
+    assertEquals(runtime, ApplyColumns.run(columns.generated, "re.Probe", "fanned"));
+    final var both = "V[lines=[L[sku=a, quantity=1], L[sku=b, quantity=2]], labels=[Label[sku=a], Label[sku=b]]]";
+    final var refused = "lines[1].quantity: a value is needed here (L.quantity is an int)";
+    assertEquals(String.join(" ", both, both, both, "V[lines=null, labels=null]", refused, refused), runtime);
+  }
+
+  @Test
+  @DisplayName("one sent list changes two held collections through two updaters, each as its own each would")
+  void oneSentListChangesTwoCollections() {
+    final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "fannedApply");
+    assertEquals(runtime, ApplyColumns.run(columns.generated, "re.Probe", "fannedApply"));
+    assertEquals("[1 s1 x1, 2 s2 x9, null h x1] [1 c1 x1, 2 c2 x9, null h x1]", runtime);
+  }
+
+  @Test
+  @DisplayName("a step may name an overloaded getter, a getter a generic superclass declares, or a record accessor")
+  void stepsJavaInfersWithOneSignature() {
+    final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "getters");
+    assertEquals(runtime, ApplyColumns.run(columns.generated, "re.Probe", "getters"));
+    assertEquals("VL[lines=[L[sku=a, quantity=1]]] VL[lines=[L[sku=a, quantity=1]]]", runtime);
+  }
+
+  @Test
+  @DisplayName("an update through an updater with no matching is refused naming the word as written")
+  void anUnkeyedUpdaterIsRefusedNamingTheWordWritten() {
+    final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "unkeyed");
+    assertEquals(runtime, ApplyColumns.run(columns.generated, "re.Probe", "unkeyed"));
+    assertTrue(runtime.contains("set(Cart::getLines).from(NewC::items, M.UNKEYED)"), runtime);
+  }
+
+  @Test
+  @DisplayName("a mapper taking another element than the step gives is refused by name, on both paths alike")
+  void aMapperTakingAnotherElementIsRefusedByName() throws ReflectiveOperationException {
+    final var owed =
+      "W.WRONG: from converts S.items, List<I>, through a mapper that takes Other\n" +
+      "Name a mapper that takes the elements of S.items";
+    assertEquals(
+      List.of(owed, owed),
+      refusals(
+        "ret",
+        "  Mapper<Other, L> OTHER = map(Other.class).to(L.class);\n" +
+          "  Mapper<S, T> WRONG = map(S.class).to(T.class).set(T::lines).from(S::items, OTHER);\n"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a raw list read through a mapper of an element is refused by name, on both paths alike")
+  void aRawListIsRefusedByName() throws ReflectiveOperationException {
+    final var owed =
+      "W.WRONG: from converts R.items, List, through a mapper that takes I\n" + "Name a mapper that takes List";
+    assertEquals(
+      List.of(owed, owed),
+      refusals(
+        "rer",
+        "  Mapper<I, L> LINE = map(I.class).to(L.class);\n" +
+          "  Mapper<R, T> WRONG = map(R.class).to(T.class).set(T::lines).from(R::items, LINE);\n",
+        "R"
+      )
+    );
+  }
+
+  @Test
   @DisplayName("a mapper making another element class is refused by name, on both paths in the same words")
   void aMapperOfAnotherElementIsRefusedByName() throws ReflectiveOperationException {
     final var owed =
@@ -352,7 +486,18 @@ class RenamedEachTest {
    * the processor reports it and as the runtime path throws it.
    */
   private static List<String> refusals(final String name, final String fields) throws ReflectiveOperationException {
+    return refusals(name, fields, "S");
+  }
+
+  /**
+   * As {@link #refusals(String, String)}, the mapper run on an instance of {@code input}, {@code S}
+   * or {@code R}, a record of a raw list.
+   */
+  private static List<String> refusals(final String name, final String fields, final String input)
+    throws ReflectiveOperationException {
     final var files = new String[] {
+      "$.R",
+      "@SuppressWarnings(\"rawtypes\") public record R(java.util.List items) {}",
       "$.I",
       "public record I(String sku) {}",
       "$.Other",
@@ -380,7 +525,10 @@ class RenamedEachTest {
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), CrossPathCorpusTest.sourcesOf(q, files));
     assertTrue(plain.success(), plain::errorMessages);
     final var classes = CrossPathCorpusTest.loadedApart(plain);
-    return List.of(firstTwo(processed.errors().getFirst().getMessage(Locale.ROOT)), firstTwo(thrown(classes, q)));
+    return List.of(
+      firstTwo(processed.errors().getFirst().getMessage(Locale.ROOT)),
+      firstTwo(thrown(classes, q, input))
+    );
   }
 
   private static String firstTwo(final String message) {
@@ -389,11 +537,11 @@ class RenamedEachTest {
   }
 
   @SuppressWarnings("unchecked")
-  private static String thrown(final Map<String, Class<?>> classes, final String q)
+  private static String thrown(final Map<String, Class<?>> classes, final String q, final String input)
     throws ReflectiveOperationException {
     final var mapper = (Mapper<Object, Object>) classes.get(q + ".W").getField("WRONG").get(null);
     try {
-      mapper.map(classes.get(q + ".S").getConstructors()[0].newInstance(List.of()));
+      mapper.map(classes.get(q + "." + input).getConstructors()[0].newInstance(List.of()));
       return "accepted";
     } catch (final IllegalStateException refused) {
       return refused.getMessage();

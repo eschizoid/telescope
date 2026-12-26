@@ -280,65 +280,20 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     }
 
     /**
-     * Fills the property with what {@code mapper} makes of the source property {@code step} reads,
-     * as {@code from(Src::single, INNER)}: the one way a chain converts a value through another
-     * mapper, which it never uses unless named. Null where {@code step} gives null.
+     * Fills the property with what {@code mapper} makes of what {@code step} reads: a mapper named
+     * after a step converts what the step gives, as {@code from(Src::single, INNER)}, or each
+     * element where it gives several, a list, a set, a collection, a map's values or an {@code
+     * Optional}, as {@code from(PlaceOrderV2::items, LINE)}, which is {@code each} under another
+     * name. It is the one way a chain converts a value through another mapper, which it never uses
+     * unless named. Null where {@code step} gives null. The types are checked when the mapper is
+     * built: a mapper taking neither what the step gives nor its elements, or making a class the
+     * property does not hold, is refused by name.
      *
      * @param step the source property, as a method reference
-     * @param mapper the mapper converting its value
-     * @param <M> the source property's type
+     * @param mapper the mapper converting its value, or each of its elements
      * @return the chain, which takes an {@code orElse} next
      */
-    public <M> Sourced<A, B, X> from(final Accessor<A, M> step, final Mapper<? super M, ? extends X> mapper) {
-      return chain.sourced(new ChainWord.Through(target, Objects.requireNonNull(step, "step"), mapper, null));
-    }
-
-    /**
-     * Fills the property with what {@code mapper} makes of each element of the source collection
-     * {@code step} reads, as {@code from(PlaceOrderV2::items, LINE)}: a mapper named after a step
-     * converts what the step gives, or each element where it gives several. It is {@code each}
-     * under another name, and fills a list, a set or a collection as {@code each} does. Null where
-     * {@code step} gives null. Where the property holds no element {@code mapper} makes, the mapper
-     * is refused when it is built.
-     *
-     * @param step the source collection, as a method reference
-     * @param mapper the mapper converting one element
-     * @param <M> the source collection's element
-     * @return the chain, which takes an {@code orElse} next
-     */
-    // Overloads differing only in the functional interface one position takes are ambiguous for an
-    // implicitly typed lambda there, which the overloads lint reports; this word takes a step.
-    @SuppressWarnings("overloads")
-    public <M> Sourced<A, B, X> from(final Telescope.IterableAccessor<A, M> step, final Mapper<? super M, ?> mapper) {
-      return chain.sourced(new ChainWord.Through(target, Objects.requireNonNull(step, "step"), mapper, null));
-    }
-
-    /**
-     * Fills the property with what {@code mapper} makes of each value of the source map {@code
-     * step} reads, under the same key, as {@code each} does for a map of one name. Null where
-     * {@code step} gives null.
-     *
-     * @param step the source map, as a method reference
-     * @param mapper the mapper converting one value
-     * @param <M> the source map's value
-     * @return the chain, which takes an {@code orElse} next
-     */
-    @SuppressWarnings("overloads")
-    public <M> Sourced<A, B, X> from(final Telescope.MapAccessor<A, M> step, final Mapper<? super M, ?> mapper) {
-      return chain.sourced(new ChainWord.Through(target, Objects.requireNonNull(step, "step"), mapper, null));
-    }
-
-    /**
-     * Fills the property with what {@code mapper} makes of the value inside the {@code Optional}
-     * {@code step} reads, and an empty one where it is empty. Null where {@code step} gives null.
-     *
-     * @param step the source {@code Optional}, as a method reference
-     * @param mapper the mapper converting its value
-     * @param <M> what the {@code Optional} holds
-     * @return the chain, which takes an {@code orElse} next
-     */
-    @SuppressWarnings("overloads")
-    public <M> Sourced<A, B, X> from(final Telescope.OptionalAccessor<A, M> step, final Mapper<? super M, ?> mapper) {
+    public Sourced<A, B, X> from(final Accessor<A, ?> step, final Mapper<?, ?> mapper) {
       return chain.sourced(new ChainWord.Through(target, Objects.requireNonNull(step, "step"), mapper, null));
     }
 
@@ -1435,6 +1390,18 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           // A mapper named after a step giving several converts each element, as an each of the
           // source property's name does.
           if (convertsElements(through)) refuseEach(name, "from", through.target(), read, written, through.mapper());
+          else if (through.mapper() != null) {
+            final var misfit = RULES.wholeRefusal(
+              name,
+              source,
+              target,
+              read,
+              written,
+              through.mapper().sourceClass(),
+              through.mapper().targetClass()
+            );
+            if (misfit != null) throw new IllegalStateException(misfit);
+          }
           rows.add(
             new Each<>(
               source,

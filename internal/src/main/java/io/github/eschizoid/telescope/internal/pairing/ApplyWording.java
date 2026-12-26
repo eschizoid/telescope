@@ -484,6 +484,59 @@ public final class ApplyWording {
   }
 
   /**
+   * A {@code set(written).from(step, mapper)} whose updater changes each element of a collection or
+   * a map, given an {@code orElse}: a collection sent null changes nothing on an update and empties
+   * the held one on a replace, as an {@code each} does, so nothing is left for a default to fill.
+   */
+  public static String eachOrElse(final String field, final String written, final String mapper) {
+    return (
+      field +
+      ": set(" +
+      written +
+      ").from(..., " +
+      mapper +
+      ").orElse(...) changes each element through " +
+      mapper +
+      ", and a collection sent null is no value an orElse fills" +
+      "\n  Take the orElse out"
+    );
+  }
+
+  /**
+   * The updater {@code mapper}, named by {@code word} for a nested object, which changes {@code
+   * mapperHeld} from {@code mapperSent} where the property holds {@code held} and is sent as {@code
+   * sent}, or null where the step reads no sent property.
+   */
+  public static String nestedMisfit(
+    final String field,
+    final String word,
+    final String mapper,
+    final String mapperSent,
+    final String mapperHeld,
+    final String sent,
+    final String held
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " names " +
+      mapper +
+      ", which changes " +
+      mapperHeld +
+      " from " +
+      mapperSent +
+      ", and the property holds " +
+      held +
+      (sent == null ? "" : " and is sent as " + sent) +
+      "\n  Name an updater of " +
+      (sent == null ? mapperSent : sent) +
+      " to " +
+      held
+    );
+  }
+
+  /**
    * A {@code setOnce(written).from(step, mapper)} whose updater changes each element of a
    * collection or a map: the elements are matched, added and kept as an {@code each} says, and a
    * {@code setOnce} of the updater's own says what only a new element takes.

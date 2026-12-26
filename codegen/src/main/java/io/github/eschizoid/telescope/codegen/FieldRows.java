@@ -4227,20 +4227,30 @@ final class FieldRows {
       if (elements) {
         final var refused = eachRefused(word, s, t, mapperField, mapperSource, mapperTarget, props);
         if (refused != null) return refused;
+      } else {
+        final var misfit = new ChainRules<>(props).wholeRefusal(
+          fieldName,
+          source.asType(),
+          target.asType(),
+          s.property(),
+          t.property(),
+          mapperSource,
+          mapperTarget
+        );
+        if (misfit != null) return new Refused(word, misfit);
       }
       // A source property another word converts through another mapper is converted again here.
       final var again =
         written.containsKey(s.property()) && !Objects.equals(conversions.get(s.property()), mapperField);
       if (again && elements) {
-        return new Refused(
+        return throughAgainElements(
           word,
-          fieldName +
-            ": " +
-            simple(source) +
-            "." +
-            s.property() +
-            " is converted element by element through two mappers" +
-            "\n  Convert it through one of them, or read it once more in a mapper that names the other"
+          s,
+          t,
+          mapperField,
+          helper == null ? null : (String) helper,
+          "From",
+          s.method() + ">" + t.method() + mark
         );
       }
       final var refusal = again ? null : write(word, s.property(), t.property(), mapperField);
@@ -4346,6 +4356,82 @@ final class FieldRows {
           mapperLabel
         );
       return sentBack == null ? null : new Refused(word, sentBack);
+    }
+
+    /**
+     * A {@code from(step, MAPPER)} converting each element of a source container another word
+     * already converts through another mapper: a static method of the generated mapper reads the
+     * container once and converts it through {@code ChainValues.elements}, each element through the
+     * mapper {@code mapperField} holds, as the runtime path converts it, and the value fills the
+     * target property as a computed one, through the word's orElse where it has one.
+     */
+    private Refused throughAgainElements(
+      final MethodInvocationTree word,
+      final Accessor s,
+      final Accessor t,
+      final VariableElement mapperField,
+      final String helper,
+      final String kind,
+      final String accessors
+    ) {
+      if (!writes(word, t.property()) || computes.containsKey(t.property())) {
+        return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
+      }
+      throughDefaults.remove(t.property());
+      final var method = "__through_" + t.property();
+      final var owner = ((TypeElement) mapperField.getEnclosingElement()).getQualifiedName();
+      chainMethods.add(
+        "  private static " +
+          typeText(t.type()) +
+          " " +
+          method +
+          "(final " +
+          typeText(source.asType()) +
+          " " +
+          SOURCE +
+          ") {\n" +
+          "    final " +
+          typeText(s.type()) +
+          " __v = " +
+          SOURCE +
+          "." +
+          s.method() +
+          "();\n" +
+          "    try {\n" +
+          "      return (" +
+          typeText(t.type()) +
+          ") io.github.eschizoid.telescope.ChainValues.elements(" +
+          typeExpression(s.type()) +
+          ", " +
+          typeExpression(t.type()) +
+          ", \"" +
+          s.property() +
+          "\", \"" +
+          t.property() +
+          "\", " +
+          owner +
+          "." +
+          mapperField.getSimpleName() +
+          ").apply(__v);\n" +
+          "    } catch (final io.github.eschizoid.telescope.conversion.RefusedValueException __refusedValue) {\n" +
+          "      throw io.github.eschizoid.telescope.conversion.ContainerCopy.under(__refusedValue, \"" +
+          s.property() +
+          "\");\n" +
+          "    } catch (final java.lang.IllegalArgumentException __needed) {\n" +
+          "      throw io.github.eschizoid.telescope.conversion.ContainerCopy.under(__needed, \"" +
+          s.property() +
+          "\");\n" +
+          "    }\n" +
+          "  }\n"
+      );
+      computedFrom.put(t.property(), defaultedOr(method + "(" + SOURCE + ")", helper));
+      lastFilled = t.property();
+      rowKinds.add(kind);
+      rowAccessors.add(accessors);
+      chain.add(
+        new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.CONVERTING, s.method(), t.method())
+      );
+      return null;
     }
 
     /**
@@ -4499,6 +4585,19 @@ final class FieldRows {
           mapperLabel
         );
       if (sentBack != null) return new Refused(word, sentBack);
+      // A source collection a word before converts through another mapper is converted again here.
+      if (written.containsKey(t.property()) && !Objects.equals(conversions.get(t.property()), mapperField)) {
+        for (final var property : props.properties(source.asType())) {
+          if (!property.name().equals(t.property())) continue;
+          final var method = ChainWording.accessor(
+            property.name(),
+            source.getKind() == ElementKind.RECORD,
+            property.declared().getKind() == TypeKind.BOOLEAN
+          );
+          final var s = new Accessor(property.name(), property.declared(), false, method, word);
+          return throughAgainElements(word, s, t, mapperField, null, "Each", t.property() + ">" + t.method());
+        }
+      }
       final var refusal = write(word, t.property(), t.property(), mapperField);
       if (refusal != null) return refusal;
       if (

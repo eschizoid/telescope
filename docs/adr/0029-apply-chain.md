@@ -168,5 +168,9 @@ place, collected with the others, never repeating what was sent.
 has another name, for a collection and a map of objects, with `matching` as in `each`. `ApplyRules.updatesElements`
 decides it on both paths, and the word becomes an `each` of the plan, `ApplyRules.Each` naming the sent property, so
 nothing about it is decided twice: what `update` and `replace` write, the refusals and the place a refused value names,
-`items[1].id`, are an `each`'s. It returns no chain that takes an `orElse`, and `setOnce` before it is refused, since
-the updater's own `setOnce` says what a new element takes.
+`items[1].id`, are an `each`'s. An `orElse` after it, and a `setOnce` before it, are refused: a collection sent null is
+no value a default fills, and the updater's own `setOnce` says what a new element takes. One sent list may change
+several held collections, each through an updater of its own, as an `each` of each held collection would. The word is
+one signature, `from(Accessor<S, ?> step, Updater<?, ?> updater)`, beside
+`from(Accessor<S, ?> step, Mapper<?, ?> mapper)`; an updater taking neither what the step gives nor its elements, or
+changing a class the property does not hold, is refused by name when the updater is built.

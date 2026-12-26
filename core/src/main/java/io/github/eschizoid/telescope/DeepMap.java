@@ -3140,6 +3140,30 @@ public final class DeepMap {
   }
 
   /**
+   * The conversion of a container of {@code gives}, the source property {@code read}, into the
+   * target property {@code written}, of {@code holds}, each element through {@code mapper}: the
+   * conversion of an {@code each} row, an element refusing a value named by its position.
+   */
+  @SuppressWarnings("unchecked")
+  static Function<Object, Object> eachConverter(
+    final Mapper<?, ?> mapper,
+    final Type gives,
+    final Type holds,
+    final String read,
+    final String written
+  ) {
+    final var iso = (Iso<Object, Object>) liftEach(
+      new Each<>(Object.class, read, null, mapper),
+      gives,
+      holds,
+      new RowSides(Object.class, Object.class, read, written),
+      true,
+      false
+    );
+    return iso::to;
+  }
+
+  /**
    * As {@link #valueConverter(Type, Type, String)}; where {@code checks}, for the conversion {@code
    * check} runs, whose places record what they refuse.
    */

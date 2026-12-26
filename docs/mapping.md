@@ -318,8 +318,13 @@ the checkout that calls its items `lines` names `ITEM` after the step:
 `.set(Order::getItems).from(CheckoutV2::lines, ITEM)`. It is `each(Order::getItems, ITEM)` under another name, and does
 all `each` does: a null list gives null, the order gets the kind of list it declares, a sorted set keeps its order, and
 a refused value is named where it was sent, `lines[1].quantity`. It takes a list, a set, a collection, a map's values
-and an `Optional`, and an `orElse` after it. The step's element and the mapper's source must match, which Java checks;
-the class the mapper makes is checked when the mapper is built, and a mapper of another one is refused by name.
+and an `Optional`, and an `orElse` after it. The same list may fill several properties, each through a mapper of its
+own, `from` and `each` alike. What the mapper takes and makes is checked when the mapper is built, and a mapper of
+another class is refused by name, as
+`from converts CheckoutV2.lines, List<CartItem>, through a mapper that takes Customer`.
+
+No form takes two steps before a mapper, as `from(Order::getCustomer, Customer::getAddress, ADDRESS)`: write a lambda,
+`from(o -> ADDRESS.map(o.getCustomer().getAddress()))`, or a method that the word names.
 
 When another `map(...).to(...)` mapper of the same two types is declared in the code the processor compiles with yours,
 the module being built, and yours does not name it, the build stops and shows the line to write:

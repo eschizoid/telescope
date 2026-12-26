@@ -353,9 +353,15 @@ container whose mapper does not take it whole converts each element, and the wor
 conversion of an `each`, the source property named, and takes an `orElse` as any `from` does. `each(T::xs, M)` stays the
 short form for one name.
 
-Typing. Overloads differing only in an `Accessor`'s type arguments erase to one method, so the step of the new forms is
-typed as `IterableAccessor`, `MapAccessor` and `OptionalAccessor`, and javac picks the one a method reference fits; the
-mapper is a `Mapper<? super M, ?>` of the step's element `M`. javac refuses a mapper of another element. What the mapper
-makes is checked against the property when the chain is built, since `X` cannot be taken apart into a container and its
-element in a method's signature; a mapper of another class is refused by name on both paths. A source property converted
-element by element through two mappers is refused by the processor; the runtime path converts it twice.
+Typing. The word is one signature, `from(Accessor<A, ?> step, Mapper<?, ?> mapper)`, as `each` takes a
+`Mapper<?, ? extends E>`. Overloads for a collection, a map and an `Optional` would have to differ in the step's
+functional interface, since overloads differing only in an `Accessor`'s type arguments erase to one method; javac then
+counts a method reference to an overloaded getter, as `getAddr` beside `getAddr(String)`, as fitting several of them and
+calls the word ambiguous, where one signature binds it. What the types no longer say, both paths say by name when the
+chain is built: a mapper taking neither what the step gives nor its elements, or making a class the property does not
+hold (`ChainRules.wholeRefusal` and `eachRefusal`). A `Mapper<Object, ...>` takes a list whole, as it always did.
+
+A source collection may fill several targets, each through a mapper of its own, by `from` or by an `each` beside it, in
+either order, as any source property may. The generated mapper converts the first through its own loop and each further
+one through `ChainValues.elements`, the conversion the runtime path builds for an `each`, so the containers are built,
+and refused values named, alike on both paths.

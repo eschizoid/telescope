@@ -476,7 +476,7 @@ public final class ApplyRules<T> {
           continue;
         }
         if (word.kind() == Kind.UPDATER) {
-          updater(field, word, at, held, property, heldName, refusals, steps, read);
+          updater(field, word, at, held, property, sentProps, heldName, refusals, steps, read);
           continue;
         }
         // A set(...).from(...) reading one sent property alone changes the held object, collection
@@ -777,6 +777,7 @@ public final class ApplyRules<T> {
     final int at,
     final T held,
     final Property<T> property,
+    final Map<String, Property<T>> sentProps,
     final String heldName,
     final List<String> refusals,
     final List<Step<T>> steps,
@@ -785,6 +786,27 @@ public final class ApplyRules<T> {
     final var name = property.name();
     final var wordText = "set(" + word.written() + ").from(..., " + word.mapper() + ")";
     if (word.reads() != null) read.add(word.reads());
+    // The updater takes what the step gives and changes what the property holds, checked by name,
+    // since the word's types no longer say it.
+    final var sentProperty = word.reads() == null ? null : sentProps.get(word.reads());
+    if (
+      !props.isAssignable(props.erasure(word.elementHeld()), props.erasure(property.member())) ||
+      (sentProperty != null &&
+        !props.isAssignable(props.erasure(sentProperty.member()), props.erasure(word.elementSent())))
+    ) {
+      refusals.add(
+        ApplyWording.nestedMisfit(
+          field,
+          wordText,
+          word.mapper(),
+          props.simpleName(word.elementSent()),
+          props.simpleName(word.elementHeld()),
+          sentProperty == null ? null : props.simpleName(props.erasure(sentProperty.member())),
+          props.simpleName(props.erasure(property.member()))
+        )
+      );
+      return;
+    }
     if (word.elementKeyed()) {
       refusals.add(ApplyWording.nestedKeyed(field, wordText, word.mapper()));
       return;
@@ -922,6 +944,10 @@ public final class ApplyRules<T> {
     final var heldType = property.member();
     if (word.once()) {
       refusals.add(ApplyWording.eachOnce(field, word.written(), word.mapper()));
+      return;
+    }
+    if (word.aloneOrElse()) {
+      refusals.add(ApplyWording.eachOrElse(field, word.written(), word.mapper()));
       return;
     }
     if (map(heldType)) {

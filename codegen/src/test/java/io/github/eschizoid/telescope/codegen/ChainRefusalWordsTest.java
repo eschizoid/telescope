@@ -157,7 +157,7 @@ class ChainRefusalWordsTest {
           "M",
           "  Mapper<L, D> INNER = map(L.class).to(D.class);\n",
           "  @SuppressWarnings({\"rawtypes\", \"unchecked\"})\n" +
-            "  Mapper<S, T> R = map(S.class).to(T.class).set(T::v).from(S::v, (Mapper<java.util.List<L>, D>) (Mapper) INNER);\n"
+            "  Mapper<S, T> R = map(S.class).to(T.class).set(T::v).from(S::v, (Mapper) INNER);\n"
         )
       ),
       (classes, column) -> record(classes, column + ".S", List.of(List.of(record(classes, column + ".L", "a"))))

@@ -1981,6 +1981,45 @@ public final class ChainRules<T> {
   }
 
   /**
+   * The refusal of a {@code from(step, MAPPER)} filling property {@code written} of {@code target}
+   * with what a mapper of {@code mapperSource} into {@code mapperTarget} makes of the whole source
+   * property {@code read}, or null: the mapper takes neither what the step gives nor, where it
+   * gives several, its elements, or makes a class the property does not hold. Where the step gives
+   * several and the mapper takes an element, the word converts each, and {@link #eachRefusal}
+   * decides it.
+   */
+  public String wholeRefusal(
+    final String field,
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final T mapperSource,
+    final T mapperTarget
+  ) {
+    final var sent = propertyOf(source, read);
+    if (sent == null || mapperSource == null || mapperTarget == null) return null;
+    if (!fits(props.boxed(sent.member()), props.boxed(mapperSource))) return ChainWording.throughMisfit(
+      field,
+      props.simpleName(source),
+      read,
+      shown(sent.declared()),
+      "takes",
+      props.simpleName(mapperSource)
+    );
+    final var filled = propertyOf(target, written);
+    if (filled == null || fits(props.boxed(mapperTarget), props.boxed(filled.member()))) return null;
+    return ChainWording.throughMisfit(
+      field,
+      props.simpleName(target),
+      written,
+      shown(filled.declared()),
+      "makes",
+      props.simpleName(mapperTarget)
+    );
+  }
+
+  /**
    * Whether a mapper of {@code mapperSource} named after a step giving {@code read} converts each
    * element the step gives, rather than what it gives: {@code read} is a list, a set, a map or an
    * {@code Optional}, and the mapper does not take it whole.
