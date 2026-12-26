@@ -154,8 +154,9 @@ The mapper fields live in an interface of your own, here `OrderMappers`, which i
 - Each new line points back at its order through the property `mappedBy` names, so `Order` needs no `addLine`
   ([back-references](../jpa/README.md#a-new-element-points-back-at-its-owner)), and a change to the lines alone moves
   the order's version with no annotation on the collection. `telescope-jpa` reads `mappedBy`, and both starters bring
-  it. Without it on the class path, a new line whose `order` has no setter, on an order with no `addLine`, is stored
-  with no order, and nothing says so.
+  it. Without it nothing reads `mappedBy`, so a new line that still points at no order once the lines are written is
+  refused, naming its place, as `lines[1]`. Unlike every other refusal, this one comes after the write, so the exception
+  has to roll the service's transaction back to keep the order as it was.
 - The starter binds the `Catalog` bean to each mapper that calls it, at startup, and fails startup without one
   ([every mapper field is a bean](../spring-boot-starter/README.md#every-mapper-field-is-a-bean)). In a test with no
   container, `OrderMappers.CHANGES.with(catalog)` returns a copy bound to the catalog you pass.

@@ -3,11 +3,13 @@ package io.github.eschizoid.telescope.conversion;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.pairing.Allocation;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
+import io.github.eschizoid.telescope.internal.pairing.CollectionLinks;
 import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
 import io.github.eschizoid.telescope.internal.pairing.ContainerNotBuilt;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -313,20 +315,147 @@ public final class ContainerCopy {
 
     private final Function<Object, Object> held;
     private final BiConsumer<Object, Object> backWrite;
+    private final PointsBack check;
 
-    private Links(final Function<Object, Object> held, final BiConsumer<Object, Object> backWrite) {
+    private Links(
+      final Function<Object, Object> held,
+      final BiConsumer<Object, Object> backWrite,
+      final PointsBack check
+    ) {
       this.held = held;
       this.backWrite = backWrite;
+      this.check = check;
     }
 
     /**
      * Points every element of {@code elements} at {@code owner}, where the elements have a
-     * back-reference.
+     * back-reference; then, where nothing answers the back-reference the collection's declaration
+     * names, refuses an element that still points at no owner.
      */
     void pointBack(final Object owner, final Object elements) {
-      if (backWrite == null || !(elements instanceof Collection<?> all)) return;
-      for (final var element : all) if (element != null) backWrite.accept(element, owner);
+      if (!(elements instanceof Collection<?> all)) return;
+      if (backWrite != null) for (final var element : all) if (element != null) backWrite.accept(element, owner);
+      if (check != null) check.verify(all, null);
     }
+  }
+
+  /**
+   * What a write of collection {@code property} of an owner checks of each element it makes, where
+   * the collection's {@code @OneToMany} names {@code mappedBy} and no {@link Policy} answers it:
+   * the element's back-reference, read after the collection is written, is not null. A write that
+   * leaves it null would store the element with no owner, so it is refused, naming the element's
+   * place.
+   */
+  private record PointsBack(
+    String owner,
+    String property,
+    String element,
+    String mappedBy,
+    Function<Object, Object> read
+  ) {
+    /**
+     * Refuses the first element of {@code all}, made by the write where {@code made} is not null,
+     * pointing at nothing.
+     */
+    void verify(final Collection<?> all, final Map<Object, Boolean> made) {
+      var at = 0;
+      for (final var value : all) {
+        if (value != null && (made == null || made.containsKey(value)) && read.apply(value) == null) {
+          throw new IllegalStateException(
+            CollectionLinks.pointsAtNoOwner(owner, property + "[" + at + "]", element, mappedBy)
+          );
+        }
+        at++;
+      }
+    }
+  }
+
+  /** What {@link PointsBack} has nothing to check for. */
+  private static final Object NOTHING_TO_CHECK = new Object();
+
+  /** The check of each collection of each owner class, or {@link #NOTHING_TO_CHECK}, found once. */
+  private static final ClassValue<Map<String, Object>> CHECKS = new ClassValue<>() {
+    @Override
+    protected Map<String, Object> computeValue(final Class<?> type) {
+      return new ConcurrentHashMap<>();
+    }
+  };
+
+  /**
+   * The check of collection {@code property} of {@code owner}, or null where nothing is checked.
+   */
+  private static PointsBack checkOf(final Class<?> owner, final String property) {
+    final var found = CHECKS.get(owner).computeIfAbsent(property, name -> {
+      if (backReference(owner, name) != null) return NOTHING_TO_CHECK;
+      final var mappedBy = declaredMappedBy(owner, name);
+      if (mappedBy == null) return NOTHING_TO_CHECK;
+      final var element = Beans.collectionElement(owner, name);
+      if (element == null || !Beans.hasProperty(element, mappedBy)) return NOTHING_TO_CHECK;
+      return new PointsBack(
+        owner.getSimpleName(),
+        name,
+        element.getSimpleName(),
+        mappedBy,
+        Beans.capturedReader(element, mappedBy)
+      );
+    });
+    return found instanceof PointsBack check ? check : null;
+  }
+
+  /**
+   * Whether collection {@code property} of {@code owner} declares a back-reference no policy
+   * answers, which the element class can be asked for, so that each element a write makes is
+   * checked to point at an owner.
+   *
+   * @param owner the owner's class
+   * @param property the name of the collection property
+   * @return whether it does
+   */
+  public static boolean checksPointingBack(final Class<?> owner, final String property) {
+    return checkOf(owner, property) != null;
+  }
+
+  /**
+   * The {@link Links} of collection {@code property} of {@code owner} whose declaration names a
+   * back-reference nothing else answers: through them a built owner refuses an element that points
+   * at no owner. Links that do nothing where no declaration needs the check.
+   *
+   * @param owner the owner's class
+   * @param property the name of the collection property
+   * @param held the owner's getter for the collection
+   * @param <O> the owner's type
+   * @return the links
+   */
+  @SuppressWarnings("unchecked")
+  public static <O> Links checkedLinks(final Class<O> owner, final String property, final Function<? super O, ?> held) {
+    return new Links((Function<Object, Object>) held, null, checkOf(owner, property));
+  }
+
+  /**
+   * Refuses an element of {@code made} that collection {@code property} of {@code owner} holds and
+   * that points at no owner, where the collection's declaration names a back-reference no policy
+   * answers; nothing where it names none. The check is one more of {@code writes}, made after every
+   * write added before it, or made now where {@code writes} is null.
+   */
+  static void checkMade(final Object owner, final String property, final List<?> made, final Writes writes) {
+    if (made.isEmpty()) return;
+    final var type = Beans.persistentClassOf(owner);
+    final var check = checkOf(type, property);
+    if (check == null) return;
+    final var held = Beans.capturedReader(type, property);
+    final Runnable verify = () -> {
+      final var mine = new IdentityHashMap<Object, Boolean>();
+      for (final var element : made) mine.put(element, Boolean.TRUE);
+      if (held.apply(owner) instanceof Collection<?> all) check.verify(all, mine);
+    };
+    if (writes == null) {
+      verify.run();
+      return;
+    }
+    writes.add(() -> {
+      verify.run();
+      return () -> {};
+    });
   }
 
   /**
@@ -344,7 +473,7 @@ public final class ContainerCopy {
     final Function<? super O, ?> held,
     final BiConsumer<? super E, ? super O> backWrite
   ) {
-    return new Links((Function<Object, Object>) held, (BiConsumer<Object, Object>) backWrite);
+    return new Links((Function<Object, Object>) held, (BiConsumer<Object, Object>) backWrite, null);
   }
 
   /**
@@ -372,7 +501,60 @@ public final class ContainerCopy {
     final BiConsumer<? super E, ? super O> mappedByWrite,
     final BiConsumer<? super E, ? super O> backWrite
   ) {
-    return mappedBy.equals(backReference(owner, property)) ? links(held, mappedByWrite) : links(held, backWrite);
+    if (mappedBy.equals(backReference(owner, property))) return links(held, mappedByWrite);
+    return backWrite != null ? links(held, backWrite) : checkedLinks(owner, property, held);
+  }
+
+  /** The name the persistence API gives the annotation of a collection of entities. */
+  private static final String ONE_TO_MANY = "jakarta.persistence.OneToMany";
+
+  /**
+   * The element property {@code @OneToMany(mappedBy)} names on collection {@code property} of
+   * {@code owner}, whether or not a {@link Policy} answers it: on the field of that name, the
+   * class's own first and then each superclass's, or on its getter. The annotation is read by its
+   * name, so core links no persistence API; null where none names one, or where the annotation
+   * cannot be read, as in a native image that registers none of its methods.
+   *
+   * @param owner the owner's class
+   * @param property the name of the collection property
+   * @return the element's property, or null
+   */
+  public static String declaredMappedBy(final Class<?> owner, final String property) {
+    final var getter = "get" + Character.toUpperCase(property.charAt(0)) + property.substring(1);
+    for (var type = owner; type != null && type != Object.class; type = type.getSuperclass()) {
+      try {
+        for (final var field : type.getDeclaredFields()) {
+          if (!field.getName().equals(property)) continue;
+          final var named = mappedByOn(field.getAnnotations());
+          if (named != null) return named;
+        }
+        for (final var method : type.getDeclaredMethods()) {
+          if (!method.getName().equals(getter) || method.getParameterCount() != 0) continue;
+          final var named = mappedByOn(method.getAnnotations());
+          if (named != null) return named;
+        }
+      } catch (final RuntimeException | LinkageError unreadable) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  /** What the {@code mappedBy} of a {@code @OneToMany} among {@code annotations} names, or null. */
+  private static String mappedByOn(final Annotation[] annotations) {
+    for (final var annotation : annotations) {
+      if (!annotation.annotationType().getName().equals(ONE_TO_MANY)) continue;
+      try {
+        // The persistence API is not linked, so its one attribute this reads is reached by name,
+        // and a named module calls it only once it reads the API's module.
+        ContainerCopy.class.getModule().addReads(annotation.annotationType().getModule());
+        final var named = annotation.annotationType().getMethod("mappedBy").invoke(annotation);
+        return named instanceof String text && !text.isEmpty() ? text : null;
+      } catch (final ReflectiveOperationException unread) {
+        return null;
+      }
+    }
+    return null;
   }
 
   /**

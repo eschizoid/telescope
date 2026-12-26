@@ -1810,7 +1810,19 @@ final class Applying implements ApplyCode<Object, Object> {
         final var sending = (Collection<Object>) read.apply(s);
         if (sending == null) return;
         final var built = key.all(sending).build(chain::make);
-        Changes.elementsBuilt(made, holds, write, adder, pointBack, built, declared, name, path, setter);
+        Changes.elementsBuilt(
+          made,
+          holds,
+          write,
+          adder,
+          pointBack,
+          built,
+          declared,
+          each.property(),
+          name,
+          path,
+          setter
+        );
       }
     };
   }

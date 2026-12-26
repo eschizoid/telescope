@@ -2560,7 +2560,8 @@ public final class DeepMap {
       String name,
       Beans.Members members,
       Function<Object, Object> backRead,
-      BiConsumer<Object, Object> backWrite
+      BiConsumer<Object, Object> backWrite,
+      boolean checked
     ) {}
 
     /**
@@ -2626,7 +2627,11 @@ public final class DeepMap {
         final var backRead =
           back == null || !Beans.hasProperty(element, back) ? null : Beans.capturedReader(element, back);
         final var backWrite = back == null ? null : Beans.capturedWriter(element, back);
-        written.add(new Written(name, members, backRead, backWrite));
+        // Where no policy answers the back-reference the declaration names, each element made is
+        // checked to point at the owner once the owner is built.
+        final var checked =
+          back == null && converted && mappedBy == null && ContainerCopy.checksPointingBack(owner, name);
+        written.add(new Written(name, members, backRead, backWrite, checked));
         if (trailOut != null) {
           final var node = new OpticNode.CollectionWrite(
             owner,
@@ -2657,6 +2662,10 @@ public final class DeepMap {
         if (adder != null && bySetters) adders.put(collection.name(), adder);
         if (collection.backWrite() != null && (adder == null || !bySetters)) {
           pointBack.add(ContainerCopy.links(Beans.capturedReader(owner, collection.name()), collection.backWrite()));
+        } else if (collection.checked()) {
+          pointBack.add(
+            ContainerCopy.checkedLinks(owner, collection.name(), Beans.capturedReader(owner, collection.name()))
+          );
         }
       }
       if (adders.isEmpty() && !offered) return new PairTies(null, pointBack.toArray(ContainerCopy.Links[]::new));

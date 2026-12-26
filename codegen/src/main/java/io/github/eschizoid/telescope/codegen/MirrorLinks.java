@@ -712,6 +712,15 @@ final class MirrorLinks {
   }
 
   /**
+   * The element's property {@code @OneToMany(mappedBy)} names on collection {@code property} of
+   * {@code owner} where telescope-jpa is not in the compilation, so nothing answers it; null
+   * otherwise.
+   */
+  String unansweredMappedBy(final TypeElement owner, final String property) {
+    return elements.getTypeElement(JPA_POLICY) == null ? mappedBy(owner, property) : null;
+  }
+
+  /**
    * The property {@code @OneToMany(mappedBy)} names on collection {@code property} of {@code
    * owner}: on the field of that name, the class's own first and then each superclass's, or on its
    * getter; null where neither names one.
