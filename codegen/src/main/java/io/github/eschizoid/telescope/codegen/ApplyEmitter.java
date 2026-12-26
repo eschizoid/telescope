@@ -891,17 +891,34 @@ final class ApplyEmitter {
      * it replaces, so a set's refusal made after it can put that value back.
      */
     private String setTo(final String property, final String value) {
-      // A lambda calling the setter on the object it is handed, which a static method of the same
-      // name taking the object and the value cannot make ambiguous, as it makes a method reference.
+      // A static method of the setter's name taking the object and the value makes the setter's
+      // unbound reference ambiguous; the write is then made through references bound to held.
+      if (staticNamesake(setter(property))) return (
+        "writes.set(held::" + getter(held, property) + ", held::" + setter(property) + ", " + value + ");"
+      );
       return (
         "writes.set(held, " +
         value +
-        ", (__owner, __value) -> __owner." +
+        ", " +
+        name(held) +
+        "::" +
         setter(property) +
-        "(__value), held." +
+        ", held." +
         getter(held, property) +
         "());"
       );
+    }
+
+    /** Whether the held class has a static method named {@code method} taking two arguments. */
+    private boolean staticNamesake(final String method) {
+      for (final var member : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(held))) {
+        if (
+          member.getModifiers().contains(Modifier.STATIC) &&
+          member.getSimpleName().contentEquals(method) &&
+          member.getParameters().size() == 2
+        ) return true;
+      }
+      return false;
     }
 
     /**
