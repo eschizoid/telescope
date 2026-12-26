@@ -137,7 +137,13 @@ final class Tables {
       case EACH -> place(comes) +
       ", each one by " +
       comes.mapper() +
-      (about.changes() ? "; " + field + " not sent stay on update" : "");
+      (!about.changes()
+        ? ""
+        : Explaining.UNMATCHED.equals(comes.note())
+          ? "; update cannot tell which held element each one sent is: " +
+            comes.mapper() +
+            " has no matching; replace writes every element anew"
+          : "; " + field + " not sent stay on update");
       case REFERENCE -> place(comes) +
       ", as " +
       article(comes.value()) +
@@ -283,13 +289,15 @@ final class Tables {
         : field.input() != null
           ? place + " is " + (field.input().equals("null") ? "missing" : field.input()) + ", " + field.reason()
           : place + ": " + field.reason();
-      case EMPTY -> comes != null && comes.kind() == Kind.LEFT_EMPTY
-        ? "nothing, left empty on purpose"
-        : field.missing() != null
-          ? field.missing() + " is missing"
-          : place != null
-            ? place + " is missing"
-            : "nothing";
+      case EMPTY -> field.reason() != null
+        ? (comes == null ? "" : traced(comes, place) + ", ") + "not made: " + field.reason() + " was refused"
+        : comes != null && comes.kind() == Kind.LEFT_EMPTY
+          ? "nothing, left empty on purpose"
+          : field.missing() != null
+            ? field.missing() + " is missing"
+            : place != null
+              ? place + " is missing"
+              : "nothing";
       case FILLED -> field.missing() != null
         ? field.missing() + " is missing, so the default"
         : comes == null

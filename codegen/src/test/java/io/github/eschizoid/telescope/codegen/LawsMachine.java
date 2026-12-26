@@ -345,6 +345,25 @@ final class LawsMachine {
     }
     if (checked instanceof Checked.Accepted<Object> && failed) return "a field failed where check accepts:\n" + text;
     if (checked instanceof Checked.Refused<Object> && !failed) return "no field failed where check refuses:\n" + text;
+    // A value check refuses is marked failed where the trace shows its place.
+    if (checked instanceof Checked.Refused<Object>(var problems)) {
+      for (final var problem : problems) {
+        if (problem.field() == null) continue;
+        final var place = m.source() + "." + problem.field();
+        var shown = false;
+        var marked = false;
+        for (final var line : lines.subList(header + 1, lines.size())) {
+          if (line.length() <= fromAt) continue;
+          final var from = line.substring(fromAt);
+          final var at =
+            from.startsWith(place) &&
+            (from.length() == place.length() || " ,:".indexOf(from.charAt(place.length())) >= 0);
+          shown |= at;
+          marked |= at && line.startsWith("✗");
+        }
+        if (shown && !marked) return problem + " is refused, and its place is not marked failed:\n" + text;
+      }
+    }
     return null;
   }
 

@@ -520,15 +520,16 @@ class ExplainTest {
   void constants() throws IOException {
     bothPaths(
       "Mapper<Status, StatusView> X = map(Status.class).to(StatusView.class)\n" +
-        "  .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED);",
-      "enum Status { OPEN, CLOSED, ARCHIVED, DELETED }\nenum StatusView { OPEN, CLOSED, LOST }",
+        "  .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED)\n" +
+        "  .set(StatusView.CLOSED).from(Status.REFUNDED);",
+      "enum Status { OPEN, CLOSED, ARCHIVED, DELETED, REFUNDED }\nenum StatusView { OPEN, CLOSED, LOST }",
       "X",
       """
       M.X makes a StatusView from a Status
 
         CONSTANT  COMES FROM
         OPEN      Status.OPEN
-        CLOSED    Status.ARCHIVED, Status.DELETED and Status.CLOSED
+        CLOSED    Status.ARCHIVED, Status.DELETED, Status.REFUNDED and Status.CLOSED
 
         RUNS AS   generated code"""
     );
@@ -688,6 +689,26 @@ class ExplainTest {
     assertEquals(
       List.of("version"),
       explained(mappers, UPDATER_TYPES, true, null, "X").explanations().getFirst().unread()
+    );
+    // An element updater with no matching makes every update refuse what is sent.
+    bothPaths(
+      "Updater<ItemChange, Item> PLAIN = apply(ItemChange.class).to(Item.class).protect(Item::getPrice);\n" +
+        "Updater<OrderChanges, Order> Y = apply(OrderChanges.class).to(Order.class)\n" +
+        "  .each(Order::getItems, PLAIN)\n  .protect(Order::getMargin)\n  .ignoring(OrderChanges::version);",
+      UPDATER_TYPES,
+      "Y",
+      """
+      M.Y changes an Order with an OrderChanges
+
+        FIELD        CHANGED BY
+        items        OrderChanges.items, each one by PLAIN; update cannot tell which held element each one sent \
+      is: PLAIN has no matching; replace writes every element anew
+        margin       nothing, protected
+        note         OrderChanges.note, if sent
+
+        IGNORED      OrderChanges.version
+        NOT CHANGED  Order.number, Order.customer
+        RUNS AS      generated code"""
     );
   }
 
