@@ -132,9 +132,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * For each top-level class whose {@code @Bridge} fields and chains this round has met, by
-   * qualified name, what keeps them from being read ({@link ChainReader#classUnread}), or empty
-   * where nothing does. Decided once per class each round.
+   * For each top-level class whose chains this round has met, by qualified name, what keeps them
+   * from being read ({@link ChainReader#classUnread}), or empty where nothing does. Decided once
+   * per class each round.
    */
   private final Map<String, Optional<ChainReader.Unread>> unwrittenSupertypes = new HashMap<>();
 
@@ -157,13 +157,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   /**
    * Identity key for a source/target pair. Compared by erasure of the declared types so generic
    * containers like {@code List<Foo>} vs {@code List<Foo>} match across encounters within the same
-   * processing run. The lane is the one it is planned in: null for {@code @Bridge} pairs, and for a
-   * chain's pair and every pair below it the chain's field, as {@code Carrier#FIELD}, so each chain
-   * is planned apart from every other mapper, two chains of one pair included, under names of its
-   * own, and no two share a generated class. {@code owned} names the back-reference where a chain's
-   * pair is reached as the elements of an owner's collection pointing them back, which the owner
-   * fills: such a pair has a bridge apart from the same classes reached any other way, where the
-   * back-reference is an ordinary reference.
+   * processing run. The lane is the one it is planned in: for a chain's pair and every pair below
+   * it the chain's field, as {@code Carrier#FIELD}, so each chain is planned apart from every other
+   * mapper, two chains of one pair included, under names of its own, and no two share a generated
+   * class. {@code owned} names the back-reference where a chain's pair is reached as the elements
+   * of an owner's collection pointing them back, which the owner fills: such a pair has a generated
+   * class apart from the same classes reached any other way, where the back-reference is an
+   * ordinary reference.
    */
   private record TypePair(String sourceFq, String targetFq, String lane, String owned) {
     TypePair(final String sourceFq, final String targetFq) {
@@ -387,9 +387,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     }
   }
 
-  // One map indexed by TypePair carries every modifier parsed from @Bridge. Replaces ten separate
-  // *ByPair fields whose individual clear() calls were a maintenance hazard (forgetting one on a
-  // new attribute = cross-round stale state).
+  // One map indexed by TypePair carries everything a chain's words say about each pair, so one
+  // clear() resets it between rounds.
   private final Map<TypePair, PairConfig> configsByPair = new HashMap<>();
 
   // Pairs whose source or target carries a Lombok-synthesizing annotation. Their emission waits
@@ -407,18 +406,18 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   // asks no counterpart for.
 
   /**
-   * The {@code @Bridge} fields read again next round, as {@code Carrier#FIELD}: their rows name a
-   * class this compilation writes, a converter class of their own or another field's bridge, which
-   * resolves only once a round has written it.
+   * The chain fields read again next round, as {@code Carrier#FIELD}: their words name a class this
+   * compilation writes, another chain's generated class, which resolves only once a round has
+   * written it.
    */
   private final Set<String> fieldRetries = new LinkedHashSet<>();
 
-  /** The providers of the bridges {@code @Bridge} fields declare, to the class declaring each. */
+  /** The providers of the chains' generated classes, to the class declaring each chain. */
   private final Map<String, TypeElement> fieldProviders = new LinkedHashMap<>();
 
   /**
-   * The bridges, by qualified name, of the {@code @Bridge} fields still waiting for the bridges
-   * their {@code via} rows call to be written, and those bridges.
+   * The generated classes, by qualified name, of the chains still waiting for the generated classes
+   * of the mappers their words name to be written, and those classes.
    */
   private final Map<String, List<String>> waitingOn = new HashMap<>();
 
@@ -451,24 +450,25 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     return false;
   }
 
-  /** The {@code @Bridge} fields, as {@code Carrier#FIELD}, whose sides were checked for Lombok. */
+  /** The chain fields, as {@code Carrier#FIELD}, whose sides were checked for Lombok. */
   private final Set<String> lombokWaited = new HashSet<>();
 
   /**
-   * The pair of each {@code @Bridge} field whose bridge this compilation writes, by the qualified
-   * name of that bridge.
+   * The pair of each chain whose generated class this compilation writes, by the qualified name of
+   * that class.
    */
   private final Map<String, TypePair> fieldPairs = new HashMap<>();
 
   /**
-   * The {@code @Bridge} fields of the final round whose rows convert through a bridge no round has
-   * written, each with the names of those bridges, refused once every field of the round is read.
+   * The chain fields of the final round whose words name a mapper whose generated class no round
+   * has written, each with the names of those classes, refused once every field of the round is
+   * read.
    */
   private final Map<VariableElement, List<String>> finalRoundAwaits = new LinkedHashMap<>();
 
   /**
-   * The {@code @Bridge} fields a bridge was generated for, as {@code FIELD source -> target
-   * provider} lines, by their class.
+   * The chain fields a class was generated for, as {@code FIELD source -> target provider} lines,
+   * by their class.
    */
   private final Map<TypeElement, Set<String>> mapperFields = new LinkedHashMap<>();
 
@@ -484,13 +484,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   // package-agnostic registry. Cleared after the write so a reused instance starts clean.
   private final Set<String> providers = new LinkedHashSet<>();
 
-  // The rows calling a service of each pair a @Bridge field declares, and the service of each
-  // class a row converts through one, by the class's qualified name.
+  // The words calling a service of each pair a chain declares, and the service of each class a
+  // word converts through one, by the class's qualified name.
   private final Map<String, List<ChainReader.ServiceUse>> fieldServiceUses = new HashMap<>();
   private final Map<String, String> fieldLabels = new HashMap<>();
 
-  // The bridges of the private @Bridge fields, by qualified name, whose providers cannot read the
-  // field and so name no bean for it.
+  // The generated classes of the private chain fields, by qualified name, whose providers cannot
+  // read the field and so name no bean for it.
   private final Set<String> privateFieldClasses = new HashSet<>();
   private final Map<String, String> serviceHelpers = new HashMap<>();
 
@@ -502,9 +502,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private final Map<String, List<ServiceThreading.Service>> serviceClasses = new HashMap<>();
   private final Map<String, List<ServiceThreading.Need>> serviceClassNeeds = new HashMap<>();
 
-  // The bridge of every @Bridge field registered, and every bridge already written, by qualified
-  // name: a generated class calling a field's generated class not yet written waits for it, since
-  // that generated class's
+  // The generated class of every chain registered, and every one already written, by qualified
+  // name: a generated class calling another not yet written waits for it, since that class's
   // services are known only once it and everything it calls are.
   private final Set<String> fieldClasses = new HashSet<>();
   private final Set<String> writtenClasses = new HashSet<>();
@@ -602,8 +601,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final Deque<TypePair> pending = new ArrayDeque<>();
     final Set<TypePair> seen = new HashSet<>();
 
-    // Collect annotated elements from both @Bridge (single use) and @Bridges (the container that
-    // javac wraps multiple @Bridge into when the user declares more than one on the same type).
+    // Collect the chain fields of this round, those read again first.
     unwrittenSupertypes.clear();
     final var elements = new LinkedHashSet<Element>();
     for (final var retried : fieldRetries) {
@@ -757,8 +755,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       generatedNameOwner.clear();
       reachable.clear();
     }
-    // @Bridge stays unclaimed: the navigator processors read it too, and javac withholds a claimed
-    // annotation from every processor that runs later, whatever order the build lists them in.
+    // Nothing is claimed: the navigator processors read the same sources, and javac withholds a
+    // claimed annotation from every processor that runs later, whatever order the build lists them
+    // in.
     return false;
   }
 
@@ -981,16 +980,15 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private boolean called;
 
   /**
-   * Whether {@code field}, a {@code @Bridge} field or a chain declared in {@code carrier}, is read
-   * in this round, judged by what keeps the fields of its outermost class from being read ({@link
-   * ChainReader#classUnread}). Before the final round, a field of a class with a field reaching a
-   * type a later round may write waits for it: read before then, a class lacks every member it
-   * inherits through a missing supertype, and a property of a missing type has none to read. A
-   * field reaching a type that stays missing, as one a class file names does, is refused by name,
-   * and so, in the final round, is one reaching a type still missing, except a supertype a source
-   * names: javac reports that one as not found, a class written in the final round included, since
-   * no source entered before then can name one as a supertype. A field beside a refused one is not
-   * read either.
+   * Whether {@code field}, a chain declared in {@code carrier}, is read in this round, judged by
+   * what keeps the fields of its outermost class from being read ({@link ChainReader#classUnread}).
+   * Before the final round, a field of a class with a field reaching a type a later round may write
+   * waits for it: read before then, a class lacks every member it inherits through a missing
+   * supertype, and a property of a missing type has none to read. A field reaching a type that
+   * stays missing, as one a class file names does, is refused by name, and so, in the final round,
+   * is one reaching a type still missing, except a supertype a source names: javac reports that one
+   * as not found, a class written in the final round included, since no source entered before then
+   * can name one as a supertype. A field beside a refused one is not read either.
    */
   private ChainReader.Ready readiness(
     final VariableElement field,
@@ -1211,8 +1209,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The mapper fields of this compilation, chains and {@code @Bridge} fields, by the pair each
-   * declares, every field of a pair in the order met.
+   * The chains of this compilation, by the pair each declares, every chain of a pair in the order
+   * met.
    */
   private final Map<TypePair, List<ChainRules.Declared>> declaredPairs = new HashMap<>();
 
@@ -1278,10 +1276,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     return at;
   }
 
-  /**
-   * The mappers of the pair of {@code from} and {@code to} this compilation declares, fields or a
-   * class's {@code @Bridge}, or null.
-   */
+  /** The chains of the pair of {@code from} and {@code to} this compilation declares, or null. */
   private List<ChainRules.Declared> otherMapperOf(final Types types, final TypeMirror from, final TypeMirror to) {
     if (
       !(types.asElement(from) instanceof TypeElement source) || !(types.asElement(to) instanceof TypeElement target)
@@ -1321,11 +1316,11 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private final Map<String, List<TypeElement>> chainCases = new HashMap<>();
 
   /**
-   * Reads a {@code @Bridge} field's mapper rows into its pair's configuration, as a carrier-form
-   * bridge's, with the field's class as the carrier. A row the bridge cannot express is refused on
-   * the row. The converter and supplier classes the rows need are written this round, and the field
-   * is read again next round, once they resolve; the pair's name is held for it meanwhile, so a
-   * parent reaching the pair this round refers to the bridge the field will write.
+   * Reads a chain's words into its pair's configuration, with the field's class as the carrier. A
+   * word the generated class cannot express is refused on the word. A chain whose words name a
+   * class a later round writes is read again next round, once it resolves; the pair's name is held
+   * for it meanwhile, so a parent reaching the pair this round refers to the class the chain will
+   * write.
    */
   private void registerField(
     final VariableElement field,
@@ -1380,9 +1375,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     }
     final var read = rows.read(field);
     if (read instanceof ChainReader.Refused refused) {
-      // A null message is a row javac cannot type yet. Before the final round it may name a class a
-      // later round writes, such as another @Bridge's generated bridge, so the field is read again
-      // then; in the final round every such class exists, and javac reports the row on its own.
+      // A null message is a word javac cannot type yet. Before the final round it may name a class
+      // a
+      // later round writes, such as another chain's generated class, so the field is read again
+      // then; in the final round every such class exists, and javac reports the word on its own.
       if (refused.message() == null) {
         if (!roundEnv.processingOver()) fieldRetries.add(key);
         return;
@@ -1729,9 +1725,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Records that the bridge {@code provider} registers was generated for the {@code @Bridge} field
-   * {@code field} of {@code carrier}, converting {@code source} to {@code target}. The records are
-   * written once, per class, in the final round ({@link #writeMapperFields}).
+   * Records that the class {@code provider} registers was generated for the chain {@code field} of
+   * {@code carrier}, converting {@code source} to {@code target}. The records are written once, per
+   * class, in the final round ({@link #writeMapperFields}).
    */
   private void recordMapperField(
     final TypeElement carrier,
@@ -1861,10 +1857,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Plans and writes the bridge of the pair of {@code source} and {@code target}. While a bridge a
-   * {@code @Bridge} field declares is planned, every refusal is reported in that field's mapper
-   * call, which is where its rows are, rather than on a side or in a generated file: on the one row
-   * reading the source property a refusal is about where there is one, and on the call otherwise.
+   * Plans and writes the class of the pair of {@code source} and {@code target}. While a chain's
+   * pair is planned, every refusal is reported on that chain, which is where its words are, rather
+   * than on a side or in a generated file: on the one word reading the source property a refusal is
+   * about where there is one, and on the chain otherwise.
    */
   private void generate(
     final TypeElement source,
@@ -1888,9 +1884,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     }
   }
 
-  /**
-   * The {@code @Bridge} field, as {@code Carrier#FIELD}, whose bridge is being planned, or null.
-   */
+  /** The chain field, as {@code Carrier#FIELD}, whose own pair is being planned, or null. */
   private String fieldOrigin;
 
   /** The source property the refusal being reported is about, or null. */
@@ -1898,7 +1892,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Reports {@code message}, a refusal about {@code property} of the source, as {@link #error}
-   * does, on the row of a {@code @Bridge} field that reads the property where one row does.
+   * does, on the word of the chain that reads the property where one word does.
    */
   private void errorOnProperty(final Element element, final String property, final String message) {
     refusedProperty = property;
@@ -1998,11 +1992,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var targetFq = target.getQualifiedName().toString();
     final var thisPair = lanePair(sourceFq, targetFq);
     final var cfgForEmission = configsByPair.getOrDefault(thisPair, PairConfig.EMPTY);
-    // The carrier, when @Bridge(source = X.class, target = Y.class) lives on a third class, and
-    // null when the annotation sits on the source. A carrier-form generated class is written beside
-    // the
-    // carrier, which decides what the generated class can reach, and is registered for runtime
-    // lookup.
+    // The class declaring the chain, or null for a pair no chain declares. A chain's generated
+    // class
+    // is written beside it, which decides what the generated class can reach, and is registered for
+    // runtime lookup.
     final var carrierEl =
       cfgForEmission.carrierFq() == null
         ? null
@@ -2876,8 +2869,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       return;
     }
     final var sourcePermits = source.getPermittedSubclasses();
-    // A sealed pair with no @Bridge of its own is planned for the bridge whose
-    // field holds it, so a refusal is reported there.
+    // A sealed pair no chain declares is planned for the class whose field holds it, so a refusal
+    // is reported there.
     final var ownPair = lanePair(source.getQualifiedName().toString(), target.getQualifiedName().toString());
     final var heldBy = configsByPair.containsKey(ownPair) ? null : sealedSubPairParents.get(ownPair);
     final Element reportOn = heldBy == null ? source : heldBy;
@@ -2934,9 +2927,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       }
       final var caseClassFq = generatedNameOf(sourceCaseEl, targetCaseEl).qualified();
       entries.add(new CaseEntry(sourceCaseEl, targetCaseEl, caseClassFq));
-      // Defensively enqueue the per-case pair too — if the user @Bridge'd it (required), it's
-      // already in the queue; this is idempotent via `seen`. Route Lombok-touching sub-pairs to
-      // deferredPairs so they wait for processingOver() like the top-level deferred pairs.
+      // Enqueue the pair of the cases, once, as `seen` decides. A pair with a side Lombok touches
+      // waits in deferredPairs for processingOver(), as a chain's own pair does.
       final var casePair = lanePair(sourceCaseEl.getQualifiedName().toString(), targetCaseFq);
       if (seen.add(casePair)) {
         if (shouldDeferSubPair(sourceCaseEl, targetCaseEl)) deferredPairs.add(casePair);
@@ -3902,7 +3894,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
               return null;
             }
             // Identity elements have no helper of their own, so they take the self-contained one.
-            // Bridged elements already route to emitListHelper / emitSetHelper / emitMapHelper,
+            // Converted elements already route to emitListHelper / emitSetHelper / emitMapHelper,
             // which allocate the same way — they only needed the allocation checked first.
             if (elementIdentity) {
               plans.put(sf.name(), subPlan.asRawContainer());
@@ -4038,7 +4030,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
           sf.type() +
           " vs " +
           tf.type() +
-          ") and no auto-bridge could be derived. Both sides must be records/classes" +
+          ") and no conversion could be derived. Both sides must be records/classes" +
           " telescope can introspect (or the same type), or matching containers thereof."
       );
       return null;
@@ -6199,7 +6191,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       container +
       "' cannot be named from " +
       packagePhrase(generatedPkg) +
-      ", where the bridge is generated — the helper converting it writes that type."
+      ", where the class is generated — the helper converting it writes that type."
     );
   }
 
@@ -7274,8 +7266,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The configuration a {@code @Bridge} declares for {@code pair}, held back or not, or null when
-   * no {@code @Bridge} names it. See {@link #generatedNameOf}.
+   * The configuration a chain declares for {@code pair}, held back or not, or null when no chain
+   * names it. See {@link #generatedNameOf}.
    */
   private PairConfig configOf(final TypePair pair) {
     final var plain = pair.plain();
@@ -7283,8 +7275,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Whether a {@code @Bridge} names {@code pair}, which its bridge says through {@code
-   * declaresPair()} so a runtime mapper can tell it from a bridge derived under the same long name.
+   * Whether a chain names {@code pair}, which its generated class says through {@code
+   * declaresPair()} so a runtime mapper can tell it from a class derived under the same long name.
    */
   private boolean declares(final TypePair pair) {
     return configOf(pair) != null;
@@ -7372,27 +7364,21 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The name and package of a pair's bridge. This is the only place either is decided: the bridge
-   * is written under it and every other bridge refers to it through it, so a reference cannot name
-   * a class nothing writes.
+   * The name and package of a pair's generated class. This is the only place either is decided: the
+   * class is written under it and every other generated class refers to it through it, so a
+   * reference cannot name a class nothing writes.
    *
    * <ul>
-   *   <li>A pair a carrier declares is {@code <Carrier>Bridge}, beside the carrier.
-   *   <li>A pair a {@code @Bridge} field declares is {@code <Source>To<Target>Bridge}, beside the
-   *       class declaring the field: one declaration per pair keeps it unique there, and renaming
-   *       or moving the field within the package leaves it as it is.
-   *   <li>A pair its source declares is {@code <Source>Bridge}, beside the source, unless the
-   *       source declares more than one target: the short name can belong to only one pair, so then
-   *       every one of them takes the long name.
-   *   <li>Any other pair, one reached only as a field or element of another, is {@code
-   *       <Source>To<Target>Bridge}, beside the source, so it never takes a short name a declared
-   *       pair could own.
+   *   <li>A chain's own pair is named after the class and the field declaring the chain, {@code
+   *       OrderMappers_DTO}, beside that class.
+   *   <li>A pair below a chain is named after that chain and the pair, as {@link
+   *       #pairBelowChainName} decides.
    * </ul>
    *
-   * <p>Whether a pair is declared is read from the configurations parsed off every {@code @Bridge},
-   * including those held back for the final round because Lombok has not finished with a side. It
-   * is not read from the drain that reaches the pair: one pair can be reached from more than one
-   * drain, and from a round other than the one its annotation was read in.
+   * <p>Whether a pair is a chain's own is read from the configurations every chain gives, including
+   * those held back for the final round because Lombok has not finished with a side. It is not read
+   * from the drain that reaches the pair: one pair can be reached from more than one drain, and
+   * from a round other than the one its chain was read in.
    */
   private ClassName generatedNameOf(final TypeElement source, final TypeElement target) {
     final var elements = processingEnv.getElementUtils();
@@ -7400,8 +7386,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var pair = lanePair(sourceFq, target.getQualifiedName().toString());
     final var cfg = configOf(pair);
     // A chain's own class is named after the field holding it, beside the field's class; a pair
-    // below it is named after that field and the pair, beside the source. No @Bridge class takes
-    // either name, and no other chain's class does.
+    // below it is named after that field and the pair, beside the source. No other chain's class
+    // takes either name.
     final var carrier =
       cfg == null || cfg.carrierFq() == null || cfg.declaringField() == null
         ? null
@@ -7436,8 +7422,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var nameOwner = generatedNameOwner.putIfAbsent(name.qualified(), thisPair);
     if (nameOwner == null) return true;
     if (nameOwner.equals(thisPair)) return false;
-    // A clash a @Bridge field takes part in is reported on that field, this pair's first, whichever
-    // of the two claimed the name first.
+    // A clash a chain takes part in is reported on that chain, this pair's first, whichever of the
+    // two claimed the name first.
     final var thisField = fieldKeyOf(thisPair);
     final var fieldKey = thisField != null ? thisField : fieldKeyOf(nameOwner);
     final var previous = fieldOrigin;
@@ -7463,7 +7449,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     return false;
   }
 
-  /** The {@code @Bridge} field declaring {@code pair}, as {@code Carrier#FIELD}, or null. */
+  /** The chain field declaring {@code pair}, as {@code Carrier#FIELD}, or null. */
   private String fieldKeyOf(final TypePair pair) {
     final var cfg = configOf(pair);
     return cfg == null || cfg.declaringField() == null ? null : cfg.carrierFq() + "#" + cfg.declaringField();
@@ -8110,16 +8096,19 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     } catch (final IOException e) {
       processingEnv
         .getMessager()
-        .printMessage(Diagnostic.Kind.ERROR, "Failed to write bridge ServiceLoader registration: " + e.getMessage());
+        .printMessage(
+          Diagnostic.Kind.ERROR,
+          "Failed to write the generated classes' ServiceLoader registration: " + e.getMessage()
+        );
     }
   }
 
   /**
-   * Warns, per named module, when the module does not provide the bridges its {@code @Bridge}
-   * fields declare. A named module ignores {@code META-INF/services}: {@code ServiceLoader} finds a
-   * provider in one only through a {@code provides} directive, so without one the field's mapper
-   * would run on the runtime path. The line to write lists every provider the module should
-   * declare, so it replaces any {@code provides} the module already has for the service.
+   * Warns, per named module, when the module does not provide the generated classes of its chains.
+   * A named module ignores {@code META-INF/services}: {@code ServiceLoader} finds a provider in one
+   * only through a {@code provides} directive, so without one the field's mapper would run on the
+   * runtime path. The line to write lists every provider the module should declare, so it replaces
+   * any {@code provides} the module already has for the service.
    */
   private void reportUndeclaredFieldProviders() {
     final var service = "io.github.eschizoid.telescope.conversion.MapperProvider";
@@ -8412,7 +8401,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     // container branch before reaching here; this exclusion is the backstop for the pairs that
     // branch can't claim (a kind mismatch like List-subtype vs Set-subtype, a Collection/Map
     // subtype opposite a non-container, or a container the shared spec gives no view), so they
-    // fall to the accurate "no auto-bridge could be derived" diagnostic instead of the
+    // fall to the accurate "no conversion could be derived" diagnostic instead of the
     // bean-introspection crash.
     return !assignableToRaw(dt, "java.util.Collection") && !assignableToRaw(dt, "java.util.Map");
   }
@@ -10426,7 +10415,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
             hidden.getQualifiedName() +
             " cannot be named from " +
             packagePhrase(generatedPkg) +
-            ", where the bridge is generated — the bridge reads the field into a local of that type."
+            ", where the class is generated — the class reads the field into a local of that type."
         );
         return false;
       }

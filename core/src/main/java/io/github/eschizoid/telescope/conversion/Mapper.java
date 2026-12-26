@@ -114,7 +114,7 @@ public class Mapper<A, B> implements Function<A, B> {
       "Only the class generated for a mapper field extends Mapper, with the grant its provider is handed"
     );
     if (!built.generated) throw new IllegalArgumentException(
-      "Only a mapper over a generated bridge is specialised by a generated class"
+      "Only a mapper over generated code is specialised by a generated class"
     );
     this.forward = built.forward;
     this.sourceClass = built.sourceClass;

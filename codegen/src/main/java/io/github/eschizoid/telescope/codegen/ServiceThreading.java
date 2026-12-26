@@ -173,7 +173,7 @@ final class ServiceThreading {
       else if (line.endsWith(alone)) original = line.substring(0, line.length() - alone.length()) + "() {";
       else continue;
       out
-        .append("\n  /** Refuses: the rows of this bridge call a service, which a bound mapper hands it. */\n")
+        .append("\n  /** Refuses: the words of this chain call a service, which a bound mapper hands it. */\n")
         .append(original)
         .append("\n    throw new IllegalStateException(")
         .append(message)
@@ -427,7 +427,7 @@ final class ServiceThreading {
       else if (c == ')' && --depth == 0) return i;
       i++;
     }
-    throw new IllegalStateException("unbalanced parentheses in a generated bridge");
+    throw new IllegalStateException("unbalanced parentheses in a generated class");
   }
 
   /**

@@ -5098,7 +5098,7 @@ final class ChainReader {
           arg,
           "a method reference on " +
             qualifier +
-            " has a receiver the generated bridge cannot name; reference a static method, an unbound" +
+            " has a receiver the generated class cannot name; reference a static method, an unbound" +
             " instance method, a constructor, or a method of a static final field"
         );
       }
@@ -5136,7 +5136,7 @@ final class ChainReader {
         owner.getSimpleName() +
         "." +
         member +
-        " cannot be called from the generated bridge in package '" +
+        " cannot be called from the generated class in package '" +
         pkg +
         "'; make it public, or move it into that package"
       );
