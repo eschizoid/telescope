@@ -13,17 +13,6 @@ import org.junit.jupiter.api.Test;
 class ComputeMessagesTest {
 
   @Test
-  @DisplayName("a reference bound as a supplier names the form taking the source it did not reach")
-  void supplierWithASourceForm() {
-    assertEquals(
-      "Deep map User → UserDto: compute(...) fills 'full' from Names::full, which Java binds as a supplier taking" +
-        " no argument, though Names.full(User) takes the source User. Hold the one meant in a static final" +
-        " Supplier or FromSource field, or give the form taking the source a name of its own.",
-      PairingMessages.computeSupplierHasASourceForm("User", "UserDto", "full", "Names::full", "Names.full(User)")
-    );
-  }
-
-  @Test
   @DisplayName("a function taking another class names the class it takes and asks for one taking the source")
   void functionOffSource() {
     assertEquals(

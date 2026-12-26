@@ -9337,7 +9337,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
                     to.getSimpleName().toString()
                   )
                 : pairTarget != null
-                  ? settersDropMessage(annotationSite, pairTarget, to, f.name(), null)
+                  ? settersDropMessage(annotationSite, pairTarget, to, f.name())
                   : "@Bridge: " + toFq + " has a no-arg constructor but no setter for '" + f.name() + "'"
             );
             return null;
@@ -10227,24 +10227,20 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The refusal of a setters strategy the bridge of {@code source} and {@code target} rebuilds
-   * {@code side} with, which has no setter for {@code property}, in the runtime's words: {@code
-   * strategy} is {@code SETTERS} where the bridge is told to take it, and null where the shared
-   * order takes it.
+   * The refusal of the setters the class of {@code source} and {@code target} rebuilds {@code side}
+   * with, which have no setter for {@code property}, in the runtime's words.
    */
   private static String settersDropMessage(
     final TypeElement source,
     final TypeElement target,
     final TypeElement side,
-    final String property,
-    final String strategy
+    final String property
   ) {
     return PairingMessages.beanPropertyUnwritable(
       source.getSimpleName().toString(),
       target.getSimpleName().toString(),
       side.getSimpleName().toString(),
-      property,
-      strategy
+      property
     );
   }
 
