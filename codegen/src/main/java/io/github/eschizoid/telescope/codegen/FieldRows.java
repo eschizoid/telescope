@@ -3972,6 +3972,9 @@ final class FieldRows {
      * which gives the value it is handed, or the orElse's value where that is null; or the refusal.
      * A value is written as it is: a literal, an enum constant or a {@code static final} field the
      * generated mapper can reach. A supplier is called directly, and only where the value is null.
+     * Where the generated mapper's package cannot name the property's type, the method takes and
+     * gives a type variable of its own, which each call infers from the value it is handed, so
+     * nothing names the type.
      */
     private Object orElseHelper(final MethodInvocationTree orElse, final ExpressionTree tgtArg) {
       final var tgt = accessor(tgtArg, target);
@@ -4003,6 +4006,19 @@ final class FieldRows {
         fallback = (String) value;
       }
       final var method = "__orElse_" + t.property();
+      if (!accessible(t.type())) {
+        chainMethods.add(
+          "  @SuppressWarnings(\"unchecked\")\n" +
+            "  private static <V> V " +
+            method +
+            "(final V value) {\n" +
+            "    return value != null ? value : (V) (Object) " +
+            fallback +
+            ";\n" +
+            "  }\n"
+        );
+        return method;
+      }
       final var type = typeText(t.type());
       chainMethods.add(
         "  private static " +
