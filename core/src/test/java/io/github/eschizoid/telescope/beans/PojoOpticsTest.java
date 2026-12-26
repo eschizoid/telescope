@@ -1,0 +1,358 @@
+package io.github.eschizoid.telescope.beans;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import io.github.eschizoid.telescope.Telescope;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Native POJO navigation ({@code ofBean}), POJO&harr;POJO conversion ({@code mapBean}), and
+ * nested-collection bridges.
+ */
+class PojoOpticsTest {
+
+  static final class AddrBean {
+
+    private String city;
+    private String zip;
+
+    public AddrBean() {}
+
+    public String getCity() {
+      return city;
+    }
+
+    public String getZip() {
+      return zip;
+    }
+
+    public void setCity(final String city) {
+      this.city = city;
+    }
+
+    public void setZip(final String zip) {
+      this.zip = zip;
+    }
+  }
+
+  static final class UserBean {
+
+    private String name;
+    private AddrBean address;
+    private List<String> tags;
+
+    public UserBean() {}
+
+    public String getName() {
+      return name;
+    }
+
+    public AddrBean getAddress() {
+      return address;
+    }
+
+    public List<String> getTags() {
+      return tags;
+    }
+
+    public void setName(final String name) {
+      this.name = name;
+    }
+
+    public void setAddress(final AddrBean address) {
+      this.address = address;
+    }
+
+    public void setTags(final List<String> tags) {
+      this.tags = tags;
+    }
+  }
+
+  private static UserBean user() {
+    final var addr = new AddrBean();
+    addr.setCity("nyc");
+    addr.setZip("10001");
+    final var u = new UserBean();
+    u.setName("alice");
+    u.setAddress(addr);
+    u.setTags(List.of("x", "y"));
+    return u;
+  }
+
+  @Nested
+  @DisplayName("ofBean — native POJO navigation")
+  class OfBean {
+
+    @Test
+    @DisplayName("shallow field update rebuilds immutably (original untouched)")
+    void shallow() {
+      final var before = user();
+      final var after = Telescope.ofBean(UserBean.class).field(UserBean::getName).update(before, String::toUpperCase);
+      assertEquals("ALICE", after.getName());
+      assertEquals("alice", before.getName());
+    }
+
+    @Test
+    @DisplayName("deep field path rebuilds at each level, preserving siblings")
+    void deep() {
+      final var after = Telescope.ofBean(UserBean.class)
+        .field(UserBean::getAddress)
+        .field(AddrBean::getCity)
+        .update(user(), String::toUpperCase);
+      assertEquals("NYC", after.getAddress().getCity());
+      assertEquals("10001", after.getAddress().getZip());
+      assertEquals("alice", after.getName());
+    }
+
+    @Test
+    @DisplayName("each over a collection property")
+    void eachCollection() {
+      final var after = Telescope.ofBean(UserBean.class).each(UserBean::getTags).update(user(), String::toUpperCase);
+      assertEquals(List.of("X", "Y"), after.getTags());
+    }
+  }
+
+  static final class PersonA {
+
+    private String id;
+    private String name;
+
+    public PersonA() {}
+
+    public String getId() {
+      return id;
+    }
+
+    public String getName() {
+      return name;
+    }
+
+    public void setId(final String id) {
+      this.id = id;
+    }
+
+    public void setName(final String name) {
+      this.name = name;
+    }
+  }
+
+  static final class PersonB {
+
+    private String id;
+    private String name;
+
+    public PersonB() {}
+
+    public String getId() {
+      return id;
+    }
+
+    public String getName() {
+      return name;
+    }
+
+    public void setId(final String id) {
+      this.id = id;
+    }
+
+    public void setName(final String name) {
+      this.name = name;
+    }
+  }
+
+  static final class PersonView {
+
+    private String id;
+    private String fullName;
+    private String role;
+
+    public PersonView() {}
+
+    public String getId() {
+      return id;
+    }
+
+    public String getFullName() {
+      return fullName;
+    }
+
+    public String getRole() {
+      return role;
+    }
+
+    public void setId(final String id) {
+      this.id = id;
+    }
+
+    public void setFullName(final String fullName) {
+      this.fullName = fullName;
+    }
+
+    public void setRole(final String role) {
+      this.role = role;
+    }
+  }
+
+  @Nested
+  @DisplayName("POJO to POJO through the deep factory")
+  class MapBean {}
+
+  static final class OrderPojo {
+
+    private String sku;
+
+    public OrderPojo() {}
+
+    public OrderPojo(final String sku) {
+      this.sku = sku;
+    }
+
+    public String getSku() {
+      return sku;
+    }
+
+    public void setSku(final String sku) {
+      this.sku = sku;
+    }
+  }
+
+  record OrderRecord(String sku) {}
+
+  static final class CartPojo {
+
+    private List<OrderPojo> orders;
+
+    public CartPojo() {}
+
+    public List<OrderPojo> getOrders() {
+      return orders;
+    }
+
+    public void setOrders(final List<OrderPojo> orders) {
+      this.orders = orders;
+    }
+  }
+
+  record CartRecord(List<OrderRecord> orders) {}
+
+  static final class ContainerBean {
+
+    private Map<String, String> labels;
+    private Optional<String> note;
+
+    public ContainerBean() {}
+
+    public Map<String, String> getLabels() {
+      return labels;
+    }
+
+    public Optional<String> getNote() {
+      return note;
+    }
+
+    public void setLabels(final Map<String, String> labels) {
+      this.labels = labels;
+    }
+
+    public void setNote(final Optional<String> note) {
+      this.note = note;
+    }
+  }
+
+  @Nested
+  @DisplayName("ofBean — eachValue / whenPresent on a bean")
+  class BeanModeContainers {
+
+    @Test
+    @DisplayName("eachValue updates a Map property's values, keys preserved")
+    void eachValue() {
+      final var bean = new ContainerBean();
+      bean.setLabels(Map.of("a", "x", "b", "y"));
+      bean.setNote(Optional.of("hi"));
+
+      final var after = Telescope.ofBean(ContainerBean.class)
+        .eachValue(ContainerBean::getLabels)
+        .update(bean, String::toUpperCase);
+
+      assertEquals(Map.of("a", "X", "b", "Y"), after.getLabels());
+      assertEquals(Optional.of("hi"), after.getNote());
+    }
+
+    @Test
+    @DisplayName("whenPresent updates an Optional property when present")
+    void whenPresent() {
+      final var bean = new ContainerBean();
+      bean.setLabels(Map.of());
+      bean.setNote(Optional.of("hi"));
+
+      final var after = Telescope.ofBean(ContainerBean.class)
+        .whenPresent(ContainerBean::getNote)
+        .update(bean, String::toUpperCase);
+
+      assertEquals(Optional.of("HI"), after.getNote());
+    }
+  }
+
+  record SwapRecord(String first, String second) {}
+
+  // All-args constructor whose parameters are in the OPPOSITE order to the record components,
+  // both String — the classic positional footgun. With -parameters, name matching keeps it correct.
+  static final class SwapPojo {
+
+    private final String first;
+    private final String second;
+
+    public SwapPojo(final String second, final String first) {
+      this.first = first;
+      this.second = second;
+    }
+
+    public String getFirst() {
+      return first;
+    }
+
+    public String getSecond() {
+      return second;
+    }
+  }
+
+  // Record component 'displayName' has no same-named getter on the POJO; rename maps it to 'name'.
+  record AccountRecord(String id, String displayName) {}
+
+  static final class AccountBean {
+
+    private String id;
+    private String name;
+
+    public AccountBean() {}
+
+    public String getId() {
+      return id;
+    }
+
+    public String getName() {
+      return name;
+    }
+
+    public void setId(final String id) {
+      this.id = id;
+    }
+
+    public void setName(final String name) {
+      this.name = name;
+    }
+  }
+
+  @Nested
+  @DisplayName("a POJO property renamed to a record component")
+  class FromBeanRename {}
+
+  @Nested
+  @DisplayName("nested List<Pojo> to List<Record> through deep recursion")
+  class NestedCollections {}
+}

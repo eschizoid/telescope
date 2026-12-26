@@ -6,7 +6,7 @@ plugins {
     jacoco
 }
 
-description = "telescope-codegen — @Focus / @BeanFocus / @Bridge annotation processors that emit typed <X>Telescope navigators for reflection-free deep navigation"
+description = "telescope-codegen — compiles static final map(...).to(...) and apply(...).to(...) mappers into generated code, and the @Focus / @BeanFocus / @FromMap processors that emit typed navigators and binders"
 
 base {
     archivesName = "telescope-codegen"
@@ -47,6 +47,9 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    // EntityGuideTest reads the entity guide, so an edit to it alone has to rerun the tests rather
+    // than take their outcome from the build cache.
+    inputs.file(rootProject.file("docs/changing-an-entity.md")).withPathSensitivity(PathSensitivity.NONE)
     // The test classes compile in the test JVM and write only to temporary directories and
     // in-memory databases of their own, so they can run in several JVMs at once. One unless
     // `-Ptelescope.codegenTestForks=N` asks for more: each fork is a JVM of its own, which a laptop
@@ -163,7 +166,7 @@ dependencies {
     // registered.
     testImplementation(libs.jakartaPersistenceApi)
     testRuntimeOnly(project(":jpa"))
-    // The entity tests persist what each path writes and count the statements.
+    // EntityGuideTest persists the entity guide's order through each path and counts the statements.
     testImplementation(libs.hibernateCore)
     testRuntimeOnly(libs.h2)
     testImplementation(platform(libs.junitBom))
@@ -180,7 +183,7 @@ publishing {
 
             pom {
                 name.set("telescope-codegen")
-                description.set("Compile-time codegen for telescope — @Focus / @BeanFocus / @Bridge annotation processors that emit typed <X>Telescope navigators for reflection-free deep navigation.")
+                description.set("Compile-time codegen for telescope — compiles static final map(...).to(...) and apply(...).to(...) mappers into generated code, and the @Focus / @BeanFocus / @FromMap processors that emit typed navigators and binders.")
                 url.set("https://github.com/eschizoid/telescope")
                 inceptionYear.set("2025")
 

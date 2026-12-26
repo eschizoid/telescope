@@ -437,6 +437,14 @@ public final class DeepMap {
 
   /**
    * The conversion of a chain of {@code source} and {@code target} whose words are {@code steps},
+   * bound to no service: the leaf a mapper of the chain runs, which the engine's tests read.
+   */
+  static <A, B> Iso<A, B> resolve(final Class<A> source, final Class<B> target, final MapStep[] steps) {
+    return resolution(source, target, steps, null, false).iso;
+  }
+
+  /**
+   * The conversion of a chain of {@code source} and {@code target} whose words are {@code steps},
    * bound to the services {@code services} holds, where it is not null; every pair below the
    * chain's own converts by its names, never through a bridge of its own. Where {@code checks}, the
    * conversion built is the one {@code Mapper.check} runs.

@@ -415,7 +415,7 @@ What null does at every position on the surface, verified against the source:
 | null container field (List/Set/Map, any surface) | focuses nothing; update is a no-op                              |
 | null `Optional` field (vs empty)                 | focuses nothing, same as empty                                  |
 | null element inside a collection                 | visited — it is a focus; fn receives null                       |
-| `mapper.forward(null)`                           | null in, null out                                               |
+| `mapper.map(null)`                               | null in, null out                                               |
 
 Telescope and Mapper values are immutable and thread-safe — build once, share freely, `static final` is the intended
 home.
