@@ -10,7 +10,6 @@ import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
-import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
@@ -664,66 +663,14 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     try {
       return mapper.map(value);
     } catch (final IllegalStateException refused) {
-      // A class a rebuild cannot call into, or cannot write at all, is found when the first value
-      // is
-      // written, after the chain was built, so its refusal is led by the chain here, as the
-      // generated
-      // mapper's is.
+      // A class a rebuild cannot call into, or cannot write at all, is found when the first
+      // value is written, after the chain was built, so the chain leads its refusal here, as
+      // the generated mapper's is.
       final var message = refused.getMessage();
       if (message == null || !(message.contains(" a rebuild can call") || message.startsWith("Cannot write "))) {
         throw refused;
       }
       throw new IllegalStateException(ChainWording.inChainWords(label(), message), refused);
-    } catch (final IllegalArgumentException refused) {
-      final var made = couldNotMake(refused);
-      if (made == null) throw refused;
-      throw made;
-    }
-  }
-
-  /**
-   * {@code refused}, a value telescope's own conversions refuse on either path, in {@code check}'s
-   * words with its place, led by this chain and what it could not make, as {@code trace} says it;
-   * null for anything else, as what a step of the developer's own throws, which is thrown as it is.
-   */
-  private IllegalArgumentException couldNotMake(final IllegalArgumentException refused) {
-    final String place;
-    final String reason;
-    if (refused instanceof ValueRefused value) {
-      place = value.path();
-      reason = value.reason();
-    } else {
-      final var message = refused.getMessage();
-      final var text =
-        message == null || !message.contains(CheckWording.clientSent()) ? null : CheckWording.textRefused(message);
-      if (text == null) return null;
-      place = text.field();
-      final var constants = enumOf(refused.getCause());
-      reason = constants == null ? text.reason() : CheckWording.reason(constants);
-    }
-    final var made = new IllegalArgumentException(
-      CheckWording.couldNotMake(label(), target.getSimpleName(), place, reason),
-      refused.getCause()
-    );
-    made.setStackTrace(refused.getStackTrace());
-    return made;
-  }
-
-  /**
-   * The enum {@code cause} names, what {@code Enum.valueOf} throws for a name it lacks, as {@code
-   * No enum constant shop.Status.SHIPPED}; null for any other cause or a class not found.
-   */
-  private Class<?> enumOf(final Throwable cause) {
-    final var prefix = "No enum constant ";
-    if (!(cause instanceof IllegalArgumentException) || cause.getMessage() == null) return null;
-    final var message = cause.getMessage();
-    if (!message.startsWith(prefix) || message.lastIndexOf('.') <= prefix.length()) return null;
-    final var name = message.substring(prefix.length(), message.lastIndexOf('.'));
-    try {
-      final var found = Class.forName(name, false, target.getClassLoader());
-      return found.isEnum() ? found : null;
-    } catch (final ClassNotFoundException | LinkageError __) {
-      return null;
     }
   }
 

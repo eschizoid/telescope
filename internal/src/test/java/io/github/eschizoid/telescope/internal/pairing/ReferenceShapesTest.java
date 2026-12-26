@@ -153,8 +153,7 @@ class ReferenceShapesTest {
       PairingMessages.referenceUnmanaged("Mappers.LINE", "Product", "EntityManager")
     );
     assertEquals(
-      "Mappers.LINE cannot run: it was handed no EntityManager, which OrderLine.product, a reference to Product by" +
-        " id, calls\n" +
+      "Mappers.LINE cannot run: it was handed no EntityManager, which OrderLine.product, a reference to Product by id calls\n" +
         "\n" +
         "    Write  Mappers.LINE.with(entityManager)             for code no container runs\n" +
         "    or     inject the Updater<LineDto, OrderLine> bean  the container hands it over",

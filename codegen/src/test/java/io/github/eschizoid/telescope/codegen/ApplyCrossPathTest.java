@@ -197,9 +197,10 @@ class ApplyCrossPathTest {
   void updateWithoutMatchingRefused() {
     final var unkeyed = new ApplyColumns(ApplyModels.shop("    .protect(OrderLine::getUnitPrice)\n"));
     assertEquals(
-      "OrderMappers.ORDER_CHANGES cannot tell which held element each one each(Order::getLines, OrderMappers.ORDER_LINE) sends is: OrderMappers.ORDER_LINE has no matching; nothing was written\n" +
+      "OrderMappers.ORDER_CHANGES cannot update null: OrderMappers.ORDER_LINE has no matching(...), so nothing says which held null a sent LineEdit means\n" +
         "\n" +
-        "    Write  .matching(OrderLine::getId)  in OrderMappers.ORDER_LINE | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
+        "    Write  .matching(OrderLine::getId)  in OrderMappers.ORDER_LINE\n" +
+        "    or     replace in place of update   it writes every element anew | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
       both(unkeyed, "shop.Scenarios", "pinned")
     );
   }

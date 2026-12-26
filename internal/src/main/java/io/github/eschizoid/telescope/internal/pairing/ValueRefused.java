@@ -93,6 +93,25 @@ public final class ValueRefused extends IllegalArgumentException {
   }
 
   /**
+   * The refusal a chain's mapper {@code mapper}, making a {@code made}, gives for the value at
+   * {@code place} refused for {@code reason}, in {@link CheckWording#couldNotMake}'s words, which a
+   * chain converting through it names again from its own source, the levels around adding where it
+   * is.
+   */
+  public static ValueRefused couldNotMake(
+    final String mapper,
+    final String made,
+    final String place,
+    final String reason,
+    final Throwable cause
+  ) {
+    final var refused = new ValueRefused(path -> CheckWording.couldNotMake(mapper, made, path, reason), cause);
+    if (place != null && !place.isEmpty()) refused.segments.add(place);
+    refused.reason = reason;
+    return refused;
+  }
+
+  /**
    * The refusal, now inside the property {@code name}; unchanged for a null {@code name}, which is
    * an element whose container adds its position.
    */

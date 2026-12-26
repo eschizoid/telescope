@@ -2,6 +2,8 @@ package io.github.eschizoid.telescope.conversion;
 
 import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.internal.optics.Getter;
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.introspection.OpticReport;
 import java.util.LinkedHashMap;
@@ -380,7 +382,72 @@ public class Mapper<A, B> implements Function<A, B> {
   public B map(final A a) {
     requireBound();
     if (a == null) return null;
-    return forward.get(a);
+    try {
+      return forward.get(a);
+    } catch (final IllegalArgumentException refused) {
+      final var made = couldNotMake(refused);
+      if (made == null) throw refused;
+      throw made;
+    }
+  }
+
+  /**
+   * {@code refused}, a value telescope's own conversions refuse, as a chain's mapper refuses it on
+   * either path: in {@code check}'s words with its place, led by the mapper and what it could not
+   * make, as {@code trace} says it; null for anything else, as what a step of the developer's own
+   * throws, which is thrown as it is, and for a mapper that is no chain. A chain this one converts
+   * through refuses alike, and this one names the place from its own source.
+   */
+  private ValueRefused couldNotMake(final IllegalArgumentException refused) {
+    final String place;
+    final String reason;
+    if (refused instanceof ValueRefused value) {
+      place = value.path();
+      reason = value.reason();
+    } else {
+      final var message = refused.getMessage();
+      final var text =
+        message == null || !message.contains(CheckWording.clientSent()) ? null : CheckWording.textRefused(message);
+      if (text == null) return null;
+      place = text.field();
+      final var constants = enumOf(refused.getCause());
+      reason = constants == null ? text.reason() : CheckWording.reason(constants);
+    }
+    final String first;
+    try {
+      first = explain().toString().lines().findFirst().orElse("");
+    } catch (final RuntimeException __) {
+      return null;
+    }
+    final var makes = first.indexOf(" makes ");
+    if (makes < 0) return null;
+    final var made = ValueRefused.couldNotMake(
+      first.substring(0, makes),
+      targetClass.getSimpleName(),
+      place,
+      reason,
+      refused.getCause()
+    );
+    made.setStackTrace(refused.getStackTrace());
+    return made;
+  }
+
+  /**
+   * The enum {@code cause} names, what {@code Enum.valueOf} throws for a name it lacks, as {@code
+   * No enum constant shop.Status.SHIPPED}; null for any other cause or a class not found.
+   */
+  private Class<?> enumOf(final Throwable cause) {
+    final var prefix = "No enum constant ";
+    if (!(cause instanceof IllegalArgumentException) || cause.getMessage() == null) return null;
+    final var message = cause.getMessage();
+    if (!message.startsWith(prefix) || message.lastIndexOf('.') <= prefix.length()) return null;
+    final var name = message.substring(prefix.length(), message.lastIndexOf('.'));
+    try {
+      final var found = Class.forName(name, false, targetClass.getClassLoader());
+      return found.isEnum() ? found : null;
+    } catch (final ClassNotFoundException | LinkageError __) {
+      return null;
+    }
   }
 
   /**
