@@ -318,7 +318,7 @@ final class Applying implements ApplyCode<Object, Object> {
               final var matched = mapper instanceof ApplyChain<?, ?> chain && chain.code().keyed();
               // An updater named after a step giving several changes each element, as an each of
               // the sent property's name does.
-              if (updatesElements(updating, sent)) {
+              if (updatesElements(updating, sent, held)) {
                 ruleWords.add(
                   new ApplyRules.Word<>(
                     ApplyRules.Kind.EACH,
@@ -565,12 +565,19 @@ final class Applying implements ApplyCode<Object, Object> {
    * Whether {@code updating}, a {@code from(step, UPDATER)}, changes each element its step gives
    * rather than one nested object, by the one rule both paths ask.
    */
-  static boolean updatesElements(final ChainWord.Updating updating, final Class<?> sent) {
+  static boolean updatesElements(final ChainWord.Updating updating, final Class<?> sent, final Class<?> held) {
     if (updating.updater() == null || LambdaIntrospection.isLambda(updating.step())) return false;
     final var read = read(updating.step(), sent);
     if (read == null) return false;
+    Type holds = null;
+    final var written = propertyOf(updating.target(), held);
+    for (final var each : PROPS.properties(held)) if (each.name().equals(written)) holds = each.member();
     for (final var each : PROPS.properties(sent)) {
-      if (each.name().equals(read)) return RULES.updatesElements(each.member(), updating.updater().sourceClass());
+      if (each.name().equals(read)) return RULES.updatesElements(
+        each.member(),
+        holds,
+        updating.updater().sourceClass()
+      );
     }
     return false;
   }

@@ -484,6 +484,36 @@ public final class ApplyWording {
   }
 
   /**
+   * {@code word}, an {@code each} or a {@code from(step, UPDATER)}, changing each element of the
+   * held collection or map {@code held} from {@code sent}, a {@code type} that holds no elements an
+   * each can match or key, as an {@code Optional}: an each changes the elements of a collection or
+   * the values of a map, sent as one.
+   */
+  public static String eachSentNoContainer(
+    final String field,
+    final String word,
+    final String held,
+    final String sent,
+    final String type,
+    final String element
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " changes each element of " +
+      held +
+      " from " +
+      sent +
+      ", " +
+      article(type) +
+      ", and an each takes the elements of a collection or the values of a map alone" +
+      "\n  Send a list, a set or a map of " +
+      element
+    );
+  }
+
+  /**
    * A {@code set(written).from(step, mapper)} whose updater changes each element of a collection or
    * a map, given an {@code orElse}: a collection sent null changes nothing on an update and empties
    * the held one on a replace, as an {@code each} does, so nothing is left for a default to fill.

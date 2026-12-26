@@ -541,7 +541,7 @@ final class ApplyWords {
                 final var elements = new ApplyRules<>(
                   new MirrorProps(types(), env.getElementUtils()),
                   null
-                ).updatesElements(sentType, elementSent);
+                ).updatesElements(sentType, type, elementSent);
                 words.add(
                   new Word(
                     elements ? ApplyRules.Kind.EACH : ApplyRules.Kind.UPDATER,

@@ -359,7 +359,11 @@ functional interface, since overloads differing only in an `Accessor`'s type arg
 counts a method reference to an overloaded getter, as `getAddr` beside `getAddr(String)`, as fitting several of them and
 calls the word ambiguous, where one signature binds it. What the types no longer say, both paths say by name when the
 chain is built: a mapper taking neither what the step gives nor its elements, or making a class the property does not
-hold (`ChainRules.wholeRefusal` and `eachRefusal`). A `Mapper<Object, ...>` takes a list whole, as it always did.
+hold (`ChainRules.wholeRefusal` and `eachRefusal`). A `Mapper<Object, ...>` takes a list whole, as it always did. The
+rule reads the declared types of both properties, the accessor's generic return and the property's, and the classes the
+mapper names: the two containers are of one kind, or a list and a set; two maps have one key type; an element is of a
+class, not a wildcard or a type variable; and a generic class the mapper makes vouches for no type argument, except
+between two generic classes whose arguments are the same, as the pairing spec decides any such pair.
 
 A source collection may fill several targets, each through a mapper of its own, by `from` or by an `each` beside it, in
 either order, as any source property may. The generated mapper converts the first through its own loop and each further

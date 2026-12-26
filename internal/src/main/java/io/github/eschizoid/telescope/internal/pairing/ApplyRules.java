@@ -857,6 +857,19 @@ public final class ApplyRules<T> {
       return;
     }
     read.add(sentAs);
+    if (!container(sentProperty.member())) {
+      refusals.add(
+        ApplyWording.eachSentNoContainer(
+          field,
+          wordText,
+          heldName + "." + name,
+          sentName + "." + sentAs,
+          props.simpleName(props.erasure(sentProperty.member())),
+          props.simpleName(word.elementSent())
+        )
+      );
+      return;
+    }
     final var heldArgs = props.typeArgumentsAs(heldType, PropertySystem.WellKnown.MAP);
     final var sentArgs = map(sentProperty.member())
       ? props.typeArgumentsAs(sentProperty.member(), PropertySystem.WellKnown.MAP)
@@ -910,14 +923,21 @@ public final class ApplyRules<T> {
   }
 
   /**
-   * Whether an updater of {@code updaterSent} named after a step giving {@code read} changes each
-   * element the step gives, rather than one nested object: {@code read} is a collection or a map,
-   * and the updater does not take it whole.
+   * Whether an updater of {@code updaterSent} named after a step giving {@code read}, writing a
+   * held property of {@code held}, changes each element rather than one nested object: the step
+   * gives, or the property holds, a collection or a map, and the updater does not take what is sent
+   * whole. A sent value of another kind into a held collection is then refused as an {@code each}
+   * of that collection refuses it.
    */
-  public boolean updatesElements(final T read, final T updaterSent) {
+  public boolean updatesElements(final T read, final T held, final T updaterSent) {
     if (read == null || updaterSent == null) return false;
     if (props.isAssignable(props.erasure(read), props.erasure(updaterSent))) return false;
-    return map(read) || props.isSubtypeOf(props.rawType(read), PropertySystem.WellKnown.COLLECTION);
+    return container(read) || (held != null && container(held));
+  }
+
+  /** Whether {@code type} is a collection or a map. */
+  private boolean container(final T type) {
+    return map(type) || props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.COLLECTION);
   }
 
   /**
@@ -966,6 +986,19 @@ public final class ApplyRules<T> {
     read.add(sentAs);
     final var heldElement = element(heldType);
     final var sentElement = element(sentProperty.member());
+    if (!container(sentProperty.member())) {
+      refusals.add(
+        ApplyWording.eachSentNoContainer(
+          field,
+          wordText,
+          heldName + "." + name,
+          sentName + "." + sentAs,
+          props.simpleName(props.erasure(sentProperty.member())),
+          props.simpleName(word.elementSent())
+        )
+      );
+      return;
+    }
     if (
       heldElement == null ||
       sentElement == null ||

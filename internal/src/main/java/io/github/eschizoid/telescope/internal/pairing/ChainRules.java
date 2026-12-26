@@ -1977,7 +1977,94 @@ public final class ChainRules<T> {
       "makes",
       props.simpleName(mapperTarget)
     );
-    return null;
+    // The two containers are of one kind, or of two a list and a set make of each other.
+    final var from = rules.settledAgainst(sourceView, targetView);
+    final var into = rules.settledAgainst(targetView, sourceView);
+    final var kinds = from.kind() == into.kind() || (listOrSet(from.kind()) && listOrSet(into.kind()));
+    final var keys =
+      !kinds || from.kind() != ContainerView.Kind.MAP_VALUES || props.sameType(from.keyType(), into.keyType());
+    if (!kinds || !keys) return ChainWording.eachShapes(
+      field,
+      word,
+      props.simpleName(source) + "." + read,
+      shown(sent.declared()),
+      props.simpleName(target) + "." + written,
+      shown(filled.declared()),
+      kinds
+    );
+    // An element of no type of its own, a wildcard or a type variable, is not what a mapper of one
+    // class takes or makes.
+    if (unnamed(sourceView.elementType()) || unnamed(targetView.elementType())) return ChainWording.eachUnnamed(
+      field,
+      word,
+      props.simpleName(source) + "." + read,
+      shown(sent.declared()),
+      props.simpleName(target) + "." + written,
+      shown(filled.declared())
+    );
+    return unvouched(
+      field,
+      word,
+      props.simpleName(target) + "." + written,
+      sourceView.elementType(),
+      targetView.elementType(),
+      mapperSource,
+      mapperTarget
+    );
+  }
+
+  private static boolean listOrSet(final ContainerView.Kind kind) {
+    return kind == ContainerView.Kind.LIST || kind == ContainerView.Kind.SET;
+  }
+
+  /** Whether {@code type} is a wildcard or a type variable, a type of no class of its own. */
+  private boolean unnamed(final T type) {
+    return type != null && (props.isWildcard(type) || props.isTypeVariable(type));
+  }
+
+  /**
+   * The refusal of a mapper of {@code mapperSource} into {@code mapperTarget} converting a value of
+   * {@code gives} into {@code place}, of {@code holds}, where the classes it names cannot vouch for
+   * the type arguments {@code holds} gives, or null. A mapper names classes, so a generic class it
+   * makes says nothing of its arguments; between two generic classes it converts as their pair
+   * does, passing each argument across, which holds where both sides give the same ones, as the
+   * pairing spec decides for any two generic classes.
+   */
+  private String unvouched(
+    final String field,
+    final String word,
+    final String place,
+    final T gives,
+    final T holds,
+    final T mapperSource,
+    final T mapperTarget
+  ) {
+    final var made = props.erasure(mapperTarget);
+    if (props.typeParameters(made).isEmpty() || !namesArguments(holds)) return null;
+    final var taken = props.erasure(mapperSource);
+    if (
+      !props.typeParameters(taken).isEmpty() &&
+      namesArguments(gives) &&
+      !(rules.decidePair(gives, holds, place, true) instanceof PairDecision.Incompatible<T>)
+    ) {
+      return null;
+    }
+    return ChainWording.unvouched(
+      field,
+      word,
+      place,
+      shown(gives),
+      shown(holds),
+      props.simpleName(taken),
+      props.simpleName(made)
+    );
+  }
+
+  /** Whether {@code type} gives a type argument that is no wildcard. */
+  private boolean namesArguments(final T type) {
+    if (type == null) return false;
+    for (final var argument : props.typeArguments(type)) if (!props.isWildcard(argument)) return true;
+    return false;
   }
 
   /**
@@ -2008,7 +2095,16 @@ public final class ChainRules<T> {
       props.simpleName(mapperSource)
     );
     final var filled = propertyOf(target, written);
-    if (filled == null || fits(props.boxed(mapperTarget), props.boxed(filled.member()))) return null;
+    if (filled == null) return null;
+    if (fits(props.boxed(mapperTarget), props.boxed(filled.member()))) return unvouched(
+      field,
+      "from",
+      props.simpleName(target) + "." + written,
+      sent.member(),
+      filled.member(),
+      mapperSource,
+      mapperTarget
+    );
     return ChainWording.throughMisfit(
       field,
       props.simpleName(target),
