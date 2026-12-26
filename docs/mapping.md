@@ -343,7 +343,8 @@ OrderMappers.ORDER cannot choose how to fill items: OrderMappers.ITEM also maps 
 ```
 
 A mapper in another module or a jar is not looked for, and neither is an older-form `@Bridge` field: there the values
-map by their names. Without the processor nothing is looked for at all.
+map by their names. Without the processor the mapper is stopped when it is first used, for a mapper declared in its own
+class or in a class it extends, and no other.
 
 ## Beans, and testing without a container
 
@@ -535,6 +536,14 @@ OrderMappers.RECEIPT: Card of Payment could become CardView or PayPalView of Pay
 OrderMappers.RECEIPT: no case of PaymentView can take PayPal of Payment, since each has a property PayPal lacks
   Give one case of PaymentView only properties PayPal has
 ```
+
+**A case another mapper maps with words.** A mapper between two sealed interfaces converts each case by name, so a
+`CARD = map(Card.class).to(CardView.class).set(CardView::last4).from(Card::number, Masks::lastFour)` beside
+`PAYMENT = map(Payment.class).to(PaymentView.class)` would never run its words. The build refuses `PAYMENT`, naming both
+mappers: write a method of your own whose `switch` hands each case to its mapper, `case Card card -> CARD.map(card)`, or
+take the words off `CARD`. A mapper of the case with no words, or with an `except` alone, converts it as by name does,
+and is no mistake. The processor finds such a mapper anywhere in the compilation; without it, the running program finds
+one in the mapper's class and the classes it extends, and none elsewhere, nested classes and interfaces included.
 
 **A field filled twice:**
 

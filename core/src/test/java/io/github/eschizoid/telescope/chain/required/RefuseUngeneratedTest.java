@@ -59,25 +59,12 @@ class RefuseUngeneratedTest {
   }
 
   @Test
-  @DisplayName(
-    "required, a chain whose own pair is two sealed interfaces is refused for that, in its first map's words"
-  )
-  void refusesASealedRootForWhatItIs() throws Throwable {
+  @DisplayName("required, a chain whose own pair is two sealed interfaces passes, since its code is generated")
+  void passesASealedRoot() throws Throwable {
     assumeFalse(IN_IMAGE, "inside a native image the fields of a class are not read");
     required(() -> {
-      final var refused = assertThrows(IllegalStateException.class, () ->
-        Telescope.refuseUngenerated(List.of(Payments.class.getName()), getClass().getClassLoader())
-      );
-      final var first = assertThrows(IllegalStateException.class, () -> Payments.VIEW.map(new Card("4242")));
-      assertEquals(
-        "telescope.require-generated is set, and the mapper " +
-          Payments.class.getName() +
-          ".VIEW (Pay → PayView) has no generated code: telescope-codegen compiled " +
-          Payments.class.getName() +
-          ", and a mapper whose own pair is two sealed interfaces converts at run time.",
-        refused.getMessage()
-      );
-      assertTrue(first.getMessage().endsWith(refused.getMessage()), first::getMessage);
+      Telescope.refuseUngenerated(List.of(Payments.class.getName()), getClass().getClassLoader());
+      assertDoesNotThrow(() -> Payments.VIEW.map(new Card("4242")));
     });
   }
 

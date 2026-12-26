@@ -78,10 +78,15 @@ public final class ChainRules<T> {
    * field}, the name a chain writes to name it, or null where no field holds it, and {@code
    * carrier}, the binary name of the class declaring it, or null where it is not known.
    */
-  public record Declared(String label, String field, String carrier) {
+  public record Declared(String label, String field, String carrier, boolean wordless) {
     /** A mapper whose declaring class is not known. */
     public Declared(final String label, final String field) {
-      this(label, field, null);
+      this(label, field, null, false);
+    }
+
+    /** A mapper declared in {@code carrier}, with words or with none not known. */
+    public Declared(final String label, final String field, final String carrier) {
+      this(label, field, carrier, false);
     }
   }
 
@@ -383,6 +388,26 @@ public final class ChainRules<T> {
           if (
             props.sameType(props.rawType(s), rootSource) && props.sameType(props.rawType(t), rootTarget)
           ) return false;
+          // A case of the chain's own sealed source converts by name, through no
+          // property a word could name a mapper on: another mapper of the pair the
+          // world knows of with words of its own is refused, as its words would not
+          // run, and one with none converts it as by name does.
+          if (around.size() == 1 && props.isSealedType(rootSource) && props.isSealedType(rootTarget)) {
+            final var worded = new ArrayList<String>();
+            final var others = declaredBy.apply(s, t);
+            if (others != null) for (final var each : others) if (!each.wordless()) worded.add(each.label());
+            if (worded.isEmpty()) return false;
+            if (refusedPairs.add(key(s, t))) otherRefusals.add(
+              ChainWording.caseMappedElsewhere(
+                field,
+                props.simpleName(props.rawType(s)),
+                props.simpleName(rootSource),
+                props.simpleName(props.rawType(t)),
+                worded
+              )
+            );
+            return true;
+          }
           final var other = declaredBy.apply(s, t);
           if (other == null || other.isEmpty()) return false;
           if (!refusedPairs.add(key(s, t))) return true;

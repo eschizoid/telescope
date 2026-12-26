@@ -1411,6 +1411,22 @@ final class FieldRows {
   }
 
   /**
+   * Whether the chain {@code field} is initialised by names no word after its {@code to} that
+   * changes what it makes: an {@code except} only says what a {@code mapAll} leaves unread.
+   */
+  static boolean chainWordless(final Trees trees, final VariableElement field) {
+    if (!(trees.getTree(field) instanceof VariableTree variable)) return false;
+    final var chain = chainOf(variable.getInitializer());
+    return (
+      chain != null &&
+      chain
+        .words()
+        .stream()
+        .allMatch(word -> selectedName(word).equals("except"))
+    );
+  }
+
+  /**
    * Why the initializer of {@code field}, declared as a mapper, starts a chain at {@code map(...)}
    * this reader cannot compile, or null where it starts none or is one it compiles.
    */

@@ -68,7 +68,14 @@ final class RuntimePaths {
   );
 
   /** A static field of a mapper type for a pair, and whether it carries {@code @Bridge}. */
-  record MapperField(String name, Class<?> source, Class<?> target, boolean bridged) {}
+  record MapperField(String name, Class<?> source, Class<?> target, boolean bridged, boolean chainTyped) {}
+
+  /**
+   * A static field of a class declared as a mapper of a pair, as the processor sees a chain's
+   * field: its name, the pair, its modifiers, and the chain it holds, or null where its class has
+   * not set it yet.
+   */
+  record DeclaredChain(String name, Class<?> source, Class<?> target, int modifiers, MapChain<?, ?> chain) {}
 
   /**
    * A field the processor recorded generating a bridge for: its name, the binary names of its pair
@@ -92,7 +99,15 @@ final class RuntimePaths {
           if (!MAPPER_TYPES.contains(declared.getRawType())) continue;
           final var arguments = declared.getActualTypeArguments();
           if (!(arguments[0] instanceof Class<?> source) || !(arguments[1] instanceof Class<?> target)) continue;
-          found.add(new MapperField(field.getName(), source, target, field.isAnnotationPresent(Bridge.class)));
+          found.add(
+            new MapperField(
+              field.getName(),
+              source,
+              target,
+              field.isAnnotationPresent(Bridge.class),
+              declared.getRawType() == Mapper.class || declared.getRawType() == MapChain.class
+            )
+          );
         }
         return Optional.of(List.copyOf(found));
       } catch (
@@ -294,6 +309,56 @@ final class RuntimePaths {
     );
     return null;
   }
+
+  /**
+   * The static fields of {@code caller} declared as a {@code Mapper} or {@code MapChain} of a pair,
+   * not carrying {@code @Bridge}, in the order the class declares them, with the chain each holds:
+   * a field holding a mapper of another kind is left out, and one its class has not set yet is kept
+   * with no chain. None inside a native image, which reads no field, or where the fields cannot be
+   * read.
+   */
+  static List<DeclaredChain> declaredChains(final Class<?> caller) {
+    final var fields = FIELDS.get(caller);
+    if (fields.isEmpty()) return List.of();
+    final var found = new ArrayList<DeclaredChain>();
+    for (final var field : fields.get()) {
+      if (field.bridged() || !field.chainTyped()) continue;
+      Object value;
+      var modifiers = 0;
+      try {
+        final var declared = caller.getDeclaredField(field.name());
+        modifiers = declared.getModifiers();
+        value = declared.canAccess(null) || declared.trySetAccessible() ? declared.get(null) : null;
+      } catch (final ReflectiveOperationException | SecurityException | LinkageError e) {
+        value = null;
+      }
+      if (value != null && !(value instanceof MapChain<?, ?>)) continue;
+      found.add(new DeclaredChain(field.name(), field.source(), field.target(), modifiers, (MapChain<?, ?>) value));
+    }
+    return found;
+  }
+
+  /**
+   * The names of every field {@code caller} declares, read once per class; none where they cannot
+   * be read.
+   */
+  static Set<String> fieldNames(final Class<?> caller) {
+    return FIELD_NAMES.get(caller);
+  }
+
+  private static final ClassValue<Set<String>> FIELD_NAMES = new ClassValue<>() {
+    @Override
+    protected Set<String> computeValue(final Class<?> type) {
+      if (NativeImage.IN_IMAGE) return Set.of();
+      try {
+        final var names = new HashSet<String>();
+        for (final var field : type.getDeclaredFields()) names.add(field.getName());
+        return Set.copyOf(names);
+      } catch (final SecurityException | LinkageError e) {
+        return Set.of();
+      }
+    }
+  };
 
   /**
    * The name of the static field of {@code caller} holding {@code chain}, a mapper declared as a
