@@ -67,10 +67,14 @@ receipt:
 
 <!-- prettier-ignore -->
 ```java
+import static org.mapstruct.MappingConstants.ComponentModel.SPRING;
+import static org.mapstruct.ReportingPolicy.ERROR;
+
 @Mapper(
+    componentModel = SPRING,
     uses = {Catalog.class, Pricing.class},
-    unmappedTargetPolicy = ReportingPolicy.ERROR,
-    unmappedSourcePolicy = ReportingPolicy.ERROR)
+    unmappedTargetPolicy = ERROR,
+    unmappedSourcePolicy = ERROR)
 public interface OrderMapper {
 
   // a cart item becomes an order item, at the shop's price
@@ -93,20 +97,24 @@ public interface OrderMapper {
 }
 ```
 
-Both stop the build when the receipt gains a field nothing fills, and when a third kind of payment appears. What
-differs:
+Both stop the build when the receipt gains a field nothing fills, or a third kind of payment appears. They differ in
+what they say about a field nobody reads: MapStruct's `toReceipt` stops when the order gains one, telescope's `RECEIPT`
+only as a `mapAll`; telescope's `ITEM` and `ORDER` stop when the cart item or the checkout gains one, MapStruct's do
+not, because a whole parameter used as `source` counts as read. Telescope checks with `telescope-codegen` on the
+annotation processor path.
 
 - **Names.** MapStruct names a property or a parameter in a string, eight times here, and calls `order.total()` inside a
-  ninth. Telescope names each as a method reference, which the compiler and the IDE read.
-- **A rename.** Javac checks the telescope mapper. MapStruct's strings are followed only by an IDE plugin; without it
-  the build stops until you fix them by hand.
-- **The payment.** MapStruct needs a method and one line for each kind. Telescope matches the cases of a sealed
-  interface by their fields, with nothing written.
+  ninth; telescope names each with a method reference.
+- **A rename** stops both builds. An IDE's plain rename follows telescope's method references, and MapStruct's strings
+  only with its plugin.
+- **The payment.** MapStruct needs a method and one line for each kind; telescope matches a sealed interface's cases by
+  their fields.
 - **The item list.** MapStruct finds `toItem` on its own. Telescope asks you to name it: `each(Order::getItems, ITEM)`.
 
-MapStruct still does things telescope does not: map the inverse direction, take several sources, `@Context`,
-`@BeforeMapping` and `@AfterMapping`, `Stream`, and class hierarchies that are not sealed. Both run in one build, so you
-can move one mapper at a time ([migration guide](docs/mapstruct-migration.md)).
+MapStruct still does things telescope does not: it needs no library at run time, maps the inverse direction, takes
+several sources, `@Context`, `@BeforeMapping` and `@AfterMapping`, `Stream` and class hierarchies that are not sealed,
+matches an interface's properties by name, and leaves a field empty on purpose. Both run in one build, so you can move
+one mapper at a time ([migration guide](docs/mapstruct-migration.md)).
 
 ## Everything a mapper can say
 

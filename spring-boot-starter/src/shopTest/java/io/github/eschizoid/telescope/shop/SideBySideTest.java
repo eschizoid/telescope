@@ -149,6 +149,12 @@ class SideBySideTest {
     }
     try (final var loader = new ShopFirst(dir.toUri().toURL())) {
       final var mapStruct = make(loader, "OrderMapperImpl");
+      // The Spring component model has the container inject the beans; here they are handed over by
+      // hand.
+      for (final var field : mapStruct.getClass().getDeclaredFields()) {
+        field.setAccessible(true);
+        if (field.get(mapStruct) == null) field.set(mapStruct, make(loader, field.getType().getSimpleName()));
+      }
       final var orders = loader.loadClass(PACKAGE + ".OrderMappers");
       @SuppressWarnings("unchecked")
       final var order = ((Mapper<Object, Object>) constant(orders, "ORDER")).with(
@@ -187,7 +193,7 @@ class SideBySideTest {
   @DisplayName("a field the receipt gains, and a third kind of payment, stop both builds")
   void bothBuildsStop() throws IOException {
     assertThat(readme().replaceAll("\\s+", " ")).contains(
-      "Both stop the build when the receipt gains a field nothing fills, and when a third kind of payment appears."
+      "Both stop the build when the receipt gains a field nothing fills, or a third kind of payment appears."
     );
     assertThat(mapStructErrors(mapStructMapper(), Map.of(), List.of())).isEmpty();
     final UnaryOperator<String> giftNote = receipt ->
@@ -243,8 +249,8 @@ class SideBySideTest {
   )
   void aRename() throws IOException {
     assertThat(readme().replaceAll("\\s+", " ")).contains(
-      "**A rename.** Javac checks the telescope mapper. MapStruct's strings are followed only by an IDE plugin; without" +
-        " it the build stops until you fix them by hand."
+      "**A rename** stops both builds. An IDE's plain rename follows telescope's method references, and MapStruct's" +
+        " strings only with its plugin."
     );
     final UnaryOperator<String> rename = customer -> replaceOnce(customer, "getName()", "getFullName()");
     assertThat(mapStructErrors(mapStructMapper(), Map.of("Customer", rename), List.of())).anySatisfy(error ->
@@ -282,7 +288,7 @@ class SideBySideTest {
       Files.readString(SHOP.resolve("Payment.java")).replaceAll("(?s).*permits ([^{]*)\\{.*", "$1").split(",").length
     );
     assertThat(readme().replaceAll("\\s+", " ")).contains(
-      "MapStruct names a property or a parameter in a string, eight times here, and calls `order.total()` inside a ninth.",
+      "MapStruct names a property or a parameter in a string, eight times here, and calls `order.total()` inside a ninth;",
       "**The item list.** MapStruct finds `toItem` on its own. Telescope asks you to name it: `each(Order::getItems, ITEM)`."
     );
   }
@@ -295,6 +301,91 @@ class SideBySideTest {
     final var field = owner.getField(name);
     field.setAccessible(true);
     return field.get(null);
+  }
+
+  @Test
+  @DisplayName(
+    "a field nobody reads: MapStruct's toReceipt stops at the order's, RECEIPT only as a mapAll; ITEM and ORDER stop" +
+      " at the cart item's and the checkout's, MapStruct's do not"
+  )
+  void aFieldNobodyReads() throws IOException {
+    assertThat(readme().replaceAll("\\s+", " ")).contains(
+      "They differ in what they say about a field nobody reads: MapStruct's `toReceipt` stops when the order gains one," +
+        " telescope's `RECEIPT` only as a `mapAll`; telescope's `ITEM` and `ORDER` stop when the cart item or the" +
+        " checkout gains one, MapStruct's do not, because a whole parameter used as `source` counts as read." +
+        " Telescope checks with `telescope-codegen` on the annotation processor path."
+    );
+    final UnaryOperator<String> note = order ->
+      replaceOnce(
+        order,
+        "  public BigDecimal getMargin() {",
+        "  public String getNote() {\n    return \"gift\";\n  }\n\n  public BigDecimal getMargin() {"
+      );
+    assertThat(mapStructErrors(mapStructMapper(), Map.of("Order", note), List.of())).containsExactly(
+      "Unmapped source property: \"note\"."
+    );
+    assertThat(telescopeErrors(Map.of("Order", note), List.of())).isEmpty();
+    assertThat(
+      telescopeErrors(
+        Map.of("Order", note, "OrderMappers", mappers ->
+          replaceOnce(
+            mappers,
+            "Mapper<Order, Receipt> RECEIPT = map(Order.class)",
+            "Mapper<Order, Receipt> RECEIPT = mapAll(Order.class)"
+          )
+        ),
+        List.of()
+      )
+    ).anySatisfy(error -> assertThat(error).contains("RECEIPT").contains("Order.note"));
+    final UnaryOperator<String> cartNote = item ->
+      replaceOnce(
+        item,
+        "record CartItem(String sku, int quantity)",
+        "record CartItem(String sku, int quantity, String note)"
+      );
+    assertThat(mapStructErrors(mapStructMapper(), Map.of("CartItem", cartNote), List.of())).isEmpty();
+    assertThat(telescopeErrors(Map.of("CartItem", cartNote), List.of())).anySatisfy(error ->
+      assertThat(error).contains("CartItem.note")
+    );
+    final UnaryOperator<String> coupon = checkout ->
+      replaceOnce(checkout, "Payment payment)", "Payment payment, String coupon)");
+    assertThat(mapStructErrors(mapStructMapper(), Map.of("Checkout", coupon), List.of())).isEmpty();
+    assertThat(telescopeErrors(Map.of("Checkout", coupon), List.of())).anySatisfy(error ->
+      assertThat(error).contains("Checkout.coupon")
+    );
+  }
+
+  @Test
+  @DisplayName(
+    "the code MapStruct generates for the block imports nothing of MapStruct, which needs no library at run time"
+  )
+  void mapStructNeedsNoLibraryAtRunTime() throws IOException {
+    assertThat(readme().replaceAll("\\s+", " ")).contains(
+      "MapStruct still does things telescope does not: it needs no library at run time,"
+    );
+    final var sources = new ArrayList<JavaFileObject>();
+    sources.add(mapStructMapper());
+    for (final var name : MODEL) {
+      sources.add(ProcessorHarness.source(PACKAGE + "." + name, Files.readString(SHOP.resolve(name + ".java"))));
+    }
+    final var compiled = ProcessorHarness.compileFully(
+      List.<Processor>of(new MappingProcessor()),
+      List.of(),
+      sources.toArray(JavaFileObject[]::new)
+    );
+    assertThat(compiled.success()).as(compiled.errorMessages()).isTrue();
+    final var impl = compiled.generated().get(PACKAGE + ".OrderMapperImpl");
+    assertThat(impl).isNotNull().doesNotContain("import org.mapstruct");
+  }
+
+  @Test
+  @DisplayName("what MapStruct does and telescope does not is what the mapping guide says telescope cannot do yet")
+  void whatTelescopeCannotDoYet() throws IOException {
+    final var guide = Files.readString(ROOT.resolve("docs/mapping.md")).replaceAll("\\s+", " ");
+    assertThat(guide).contains("**Match an interface's properties by name.**", "**Leave a field empty on purpose.**");
+    assertThat(readme().replaceAll("\\s+", " ")).contains(
+      "matches an interface's properties by name, and leaves a field empty on purpose."
+    );
   }
 
   /** An instance of the shop's class {@code name} of {@code loader}, made of {@code args}. */
