@@ -1992,21 +1992,12 @@ public final class DeepMap {
   // ---------- Iso assembly (lattice-routed) ----------
 
   /**
-   * Build the per-pair {@code Iso<S, T>} as a three-step lattice composition:
-   *
-   * <ol>
-   *   <li>{@code srcReader = srcRefl.structuralIso(source).reverse()} — peels S into a {@code
-   *       Map<String, Object>} keyed by source field names.
-   *   <li>{@code remap} — transforms that source-keyed map into a target-keyed map by walking the
-   *       step table: rename keys ({@code sourceName} → {@code targetName}) and apply each
-   *       per-field {@code Iso} forward/backward.
-   *   <li>{@code tgtBuilder = tgtRefl.structuralIso(target)} — builds T from the target-keyed map.
-   * </ol>
-   *
-   * <p>The composed {@code Iso<S, T>} is {@code srcReader.then(remap).then(tgtBuilder)} — pure
-   * {@code .then(...)} all the way down. No inline forward/backward lambda bodies; the
-   * structural-decomposition primitive lives on {@link Reflective#structuralIso} and the per-field
-   * {@link Iso}s are already lattice values.
+   * Build the per-pair {@code Iso<S, T>}: each target property is filled from the source property
+   * the step table names for it, through that step's {@link Iso}, and the target is built from the
+   * values. Where {@link MhIso#composesBuild} reproduces the writer the target's path picks, the
+   * reads, the steps and the build are one composed handle; otherwise, and in the conversion check
+   * runs, an array leaf reads the source's properties into the target's slots and builds the
+   * target from them.
    */
   private static <S, T> Iso<S, T> assembleIso(
     final Class<S> source,
