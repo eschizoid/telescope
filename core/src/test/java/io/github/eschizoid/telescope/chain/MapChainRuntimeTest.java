@@ -130,7 +130,13 @@ class MapChainRuntimeTest {
   void misfitIsRefused() {
     final var refused = assertThrows(IllegalStateException.class, () -> ShopMappers.WRONG.map(new Order()));
     // Started outside a static initialiser, the chain is named by its words rather than a field.
-    assertTrue(refused.getMessage().startsWith("map(Order.class).to(WrongReceipt.class): "), refused.getMessage());
-    assertTrue(refused.getMessage().contains("customer"), refused.getMessage());
+    assertTrue(
+      refused
+        .getMessage()
+        .startsWith(
+          "map(Order.class).to(WrongReceipt.class) cannot fill customer: nothing turns a Customer into a String"
+        ),
+      refused.getMessage()
+    );
   }
 }

@@ -644,9 +644,12 @@ public final class ChainWording {
       : typesRefused(head, at, RefusalLayout.UNKNOWN + "::format", "a DateTimeFormatter constant of yours");
   }
 
-  /** {@code name}, and each type it names, without its package. */
+  /**
+   * {@code name}, and each type it names, by its simple name: without its package, and a nested
+   * class's binary name without the classes holding it, as a class's simple name reads.
+   */
   private static String simple(final String name) {
-    return name.replaceAll("\\b(?:[a-z_$][\\w$]*\\.)+", "");
+    return name.replaceAll("\\b(?:[a-z_$][\\w$]*\\.)+", "").replaceAll("\\b(?:[A-Za-z_]\\w*\\$)+(?=[A-Za-z_])", "");
   }
 
   /**
