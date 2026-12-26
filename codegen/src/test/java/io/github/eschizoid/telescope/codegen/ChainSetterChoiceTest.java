@@ -52,7 +52,8 @@ class ChainSetterChoiceTest {
   private static final String[] CONVERTER = {
     "$.Conv",
     "public final class Conv { public static Integer parse(final String s) { return" +
-    " Integer.valueOf(s); } public static Character first(final String s) { return s.charAt(0); } }",
+    " Integer.valueOf(s); } public static Character first(final String s) { return s.charAt(0); }" +
+    " public static java.util.List<String> listed(final String s) { return java.util.List.of(s); } }",
   };
 
   /**
@@ -301,6 +302,16 @@ class ChainSetterChoiceTest {
       null,
       List.of("e"),
       REFUSED + CANNOT_TAKE,
+      null
+    ),
+    new Case(
+      "a step giving a List<String> into a List<String> setter behind an Object getter",
+      "Object",
+      "public void setCount(final java.util.List<String> c) { count = c; }",
+      "String",
+      "Conv::listed",
+      "5",
+      "Ada/[5]",
       null
     ),
     new Case(

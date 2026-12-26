@@ -4659,6 +4659,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // runtime path refuses it.
     final var unconvertedForward = new HashSet<>(transformedTargets);
     unconvertedForward.addAll(gatedForward.keySet());
+    // A chain's word writes a value of its own, not the source property of the target's name.
+    unconvertedForward.addAll(unwalkedTarget);
     final var handedForward = handedRefusal(
       target,
       targetFields,
