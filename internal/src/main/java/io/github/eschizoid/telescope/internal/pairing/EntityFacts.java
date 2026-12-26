@@ -47,6 +47,15 @@ public interface EntityFacts<T> {
   String mappedBy(T owner, String collection);
 
   /**
+   * Whether {@code property} of {@code owner} may be the one a collection's {@code mappedBy} names:
+   * the owning side of a relation. Where it may not, the class it holds is not opened to look for
+   * such a collection. True where this world cannot tell.
+   */
+  default boolean joins(final T owner, final String property) {
+    return true;
+  }
+
+  /**
    * A property that refers to an entity, written from its identifier: the entity, its identifier
    * property, null where it has several, and that property's type.
    */
@@ -198,7 +207,7 @@ public interface EntityFacts<T> {
     for (final var each : props.properties(owner)) if (each.name().equals(property)) type = each.member();
     if (type == null || !props.isClassType(type) || props.isRecordType(type)) return false;
     final var pkg = props.packageName(type);
-    if (pkg.startsWith("java.") || pkg.startsWith("javax.")) return false;
+    if (pkg.startsWith("java.") || pkg.startsWith("javax.") || !facts.joins(owner, property)) return false;
     for (final var collection : props.properties(type)) {
       final var held = collection.member();
       if (!props.isSubtypeOf(props.rawType(held), PropertySystem.WellKnown.COLLECTION)) continue;

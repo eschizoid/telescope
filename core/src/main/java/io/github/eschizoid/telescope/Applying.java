@@ -23,6 +23,7 @@ import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import java.io.Serializable;
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
 import java.text.Format;
 import java.util.ArrayList;
@@ -48,6 +49,39 @@ import java.util.function.Supplier;
 final class Applying implements ApplyCode<Object, Object> {
 
   private static final ReflectionProps PROPS = new ReflectionProps();
+
+  /**
+   * Whether {@code property} of {@code held}, on its field or its getter, carries the persistence
+   * API's {@code ManyToOne} or {@code OneToOne}, read by name, so a class without that API on its
+   * path answers false.
+   */
+  static boolean joins(final Class<?> held, final String property) {
+    for (Class<?> at = held; at != null && at != Object.class; at = at.getSuperclass()) {
+      try {
+        if (relation(at.getDeclaredField(property).getAnnotations())) return true;
+      } catch (final NoSuchFieldException | SecurityException | LinkageError absent) {
+        // The property may be backed by no field of this class.
+      }
+    }
+    final var getter = Beans.propertyGetter(held, property);
+    return getter != null && relation(getter.getAnnotations());
+  }
+
+  /**
+   * Whether {@code annotations} hold the persistence API's {@code ManyToOne} or {@code OneToOne}.
+   */
+  private static boolean relation(final Annotation[] annotations) {
+    for (final var annotation : annotations) {
+      final var name = annotation.annotationType().getName();
+      if (
+        name.equals("jakarta.persistence.ManyToOne") ||
+        name.equals("jakarta.persistence.OneToOne") ||
+        name.equals("javax.persistence.ManyToOne") ||
+        name.equals("javax.persistence.OneToOne")
+      ) return true;
+    }
+    return false;
+  }
 
   /** What the world of classes at run time knows of a held class. */
   static final ApplyRules.Facts<Type> FACTS = new ApplyRules.Facts<>() {
@@ -94,6 +128,11 @@ final class Applying implements ApplyCode<Object, Object> {
     @Override
     public String mappedBy(final Type owner, final String collection) {
       return ContainerCopy.backReference((Class<?>) PROPS.erasure(owner), collection);
+    }
+
+    @Override
+    public boolean joins(final Type owner, final String property) {
+      return Applying.joins((Class<?>) PROPS.erasure(owner), property);
     }
 
     @Override

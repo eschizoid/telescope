@@ -57,9 +57,11 @@ import javax.tools.StandardLocation;
  * names, with the class declaring the method a reference reads; the other classes a reference's
  * signature names, by name alone; and, for an updater, each class a property of the class it writes
  * into holds that has a collection of that class, whose back-reference {@code explain()} reads. A
- * class handed across unchanged, of one class on both sides, is not opened and is not registered; a
- * class of the JDK is registered by name alone. {@code serialization-config.json} registers each
- * declaring class for lambda serialization, which reading back a method reference it wrote needs.
+ * class handed across unchanged, of one class on both sides, is not opened and is not registered,
+ * but where an updater writes it, which reads it to decide whether to write it property by
+ * property; a class of the JDK is registered by name alone. {@code serialization-config.json}
+ * registers each declaring class for lambda serialization, which reading back a method reference it
+ * wrote needs.
  */
 final class ImageMetadata {
 
@@ -84,6 +86,9 @@ final class ImageMetadata {
   // The classes updaters write into, whose owners explain() reads for the collection that sets a
   // back-reference.
   private final Set<String> held = new TreeSet<>();
+  // Whether the pair being walked is one an updater writes, which decides, by reading it, whether a
+  // class of the application held on both sides is written property by property.
+  private boolean updating;
   // What a set(...).from(...) word converts: the type its last step gives and the property's.
   private final List<TypeMirror[]> words = new ArrayList<>();
 
@@ -232,8 +237,10 @@ final class ImageMetadata {
       if (source == null || target == null) continue;
       open(source, whole);
       open(target, whole);
+      updating = held.contains(pair.target());
       walk(source.asType(), target.asType(), pair.renames(), whole, seen);
     }
+    updating = false;
     for (final var word : words) converted(word[0], word[1], whole, seen);
     for (final var name : held) owners(name, whole);
     for (final var name : named) {
@@ -327,7 +334,11 @@ final class ImageMetadata {
   ) {
     final var from = typeOf(source);
     final var to = typeOf(target);
-    if (from == null || to == null || !seen.add(from.getQualifiedName() + "->" + to.getQualifiedName())) return;
+    if (
+      from == null ||
+      to == null ||
+      !seen.add(from.getQualifiedName() + (updating ? "=>" : "->") + to.getQualifiedName())
+    ) return;
     final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
     if (!from.getPermittedSubclasses().isEmpty() || !to.getPermittedSubclasses().isEmpty()) {
       final var cases = new HashMap<String, TypeMirror>();
@@ -378,6 +389,9 @@ final class ImageMetadata {
         for (var i = 0; i < from.getTypeArguments().size(); i++) {
           converted(from.getTypeArguments().get(i), to.getTypeArguments().get(i), whole, seen);
         }
+      } else if (updating && typeOf(target) instanceof TypeElement same && !jdk(same)) {
+        open(same, whole);
+        walk(source, target, Map.of(), whole, seen);
       }
       return;
     }
