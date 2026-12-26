@@ -56,11 +56,15 @@ import java.util.Set;
  * <p>Built as a GraalVM native image, this is the native-image gate in CI. Each step leans on a
  * different piece of what an image has to carry: generated code found through {@code StackWalker}
  * and {@code ServiceLoader}, method references read back through {@code SerializedLambda}, and
- * runtime mappers that reach accessors through method handles. {@code reflect-config.json} and
- * {@code serialization-config.json} beside this class register what the runtime steps need, and
- * nothing more: the steps that say "no registration" run over types neither file names.
+ * runtime mappers that reach accessors through method handles. telescope-codegen writes the
+ * metadata of every chain and updater it compiles; {@code reflect-config.json} and {@code
+ * serialization-config.json} beside this class register only what the chains built in this class's
+ * methods need, and the steps that say "no registration" register nothing by hand.
  */
 public final class OrderRun {
+
+  // Set inside a native image, at build time and at run time, and absent on a JVM.
+  private static final boolean IN_IMAGE = System.getProperty("org.graalvm.nativeimage.imagecode") != null;
 
   private static final Clock TODAY = Clock.fixed(Instant.parse("2026-11-12T10:00:00Z"), ZoneOffset.UTC);
   private static final Address ADA_HOME = new Address("12 St James's Square", "London", "SW1Y 4JH");
@@ -140,6 +144,9 @@ public final class OrderRun {
     results.add(step("an updater changes the slot a change names by its id, and keeps the rest", OrderRun::rackUpdate));
     results.add(step("explain says how a mapper runs, and a trace shows each value it gave", OrderRun::explainTrace));
     results.add(
+      step("a class registered nowhere is refused by name in the image, never read as empty", OrderRun::crateRefused)
+    );
+    results.add(
       step(
         "a shelf is restocked through a generated edit mapper bound to its service, with no registration",
         OrderRun::shelfRestock
@@ -213,8 +220,8 @@ public final class OrderRun {
     );
   }
 
-  // PlaceOrderV2 and PlaceOrder have no reflection registration, so a mapper that fell back to the
-  // runtime path fails here.
+  // PlaceOrderV2 and PlaceOrder are registered only by the metadata the processor writes for the
+  // chains that reach them.
   private static void versionTwoRequest() {
     final var request = versionTwoOrder();
     final var command = RequestMappers.V2.map(request);
@@ -429,8 +436,8 @@ public final class OrderRun {
     expect(WarehouseMappers.PARCEL.explain().generated(), "the parcel mapper is not on the generated path");
   }
 
-  // check runs the conversion the runtime path builds from the chain's words, so StockLine and
-  // StockLevel are registered for reflection.
+  // check runs the conversion the runtime path builds from the chain's words, over StockLine and
+  // StockLevel, which the processor's metadata registers.
   private static void stockCheck() {
     final var refused = WarehouseMappers.LEVEL.check(new StockLine("mug-01", "twelve", "two"));
     expect(
@@ -476,9 +483,8 @@ public final class OrderRun {
     expect(WarehouseMappers.LAMBDA_TAG.explain().generated(), "the lambda tag mapper is not on the generated path");
   }
 
-  // check runs the conversion the runtime path builds from the chain's words, so the classes it
-  // reads and builds are registered for reflection, and the chain's class for its method
-  // references.
+  // check runs the conversion the runtime path builds from the chain's words, over the classes the
+  // processor's metadata registers, the chain's class for its method references included.
   private static void shelfCheck() {
     final var counted = new ShelfCount("mug-01", "12", "A4");
     final var accepted = WarehouseMappers.COUNTED.check(counted);
@@ -517,10 +523,9 @@ public final class OrderRun {
     }
   }
 
-  // Built here, the chains run on the runtime path, which reads back the method references of their
-  // steps, so ItemsV2 and VersionTwoMappers are registered for reflection, the classes alone. The
-  // runtime path also reads the components of every record below the pair, so NewLine and NewLineV2
-  // are registered whole.
+  // Built here, the chains run on the runtime path, so Batch and BatchLines are registered by hand.
+  // The records below them and the classes their steps name are reached by chains the processor
+  // compiles, so its metadata registers those.
   private static void restocking() {
     final var lines = map(Batch.class).to(BatchLines.class).set(BatchLines::items).from(Batch::items, ItemsV2::lines);
     final var back = map(BatchLines.class)
@@ -537,8 +542,9 @@ public final class OrderRun {
     expect(batch.equals(back.map(converted)), "back: " + back.map(converted));
   }
 
-  // Rack, Slot and the changes have no reflection registration, so the updaters run their
-  // generated code.
+  // Rack, Slot and the changes are registered only by the processor's metadata, and the updaters
+  // run
+  // their generated code.
   private static void rackUpdate() {
     final var rack = new Rack();
     rack.getSlots().add(slot(1L, "MUG-01", 24));
@@ -564,7 +570,7 @@ public final class OrderRun {
   }
 
   // explain and trace print the same tables on both paths: the generated mapper, and one built
-  // here, on the runtime path over classes registered for reflection.
+  // here, on the runtime path over classes the processor's metadata registers.
   private static void explainTrace() {
     final var shelf = new Shelf();
     shelf.setSku("mug-01");
@@ -609,6 +615,27 @@ public final class OrderRun {
       ✓ label  "A4"      ShelfCount.bin"""
     );
     expect(wrong.isEmpty(), String.join("\n", wrong));
+  }
+
+  // Crate is registered nowhere and no chain the processor compiles reaches it, so a chain built
+  // here, on the runtime path, cannot read it in an image, and is refused naming the class. On the
+  // JVM it maps.
+  private static void crateRefused() {
+    final var crate = new Crate();
+    crate.setSku("mug-01");
+    crate.setCount(12);
+    crate.setLabel("A4");
+    try {
+      final var tag = map(Crate.class).to(ShelfTag.class).map(crate);
+      expect(!IN_IMAGE, "an unregistered crate was read in the image: " + tag);
+      expect(new ShelfTag("mug-01", 12, "A4").equals(tag), "tag: " + tag);
+    } catch (final IllegalStateException refused) {
+      expect(IN_IMAGE, "a crate was refused on the JVM: " + refused.getMessage());
+      expect(
+        refused.getMessage().contains("Register " + Crate.class.getName() + " for reflection"),
+        "the refusal does not name the class: " + refused.getMessage()
+      );
+    }
   }
 
   private static void differs(final List<String> wrong, final String actual, final String expected) {

@@ -21,30 +21,31 @@ either lets the project claim native support or names the real gap.
 native-image is what we verify. Each step prints `PASS` / `FAIL` and the process exits non-zero on any failure — so
 `native-image` compiling and running the binary **is** the test.
 
-| Step                                                    | Substrate mechanic under test                                                                                 |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Public view, order list, dashboard rows, version 2 view | the order service's chains, run through the code generated for them and found through `ServiceLoader`         |
-| Version 2 request and items                             | a generated chain over records with no registration, its step methods called by name and never decoded        |
-| New order, PATCH, paid and shipped                      | the generated code's `addLine` calls, found by type, and the held list a PATCH changes in place               |
-| Partner import                                          | the reflection-free generated `@FromMap` binder: the control (no LMF, no `SerializedLambda`)                  |
-| Import trace                                            | a runtime `Telescope.fromMap(...)` finding each line's generated binder through its `ServiceLoader` entry     |
-| Partner JSON                                            | the binder `@FromJson` generates, checked against the runtime `JsonBinder` building each record reflectively  |
-| Carrier scan                                            | a generated `@FromJson` binder over a record with no reflection registration at all                           |
-| Invoice                                                 | a generated chain over one record holding the order, the seller and the totals                                |
-| Orders waiting to ship                                  | LMF-dispatched bean getter `Function` (`ofBean(...).field(getter).read()`, the `Beans` read path)             |
-| Navigator read and update                               | `OrderDtoTelescope.of().shipping().trackingNumber()`, with the navigator in `serialization-config.json`       |
-| Carrier's city in capitals                              | `SerializedLambda` method-reference decode + LMF record reader + cached canonical-ctor `MethodHandle`         |
-| Shipment notice                                         | a runtime record to record chain, carrying a nested record and an enum                                        |
-| Warehouse ticket                                        | a runtime record to bean chain: no-arg-ctor `Supplier` + LMF setter `BiConsumer` writers (the `Beans` path)   |
-| Carrier label                                           | a runtime record to builder chain: `builder()` `Supplier` + fluent-setter `BiFunction` + `build()` `Function` |
-| Two checks                                              | `check` naming one and then two values it cannot take, through the runtime conversion                         |
-| Parcel, shelf tag                                       | chains run by the code generated for them, over types with no registration                                    |
-| Pick list                                               | fused `Telescope.all` over generated navigator paths, on records with no `reflect-config.json` entry          |
-| Carrier webhook                                         | runtime chains over `Envelope<String>` and `Envelope<TrackingCode>`, each filled by a lambda                  |
-| Restocking batch                                        | runtime chains whose steps name `ItemsV2::lines` and a static method, both classes loaded by name             |
-| Rack update                                             | a generated updater matching a slot by its id, over beans with no registration                                |
-| Explain and trace                                       | the same tables from the generated code and from a runtime chain                                              |
-| Shelf restock                                           | a generated mapper and updater bound to their service with `with(...)`                                        |
+| Step                                                    | Substrate mechanic under test                                                                                             |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Public view, order list, dashboard rows, version 2 view | the order service's chains, run through the code generated for them and found through `ServiceLoader`                     |
+| Version 2 request and items                             | a generated chain over records only the processor's metadata registers, its step methods called by name and never decoded |
+| New order, PATCH, paid and shipped                      | the generated code's `addLine` calls, found by type, and the held list a PATCH changes in place                           |
+| Partner import                                          | the reflection-free generated `@FromMap` binder: the control (no LMF, no `SerializedLambda`)                              |
+| Import trace                                            | a runtime `Telescope.fromMap(...)` finding each line's generated binder through its `ServiceLoader` entry                 |
+| Partner JSON                                            | the binder `@FromJson` generates, checked against the runtime `JsonBinder` building each record reflectively              |
+| Carrier scan                                            | a generated `@FromJson` binder over a record with no reflection registration at all                                       |
+| Invoice                                                 | a generated chain over one record holding the order, the seller and the totals                                            |
+| Orders waiting to ship                                  | LMF-dispatched bean getter `Function` (`ofBean(...).field(getter).read()`, the `Beans` read path)                         |
+| Navigator read and update                               | `OrderDtoTelescope.of().shipping().trackingNumber()`, with the navigator in `serialization-config.json`                   |
+| Carrier's city in capitals                              | `SerializedLambda` method-reference decode + LMF record reader + cached canonical-ctor `MethodHandle`                     |
+| Shipment notice                                         | a runtime record to record chain, carrying a nested record and an enum                                                    |
+| Warehouse ticket                                        | a runtime record to bean chain: no-arg-ctor `Supplier` + LMF setter `BiConsumer` writers (the `Beans` path)               |
+| Carrier label                                           | a runtime record to builder chain: `builder()` `Supplier` + fluent-setter `BiFunction` + `build()` `Function`             |
+| Two checks                                              | `check` naming one and then two values it cannot take, through the runtime conversion                                     |
+| Parcel, shelf tag                                       | chains run by the code generated for them, over types only the processor's metadata registers                             |
+| Pick list                                               | fused `Telescope.all` over generated navigator paths, on records with no `reflect-config.json` entry                      |
+| Carrier webhook                                         | runtime chains over `Envelope<String>` and `Envelope<TrackingCode>`, each filled by a lambda                              |
+| Restocking batch                                        | runtime chains whose steps name `ItemsV2::lines` and a static method, both classes loaded by name                         |
+| Rack update                                             | a generated updater matching a slot by its id, over beans only the processor's metadata registers                         |
+| Explain and trace                                       | the same tables from the generated code and from a runtime chain                                                          |
+| Unregistered crate                                      | a runtime chain over a bean registered nowhere, refused by name in the image                                              |
+| Shelf restock                                           | a generated mapper and updater bound to their service with `with(...)`                                                    |
 
 `Records` / `Beans` live in `:internal`, JPMS-sealed to `:core`, so the verifier cannot call them directly. It reaches
 the identical LMF call sites through the public `Telescope.of(...).field(...).read()` /

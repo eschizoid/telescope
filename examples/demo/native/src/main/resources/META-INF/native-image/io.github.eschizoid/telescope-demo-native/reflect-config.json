@@ -1,71 +1,5 @@
 [
   {
-    "name": "io.github.eschizoid.telescope.demo.order.Order",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.order.Customer",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.order.OrderLine",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.OrderDto",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.OrderSummary",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.OrderRow",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.OrderV2Dto",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.ImportedOrder",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.ImportedLine",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.nativeimage.ShelfCount",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.nativeimage.ShelfTag",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
     "name": "io.github.eschizoid.telescope.demo.nativeimage.Address",
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true,
@@ -124,35 +58,5 @@
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true,
     "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.nativeimage.StockLine",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.nativeimage.StockLevel",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.NewLine",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.NewLineV2",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.ItemsV2"
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.nativeimage.VersionTwoMappers"
   }
 ]
