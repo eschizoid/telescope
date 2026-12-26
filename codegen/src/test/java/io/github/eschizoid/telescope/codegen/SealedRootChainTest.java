@@ -168,6 +168,32 @@ class SealedRootChainTest {
   }
 
   @Test
+  @DisplayName("a case with a property its target case lacks converts, that property unread, on both paths")
+  void caseWithAPropertyLeftUnread() {
+    assertEquals(
+      "CardView:CardView[number=4242, holder=ann] | CashView:CashView[amount=3] | null | " +
+        "CardView:CardView[number=4242, holder=ann]",
+      both(
+        model(
+          MAPPER,
+          "public sealed interface Payment permits Card, Cash {}",
+          "public record Card(String number, String holder, String note) implements Payment {}",
+          "public record Cash(int amount) implements Payment {}",
+          "public sealed interface PaymentView permits CardView, CashView {}",
+          "public record CardView(String number, String holder) implements PaymentView {}",
+          "public record CashView(int amount) implements PaymentView {}",
+          """
+          public final class Samples {
+            private Samples() {}
+            static final List<Payment> SENT = List.of(new Card("4242", "ann", "n"), new Cash(3));
+          }
+          """
+        )
+      )
+    );
+  }
+
+  @Test
   @DisplayName(
     "a case of a case among the target's cases has no property, so every case could become it, refused on both paths"
   )

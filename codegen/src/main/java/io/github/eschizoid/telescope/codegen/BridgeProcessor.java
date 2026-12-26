@@ -5741,7 +5741,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         for (final var chosen : chainCases.getOrDefault(sourceCaseEl.getQualifiedName().toString(), List.of())) {
           if (targetPermitsFq.contains(chosen.getQualifiedName().toString())) caseTarget = chosen.asType();
         }
-        if (caseTarget != null && lenientPairs.contains(ownPair)) lenientPairs.add(
+        // A case converts forward only where the chain's own pair does, a source property the
+        // target case lacks left unread.
+        if (
+          caseTarget != null && (lenientPairs.contains(ownPair) || (ownConfig != null && ownConfig.lenient()))
+        ) lenientPairs.add(
           lanePair(
             sourceCaseEl.getQualifiedName().toString(),
             ((TypeElement) ((DeclaredType) caseTarget).asElement()).getQualifiedName().toString()
