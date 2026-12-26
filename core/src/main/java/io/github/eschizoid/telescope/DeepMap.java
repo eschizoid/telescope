@@ -740,7 +740,11 @@ public final class DeepMap {
     // checked together once the outermost call has made them all. A chain whose target holds no
     // reference at any depth opens no check.
     final var iso = EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, target) ? referencing(r.iso) : r.iso;
-    final var mapper = Mapper.withChecker(Mapper.create(iso::to, source, target, trail), ignored ->
+    // A conversion the composed handle builds whole runs through a function calling the handle as
+    // a constant; any other through its Iso.
+    final var composed = MhIso.forward(iso);
+    final Function<A, B> forward = composed != null ? composed : iso::to;
+    final var mapper = Mapper.withChecker(Mapper.create(forward, source, target, trail), ignored ->
       checkConversion(source, target, checkSteps, services)
     );
     if (services != null || (!ServiceRows.any(steps) && r.cache.references.isEmpty())) return mapper;
@@ -2815,12 +2819,17 @@ public final class DeepMap {
         ties.backwardWriter(),
         handedBackward
       );
+      // At a chain's pair building a record, its words are slots of the record's one build.
+      final var folded =
+        cache instanceof PairCache chained && chained.chain && !chained.checks
+          ? foldedWords(telescopeFixups, byTargetName, source, target, tgtRefl)
+          : null;
       final Iso<S, T> baseIso = assembleIso(
         source,
         target,
         srcRefl,
         tgtRefl,
-        byTargetName,
+        folded != null ? folded : byTargetName,
         bySourceName,
         ties,
         cache instanceof PairCache located && located.locates,
@@ -2834,7 +2843,7 @@ public final class DeepMap {
       cache.put(
         key,
         ties.pointingBack(
-          telescopeFixups.isEmpty()
+          telescopeFixups.isEmpty() || folded != null
             ? baseIso
             : TelescopeFixups.wrap(
                 baseIso,
@@ -4508,6 +4517,54 @@ public final class DeepMap {
       chain,
       needed
     );
+  }
+
+  /**
+   * The steps of a chain's pair building a record, with the property each of {@code fixups} writes
+   * filled by its word's slot in place of the placeholder the pair's build gives it, so the record
+   * is built once, with every value; null where a word is gated by a condition or writes through a
+   * path, or the composed handle does not build the record. The composed handle runs the words'
+   * slots after the slots of one name, in the order the record declares its components, which is
+   * the order the words run in when each is written over the record the pair's build made.
+   */
+  private static Map<String, FieldStep> foldedWords(
+    final List<Mapping<?, ?>> fixups,
+    final Map<String, FieldStep> byTargetName,
+    final Class<?> source,
+    final Class<?> target,
+    final Reflective tgtRefl
+  ) {
+    if (fixups.isEmpty() || !target.isRecord() || !MhIso.composesBuild(source, target, null)) return null;
+    final var names = Set.of(tgtRefl.names(target));
+    final var folded = new LinkedHashMap<>(byTargetName);
+    for (final var fixup : fixups) {
+      final Telescope<?, ?> written;
+      final Iso<Object, Object> word;
+      switch (fixup) {
+        case Constant<?, ?, ?> c -> {
+          written = c.targetTelescope();
+          word = MhIso.wordValue(c.value());
+        }
+        case Compute<?, ?, ?> c -> {
+          written = c.targetTelescope();
+          word = MhIso.word(c.supplier());
+        }
+        case ComputeFromSource<?, ?, ?> c -> {
+          written = c.targetTelescope();
+          @SuppressWarnings("unchecked")
+          final var function = (Function<Object, Object>) c.function();
+          word = MhIso.word(WordHandles.of(function), function);
+        }
+        default -> {
+          return null;
+        }
+      }
+      if (written.hops.size() != 1 || !written.stepsThroughProperties() || written.firstHopName() == null) return null;
+      final var name = tgtRefl.normalize(written.firstHopName());
+      if (!names.contains(name)) return null;
+      folded.put(name, new FieldStep(null, name, word));
+    }
+    return folded;
   }
 
   /**

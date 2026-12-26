@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * MethodHandle-combinator assembly of a structural conversion {@link Iso} where each side is a
@@ -182,6 +183,11 @@ public final class MhIso {
   private static final MethodHandle ISO_FROM;
   // (Object) -> boolean  ==  value != null. Guards a primitive bean setter against a null value.
   private static final MethodHandle NON_NULL;
+  // (Object) -> boolean  ==  value == null.
+  private static final MethodHandle IS_NULL;
+  // (Class, Class, Throwable) -> Object : throws what a composed leaf's forward lets a failure
+  // travel as.
+  private static final MethodHandle RETHROWN;
   // (Object, String, String, String) -> Object : the value, or a chain's refusal of a null a
   // primitive would have to take.
   private static final MethodHandle NEEDED;
@@ -194,6 +200,7 @@ public final class MhIso {
   private static final MethodHandle ENTRY_KEY; //          (Object) -> Object        Map.Entry.getKey
   private static final MethodHandle ENTRY_VALUE; //        (Object) -> Object      Map.Entry.getValue
   private static final MethodHandle ALLOCATE; // (Function, Object) -> Object
+  private static final MethodHandle SUPPLY; // (Supplier) -> Object
   // (Throwable, Object, Class, Class) -> Object : relabels a fused nested-conversion failure.
   private static final MethodHandle THROW_CONVERSION;
   // (Function, RuntimeException) -> Object : throws a failure a located slot names, as it travels.
@@ -214,6 +221,12 @@ public final class MhIso {
       ISO_TO = lk.findVirtual(Iso.class, "to", MethodType.methodType(Object.class, Object.class));
       ISO_FROM = lk.findVirtual(Iso.class, "from", MethodType.methodType(Object.class, Object.class));
       NON_NULL = lk.findStatic(Objects.class, "nonNull", MethodType.methodType(boolean.class, Object.class));
+      IS_NULL = lk.findStatic(Objects.class, "isNull", MethodType.methodType(boolean.class, Object.class));
+      RETHROWN = lk.findStatic(
+        MhIso.class,
+        "rethrown",
+        MethodType.methodType(Object.class, Class.class, Class.class, Throwable.class)
+      );
       CHECKED = lk.findStatic(
         ResultCheck.class,
         "checked",
@@ -238,6 +251,7 @@ public final class MhIso {
         .findVirtual(Map.Entry.class, "getValue", MethodType.methodType(Object.class))
         .asType(MethodType.methodType(Object.class, Object.class));
       ALLOCATE = lk.findVirtual(Function.class, "apply", MethodType.methodType(Object.class, Object.class));
+      SUPPLY = lk.findVirtual(Supplier.class, "get", MethodType.methodType(Object.class));
       THROW_CONVERSION = lk.findStatic(
         MhIso.class,
         "throwConversion",
@@ -448,6 +462,80 @@ public final class MhIso {
   }
 
   /**
+   * The forward conversion of {@code iso} as a function that calls the composed handle as a
+   * constant, so the JIT can compile the whole conversion into a caller that inlines the function,
+   * where {@code iso} is a composed leaf; null for every other Iso. It answers what {@code iso.to}
+   * answers: null for null, and a failure as {@code to} lets it travel.
+   */
+  @SuppressWarnings("unchecked")
+  public static <S, T> Function<S, T> forward(final Iso<S, T> iso) {
+    if (!(iso instanceof Leaf<S, T> leaf)) return null;
+    final MethodHandle nullGuarded = MethodHandles.guardWithTest(
+      IS_NULL,
+      MethodHandles.dropArguments(MethodHandles.constant(Object.class, null), 0, Object.class),
+      leaf.rawForward()
+    );
+    final MethodHandle handler = MethodHandles.dropArguments(
+      MethodHandles.insertArguments(RETHROWN, 0, leaf.sourceClass(), leaf.targetClass()),
+      1,
+      Object.class
+    );
+    final var function = HandleFunctions.of(MethodHandles.catchException(nullGuarded, Throwable.class, handler));
+    return (Function<S, T>) (Function<?, ?>) function;
+  }
+
+  /** Throws {@code e} as a composed leaf's forward lets it travel. */
+  private static Object rethrown(final Class<?> from, final Class<?> to, final Throwable e) {
+    throw rethrow(from, to, e);
+  }
+
+  /**
+   * The slot of a target property a word fills from the whole source rather than from one property
+   * of it: the value {@code function} gives for the source, on the composed handle, where it runs
+   * after every slot a property of one name fills.
+   */
+  public static Iso<Object, Object> word(final Function<Object, Object> function) {
+    return new Word(ALLOCATE.bindTo(function), function);
+  }
+
+  /**
+   * As {@link #word(Function)}, with {@code filter}, {@code (Object) -> Object}, a handle doing
+   * what {@code function} does, on the composed handle in its place.
+   */
+  public static Iso<Object, Object> word(final MethodHandle filter, final Function<Object, Object> function) {
+    return new Word(filter.asType(MethodType.methodType(Object.class, Object.class)), function);
+  }
+
+  /** As {@link #word(Function)}, for the value {@code supplier} gives, whatever the source. */
+  public static Iso<Object, Object> word(final Supplier<?> supplier) {
+    return new Word(MethodHandles.dropArguments(SUPPLY.bindTo(supplier), 0, Object.class), source -> supplier.get());
+  }
+
+  /** As {@link #word(Function)}, for {@code value}, whatever the source. */
+  public static Iso<Object, Object> wordValue(final Object value) {
+    return new Word(MethodHandles.dropArguments(MethodHandles.constant(Object.class, value), 0, Object.class), source ->
+      value
+    );
+  }
+
+  /**
+   * A slot a word fills: {@code filter}, {@code (Object) -> Object}, takes the whole source, and
+   * {@code to} gives what it gives. Forward only, since a word reads the source and writes nothing
+   * back.
+   */
+  private record Word(MethodHandle filter, Function<Object, Object> whole) implements Iso<Object, Object> {
+    @Override
+    public Object to(final Object source) {
+      return whole.apply(source);
+    }
+
+    @Override
+    public Object from(final Object value) {
+      throw new UnsupportedOperationException("a word fills its property forward only");
+    }
+  }
+
+  /**
    * What a chain's slot writing a primitive refuses a null with: {@code property}, the primitive
    * property as {@code Item.quantity}, and {@code field}, where the value was read, or null where a
    * level around it names that. A slot with none writes the primitive's default, or skips a setter.
@@ -627,8 +715,10 @@ public final class MhIso {
           srcCls
         );
       }
+      // A word's slot runs after every slot a property of one name fills, as a word written over
+      // the object those build would.
       final int[] declared = new int[filters.length];
-      for (var j = 0; j < declared.length; j++) declared[j] = j;
+      for (var j = 0; j < declared.length; j++) declared[j] = slotIso[j] instanceof Word ? declared.length + j : j;
       final MethodHandle filtered = declaredOrder
         ? inOrder(tgtCtor, filters, declared)
         : MethodHandles.filterArguments(tgtCtor, 0, filters);
@@ -872,6 +962,8 @@ public final class MhIso {
     final MethodHandle isoDir,
     final Iso<Object, Object> identity
   ) {
+    // A word's slot: the word's filter, handed the whole source.
+    if (slotIso instanceof Word word) return word.filter().asType(MethodType.methodType(slotType, srcCls));
     // A located slot: its conversion's own filter, with a failure it throws forward named by the
     // slot's property in a catch around it, which costs nothing until something is thrown.
     if (slotIso instanceof Located located) {
