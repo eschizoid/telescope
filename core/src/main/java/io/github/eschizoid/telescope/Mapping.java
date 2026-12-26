@@ -56,7 +56,9 @@ sealed interface Mapping<A, B> extends MapStep permits Constant, Compute, Comput
     return new Constant<>(Telescope.of(tgtClass).field(tgt), value);
   }
 
-  /** The word writing what {@code supplier} gives, asked on every call, into {@code tgt}'s property. */
+  /**
+   * The word writing what {@code supplier} gives, asked on every call, into {@code tgt}'s property.
+   */
   static <A, B, X> Mapping<A, B> compute(final Accessor<B, X> tgt, final Supplier<? extends X> supplier) {
     final Class<B> tgtClass = LambdaIntrospection.receiverClassOf(tgt);
     return new Compute<>(Telescope.of(tgtClass).field(tgt), supplier);

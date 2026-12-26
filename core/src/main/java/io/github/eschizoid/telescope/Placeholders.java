@@ -35,8 +35,8 @@ final class Placeholders {
 
   /**
    * Type-aware placeholder Iso for a target field with no source counterpart in {@code DeepMap}'s
-   * recursive resolver. Picks the filler based on the target field's type and whether a word
-   * writes through the field as its first hop.
+   * recursive resolver. Picks the filler based on the target field's type and whether a word writes
+   * through the field as its first hop.
    */
   static Iso<Object, Object> placeholderIsoFor(final Class<?> fieldType, final boolean claimedByTelescopeWrite) {
     if (fieldType == null) return NULLING_ISO;
@@ -53,9 +53,8 @@ final class Placeholders {
   /**
    * Iso that materialises a fresh default-tree instance of {@code type} on every call. Used as the
    * placeholder for target fields a word writes through that have no same-name source counterpart —
-   * the post-fixup overlay descends into the allocated instance and
-   * writes the leaf, so a fully-flat source can be lifted into a deeply-nested target without
-   * per-hop allocation glue.
+   * the post-fixup overlay descends into the allocated instance and writes the leaf, so a
+   * fully-flat source can be lifted into a deeply-nested target without per-hop allocation glue.
    *
    * <p>Records recurse via their canonical constructor with default component values. Beans
    * (JavaBean shape) get a fresh instance from their public no-arg constructor. Anything without a

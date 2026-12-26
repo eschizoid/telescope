@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope;
 
-
 /**
  * The row {@link Mapping#compute(Telescope.Accessor, MapChain.FromSource) Mapping.compute(Accessor,
  * FromSource)} builds: a target property filled, on every forward call, with what {@code function}

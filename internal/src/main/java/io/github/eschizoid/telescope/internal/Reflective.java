@@ -2,7 +2,6 @@ package io.github.eschizoid.telescope.internal;
 
 import io.github.eschizoid.telescope.internal.optics.Iso;
 import io.github.eschizoid.telescope.internal.optics.Lens;
-
 import io.github.eschizoid.telescope.internal.pairing.PairedTypes;
 import io.github.eschizoid.telescope.internal.pairing.PairingRules;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
@@ -392,5 +391,4 @@ public record Reflective(
     final var writer = Beans.autoWriter((Class) cls);
     return writer.construct(Beans.propertyNames(cls), valueByName);
   }
-
 }

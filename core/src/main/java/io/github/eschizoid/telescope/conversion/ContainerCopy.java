@@ -319,7 +319,10 @@ public final class ContainerCopy {
       this.backWrite = backWrite;
     }
 
-    /** Points every element of {@code elements} at {@code owner}, where the elements have a back-reference. */
+    /**
+     * Points every element of {@code elements} at {@code owner}, where the elements have a
+     * back-reference.
+     */
     void pointBack(final Object owner, final Object elements) {
       if (backWrite == null || !(elements instanceof Collection<?> all)) return;
       for (final var element : all) if (element != null) backWrite.accept(element, owner);
@@ -337,7 +340,10 @@ public final class ContainerCopy {
    * @return the links
    */
   @SuppressWarnings("unchecked")
-  public static <O, E> Links links(final Function<? super O, ?> held, final BiConsumer<? super E, ? super O> backWrite) {
+  public static <O, E> Links links(
+    final Function<? super O, ?> held,
+    final BiConsumer<? super E, ? super O> backWrite
+  ) {
     return new Links((Function<Object, Object>) held, (BiConsumer<Object, Object>) backWrite);
   }
 

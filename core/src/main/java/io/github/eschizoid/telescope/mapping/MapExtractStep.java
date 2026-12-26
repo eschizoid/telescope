@@ -27,8 +27,8 @@ public sealed interface MapExtractStep permits Extract, Require {
 
   /**
    * Target accessor — the method reference that names the target component receiving the converted
-   * value. Recovered via {@code SerializedLambda}, as a chain's accessors are, so the field name and
-   * type flow into the rebuild step without an explicit declaration.
+   * value. Recovered via {@code SerializedLambda}, as a chain's accessors are, so the field name
+   * and type flow into the rebuild step without an explicit declaration.
    */
   Accessor<?, ?> targetAccessor();
 

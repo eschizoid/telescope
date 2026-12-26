@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope;
 
-
 /**
  * Literal correspondence from {@link Mapping#constant(Telescope.Accessor, Object)
  * Mapping.constant(Accessor, X)}. Stamps the captured value at the target location on each call.

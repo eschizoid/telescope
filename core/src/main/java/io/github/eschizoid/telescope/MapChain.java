@@ -122,8 +122,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
 
   /**
    * What {@code fromService} calls on a service with the value a word hands on, written as a method
-   * reference: {@code Catalog::price} for {@code BigDecimal price(LineDto)} on {@code Catalog}. It is
-   * {@code Serializable} so that building the mapper can read the class of service it takes.
+   * reference: {@code Catalog::price} for {@code BigDecimal price(LineDto)} on {@code Catalog}. It
+   * is {@code Serializable} so that building the mapper can read the class of service it takes.
    *
    * @param <S> the service
    * @param <A> the value handed on

@@ -51,12 +51,12 @@ final class BuiltIns {
 
   /**
    * The conversion between a property of {@code source}, the scalar {@code from}, and one of {@code
-   * target}, the scalar {@code to}. {@code enumName} is the name in
-   * source of the enum on either side, or null where neither is one. Where {@code nullStays}, a
-   * null converts to null into a primitive too, for a chain, which refuses it where it is written.
-   * Where {@code clientValues}, as in the mapper of a chain, a refusal of text says under it that
-   * {@code check} names the value's field instead. Where {@code checks}, as in the conversion
-   * {@code check} runs, it is a {@link NotAValue}.
+   * target}, the scalar {@code to}. {@code enumName} is the name in source of the enum on either
+   * side, or null where neither is one. Where {@code nullStays}, a null converts to null into a
+   * primitive too, for a chain, which refuses it where it is written. Where {@code clientValues},
+   * as in the mapper of a chain, a refusal of text says under it that {@code check} names the
+   * value's field instead. Where {@code checks}, as in the conversion {@code check} runs, it is a
+   * {@link NotAValue}.
    */
   static Iso<Object, Object> iso(
     final Class<?> source,

@@ -1339,10 +1339,11 @@ public final class PairingRules<T> {
   /**
    * The refusal of a {@code via} row whose class's methods of one name are handed the {@code
    * side}'s {@code property}, of type {@code propertyType}, as it is, when {@link
-   * #viaParameterNeverFitting} finds none of {@code parameters} can take it, or null. A parameter whose class no value of the property can
-   * be an instance of is named by {@code simpleName}, as {@link PairingMessages#viaMapperNeverFits}
-   * names it; one whose type arguments the property never has is named in full beside the
-   * property's type, as {@link PairingMessages#viaMapperArgumentsNeverFit} names it.
+   * #viaParameterNeverFitting} finds none of {@code parameters} can take it, or null. A parameter
+   * whose class no value of the property can be an instance of is named by {@code simpleName}, as
+   * {@link PairingMessages#viaMapperNeverFits} names it; one whose type arguments the property
+   * never has is named in full beside the property's type, as {@link
+   * PairingMessages#viaMapperArgumentsNeverFit} names it.
    */
   public String viaNeverFitsRefusal(
     final String source,

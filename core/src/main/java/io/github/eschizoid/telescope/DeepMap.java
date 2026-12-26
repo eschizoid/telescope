@@ -34,7 +34,6 @@ import java.io.Serial;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.invoke.MethodType;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -2031,10 +2030,13 @@ public final class DeepMap {
     final Iso<Object, Object> identity = Iso.identity();
 
     // Composed-handle leaf for record/bean pairs: the conversion is one (S)→T MethodHandle — no
-    // Object[] intermediate, no boxing on same-type fields (identity slots read primitive-to-primitive
+    // Object[] intermediate, no boxing on same-type fields (identity slots read
+    // primitive-to-primitive
     // straight into the canonical constructor, a bean's constructor, its builder members or its
-    // setters). Non-identity slots (rename with conversion, nested pair, container lift) still route
-    // through their per-slot Iso. This is a build-time shape decision, not a runtime fallback, and it
+    // setters). Non-identity slots (rename with conversion, nested pair, container lift) still
+    // route
+    // through their per-slot Iso. This is a build-time shape decision, not a runtime fallback, and
+    // it
     // stays lattice-routed — the composed handle is the leaf Iso's transform.
     //
     // It composes when MhIso.composesBuild reproduces the writer the target's path picks, so the
@@ -2164,63 +2166,65 @@ public final class DeepMap {
       ? throughWriter(target, tgtNames, targetWriter)
       : tgtRefl.positionalBuilder(target, tgtHolderReaders, tgtHolderConstructor);
     final var order = checks ? CheckPlaces.declaredOrder(target, tgtNames) : null;
-    return oneWay(checks
-      ? s -> {
-          if (s == null) return null;
-          final var tgtArr = new Object[slotMaps.tgtArity()];
-          var refused = false;
-          final var checking = Checks.current();
-          for (final var i : order) {
-            if (!fwdTakes[i]) continue;
-            final var sp = slotMaps.fwdSrcPos()[i];
-            final var iso = slotMaps.fwdIso()[i];
-            // A trace records what each property was handed and given, by the property's name.
-            checking.enterTarget(tgtNames[i]);
-            try {
-              final Object v;
+    return oneWay(
+      checks
+        ? s -> {
+            if (s == null) return null;
+            final var tgtArr = new Object[slotMaps.tgtArity()];
+            var refused = false;
+            final var checking = Checks.current();
+            for (final var i : order) {
+              if (!fwdTakes[i]) continue;
+              final var sp = slotMaps.fwdSrcPos()[i];
+              final var iso = slotMaps.fwdIso()[i];
+              // A trace records what each property was handed and given, by the property's name.
+              checking.enterTarget(tgtNames[i]);
               try {
-                v = sp < 0 ? null : srcReaders[sp].apply(s);
-              } catch (final RuntimeException failure) {
-                // A trace shows the getter that threw at the field it fills, and goes on.
-                if (!checking.tracing()) throw failure;
-                checking.failed(false, null, failure, true);
-                checking.threw(source.getSimpleName() + "::" + Applying.FACTS.accessor(source, srcNames[sp]), -1);
-                tgtArr[i] = CheckPlaces.REFUSED;
-                refused = true;
-                continue;
+                final Object v;
+                try {
+                  v = sp < 0 ? null : srcReaders[sp].apply(s);
+                } catch (final RuntimeException failure) {
+                  // A trace shows the getter that threw at the field it fills, and goes on.
+                  if (!checking.tracing()) throw failure;
+                  checking.failed(false, null, failure, true);
+                  checking.threw(source.getSimpleName() + "::" + Applying.FACTS.accessor(source, srcNames[sp]), -1);
+                  tgtArr[i] = CheckPlaces.REFUSED;
+                  refused = true;
+                  continue;
+                }
+                tgtArr[i] = iso == identity ? v : iso.to(v);
+                // A null a primitive would have to take is refused where map refuses it.
+                if (tgtArr[i] == null && needed != null && needed[i] != null) {
+                  checking.refuse(needed[i].field(), CheckWording.valueNeeded());
+                  tgtArr[i] = CheckPlaces.REFUSED;
+                }
+                checking.gave(sp >= 0, v, tgtArr[i], tgtArr[i] == CheckPlaces.REFUSED);
+              } finally {
+                checking.leaveTarget();
               }
+              refused |= tgtArr[i] == CheckPlaces.REFUSED;
+            }
+            return refused ? (T) CheckPlaces.REFUSED : (T) CheckPlaces.built(() -> tgtBuilderFn.apply(tgtArr));
+          }
+        : s -> {
+            if (s == null) return null;
+            final var tgtArr = new Object[slotMaps.tgtArity()];
+            for (var i = 0; i < slotMaps.tgtArity(); i++) {
+              if (!fwdTakes[i]) continue;
+              final var sp = slotMaps.fwdSrcPos()[i];
+              final var v = sp < 0 ? null : srcReaders[sp].apply(s);
+              final var iso = slotMaps.fwdIso()[i];
               tgtArr[i] = iso == identity ? v : iso.to(v);
-              // A null a primitive would have to take is refused where map refuses it.
               if (tgtArr[i] == null && needed != null && needed[i] != null) {
-                checking.refuse(needed[i].field(), CheckWording.valueNeeded());
-                tgtArr[i] = CheckPlaces.REFUSED;
+                throw ValueRefused.needed(
+                  needed[i].property(),
+                  primitiveWritten(target, tgtNames[i], targetWriter)
+                ).under(needed[i].field());
               }
-              checking.gave(sp >= 0, v, tgtArr[i], tgtArr[i] == CheckPlaces.REFUSED);
-            } finally {
-              checking.leaveTarget();
             }
-            refused |= tgtArr[i] == CheckPlaces.REFUSED;
+            return tgtBuilderFn.apply(tgtArr);
           }
-          return refused ? (T) CheckPlaces.REFUSED : (T) CheckPlaces.built(() -> tgtBuilderFn.apply(tgtArr));
-        }
-      : s -> {
-          if (s == null) return null;
-          final var tgtArr = new Object[slotMaps.tgtArity()];
-          for (var i = 0; i < slotMaps.tgtArity(); i++) {
-            if (!fwdTakes[i]) continue;
-            final var sp = slotMaps.fwdSrcPos()[i];
-            final var v = sp < 0 ? null : srcReaders[sp].apply(s);
-            final var iso = slotMaps.fwdIso()[i];
-            tgtArr[i] = iso == identity ? v : iso.to(v);
-            if (tgtArr[i] == null && needed != null && needed[i] != null) {
-              throw ValueRefused.needed(
-                needed[i].property(),
-                primitiveWritten(target, tgtNames[i], targetWriter)
-              ).under(needed[i].field());
-            }
-          }
-          return tgtBuilderFn.apply(tgtArr);
-        });
+    );
   }
 
   /**
@@ -2241,8 +2245,8 @@ public final class DeepMap {
 
   /**
    * Precomputes the source→target slot translation table and per-slot Iso array once at type-pair
-   * build time. Sentinel slot {@code -1} for "no corresponding source field" (placeholder rows where
-   * {@code step.sourceName} is null): the value defaults to {@code null}.
+   * build time. Sentinel slot {@code -1} for "no corresponding source field" (placeholder rows
+   * where {@code step.sourceName} is null): the value defaults to {@code null}.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static SlotMaps buildSlotMaps(

@@ -18,10 +18,7 @@ import java.util.function.Supplier;
  * <p>Package-private — users construct via {@link Mapping#compute Mapping.compute} and never see
  * this type at the call site.
  */
-record Compute<A, B, X>(
-  Telescope<B, X> targetTelescope,
-  Supplier<? extends X> supplier
-) implements Mapping<A, B> {
+record Compute<A, B, X>(Telescope<B, X> targetTelescope, Supplier<? extends X> supplier) implements Mapping<A, B> {
   /** Returns {@code null} — no source-side accessor; outer-pair pinning. */
   @Override
   public Class<A> sourceClass() {
