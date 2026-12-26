@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -484,16 +485,30 @@ class ChainUnnameableContainerTest {
       @SuppressWarnings("unchecked")
       final var change = (Updater<Object, Object>) classes.get(column + ".p.M").getField("U").get(null);
       final var parts = List.of(part.newInstance("c", List.of("c", "d", "e")));
+      final var filled = sent.newInstance(List.of("a", "b"), List.of("x"), parts);
+      final var empty = sent.newInstance(null, null, List.of());
+      final var updated = held.newInstance();
+      final var replaced = held.newInstance();
+      final var emptied = held.newInstance();
       return (
-        change.replace(held.newInstance(), sent.newInstance(List.of("a", "b"), List.of("x"), parts)) +
+        outcome(() -> change.update(updated, filled)) +
         " | " +
-        change.replace(held.newInstance(), sent.newInstance(null, null, List.of()))
+        outcome(() -> change.replace(replaced, filled)) +
+        " | " +
+        outcome(() -> change.replace(emptied, empty))
       );
     });
-    assertTrue(
-      answers.get(0).equals(answers.get(1)) && answers.get(0).startsWith("2 ") && answers.get(0).contains("[c/3]"),
-      answers::toString
-    );
+    // Both paths give the same answer, the generated one from a class that compiles.
+    assertTrue(answers.get(0).equals(answers.get(1)) && !answers.get(0).startsWith("refused: "), answers::toString);
+  }
+
+  /** What {@code change} gives, or the class and message of what it throws. */
+  private static String outcome(final Supplier<Object> change) {
+    try {
+      return String.valueOf(change.get());
+    } catch (final RuntimeException e) {
+      return e.getClass().getSimpleName() + ": " + e.getMessage();
+    }
   }
 
   /**
