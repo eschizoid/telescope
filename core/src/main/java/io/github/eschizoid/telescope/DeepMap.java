@@ -1996,8 +1996,8 @@ public final class DeepMap {
    * the step table names for it, through that step's {@link Iso}, and the target is built from the
    * values. Where {@link MhIso#composesBuild} reproduces the writer the target's path picks, the
    * reads, the steps and the build are one composed handle; otherwise, and in the conversion check
-   * runs, an array leaf reads the source's properties into the target's slots and builds the
-   * target from them.
+   * runs, an array leaf reads the source's properties into the target's slots and builds the target
+   * from them.
    */
   private static <S, T> Iso<S, T> assembleIso(
     final Class<S> source,

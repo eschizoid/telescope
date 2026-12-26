@@ -7318,7 +7318,7 @@ class CrossPathCorpusTest {
       "  public int letters() { return first.length() + last.length(); }\n}\n",
     "public class %1$sNames {\n" +
       "  public static final %1$sNames INSTANCE = new %1$sNames();\n" +
-      "  public static final io.github.eschizoid.telescope.mapping.Mapping.FromSource<%1$sSrc, String> HELD =" +
+      "  public static final io.github.eschizoid.telescope.MapChain.FromSource<%1$sSrc, String> HELD =" +
       " s -> \"held \" + s.first();\n" +
       "  public static final java.util.function.Function<%1$sSrc, String> PLAIN = s -> \"plain \" + s.first();\n" +
       "  public static String full(final %1$sSrc s) { return s.first() + \" \" + s.last(); }\n" +

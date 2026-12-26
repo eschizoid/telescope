@@ -186,9 +186,11 @@ final class ChainForm {
       "((?:(?:public|private|protected|static|final)\\s+)*)(?:[\\w.]+\\.)?(TwoWayMapper|Mapper)\\s*" +
       "<\\s*([\\w.]+(?:<[^>]*>)?)\\s*,\\s*([\\w.]+(?:<[^>]*>)?)\\s*>\\s+(\\w+)\\s*="
   );
-  // The older form's types are gone, so an import of one is left out of the chain's source.
+  // The older form's types are gone, and its rows are no public type, so an import of one is left
+  // out of the chain's source.
   private static final Pattern OLDER_IMPORT = Pattern.compile(
-    "import\\s+io\\.github\\.eschizoid\\.telescope\\.(?:annotations\\.Bridges?|conversion\\.TwoWayMapper)\\s*;\\s*"
+    "import\\s+(?:static\\s+)?io\\.github\\.eschizoid\\.telescope\\.(?:annotations\\.Bridges?|" +
+      "conversion\\.TwoWayMapper|mapping\\.Mapping(?:\\.\\*)?)\\s*;\\s*"
   );
   private static final Pattern FACTORY = Pattern.compile(
     "^\\s*(?:io\\.github\\.eschizoid\\.telescope\\.)?Telescope\\s*\\.\\s*(\\w+)\\s*\\("
