@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -30,16 +31,38 @@ public final class Writes {
     Runnable make();
   }
 
-  private final List<Write> writes = new ArrayList<>();
-  private final List<Runnable> made = new ArrayList<>();
-  private final Map<Object, Boolean> entered = new IdentityHashMap<>();
-  private final Map<Object, Map<String, Object>> latest = new IdentityHashMap<>();
+  // Each made the first time it is needed, so a change that adds no write, or enters no nested
+  // object, allocates none of them.
+  private List<Write> writes;
+  private List<Runnable> made;
+  private Map<Object, Boolean> entered;
+  private Map<Object, Map<String, Object>> latest;
+
+  // Whether these writes are made early, by makeNow, and so may be undone.
+  private final boolean undoable;
 
   /** An empty list of writes. */
-  public Writes() {}
+  public Writes() {
+    this(false);
+  }
+
+  private Writes(final boolean undoable) {
+    this.undoable = undoable;
+  }
+
+  /** An empty list of writes made early, by {@link #makeNow}, each of which may be undone. */
+  static Writes undoable() {
+    return new Writes(true);
+  }
+
+  /** Whether these writes are made early, by {@link #makeNow}, each of which may be undone. */
+  boolean isUndoable() {
+    return undoable;
+  }
 
   /** Adds {@code write}, made after every write added before it. */
   public void add(final Write write) {
+    if (writes == null) writes = new ArrayList<>();
     writes.add(write);
   }
 
@@ -50,10 +73,39 @@ public final class Writes {
    */
   public <V> void set(final Supplier<? extends V> read, final Consumer<? super V> write, final V value) {
     final V old = read.get();
-    writes.add(() -> {
+    add(() -> {
       write.accept(value);
       return () -> write.accept(old);
     });
+  }
+
+  /**
+   * Adds the write of {@code value} into {@code owner} through {@code setter}, made after every
+   * write added before it, {@code old}, the value its getter gave once {@code value} was worked
+   * out, being the one put back. Every getter is called before the first write, so a getter that
+   * fails leaves nothing written. One object holds the write and its undoing.
+   */
+  public <O, V> void set(final O owner, final V value, final BiConsumer<? super O, ? super V> setter, final V old) {
+    add(new Setting<>(owner, old, setter, value));
+  }
+
+  /** The write of {@code value} into {@code owner}, which undoes itself by writing {@code old}. */
+  private record Setting<O, V>(
+    O owner,
+    V old,
+    BiConsumer<? super O, ? super V> setter,
+    V value
+  ) implements Write, Runnable {
+    @Override
+    public Runnable make() {
+      setter.accept(owner, value);
+      return this;
+    }
+
+    @Override
+    public void run() {
+      setter.accept(owner, old);
+    }
   }
 
   /**
@@ -62,18 +114,19 @@ public final class Writes {
    * writes, with no getter called once the writes start.
    */
   public Object latest(final Object owner, final String property, final Object held) {
-    final var set = latest.get(owner);
+    final var set = latest == null ? null : latest.get(owner);
     return set == null || !set.containsKey(property) ? held : set.get(property);
   }
 
   /** Remembers that a write added sets {@code property} of {@code owner} to {@code value}. */
   public void setsTo(final Object owner, final String property, final Object value) {
+    if (latest == null) latest = new IdentityHashMap<>();
     latest.computeIfAbsent(owner, unused -> new HashMap<>()).put(property, value);
   }
 
   /** How many writes were added so far and not made. */
   public int size() {
-    return writes.size();
+    return writes == null ? 0 : writes.size();
   }
 
   /**
@@ -81,19 +134,25 @@ public final class Writes {
    * write {@code early} made before, so {@link #undo} puts them back.
    */
   public void makeNow(final Writes early) {
-    made.addAll(early.made);
-    early.made.clear();
-    for (final var write : early.writes) made.add(write.make());
-    early.writes.clear();
+    if (made == null) made = new ArrayList<>();
+    if (early.made != null) {
+      made.addAll(early.made);
+      early.made.clear();
+    }
+    if (early.writes != null) {
+      for (final var write : early.writes) made.add(write.make());
+      early.writes.clear();
+    }
   }
 
   /** Whether a write was made by {@link #makeNow}. */
   boolean madeAny() {
-    return !made.isEmpty();
+    return made != null && !made.isEmpty();
   }
 
   /** Puts back, last first, every value a write made by {@link #makeNow} replaced. */
   public void undo() {
+    if (made == null) return;
     for (var i = made.size() - 1; i >= 0; i--) made.get(i).run();
     made.clear();
   }
@@ -108,6 +167,7 @@ public final class Writes {
    *     field}, where the client sent it
    */
   public void enter(final Object sent, final String field) {
+    if (entered == null) entered = new IdentityHashMap<>();
     if (entered.put(sent, Boolean.TRUE) != null) throw new RefusedValueException(
       field,
       ApplyWording.sentContainsItself()
@@ -118,15 +178,17 @@ public final class Writes {
 
   /** Marks {@code sent} as worked out. */
   public void leave(final Object sent) {
-    entered.remove(sent);
+    if (entered != null) entered.remove(sent);
     final var references = ContainerCopy.referencesOpen();
     if (references != null) references.leaveProperty();
   }
 
   /** Makes every write, in the order they were added. */
   public void run() {
-    for (final var write : writes) write.make();
-    writes.clear();
-    made.clear();
+    if (writes != null) {
+      for (final var write : writes) write.make();
+      writes.clear();
+    }
+    if (made != null) made.clear();
   }
 }

@@ -1,0 +1,117 @@
+package io.github.eschizoid.telescope.codegen;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The code generated for an updater that only copies sent values works the change out in locals and
+ * writes through the setters once nothing is refused, holding no list of writes or of refusals, and
+ * leaves any refusal to the change worked out in full. Matched elements that only copy are checked
+ * first and written by one write for them all, and every list of refusals is made at its first
+ * refusal.
+ */
+class ApplyDirectWritesTest {
+
+  private static final String SOURCE = """
+    package x;
+
+    import static io.github.eschizoid.telescope.Telescope.apply;
+
+    import io.github.eschizoid.telescope.conversion.Updater;
+    import java.util.ArrayList;
+    import java.util.List;
+
+    public class C {
+      public record S(String name, Integer quantity) {}
+
+      public record Lines(List<LineSent> lines) {}
+
+      public record LineSent(Long id, Integer quantity) {}
+
+      public static class H {
+        private String name;
+        private int quantity;
+        public String getName() { return name; }
+        public void setName(final String v) { name = v; }
+        public int getQuantity() { return quantity; }
+        public void setQuantity(final int v) { quantity = v; }
+      }
+
+      public static class Order {
+        private List<Line> lines = new ArrayList<>();
+        public List<Line> getLines() { return lines; }
+        public void setLines(final List<Line> v) { lines = v; }
+      }
+
+      public static class Line {
+        private Long id;
+        private int quantity;
+        public Long getId() { return id; }
+        public void setId(final Long v) { id = v; }
+        public int getQuantity() { return quantity; }
+        public void setQuantity(final int v) { quantity = v; }
+      }
+    }
+
+    interface M {
+      Updater<C.S, C.H> R = apply(C.S.class).to(C.H.class);
+
+      Updater<C.LineSent, C.Line> LINE = apply(C.LineSent.class).to(C.Line.class).matching(C.Line::getId);
+
+      Updater<C.Lines, C.Order> LINES = apply(C.Lines.class).to(C.Order.class).each(C.Order::getLines, LINE);
+    }
+    """;
+
+  private static ProcessorHarness.Compilation compiled() {
+    final var compiled = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      ProcessorHarness.source("x.C", SOURCE)
+    );
+    assertTrue(compiled.success(), compiled::errorMessages);
+    return compiled;
+  }
+
+  /** The text of the method of {@code code} whose declaration starts with {@code head}. */
+  private static String method(final String code, final String head) {
+    final var start = code.indexOf(head);
+    assertTrue(start >= 0, () -> "no " + head + " in\n" + code);
+    final var end = code.indexOf("\n  }\n", start);
+    return code.substring(start, end);
+  }
+
+  @Test
+  @DisplayName("an update and a replace that only copy call the setters before they work the change out in full")
+  void copiesAreWrittenDirectly() {
+    final var code = compiled().generated().get("x.M_R");
+    for (final var verb : List.of("update", "replace")) {
+      final var body = method(code, " " + verb + "(final ");
+      final var direct = body.indexOf("held.setQuantity(");
+      final var full = body.indexOf("Changes.change(");
+      assertTrue(direct >= 0 && direct < full, () -> verb + " writes no setter before the full change:\n" + body);
+      assertTrue(body.indexOf("held.setName(") < full, () -> verb + ":\n" + body);
+      assertFalse(body.contains("new Writes"), () -> verb + ":\n" + body);
+    }
+  }
+
+  @Test
+  @DisplayName(
+    "matched elements that only copy are checked first and written by one write, refusals listed at the first"
+  )
+  void elementsCollectOnlyWhatIsRefused() {
+    final var compiled = compiled();
+    final var line = method(compiled.generated().get("x.M_LINE"), "public static void prepareUpdate(");
+    assertFalse(line.contains("Changes.refusals()"), line);
+    assertTrue(line.contains("List<RefusedValueException> v1 = null;"), line);
+    assertTrue(line.contains("writes.set(held, "), line);
+    assertFalse(line.contains("held::"), line);
+    final var lines = compiled.generated().get("x.M_LINES");
+    assertFalse(method(lines, " update(final ").contains("held.set"), lines);
+    final var matched = method(lines, " void prepareUpdate(final ");
+    assertTrue(matched.contains("M_LINE::checkUpdate, M_LINE::writeUpdate, writes);"), matched);
+  }
+}

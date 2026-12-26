@@ -508,10 +508,13 @@ final class ApplyEmitter {
     body.line("    if (sent == null) return null;");
     body.line("    return build(sent" + args + ", new Writes());");
     body.line("  }").blank();
+    final var pairs = new Pairs(analysis, keys);
+    final var direct = pairs.top();
     body.line("  /** Writes into {@code held} only what {@code sent} sends, and returns {@code held}. */");
     body.line(
       "  public static " + held + " update(final " + held + " held, final " + sent + " sent" + services + ") {"
     );
+    if (direct.copiesOnly()) direct.directChange(body, true);
     body.line("    Changes.change(writes -> prepareUpdate(held, sent" + args + ", writes));");
     body.line("    return held;");
     body.line("  }").blank();
@@ -519,10 +522,10 @@ final class ApplyEmitter {
     body.line(
       "  public static " + held + " replace(final " + held + " held, final " + sent + " sent" + services + ") {"
     );
+    if (direct.copiesOnly()) direct.directChange(body, false);
     body.line("    Changes.change(writes -> prepareReplace(held, sent" + args + ", writes));");
     body.line("    return held;");
     body.line("  }").blank();
-    final var pairs = new Pairs(analysis, keys);
     pairs.emit(body);
     final var plan = analysis.plan();
     body.line("  /** The key {@code sent} names, or null where it names none. */");
@@ -618,6 +621,21 @@ final class ApplyEmitter {
     writeProvider(analysis);
   }
 
+  /**
+   * Whether a change of {@code analysis}'s own pair copies sent properties only, through no
+   * service, so working it out a second time reads and converts the same values again and asks no
+   * bean twice; where {@code keyed}, the pair may have a key, which an element's change checks.
+   */
+  private static boolean copiesOnly(final Analysis analysis, final boolean keyed) {
+    final var plan = analysis.plan();
+    if (!analysis.services().isEmpty() || plan.steps().isEmpty()) return false;
+    if (!keyed && plan.keyHeld() != null) return false;
+    for (final var step : plan.steps()) {
+      if (!(step instanceof ApplyRules.Copy<TypeMirror> copy) || (!keyed && copy.key())) return false;
+    }
+    return true;
+  }
+
   /** The {@code ApplyCode} the mapper runs, as a constant of the class. */
   private void code(final Source body, final Analysis analysis) {
     final var read = analysis.read();
@@ -665,6 +683,19 @@ final class ApplyEmitter {
     body.line("      if (update) prepareUpdate(held, sent" + cast + ", writes);");
     body.line("      else prepareReplace(held, sent" + cast + ", writes);");
     body.line("    }").blank();
+    if (copiesOnly(analysis, false)) {
+      body.line("    @Override");
+      body.line(
+        "    public void change(final " +
+          held +
+          " held, final " +
+          sent +
+          " sent, final boolean update, final Object[] services) {"
+      );
+      body.line("      if (update) " + analysis.simple() + ".update(held, sent);");
+      body.line("      else " + analysis.simple() + ".replace(held, sent);");
+      body.line("    }").blank();
+    }
     body.line("    @Override");
     body.line("    public boolean keyed() {");
     body.line("      return " + (analysis.plan().keyHeld() != null) + ";");
@@ -704,14 +735,22 @@ final class ApplyEmitter {
       this.keys = keys;
     }
 
+    /** The mapper's own pair. */
+    Pair top() {
+      final var read = analysis.read();
+      return new Pair(
+        this,
+        analysis.plan(),
+        "",
+        read.held().getSimpleName().toString(),
+        read.sent().getSimpleName().toString()
+      );
+    }
+
     /** Writes every pair's methods into {@code out}: the mapper's own first. */
     void emit(final Source out) {
       final var top = analysis.plan();
-      final var read = analysis.read();
-      new Pair(this, top, "", read.held().getSimpleName().toString(), read.sent().getSimpleName().toString()).emit(
-        out,
-        true
-      );
+      top().emit(out, true);
       for (var i = 0; i < order.size(); i++) {
         final var key = order.get(i);
         final var at = paths.get(key);
@@ -832,7 +871,77 @@ final class ApplyEmitter {
      * it replaces, so a set's refusal made after it can put that value back.
      */
     private String setTo(final String property, final String value) {
-      return "writes.set(held::" + getter(held, property) + ", held::" + setter(property) + ", " + value + ");";
+      return (
+        "writes.set(held, " +
+        value +
+        ", " +
+        name(held) +
+        "::" +
+        setter(property) +
+        ", held." +
+        getter(held, property) +
+        "());"
+      );
+    }
+
+    /**
+     * Whether a change of this pair can be made with the values it works out held in locals: it
+     * copies sent properties only, by no key and through no service, so working it out a second
+     * time reads and converts the same values again and asks no bean twice.
+     */
+    boolean copiesOnly() {
+      return ApplyEmitter.copiesOnly(analysis, false);
+    }
+
+    /**
+     * The lines making an {@code update}, or a {@code replace}, of a pair that {@link #copiesOnly}
+     * with no list of writes: every value is read and converted, and every getter called, in the
+     * order working the change out does, into locals, and the setters are called once all of that
+     * is done. Anything refused or failing on the way leaves the change to the lines after these,
+     * which work it out in full and report it, before anything is written; a setter failing once
+     * the writes start fails the change as it would there.
+     */
+    void directChange(final Source out, final boolean update) {
+      locals = 0;
+      final var writing = fresh();
+      final var failure = fresh();
+      final var writes = new ArrayList<String>();
+      out.line("    var " + writing + " = false;");
+      out.line("    try {");
+      for (final var step : plan.steps()) {
+        final var copy = (ApplyRules.Copy<TypeMirror>) step;
+        final var property = copy.property();
+        final var value = fresh();
+        out.line("      final var " + value + " = " + sentRead(copy.sent()) + ";");
+        // A null for a primitive is refused by the change worked out in full.
+        if (!update && copy.primitive()) out.line("      java.util.Objects.requireNonNull(" + value + ");");
+        final String written;
+        if (copy.converts() != null) {
+          final var converted = fresh();
+          final var none = update || copy.primitive() ? "null" : nullOf(copy);
+          out.line(
+            "      final var " + converted + " = " + value + " == null ? " + none + " : " + converted(copy, value) + ";"
+          );
+          written = converted;
+        } else if (!update && !copy.primitive() && copy.widen() != null) {
+          written = value + " == null ? " + nullOf(copy) + " : " + converted(copy, value);
+        } else written = converted(copy, value);
+        final var read = "held." + getter(held, property) + "();";
+        final var write = "held." + setter(property) + "(" + written + ");";
+        if (update) {
+          out.line("      if (" + value + " != null) " + read);
+          writes.add("      if (" + value + " != null) " + write);
+        } else {
+          out.line("      " + read);
+          writes.add("      " + write);
+        }
+      }
+      out.line("      " + writing + " = true;");
+      for (final var write : writes) out.line(write);
+      out.line("      return held;");
+      out.line("    } catch (final RuntimeException " + failure + ") {");
+      out.line("      if (" + writing + ") throw " + failure + ";");
+      out.line("    }");
     }
 
     /** A local not yet declared in the method being written. */
@@ -859,7 +968,7 @@ final class ApplyEmitter {
       if (new MirrorFacts(new MirrorProps(env.getTypeUtils(), env.getElementUtils())).buildable(held.asType())) {
         out.line("    final var made = new " + heldName + "();");
         final var refused = fresh();
-        out.line("    final var " + refused + " = Changes.refusals();");
+        out.line("    List<RefusedValueException> " + refused + " = null;");
         for (final var step : plan.steps()) collected(out, refused, placeOf(step), () -> build(out, step));
         refuse(out, refused);
         out.line("    return made;");
@@ -873,6 +982,12 @@ final class ApplyEmitter {
       nothingMethod(out);
       prepareMethod(out, top, true);
       prepareMethod(out, top, false);
+      if (top && ApplyEmitter.copiesOnly(analysis, true)) {
+        checkMethod(out, true);
+        writeMethod(out, true);
+        checkMethod(out, false);
+        writeMethod(out, false);
+      }
     }
 
     /**
@@ -1206,8 +1321,19 @@ final class ApplyEmitter {
       // Every write is worked out, each after a refused one too, so every bean is asked; then every
       // value refused is thrown together, in the order of the properties.
       final var refused = fresh();
-      out.line("    final var " + refused + " = Changes.refusals();");
-      if (top && plan.keyHeld() != null) {
+      out.line("    List<RefusedValueException> " + refused + " = null;");
+      if (top) keyChecked(out);
+      for (final var step : plan.steps()) collected(out, refused, placeOf(step), () -> prepare(out, step, update));
+      refuse(out, refused);
+      out.line("  }").blank();
+    }
+
+    /**
+     * The lines refusing a change sent for another object than the one changed, where the pair has
+     * a key: nothing below it is worked out then.
+     */
+    private void keyChecked(final Source out) {
+      if (plan.keyHeld() != null) {
         final var key = fresh();
         final var holds = fresh();
         if (plan.keyConverts() == null) out.line("    final var " + key + " = key(sent);");
@@ -1236,9 +1362,112 @@ final class ApplyEmitter {
         out.line("      );");
         out.line("    }");
       }
-      for (final var step : plan.steps()) collected(out, refused, placeOf(step), () -> prepare(out, step, update));
+    }
+
+    /**
+     * The method checking an {@code update}, or a {@code replace}, of this pair as {@code prepare}
+     * works it out, gathering no write: every value read and converted, every getter called and
+     * every refusal made in the same order; it answers whether the change writes anything.
+     */
+    private void checkMethod(final Source out, final boolean update) {
+      locals = 0;
+      final var verb = update ? "Update" : "Replace";
+      out.line(
+        "  /** Checks " +
+          (update ? "an update" : "a replace") +
+          " of {@code held} from {@code sent} as {@code prepare" +
+          verb +
+          "} works it out, gathering no write: whether it writes anything. */"
+      );
+      out.line(
+        "  public static boolean check" + verb + "(final " + name(held) + " held, final " + name(sent) + " sent) {"
+      );
+      final var refused = fresh();
+      final var writes = fresh();
+      out.line("    List<RefusedValueException> " + refused + " = null;");
+      out.line("    var " + writes + " = false;");
+      keyChecked(out);
+      for (final var step : plan.steps()) {
+        collected(out, refused, placeOf(step), () -> checked(out, (ApplyRules.Copy<TypeMirror>) step, update, writes));
+      }
       refuse(out, refused);
+      out.line("    return " + writes + ";");
       out.line("  }").blank();
+    }
+
+    /**
+     * The lines checking one copy: the value read, refused where a replace sends a null for a
+     * primitive, converted where a conversion can refuse it, and the getter called, where prepare
+     * writes it.
+     */
+    private void checked(
+      final Source out,
+      final ApplyRules.Copy<TypeMirror> copy,
+      final boolean update,
+      final String writes
+    ) {
+      if (copy.key()) return;
+      final var value = fresh();
+      out.line("    final var " + value + " = " + sentRead(copy.sent()) + ";");
+      final var read = "held." + getter(held, copy.property()) + "();";
+      final var converts = copy.converts() != null ? "Changes.box(" + copied(copy, value, update) + "); " : "";
+      if (update) {
+        out.line("    if (" + value + " != null) { " + converts + read + " " + writes + " = true; }");
+        return;
+      }
+      if (copy.primitive()) refuseNull(out, copy, value);
+      out.line("    " + converts + read);
+      out.line("    " + writes + " = true;");
+    }
+
+    /**
+     * The method writing an {@code update}, or a {@code replace}, of this pair that {@code check}
+     * checked: each value read and converted again, and set.
+     */
+    private void writeMethod(final Source out, final boolean update) {
+      locals = 0;
+      final var verb = update ? "Update" : "Replace";
+      out.line(
+        "  /** Writes " +
+          (update ? "an update" : "a replace") +
+          " of {@code held} from {@code sent} that {@code check" +
+          verb +
+          "} checked. */"
+      );
+      out.line(
+        "  public static void write" + verb + "(final " + name(held) + " held, final " + name(sent) + " sent) {"
+      );
+      for (final var step : plan.steps()) {
+        final var copy = (ApplyRules.Copy<TypeMirror>) step;
+        if (copy.key()) continue;
+        final var value = fresh();
+        out.line("    final var " + value + " = " + sentRead(copy.sent()) + ";");
+        final var write = "held." + setter(copy.property()) + "(" + copied(copy, value, update) + ");";
+        out.line("    " + (update ? "if (" + value + " != null) " : "") + write);
+      }
+      out.line("  }").blank();
+    }
+
+    /** The value a copy writes of {@code value}, read from what was sent, as prepare writes it. */
+    private String copied(final ApplyRules.Copy<TypeMirror> copy, final String value, final boolean update) {
+      if (update || copy.primitive() || (copy.widen() == null && copy.converts() == null)) {
+        return converted(copy, value);
+      }
+      return value + " == null ? " + nullOf(copy) + " : " + converted(copy, value);
+    }
+
+    /** The lines refusing a null for a primitive, as a replace refuses it. */
+    private void refuseNull(final Source out, final ApplyRules.Copy<TypeMirror> copy, final String value) {
+      out.line("    if (" + value + " == null) {");
+      out.line("      throw new RefusedValueException(");
+      out.line("        \"" + escape(sentField(copy.sent())) + "\",");
+      out.line(
+        "        \"" +
+          escape(ApplyWording.nullIntoPrimitive(heldPath + "." + copy.property(), copy.type().toString())) +
+          "\""
+      );
+      out.line("      );");
+      out.line("    }");
     }
 
     /**
@@ -1254,13 +1483,7 @@ final class ApplyEmitter {
       for (final var component : sent.getRecordComponents())
         names.add("\"" + escape(component.getSimpleName().toString()) + "\"");
       out.line(
-        "    if (!" +
-          refused +
-          ".isEmpty()) Changes.refuse(" +
-          refused +
-          ", List.of(" +
-          String.join(", ", names) +
-          "));"
+        "    if (" + refused + " != null) Changes.refuse(" + refused + ", List.of(" + String.join(", ", names) + "));"
       );
     }
 
@@ -1294,7 +1517,17 @@ final class ApplyEmitter {
       out.line("    try {");
       step.run();
       out.line("    } catch (final RefusedValueException " + one + ") {");
-      out.line("      " + refused + ".add(Changes.placed(" + one + ", \"" + escape(place) + "\"));");
+      out.line(
+        "      " +
+          refused +
+          " = Changes.refused(" +
+          refused +
+          ", Changes.placed(" +
+          one +
+          ", \"" +
+          escape(place) +
+          "\"));"
+      );
       // A failure after a refusal does not hide it.
       out.line("    } catch (final RuntimeException " + one + ") {");
       out.line("      throw Changes.failed(" + refused + ", " + one + ");");
@@ -1569,6 +1802,11 @@ final class ApplyEmitter {
               (update ? sending + ", " + element.simple() + ".CODE" : sending) +
               ");"
           );
+          // An element whose change copies only is checked first and written by one write for them
+          // all.
+          final var apart = ApplyEmitter.copiesOnly(element, true)
+            ? element.simple() + "::check" + verb + ", " + element.simple() + "::write" + verb + ", "
+            : "";
           out.line(
             "    " +
               matched +
@@ -1589,7 +1827,9 @@ final class ApplyEmitter {
               elementArgs +
               ", " +
               into +
-              "), writes);"
+              "), " +
+              apart +
+              "writes);"
           );
           out.line(
             "    final var " +
