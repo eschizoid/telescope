@@ -1294,7 +1294,9 @@ final class ApplyEmitter {
               made +
               ", " +
               declared(propertyType(held, property)) +
-              ", " +
+              ", \"" +
+              property +
+              "\", " +
               messages(property) +
               ");"
           );

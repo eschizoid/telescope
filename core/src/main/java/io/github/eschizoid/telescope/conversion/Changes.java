@@ -774,6 +774,7 @@ public final class Changes {
         }
       };
     });
+    if (pointBack == null) ContainerCopy.checkMade(owner, property, made, writes);
   }
 
   /**
@@ -851,6 +852,7 @@ public final class Changes {
     final BiConsumer<? super E, ? super O> pointBack,
     final List<? extends E> made,
     final Class<?> declared,
+    final String property,
     final String field,
     final String path,
     final String setterName
@@ -858,14 +860,15 @@ public final class Changes {
     if (made.isEmpty()) return;
     if (adder != null) {
       for (final var element : made) adder.accept(owner, element);
-      return;
+    } else {
+      final var held = getter.apply(owner);
+      final var next = rebuilt(held, List.of(), made, declared, field, path);
+      if (inPlace(owner, getter, held)) ((Collection<E>) held).addAll(made);
+      else if (setter != null) setter.accept(owner, (C) next);
+      else throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
+      if (pointBack != null) for (final var element : made) pointBack.accept(element, owner);
     }
-    final var held = getter.apply(owner);
-    final var next = rebuilt(held, List.of(), made, declared, field, path);
-    if (inPlace(owner, getter, held)) ((Collection<E>) held).addAll(made);
-    else if (setter != null) setter.accept(owner, (C) next);
-    else throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
-    if (pointBack != null) for (final var element : made) pointBack.accept(element, owner);
+    if (pointBack == null) ContainerCopy.checkMade(owner, property, made, null);
   }
 
   /**

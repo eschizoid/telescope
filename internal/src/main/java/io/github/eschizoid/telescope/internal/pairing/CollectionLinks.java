@@ -338,6 +338,37 @@ public final class CollectionLinks {
   }
 
   /**
+   * The refusal of the element at {@code place} of {@code owner}'s collection, as {@code lines[1]},
+   * a {@code @OneToMany} naming {@code mappedBy} as its back-reference, which the element still
+   * holds null after the collection was written: no container policy answered the declaration, and
+   * nothing else set it.
+   */
+  public static String pointsAtNoOwner(
+    final String owner,
+    final String place,
+    final String element,
+    final String mappedBy
+  ) {
+    return RefusalLayout.of(
+      "cannot fill " +
+        owner +
+        "." +
+        place +
+        ": @OneToMany(mappedBy = \"" +
+        mappedBy +
+        "\") says each " +
+        element +
+        " points back, and nothing here sets " +
+        element +
+        "." +
+        mappedBy
+    )
+      .write("io.github.eschizoid:telescope-jpa", "on the class path")
+      .write("add" + element + "(" + element + ") to " + owner, "that sets " + element + "." + mappedBy)
+      .text();
+  }
+
+  /**
    * The refusal of collection {@code collection} of {@code owner}, whose declaration names {@code
    * mappedBy} as its elements' back-reference, where {@code decided} takes none because the element
    * has no setter for it, and the owner has no adder either: nothing would point an element at its
