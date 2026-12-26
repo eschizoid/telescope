@@ -236,9 +236,9 @@ with two orders sent ends in either: which one is not decided.
 
 Not true by design in three places, where the two rules disagree:
 
-- A primitive sent null: both refuse it in one sentence, `a value is needed here (OrderLine.quantity is an int)`, but
-  `map` throws an `IllegalArgumentException`, since what it maps is trusted, and `apply` a `RefusedValueException`,
-  since a client sent it, on `replace` and for every new element, which is complete.
+- A primitive sent null: both refuse it with the reason `a value is needed here`, but `map` throws an
+  `IllegalArgumentException`, since what it maps is trusted, and `apply` a `RefusedValueException`, since a client sent
+  it, on `replace` and for every new element, which is complete.
 - A collection or map sent null: `map` gives null; `replace` empties the held container and keeps the instance, and
   leaves a held null as null, since a replace leaves no element that was not sent and never takes a held container away.
   "A null is not sent" is the rule of `update` alone. Sent empty, any collection or map becomes an empty one, also where

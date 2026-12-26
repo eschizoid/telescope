@@ -241,8 +241,9 @@ Three more rules:
 - A null is never turned into 0 or false. A `null` `Integer` that would fill an `int`, whether by name, through a
   renamed property, steps, a lambda, an object of yours or a mapper, stops the mapping with an
   `IllegalArgumentException` naming where it was read,
-  `items[1].quantity: a value is needed here (Item.quantity is an int)`. An empty `Optional` counts as a null. Say the
-  default with `orElse`: `set(Item::quantity).from(CartItem::quantity).orElse(0)` gives 0 where the cart item has none.
+  `OrderMappers.ORDER could not make an Order: items[1].quantity (a value is needed here)`. An empty `Optional` counts
+  as a null. Say the default with `orElse`: `set(Item::quantity).from(CartItem::quantity).orElse(0)` gives 0 where the
+  cart item has none.
 - `set(...).to(null)` leaves a field empty on purpose. A field the source has nothing for is refused until you say so,
   as `set(Receipt::giftNote).to(null)` does. It writes null, or the default of a primitive:
   `set(Item::quantity).to(null)` writes 0 every time.
@@ -390,7 +391,10 @@ The mapper in the field never changes, so a test cannot leak its beans into anot
 refuses before it reads anything:
 
 ```text
-OrderMappers.ITEM needs a bound Catalog for set(Item::getPrice).fromService(Catalog::price), and none is bound. Inject the Mapper<CartItem, Item> bean, or bind one with OrderMappers.ITEM.with(catalog).
+OrderMappers.ITEM cannot run: it was handed no Catalog, which set(Item::getPrice).fromService(Catalog::price) calls
+
+    Write  OrderMappers.ITEM.with(catalog)         for code no container runs
+    or     inject the Mapper<CartItem, Item> bean  the container hands it over
 ```
 
 ## A list of objects
@@ -493,8 +497,9 @@ not fit.
 **Text that is no number**, when it runs, for a quantity sent as `"three"` into an `int`:
 
 ```text
-'quantity' got "three", not an int
-    If a client sent this value, call check in place of map: it names the field in a 422
+map(Typed.class).to(Picking.class) could not make a Picking: quantity (not a number)
+
+    check(value), in place of map(value), gives every problem at once, each with its place
 ```
 
 Where the value came from a client, `check` gives every such value at once, each named by its field:
