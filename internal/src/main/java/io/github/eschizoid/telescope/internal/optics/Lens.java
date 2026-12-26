@@ -63,8 +63,8 @@ public interface Lens<S, A> extends Affine<S, A>, Getter<S, A> {
    *       readForRebuild} → {@code readProperty}, both of which short-circuit on null source, so
    *       the writer receives null for every off-path property and {@code SettersWriter}'s
    *       construct path null-guards primitive setters with the JLS default. This is the reflective
-   *       bean path the multi-hop {@code mapperForward} writes rely on by default, regardless of
-   *       focus property count.
+   *       bean path a multi-hop typed path through beans writes on, regardless of focus property
+   *       count.
    *   <li>{@code @BeanFocus} codegen-emitted holder lens — the generated setter reads off-path
    *       properties off the source, each null-guarded: {@code (p, v) -> { final var c = new X();
    *       c.setTarget(v); c.setOther(p == null ? null : p.getOther()); return c; }}. So {@code

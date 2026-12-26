@@ -5,7 +5,7 @@ plugins {
     jacoco
 }
 
-description = "telescope-quarkus-deployment — the build steps of the telescope Quarkus extension"
+description = "Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This module holds the build steps of the Quarkus extension; applications add telescope-quarkus."
 
 base {
     archivesName = "telescope-quarkus-deployment"
@@ -77,9 +77,7 @@ publishing {
 
             pom {
                 name.set("telescope-quarkus-deployment")
-                description.set(
-                    "The build steps of the telescope Quarkus extension: mapper field beans, refusal answers and native-image registrations."
-                )
+                description.set("Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This module holds the build steps of the Quarkus extension; applications add telescope-quarkus.")
                 url.set("https://github.com/eschizoid/telescope")
                 inceptionYear.set("2026")
 

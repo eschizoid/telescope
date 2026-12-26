@@ -133,7 +133,7 @@ assertFalse(MAP.trace(s).toString().contains("✗")); assertTrue(MAP.trace(bad).
 ```
 
 **`mapStrict` reads everything.** Every property of the source, and of every class its words read through, is read by a
-word or named in `ignoring`. This law waits for `mapStrict` (branch `feat/map-all`).
+word or named in `ignoring`. The law machine draws no `mapStrict` chain; `MapStrictTest` holds this law.
 
 ```java
 assertEquals(Set.of(), unread(mapStrict(S.class).to(T.class).ignoring(S::note)));
@@ -174,9 +174,8 @@ An object in which nothing was sent is nothing sent, at every depth: an object o
 held, nested, under a new key of a map of objects, or as an element of a matched list sent with no key. A primitive key
 of 0 reads as no key, so an element of nulls only with one is new: give the key an `Integer` or `Long`.
 
-Not true by design once a word fills a property with no source: under the rule that `set(...).fromService(...)` and
-`set(...).to(...)` run on every change, `update(h, NOTHING)` writes those properties, and the law becomes "changes
-nothing but what a `fromService` or a `to` fills".
+Not true by design once a word fills a property with no source: `set(...).fromService(...)` and `set(...).to(...)` run
+on every change, so `update(h, NOTHING)` changes nothing but what a `fromService` or a `to` fills.
 
 **A property not sent keeps its value, at every depth.** Null is "not sent", in a scalar, a nested object, a matched
 element and a map entry.
@@ -203,8 +202,8 @@ them, and a map or a matched list read back holds what was held beside what was 
 assertEquals(U.update(copy(h), x), U.update(U.update(copy(h), x), x));
 ```
 
-Not true by design for an element sent with no key, which is added each time it is sent, and, under the new rule, for a
-bean a `fromService` asks that answers differently each time.
+Not true by design for an element sent with no key, which is added each time it is sent, and for a bean a `fromService`
+asks that answers differently each time.
 
 **A refused change leaves the object exactly as it was**, whatever is refused and wherever: a value sent, a key, a step,
 a bean, a getter. However many values it refuses, one exception names every one, and both paths name the same ones in
@@ -318,8 +317,8 @@ var id = h.getId(); U.replace(h, x); assertEquals(id, h.getId());
   change, `x` holds what the word gives. `assertEquals(v, U.update(h, NOTHING).getX());`
 - `setOnce(H::x)` writes a new element only: a held element keeps `x` through every change.
   `assertEquals(before.getX(), U.replace(h, x).getX());`
-- `protect(...)` becomes an optional guard: a property it names is never written, and naming it is no longer required of
-  a held property nothing writes.
+- `protect(...)` is an optional guard: a property it names is never written, and a held property nothing writes needs no
+  `protect`.
 
 A held property nothing sent names, and no word writes, is not written, and needs no word: what is sent says what may be
 written. A protected property is a guard: what is sent never names it, and an updater whose sent class names it is

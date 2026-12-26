@@ -5,20 +5,19 @@ install them, processor ordering with Lombok, and the JPMS story. [← back to R
 
 ## Compile-time, reflection-free navigation (`@Focus` / `@BeanFocus`)
 
-The reflection-based `Telescope.of(User.class).field(User::name)` path resolves the field name at runtime — fast enough
-for ordinary use (~100 ns), but a typo or a rename surfaces at runtime instead of compile time. Annotate the types you
-navigate with `@Focus` (records) or `@BeanFocus` (POJOs) and add the processor to your build; for each annotated type
-the processor emits a sibling **fluent typed path navigator** that reads like the runtime DSL but is fully
-compile-checked: every read/rebuild is a direct method-ref + constructor call; the only reflection left is a one-time,
-cached method-reference decode when the path object is first built.
+The reflection-based `Telescope.of(User.class).field(User::name)` path resolves the field name at runtime, so a typo or
+a rename surfaces at runtime instead of compile time. Annotate the types you navigate with `@Focus` (records) or
+`@BeanFocus` (POJOs) and add the processor to your build; for each annotated type the processor emits a sibling **fluent
+typed path navigator** that reads like the runtime DSL but is fully compile-checked: every read/rebuild is a direct
+method-ref + constructor call; the only reflection left is a one-time, cached method-reference decode when the path
+object is first built.
 
 **Same path, two ways.** The two surfaces produce the same terminal `Telescope<Company, String>` and the same `update`
 result — they only differ in _when_ the path is resolved (runtime vs `javac`) and _how_ it's dispatched (reflection vs
-direct method-ref + constructor calls). On the [benchmarks](../benchmarks/README.md), the reflective deep-field path
-runs ~5.8x slower than the codegen lens path it desugars to ([current numbers](../benchmarks/README.md)).
+direct method-ref + constructor calls). The [benchmarks](../benchmarks/README.md) measure both.
 
 ```java
-// Reflective — runtime resolution, ~100 ns per field hop
+// Reflective — runtime resolution
 Telescope.of(Company.class)
   .each(Company::departments).each(Department::teams)
   .each(Team::users).field(User::email)
@@ -118,8 +117,7 @@ A mapper field runs the code generated for it when `telescope-codegen` compiled 
 as it runs when it did not. The call site is the same either way, so a build that lost the processor keeps working at
 the runtime path's speed, and on Spring and Quarkus the field has no bean. Three things say which path runs:
 
-- `explain()` on the field's mapper starts `Runs: generated` or `Runs: runtime`, with the reason when it is the runtime
-  path.
+- `explain()` on the field's mapper ends with `RUNS AS generated code`, or says it runs at run time, and why.
 - A field on the runtime path logs one `WARNING` per class and pair, under the `io.github.eschizoid.telescope.Telescope`
   logger, saying why it has no generated code: the processor did not compile the class, it did and `ServiceLoader` finds
   no provider for the class it wrote, or the class on the class path was generated from other words.
@@ -171,7 +169,7 @@ build fails on it.
 
 ## Installing the processor
 
-Add the processor only if you use the `@Focus` path. It's inert otherwise — `@Focus` is source-retention.
+The processor generates and checks every mapper and updater field, and the `@Focus` and `@BeanFocus` navigators.
 
 Gradle (Kotlin DSL):
 

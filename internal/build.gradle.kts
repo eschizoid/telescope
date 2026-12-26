@@ -5,7 +5,7 @@ plugins {
     jacoco
 }
 
-description = "telescope-internal — optic lattice, HKT emulation, and reflection helpers (internal to telescope-core)"
+description = "Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This module holds what telescope-core is built on; depend on telescope-core, not on it."
 
 base {
     archivesName = "telescope-internal"
@@ -102,11 +102,7 @@ publishing {
 
             pom {
                 name.set("telescope-internal")
-                description.set(
-                    "Internal substrate of the telescope optics DSL: optic lattice (Iso/Lens/Prism/Affine/Traversal), " +
-                        "HKT-emulation (Kind/Applicative), per-effect witnesses, and reflection helpers. " +
-                        "Qualified-exported to telescope-core only — do NOT depend on this artifact directly."
-                )
+                description.set("Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This module holds what telescope-core is built on; depend on telescope-core, not on it.")
                 url.set("https://github.com/eschizoid/telescope")
                 inceptionYear.set("2026")
 

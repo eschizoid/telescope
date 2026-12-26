@@ -5,7 +5,7 @@ plugins {
     jacoco
 }
 
-description = "telescope-core — typed mappers for Java records and POJOs between the REST, service and entity layers of a JVM service"
+description = "Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This is the library: the mappers, and typed paths that change values deep inside an object."
 
 base {
     archivesName = "telescope-core"
@@ -139,7 +139,7 @@ publishing {
 
             pom {
                 name.set("telescope-core")
-                description.set("Typed mappers for Java records and POJOs between the REST, service and entity layers of a JVM service.")
+                description.set("Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This is the library: the mappers, and typed paths that change values deep inside an object.")
                 url.set("https://github.com/eschizoid/telescope")
                 inceptionYear.set("2025")
 

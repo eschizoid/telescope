@@ -5,7 +5,7 @@ plugins {
     jacoco
 }
 
-description = "telescope-lombok — annotation processor that emits <X>Telescope<R> navigators for Lombok @Data/@Value/@Builder classes"
+description = "Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This module adds typed paths for classes Lombok writes with @Data, @Value and @Builder."
 
 base {
     archivesName = "telescope-lombok"
@@ -89,7 +89,7 @@ publishing {
 
             pom {
                 name.set("telescope-lombok")
-                description.set("Lombok integration for telescope — emits <X>Telescope<R> navigators for @Data/@Value/@Builder classes.")
+                description.set("Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This module adds typed paths for classes Lombok writes with @Data, @Value and @Builder.")
                 url.set("https://github.com/eschizoid/telescope")
                 inceptionYear.set("2026")
 

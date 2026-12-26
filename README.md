@@ -374,6 +374,7 @@ Company lowered = emails.update(company, String::toLowerCase);   // a new Compan
 - [Codegen](docs/codegen.md), [introspection](docs/introspection.md), [POJOs](docs/pojos.md) and
   [native image](docs/native-image.md).
 - [`examples/demo/`](examples/demo/README.md): an order service on Spring Boot, on Quarkus and as a native image.
+- [Upgrading from 2.5.0](docs/upgrading-to-2.6.md): what changes, and each old line beside its new one.
 - [Design decisions](docs/adr/), one record each.
 
 ## License
