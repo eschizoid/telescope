@@ -153,27 +153,4 @@ class HibernateSubstrateTest {
     assertThat(carol.reports()).isEmpty();
   }
 
-  @Test
-  @DisplayName("a path hops from records to beans through a sealed bridge, narrows to a case and reads a bean field")
-  void aPathNarrowsAfterASealedBridgeHop() {
-    final var purchase = new Purchase("P-1", new CardTender("4111111111111111", "Ada"));
-    final Telescope<Purchase, String> cardNumber = Telescope.of(Purchase.class)
-      .field(Purchase::tender)
-      .then(TenderBridge.BRIDGE)
-      .as(CardTenderEntity.class)
-      .field(CardTenderEntity::getNumber);
-
-    assertThat(cardNumber.find(purchase)).contains("4111111111111111");
-    final var masked = cardNumber.update(purchase, number -> "**** " + number.substring(number.length() - 4));
-    assertThat(masked.tender()).isEqualTo(new CardTender("**** 1111", "Ada"));
-
-    final var cashCurrency = Telescope.of(Purchase.class)
-      .field(Purchase::tender)
-      .then(TenderBridge.BRIDGE)
-      .as(CashTenderEntity.class)
-      .field(CashTenderEntity::getCurrency);
-    assertThat(cashCurrency.find(purchase)).isEmpty();
-    assertThat(cashCurrency.update(purchase, currency -> "EUR")).isEqualTo(purchase);
-    assertThat(TenderBridge.BRIDGE.read(new CashTender("GBP"))).isInstanceOf(CashTenderEntity.class);
-  }
 }

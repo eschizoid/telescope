@@ -16,4 +16,4 @@ import io.github.eschizoid.telescope.Telescope;
  * factories on {@code Mapping}, {@code NullHint} and {@code Cases}, and the compiler upcasts each
  * row to {@code MapStep} at the call site.
  */
-public sealed interface MapStep permits Mapping, WriteHint, NullHint, Cases, BackReference, Rows {}
+public sealed interface MapStep permits Mapping, Cases {}

@@ -217,16 +217,6 @@ public final class BridgeRegistry {
     return Optional.empty();
   }
 
-  /**
-   * Codegen-support seam: the mapper a factory call dispatched to {@code provider} returns. A
-   * provider {@code ServiceLoader} registered for its declaring class is handed {@code built} and
-   * the {@link BridgeGrant} that lets it build the class generated for the field; any other
-   * provider is not called, and {@code built} is returned.
-   */
-  public static TwoWayMapper<?, ?> specialise(final BridgeProvider provider, final TwoWayMapper<?, ?> built) {
-    return registered(provider) ? provider.mapper(built, BridgeGrant.INSTANCE) : built;
-  }
-
   /** As {@link #specialise(BridgeProvider, TwoWayMapper)}, for a forward mapper. */
   public static Mapper<?, ?> specialise(final BridgeProvider provider, final Mapper<?, ?> built) {
     return registered(provider) ? provider.forwardMapper(built, BridgeGrant.INSTANCE) : built;

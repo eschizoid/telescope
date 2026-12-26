@@ -2,24 +2,17 @@ package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.Compute;
 import io.github.eschizoid.telescope.mapping.ComputeFromSource;
-import io.github.eschizoid.telescope.mapping.Conditional;
 import io.github.eschizoid.telescope.mapping.Each;
-import io.github.eschizoid.telescope.mapping.ForwardOnlyTransformTo;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import io.github.eschizoid.telescope.mapping.Served;
-import io.github.eschizoid.telescope.mapping.TypedTransformTo;
-import io.github.eschizoid.telescope.mapping.Via;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -37,16 +30,13 @@ final class ServiceRows {
     return switch (row) {
       case ComputeFromSource<?, ?, ?> c -> c.function() instanceof Served s ? s : null;
       case Compute<?, ?, ?> c -> c.supplier() instanceof Served s ? s : null;
-      case TypedTransformTo<?, ?, ?, ?> t -> t.forward() instanceof Served s ? s : null;
-      case ForwardOnlyTransformTo<?, ?, ?, ?> t -> t.forward() instanceof Served s ? s : null;
-      case Conditional<?, ?> c -> c.predicate() instanceof Served s ? s : servedOf(c.inner());
       default -> null;
     };
   }
 
   /**
-   * The services {@code steps} call: each row's own, in row order, then those of each mapper a
-   * {@code via} row names.
+   * The services {@code steps} call: each row's own, in row order, then those of each mapper a word
+   * names.
    */
   static List<ServiceNeeds.Need> needs(final MapStep[] steps) {
     return needs(steps, List.of());
@@ -62,10 +52,8 @@ final class ServiceRows {
     final var nested = new ArrayList<Object>();
     for (final var step : steps) {
       if (!(step instanceof Mapping<?, ?> row)) continue;
-      if (row instanceof Conditional<?, ?> c && c.predicate() instanceof Served s) own.add(need(s));
-      final var served = row instanceof Conditional<?, ?> c ? servedOf(c.inner()) : servedOf(row);
+      final var served = servedOf(row);
       if (served != null) own.add(need(served));
-      if (row instanceof Via<?, ?> via) nested.add(via.named());
       if (row instanceof Each<?, ?> each) nested.add(each.mapper());
       if (row instanceof ComputeFromSource<?, ?, ?> c && c.function() instanceof ChainWord.Whole whole) {
         nested.add(whole.mapper());
@@ -83,10 +71,7 @@ final class ServiceRows {
     final var nodes = new ArrayList<OpticNode>();
     for (final var step : steps) {
       if (!(step instanceof Mapping<?, ?> row)) continue;
-      if (row instanceof Conditional<?, ?> c && c.predicate() instanceof Served s) {
-        nodes.add(need(s).node(s.service() != null));
-      }
-      final var served = row instanceof Conditional<?, ?> c ? servedOf(c.inner()) : servedOf(row);
+      final var served = servedOf(row);
       if (served != null) nodes.add(need(served).node(served.service() != null));
     }
     return nodes;
@@ -118,7 +103,6 @@ final class ServiceRows {
       if (
         row instanceof Each<?, ?> each && !ServiceNeeds.joined(List.of(), List.of(each.mapper())).isEmpty()
       ) return true;
-      if (row instanceof Via<?, ?> via && !ServiceNeeds.joined(List.of(), List.of(via.named())).isEmpty()) return true;
     }
     return false;
   }
@@ -151,37 +135,12 @@ final class ServiceRows {
         c.targetTelescope(),
         (Supplier) bound(s, services)
       );
-      case TypedTransformTo t when t.forward() instanceof Served s -> new TypedTransformTo(
-        t.src(),
-        t.tgt(),
-        (Function) bound(s, services),
-        t.backward()
-      );
-      case ForwardOnlyTransformTo t when t.forward() instanceof Served s -> new ForwardOnlyTransformTo(
-        t.src(),
-        t.tgt(),
-        (Function) bound(s, services)
-      );
-      case Conditional c -> new Conditional(
-        c.predicate() instanceof Served s ? (Predicate) bound(s, services) : c.predicate(),
-        bindRow(c.inner(), services)
-      );
-      case Via via when via.oneWay() != null -> Mapping.via(
-        via.src(),
-        via.tgt(),
-        (Mapper<?, ?>) ServiceNeeds.bindFrom(via.oneWay(), ServiceNeeds.of(via.oneWay()), services)
-      );
       case Each each -> new Each(
         each.source(),
         each.sourceProperty(),
         each.tgt(),
         (Mapper<?, ?>) ServiceNeeds.bindFrom(each.mapper(), ServiceNeeds.of(each.mapper()), services),
         each.orElse()
-      );
-      case Via via -> new Via(
-        via.src(),
-        via.tgt(),
-        (TwoWayMapper<?, ?>) ServiceNeeds.bindFrom(via.nested(), ServiceNeeds.of(via.nested()), services)
       );
       default -> row;
     };
@@ -201,9 +160,7 @@ final class ServiceRows {
     for (final var field : owner.getDeclaredFields()) {
       if (!Modifier.isStatic(field.getModifiers())) continue;
       final var kind = field.getType();
-      if (kind != TwoWayMapper.class && kind != Mapper.class && kind != MapChain.class) {
-        continue;
-      }
+      if (kind != Mapper.class && kind != MapChain.class) continue;
       try {
         field.trySetAccessible();
         if (field.get(null) == mapper) return owner.getSimpleName() + "." + field.getName();

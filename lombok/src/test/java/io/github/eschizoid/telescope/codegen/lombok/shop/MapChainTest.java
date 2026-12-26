@@ -157,17 +157,6 @@ class MapChainTest {
   }
 
   @Test
-  @DisplayName("a @Bridge field reaching a pair a chain reaches runs its own generated bridge")
-  void aBridgeFieldBesideAChainRunsItsBridge() {
-    assertTrue(TagMappers.LEGACY.explain().generated());
-    final var tag = new Tag();
-    tag.setCode("fragile");
-    final var tagged = new Tagged();
-    tagged.setTags(List.of(tag));
-    assertEquals("fragile", TagMappers.TAGGED.map(tagged).getTags().getFirst().getCode());
-  }
-
-  @Test
   @DisplayName("an order's status becomes what its customer sees: archived and deleted orders are closed")
   void statusIsShownToTheCustomer() {
     final var shown = new ArrayList<StatusView>();

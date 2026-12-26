@@ -8,7 +8,6 @@ import io.github.eschizoid.telescope.conversion.FromMapProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ProxyResolver;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRefusalMapper;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeStaleEditMapper;
@@ -72,7 +71,6 @@ public class TelescopeProcessor {
 
   private static final String FEATURE = "telescope";
 
-  private static final DotName MAPPER = DotName.createSimple(TwoWayMapper.class);
   private static final DotName DEFAULT = DotName.createSimple(Default.class);
   private static final DotName ANY = DotName.createSimple(Any.class);
   private static final DotName NAMED = DotName.createSimple(Named.class);
@@ -80,14 +78,8 @@ public class TelescopeProcessor {
   private static final DotName LIST = DotName.createSimple(List.class);
   private static final DotName INSTANCE_HANDLE = DotName.createSimple(InstanceHandle.class);
   private static final String REQUIRE_GENERATED_SERVICE = "io.github.eschizoid.telescope.quarkus.require-generated";
-  // The types a mapper field holds, which the starter registers a field of as a bean.
-  private static final Set<DotName> MAPPER_TYPES = Set.of(
-    MAPPER,
-    DotName.createSimple(Mapper.class),
-    DotName.createSimple(MapChain.class),
-    DotName.createSimple(Updater.class)
-  );
-  // The types a field holding a map(...) or apply(...) chain is declared as.
+  // The types a field holding a map(...) or apply(...) chain is declared as, which the starter
+  // registers a field of as a bean.
   private static final Set<DotName> CHAIN_TYPES = Set.of(
     DotName.createSimple(Mapper.class),
     DotName.createSimple(MapChain.class),
@@ -236,7 +228,7 @@ public class TelescopeProcessor {
         for (final var qualifier : qualifiers) if (!qualifier.name().equals(ALL)) rest.add(qualifier);
         qualifiers = rest;
       }
-      if (type.kind() == Type.Kind.PARAMETERIZED_TYPE && MAPPER_TYPES.contains(type.name()) && named(type)) {
+      if (type.kind() == Type.Kind.PARAMETERIZED_TYPE && CHAIN_TYPES.contains(type.name()) && named(type)) {
         found.add(new Ask(type, qualifiers));
       }
     }
@@ -441,7 +433,7 @@ public class TelescopeProcessor {
     for (final var point : discovered.getInjectionPoints()) {
       if (point.isDelegate() || point.isProgrammaticLookup()) continue;
       final var type = point.getRequiredType();
-      if (type.kind() != Type.Kind.PARAMETERIZED_TYPE || !MAPPER_TYPES.contains(type.name())) continue;
+      if (type.kind() != Type.Kind.PARAMETERIZED_TYPE || !CHAIN_TYPES.contains(type.name())) continue;
       final var arguments = type.asParameterizedType().arguments();
       if (arguments.size() != 2) continue;
       final var typed = discovered

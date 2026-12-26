@@ -2999,7 +2999,9 @@ public final class Beans {
         if (adder == null) {
           final var value = valueByName.apply(name);
           if (value != UNWRITTEN) setterFor(name).accept(pojo, value);
-        } else if (valueByName.apply(name) instanceof Iterable<?> elements) AdderCalls.add(pojo, name, elements, adder);
+        } else if (valueByName.apply(name) instanceof Iterable<?> elements) {
+          for (final var element : elements) adder.accept(pojo, element);
+        }
       }
       return pojo;
     }

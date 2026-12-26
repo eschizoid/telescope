@@ -3,7 +3,6 @@ package io.github.eschizoid.telescope;
 import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.effects.Either;
 import io.github.eschizoid.telescope.effects.Validated;
 import io.github.eschizoid.telescope.internal.Beans;
@@ -23,11 +22,9 @@ import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.introspection.OpticReport;
 import io.github.eschizoid.telescope.introspection.Trace;
 import io.github.eschizoid.telescope.introspection.TraceLimits;
-import io.github.eschizoid.telescope.mapping.ForwardOnlyTransformTo;
 import io.github.eschizoid.telescope.mapping.MapExtractStep;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
-import io.github.eschizoid.telescope.mapping.Rows;
 import io.github.eschizoid.telescope.runtime.instances.CompletableFutureK;
 import io.github.eschizoid.telescope.runtime.instances.EitherK;
 import io.github.eschizoid.telescope.runtime.instances.OptionalK;
@@ -1788,256 +1785,6 @@ public sealed class Telescope<
       if (fromIface != null) return fromIface;
     }
     return null;
-  }
-
-  /**
-   * Deep recursive mapping: pass the source/target root classes up front (either side may be a
-   * record or a POJO — {@link io.github.eschizoid.telescope.internal.Reflective} dispatches per
-   * side), then varargs of {@link MapStep} rows. Recursion does the rest — same-name components
-   * identity-map, nested records/POJOs recurse, {@code List<X>↔List<Y>} / {@code Set<X>↔Set<Y>} /
-   * {@code Map<K, X>↔Map<K, Y>} / {@code Optional<X>↔Optional<Y>} lift the inner Iso through the
-   * container automatically. Containers nest to any depth ({@code List<Map<K, Set<X>>>} resolves by
-   * construction). Override rows are typed by their accessors and apply <em>wherever</em> recursion
-   * lands on the matching {@code (sourceClass, targetClass)} pair — a single {@code
-   * to(UserEntity::name, UserDto::fullName)} at the top of a multi-level mapping affects every
-   * User↔UserDto encounter in the tree. The {@code TwoWayMapper<A, B>} converts both ways, overlays
-   * a sparse target with {@link TwoWayMapper#patch}, nests in another mapping via {@link
-   * io.github.eschizoid.telescope.mapping.Mapping#via(Accessor, Accessor, TwoWayMapper)}, and
-   * threads through a longer path as a {@code Telescope<A, B>} via {@link
-   * TwoWayMapper#asTelescope()}.
-   *
-   * <pre>{@code
-   * import static io.github.eschizoid.telescope.mapping.Mapping.to;
-   *
-   * final TwoWayMapper<CompanyEntity, CompanyDto> companyMapper = Telescope.mapper(
-   *     CompanyEntity.class, CompanyDto.class,
-   *     to(CompanyEntity::founded, CompanyDto::since),   // top-level rename
-   *     to(UserEntity::name,       UserDto::fullName));  // applies wherever User↔UserDto recurses
-   * // Everything else — Address, nested Lists, Map values, Optional<User> — figures itself out.
-   * }</pre>
-   *
-   * <p><b>Same-name 1-liner.</b> No rows means pure deep auto-recursion:
-   *
-   * <pre>{@code
-   * Telescope.mapper(UserEntity.class, UserDto.class);   // recurses; every component lines up by name
-   * }</pre>
-   *
-   * <p><b>Cycle handling.</b> Self-referencing structures (a {@code User} that contains {@code
-   * Optional<User>}) terminate naturally — the recursion caches the in-progress type pair and
-   * re-uses it instead of descending infinitely.
-   *
-   * <p><b>A nested pair's own bridge.</b> A nested pair that carries its own {@code @Bridge},
-   * beside its source or on a carrier, converts through the bridge that annotation generated, so
-   * its transforms, leniency and renames apply here as they do inside a generated parent. The
-   * mapper walks the pair itself instead when a row is keyed to it or to a pair below it, when a
-   * {@code writeBean} hint names one of its classes or a class below it, or when it reaches back to
-   * a type being converted around it. A mapper given {@code nullSourceValues(DEFAULT)} or a {@code
-   * writeBeans(...)} default walks every pair. The pair the mapper is built for is always walked.
-   *
-   * <p><b>Two sealed interfaces.</b> Between two sealed interfaces, as the pair the mapper is built
-   * for or anywhere below it, a value converts through the pair its own case belongs to. A case
-   * pairs with the case a {@link io.github.eschizoid.telescope.mapping.Cases#cases cases} row names
-   * for it, and otherwise with the case its own {@code @Bridge} converts to, as the bridge a
-   * {@code @Bridge} on the sealed source generates pairs them. A case nothing pairs is refused by
-   * name when the mapper is built. The mapper's own cases convert through their own bridges, or are
-   * walked strictly, as the pair a mapper is built for is, and {@code patch} and {@code into}
-   * dispatch to them the same way.
-   *
-   * <p><b>Built-in conversions.</b> A property paired by exact name, or by a plain {@code to(src,
-   * tgt)} row, converts without a row between a {@code String} and a number other than {@code
-   * char}, an enum by constant name or a boolean, in both directions, each direction the JDK's own
-   * parse or {@code String.valueOf}. A {@code String} that names no such value fails on that value
-   * with an {@code IllegalArgumentException} naming the property and the value. A number converts
-   * to one it widens to only on {@link #mapperForward mapperForward}; a mapper that converts both
-   * ways refuses the pair when it is built, since the way back would narrow. A list and a set
-   * convert into each other's kind: into a set, elements that are equal collapse to the first, and
-   * into a list, the elements take the order the set iterates them in. Narrowing, and a {@code
-   * String} against a date or time, are refused when the mapper is built, naming the row that
-   * converts them.
-   *
-   * <p><b>One target per source property.</b> A mapper that converts both ways rebuilds each source
-   * property from one target, so it refuses by name, when it is built, a source property written
-   * into a second target, whichever order the rows come in. A write of a property is a row reading
-   * it through its accessor, a target path its accessor feeds, at any depth, or a source path of
-   * {@code field} hops alone through it. A source path longer than one hop is a write of the path,
-   * named by the properties it steps through, as {@code customer.city}: two paths through one
-   * property each take a target of their own. The pairing of a property with the target property of
-   * its name is not counted, so a target path fed by a property beside its namesake builds, and
-   * backward reads the property from the path. A row {@code when} gates is not read back, and
-   * writes nothing in this sense. {@link #mapperForward mapperForward} converts one way and writes
-   * a property into every target its rows name. On every factory, a property one row drops is
-   * written by no other, and no source path steps through it.
-   *
-   * <p><b>Every property paired.</b> A mapper that converts both ways refuses by name, when it is
-   * built, a property of the pair it is built for, or of one of that pair's sealed cases, that
-   * nothing pairs with: a target property no row writes and no source property of its name fills,
-   * and a source property no row reads and no target property of its name takes. A target property
-   * a {@code constant}, {@code compute} or path row writes counts as written, and a source property
-   * a path row reads counts as read, whatever other rows the pair has. {@link #mapperForward
-   * mapperForward} leaves such a target property at its default and such a source property unread.
-   * So does a nested pair, except for a property a row of its own keeps from its namesake: a target
-   * property whose same-named source a row reads, and a source property whose same-named target a
-   * row reading another property writes.
-   *
-   * <p><b>Row kinds accepted.</b>
-   *
-   * <ul>
-   *   <li>{@link io.github.eschizoid.telescope.mapping.Mapping#to(Accessor, Accessor) to(src, tgt)}
-   *       — same-typed rename
-   *   <li>{@link io.github.eschizoid.telescope.mapping.Mapping#to(Accessor, Accessor,
-   *       io.github.eschizoid.telescope.mapping.Mapping.Converter,
-   *       io.github.eschizoid.telescope.mapping.Mapping.Converter) to(src, tgt, fwd, bwd)} — typed
-   *       transform
-   *   <li>{@link io.github.eschizoid.telescope.mapping.Mapping#via(Accessor, Accessor,
-   *       TwoWayMapper) via(src, tgt, mapper)} — nested mapper
-   *   <li>{@link io.github.eschizoid.telescope.mapping.Mapping#writeBean(Class,
-   *       io.github.eschizoid.telescope.mapping.WriteStrategy) writeBean(target, strategy)} —
-   *       per-target write-strategy override (e.g. force {@code CONSTRUCTOR} for an immutable
-   *       all-args-only POJO that {@code Beans.autoWriter} refuses)
-   * </ul>
-   *
-   * @param source the source root class — record or POJO (root of the recursion)
-   * @param target the target root class — record or POJO (root of the recursion)
-   * @param rows {@code Mapping} field overrides and/or {@code WriteHint} construction directives
-   * @param <A> the source root type
-   * @param <B> the target root type
-   * @see io.github.eschizoid.telescope.mapping.Mapping
-   * @see io.github.eschizoid.telescope.mapping.WriteHint
-   * @see DeepMap
-   */
-  // No @SafeVarargs needed: MapStep is reifiable (no type parameter), so this varargs method does
-  // not produce heap-pollution warnings for callers.
-  public static <A, B> TwoWayMapper<A, B> mapper(final Class<A> source, final Class<B> target, final MapStep... rows) {
-    final var steps = Rows.spread(rows);
-    rejectForwardOnlyRows(source, target, steps, "Telescope.mapper");
-    // A @Bridge field of the calling class declares this mapper when the processor generated a
-    // bridge from its rows; the caller is read here, in the factory the field's initializer calls.
-    final var caller = initialisingCaller();
-    final var declaration = DeepMap.declaration(caller, source, target, steps);
-    if (declaration.provider() != null) return DeepMap.declaredMapper(declaration, source, target, steps);
-    final var node = RuntimePaths.onRuntimePath(caller, source, target, declaration.node());
-    return DeepMap.resolveMapper(source, target, steps, node, caller);
-  }
-
-  // Detect forward-only rows (`Mapping.toOneWay(...)`) and steer the caller to mapperForward(...)
-  // so the partial-Iso shape doesn't silently corrupt downstream TwoWayMapper.backward /
-  // TwoWayMapper.patch
-  // semantics. The check is O(steps.length); rows are typically <20 per mapper. Skips for
-  // mapperForward callers which legitimately accept forward-only rows.
-  private static void rejectForwardOnlyRows(
-    final Class<?> source,
-    final Class<?> target,
-    final MapStep[] steps,
-    final String factoryName
-  ) {
-    for (final var step : steps) {
-      if (step instanceof ForwardOnlyTransformTo<?, ?, ?, ?> r) {
-        if (!r.row().equals("toOneWay")) {
-          final var formatted = r.sourceField();
-          final var property = LambdaIntrospection.receiverClassOf(r.src()).isRecord()
-            ? formatted
-            : PropertyNames.property(formatted);
-          throw new IllegalArgumentException(
-            PairingMessages.formatOneWayInMapper(
-              factoryName,
-              source.getSimpleName(),
-              target.getSimpleName(),
-              r.row(),
-              property
-            )
-          );
-        }
-        throw new IllegalArgumentException(
-          factoryName +
-            "(" +
-            source.getSimpleName() +
-            ", " +
-            target.getSimpleName() +
-            ", ...) cannot accept a Mapping.toOneWay(...) row for field '" +
-            r.targetField() +
-            "' — Mapping.toOneWay(...) is forward-only and would silently corrupt" +
-            " TwoWayMapper.backward / TwoWayMapper.patch. Use Telescope.mapperForward(" +
-            source.getSimpleName() +
-            ", " +
-            target.getSimpleName() +
-            ", ...) for a typed forward-only result, or Mapping.to(src, tgt, forward," +
-            " backward) for an explicit bidirectional row."
-        );
-      }
-    }
-  }
-
-  /**
-   * Forward-only sibling of {@link #mapper(Class, Class, MapStep...)} — returns a {@link Mapper}
-   * whose backward direction is not present at the type level. Use when the conversion is genuinely
-   * one-way (entity → DTO write-only, audit-log projection, normalisation pipeline) and rows
-   * include {@link Mapping#toOneWay toOneWay(...)} / {@link Mapping#constant constant(...)} /
-   * {@link Mapping#compute compute(...)} that make the backward direction meaningless.
-   *
-   * <p>The compiler enforces the one-way contract — there is no {@code backward(...)} method on
-   * {@link Mapper} to call. MapStruct cannot express "this mapper is one-way" in its type system;
-   * this is the differentiator the type system buys.
-   *
-   * <pre>{@code
-   * Mapper<UserEntity, UserDto> projector = Telescope.mapperForward(
-   *     UserEntity.class, UserDto.class,
-   *     to(UserEntity::id, UserDto::id),
-   *     toOneWay(UserEntity::createdAt, UserDto::createdAtIso, Instant::toString),
-   *     constant(UserDto::tenant, "production"));
-   *
-   * UserDto dto = projector.map(entity);
-   * }</pre>
-   *
-   * <p><b>Lenient by default.</b> Unmatched target properties take their JLS default ({@code null}
-   * for reference, {@code 0} for primitives, {@code false} for {@code boolean}); unmatched source
-   * properties are silently ignored. This matches MapStruct's generated-mapper default for every
-   * mapper and removes the "many drops + constants for a small rename" friction on the small-DTO →
-   * large-entity migration shape. Use the bidirectional {@link #mapper(Class, Class, MapStep...)}
-   * instead if you need the strict bijection check (which guards {@code backward()} against
-   * silently losing data).
-   *
-   * <p><b>Auto-discovery from {@code @Bridge}.</b> When {@code steps} is empty AND the {@code
-   * source} class has a sibling {@code <Source>To<Target>Bridge.BRIDGE} or {@code
-   * <Source>Bridge.BRIDGE} constant emitted by the {@code @Bridge} annotation processor, tried in
-   * that order, or a carrier registered for the pair, the forward direction routes through that
-   * bridge directly. The bridge's full configuration is surfaced in the result — the rows of a
-   * {@code @Bridge} field, the {@code writeStrategy} ({@code AUTO/CTOR/BUILDER/SETTERS}), and the
-   * {@code lenient} flag are all encoded inside the bridge and apply to every {@code
-   * mapperForward(source, target)} call. The annotation's defaults are NOT the same as this
-   * method's lenient-by-default — {@code @Bridge(lenient = false)} (the annotation's default)
-   * produces a strict bijection bridge, so the resulting mapper rejects mappings the row-free
-   * fallback would have accepted. To keep the row-free lenient-default-everything path, pass any
-   * explicit row (even a no-op {@code nullSourceValues(DEFAULT)}); per-field rows force the {@link
-   * DeepMap#resolveForward} path.
-   */
-  public static <A, B> Mapper<A, B> mapperForward(final Class<A> source, final Class<B> target, final MapStep... rows) {
-    final var steps = Rows.spread(rows);
-    // Forward-only: lenient by default. Unmatched target fields silently take JLS defaults,
-    // unmatched source fields are silently ignored — no `drop()` / `constant()` rows required
-    // for the common "small DTO → large entity" migration shape. Matches MapStruct's default.
-    // Bidirectional `mapper(...)` keeps the strict bijection check.
-
-    // No per-field rows: probe for a sibling @Bridge-generated <Source>Bridge.BRIDGE constant
-    // and route directly through it when present. See the javadoc's "Auto-discovery from
-    // @Bridge" paragraph for the full bridge-baked configuration surface. With rows present,
-    // the caller has opted into explicit configuration; skip the probe and run the rows
-    // through DeepMap as usual.
-    final var caller = initialisingCaller();
-    final var declaration = DeepMap.declaration(caller, source, target, steps);
-    if (declaration.provider() != null) return DeepMap.declaredForwardMapper(declaration, source, target, steps);
-    if (steps.length == 0 && declaration.node() == null) {
-      // The lookup a nested pair uses, reading a long-form holder whether or not its bridge
-      // declares the pair: the holder beside the source, then a carrier registered by (source,
-      // target), since a carrier lives in its own package.
-      final var own = DeepMap.ownBridge(source, target, true);
-      if (own.isPresent()) {
-        @SuppressWarnings("unchecked")
-        final var bridge = (Telescope<A, B>) own.get();
-        return DeepMap.needingServices(Mapper.create(bridge::read, source, target), bridge, source, target);
-      }
-    }
-    final var node = RuntimePaths.onRuntimePath(caller, source, target, declaration.node());
-    return DeepMap.resolveForwardMapper(source, target, steps, node, caller);
   }
 
   /**
@@ -4084,25 +3831,6 @@ public sealed class Telescope<
     public Telescope<S, X> present() {
       return origin.descend(this, Traversals.eachOptional(), "whenPresent", "optional");
     }
-  }
-
-  /**
-   * The patch of the bridge behind {@code bridge}, a constant {@link #bridge(BridgeFn)} built, as a
-   * function; for any other telescope, one that refuses, since nothing records how to overlay its
-   * target onto its source.
-   */
-  @SuppressWarnings("unchecked")
-  static <A, B> BiFunction<A, B, A> bridgePatch(final Telescope<A, B> bridge) {
-    if (bridge instanceof BridgeTelescope<?, ?> generated) {
-      final var fn = (BridgeFn<A, B>) generated.fn;
-      return TwoWayMapper.bridgePatcher(fn);
-    }
-    return (base, partial) -> {
-      throw new UnsupportedOperationException(
-        "This bridge was not built by Telescope.bridge(BridgeFn), so it has no patch to overlay a" +
-          " partial target with. Re-run the @Bridge processor."
-      );
-    };
   }
 
   // Hidden frames, reflection's among them, are shown, so a call through a method reference's

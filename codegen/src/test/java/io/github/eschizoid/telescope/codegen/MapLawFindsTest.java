@@ -164,53 +164,6 @@ class MapLawFindsTest {
   }
 
   @Test
-  @DisplayName("of two refusals into a constructor, a @Bridge mapper names the same on both paths as before")
-  void twoRefusalsIntoAConstructorByTheOlderForm() {
-    final var columns = new ApplyColumns(
-      List.of("-parameters"),
-      ProcessorHarness.source("d.S", "package d;\n\npublic record S(String a, String b) {}\n"),
-      ProcessorHarness.source(
-        "d.T",
-        "package d;\n\npublic class T {\n" +
-          "  private final Integer a;\n  private final Integer b;\n" +
-          "  public T(final Integer b, final Integer a) { this.a = a; this.b = b; }\n" +
-          "  public Integer getA() { return a; }\n  public Integer getB() { return b; }\n" +
-          "}\n"
-      ),
-      ProcessorHarness.source(
-        "d.U",
-        "package d;\n\npublic class U {\n" +
-          "  private final Integer a;\n  private final Integer b;\n" +
-          "  public U(final Integer b, final Integer a) { this.a = a; this.b = b; }\n" +
-          "  public Integer getA() { return a; }\n  public Integer getB() { return b; }\n" +
-          "}\n"
-      ),
-      ProcessorHarness.source(
-        "d.Mappers",
-        "package d;\n\n" +
-          "import io.github.eschizoid.telescope.Telescope;\n" +
-          "import io.github.eschizoid.telescope.annotations.Bridge;\n" +
-          "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
-          "import io.github.eschizoid.telescope.conversion.TwoWayMapper;\n" +
-          "import java.util.function.Supplier;\n\n" +
-          "public final class Mappers {\n" +
-          "  @Bridge public static final Mapper<S, T> FORWARD = Telescope.mapperForward(S.class, T.class);\n" +
-          "  @Bridge public static final TwoWayMapper<S, U> BOTH = Telescope.mapper(S.class, U.class);\n\n" +
-          "  static String refused(final Supplier<?> run) {\n" +
-          "    try {\n      return String.valueOf(run.get());\n" +
-          "    } catch (final RuntimeException e) {\n      return e.getMessage();\n    }\n" +
-          "  }\n\n" +
-          "  public static String run() {\n" +
-          "    final var s = new S(\"x1\", \"y1\");\n" +
-          "    return refused(() -> FORWARD.map(s)) + \" | \" + refused(() -> BOTH.forward(s));\n" +
-          "  }\n" +
-          "}\n"
-      )
-    );
-    assertEquals("'b' got \"y1\", not an Integer | 'b' got \"y1\", not an Integer", both(columns, "d.Mappers"));
-  }
-
-  @Test
   @DisplayName("a chain asking a bean and converting the value of an Optional of one name generates code that compiles")
   void aBeanBesideAnOptionalConverted() {
     final var columns = new ApplyColumns(

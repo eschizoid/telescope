@@ -73,24 +73,6 @@ final class MethodInstantiation {
   }
 
   /**
-   * {@code member}'s result type with each type variable the method declares that is its one
-   * parameter's whole type read as {@code argument}, the value handed to it, boxed where it is
-   * primitive.
-   */
-  TypeMirror fromArgument(final ExecutableType member, final TypeMirror argument) {
-    final var variables = new ArrayList<TypeMirror>();
-    final var replacements = new ArrayList<TypeMirror>();
-    final var parameter = parameterVariable(member);
-    if (parameter >= 0) {
-      variables.add(member.getTypeVariables().get(parameter));
-      replacements.add(boxed(argument));
-    }
-    return variables.isEmpty()
-      ? member.getReturnType()
-      : props.substitute(member.getReturnType(), variables, replacements);
-  }
-
-  /**
    * {@code member}'s result type at a call handed {@code argument} whose result is passed where
    * {@code taken} is taken, with every type variable the method declares that is fixed replaced by
    * its instantiation; null where no instantiation of the variables within their bounds lets the

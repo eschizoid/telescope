@@ -30,8 +30,6 @@ import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.Property;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReadsAll;
-import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
-import io.github.eschizoid.telescope.internal.pairing.TextFormats;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -92,30 +90,8 @@ final class FieldRows {
   static final String SOURCE = "s";
 
   private static final String MAPPING_FQN = "io.github.eschizoid.telescope.mapping.Mapping";
-  private static final Set<String> HINTS = Set.of("writeBean", "writeBeans");
   private static final String BRIDGE_FQN = "io.github.eschizoid.telescope.annotations.Bridge";
-  private static final Set<String> FACTORIES = Set.of("mapper", "mapperForward");
   private static final Set<String> DISPATCHING = Set.of("mapper", "mapperForward");
-  private static final Set<String> ROW_FACTORIES = Set.of(
-    "to",
-    "toOneWay",
-    "toOrElse",
-    "toOrElseGet",
-    "toFormatted",
-    "toFormattedOneWay",
-    "toFormattedNumber",
-    "toFormattedNumberOneWay",
-    "via",
-    "drop",
-    "constant",
-    "compute",
-    "zip",
-    "when",
-    "writeBean",
-    "writeBeans",
-    "backReference"
-  );
-
   /** What the reader found for a field. */
   sealed interface Result permits Parsed, Refused {}
 
@@ -136,29 +112,15 @@ final class FieldRows {
   record Parsed(
     TypeElement source,
     TypeElement target,
-    boolean strict,
-    Set<String> drops,
     Map<String, String> renames,
     Map<String, List<String>> fanouts,
-    Map<String, String> transforms,
-    Map<String, String> transformMethods,
-    Set<String> forwardOnly,
     Map<String, String> viaMappers,
-    Map<String, String> computes,
     Map<String, String> computedFrom,
     List<String> rowKinds,
     List<String> rowAccessors,
     List<GeneratedClass> classes,
     Set<String> awaits,
-    Map<String, String> beanStrategies,
-    String defaultStrategy,
     List<SourcePath> sourcePaths,
-    List<TargetPath> targetPaths,
-    List<PathToPath> pathsToPaths,
-    Map<String, Gate> gatedTargets,
-    Map<Integer, Gate> gatedPaths,
-    Map<String, String> backReferences,
-    Map<String, String> backReferenceTypes,
     List<ServiceUse> services,
     // For a field initialised by a map(...).to(...) chain, its words as the shared pair walk
     // reads
@@ -196,15 +158,6 @@ final class FieldRows {
     // the chains it hands the whole source to, which read for it, and what its except names.
     MapAll mapAll
   ) implements Result {
-    /**
-     * How {@code side} is rebuilt: the strategy a {@code writeBean} row keyed to it names, else the
-     * {@code writeBeans} default, else {@code AUTO}.
-     */
-    String writeStrategyOf(final TypeElement side) {
-      final var keyed = beanStrategies.get(side.getQualifiedName().toString());
-      if (keyed != null) return keyed;
-      return defaultStrategy != null ? defaultStrategy : "AUTO";
-    }
   }
 
   /**
@@ -459,19 +412,6 @@ final class FieldRows {
       if (type.getQualifiedName().contentEquals(BRIDGE_FQN)) return true;
     }
     return false;
-  }
-
-  /** The mapper factory {@code call} invokes, by name, or null when it invokes none. */
-  String factoryOf(final CompilationUnitTree unit, final MethodInvocationTree call) {
-    if (
-      !(elementAt(unit, call.getMethodSelect()) instanceof ExecutableElement method) ||
-      !(method.getEnclosingElement() instanceof TypeElement owner) ||
-      !owner.getQualifiedName().contentEquals(TELESCOPE_FQN)
-    ) {
-      return null;
-    }
-    final var name = method.getSimpleName().toString();
-    return FACTORIES.contains(name) ? name : null;
   }
 
   /** The class a class-literal argument names, or null when the argument is not one. */
@@ -1459,21 +1399,6 @@ final class FieldRows {
   }
 
   /**
-   * The qualified name of the class the chain initialising {@code field} is generated as, or null
-   * where it is no chain or its classes cannot be read.
-   */
-  String chainClass(final VariableElement field) {
-    final var sides = chainSides(field);
-    if (sides.size() != 2) return null;
-    final var unit = trees.getPath(field).getCompilationUnit();
-    final var source = classLiteral(unit, sides.get(0));
-    final var target = classLiteral(unit, sides.get(1));
-    if (source == null || target == null) return null;
-    final var pkg = env.getElementUtils().getPackageOf(field.getEnclosingElement()).getQualifiedName().toString();
-    return (pkg.isEmpty() ? "" : pkg + ".") + chainSimpleName(field);
-  }
-
-  /**
    * The words of a chain, read into the configuration the bridge is emitted from, as the rows of
    * {@code Telescope.mapperForward(...)} meaning the same are read: a {@code set} reading one
    * property as a pass-through, a path as a source path, a method of the source as a computed
@@ -1493,7 +1418,7 @@ final class FieldRows {
       return new Refused(chain.start(), fieldName + ": map(...) and to(...) name their classes as class literals");
     }
     final var pkg = env.getElementUtils().getPackageOf(field.getEnclosingElement()).getQualifiedName().toString();
-    final var rows = new Rows(unit, source, target, false, pkg, chainSimpleName(field), fieldName);
+    final var rows = new Rows(unit, source, target, pkg, chainSimpleName(field), fieldName);
     rows.chain = new ArrayList<>();
     rows.chainField = field;
     rows.readsAll = selectedName(chain.start()).equals("mapAll");
@@ -2184,47 +2109,10 @@ final class FieldRows {
     final var definite = definiteMistake(unit, variable, (TypeElement) field.getEnclosingElement());
     if (definite != null) return definite;
     if (chain != null) return readChain(unit, field, chain, fieldName);
-    final var factory = variable.getInitializer() instanceof MethodInvocationTree call ? factoryOf(unit, call) : null;
-    if (
-      factory == null &&
-      variable.getInitializer() instanceof MethodInvocationTree unresolved &&
-      namesFactory(unit, unresolved) &&
-      elementAt(unit, unresolved.getMethodSelect()) == null
-    ) {
-      return Refused.javacReports(unresolved);
-    }
-    if (factory == null) {
-      return new Refused(
-        variable.getInitializer() == null ? variable : variable.getInitializer(),
-        "@Bridge field " +
-          fieldName +
-          " must be initialised by a Telescope.mapper(...) or Telescope.mapperForward(...)" +
-          " call written in place, whose rows the processor compiles into the bridge"
-      );
-    }
-    final var call = (MethodInvocationTree) variable.getInitializer();
-    final var strict = factory.equals("mapper");
-    final var args = call.getArguments();
-    final var source = args.size() < 2 ? null : classLiteral(unit, args.get(0));
-    final var target = args.size() < 2 ? null : classLiteral(unit, args.get(1));
-    if (source == null || target == null) {
-      return new Refused(
-        call,
-        "@Bridge field " + fieldName + " must name its source and target classes as class literals"
-      );
-    }
-    final var pkg = env.getElementUtils().getPackageOf(field.getEnclosingElement()).getQualifiedName().toString();
-    final var bridgeName = bridgeSimpleName(source, target);
-    final var rows = new Rows(unit, source, target, strict, pkg, bridgeName, fieldName);
-    for (var i = 2; i < args.size(); i++) {
-      final var refused = rows.read(args.get(i));
-      if (refused != null) return refused;
-    }
-    final var fannedOut = rows.fanOut();
-    if (fannedOut != null) return fannedOut;
-    final var offThePair = rows.hintsOffThePair();
-    if (offThePair != null) return offThePair;
-    return rows.parsed();
+    return new Refused(
+      variable.getInitializer() == null ? variable : variable.getInitializer(),
+      fieldName + " must be initialised by a map(...).to(...) chain written in place"
+    );
   }
 
   /**
@@ -2332,17 +2220,11 @@ final class FieldRows {
     private final CompilationUnitTree unit;
     private final TypeElement source;
     private final TypeElement target;
-    private final boolean strict;
     private final String pkg;
     private final String bridgeName;
-    private final Set<String> drops = new LinkedHashSet<>();
     private final Map<String, String> renames = new LinkedHashMap<>();
     private final Map<String, List<String>> fanouts = new LinkedHashMap<>();
-    private final Map<String, String> transforms = new LinkedHashMap<>();
-    private final Map<String, String> transformMethods = new LinkedHashMap<>();
-    private final Set<String> forwardOnly = new LinkedHashSet<>();
     private final Map<String, String> viaMappers = new LinkedHashMap<>();
-    private final Map<String, String> computes = new LinkedHashMap<>();
     private final Map<String, String> computedFrom = new LinkedHashMap<>();
     private final Set<String> targetsWritten = new LinkedHashSet<>();
 
@@ -2355,16 +2237,11 @@ final class FieldRows {
       return targetsWritten.add(property);
     }
 
-    private final SourceWrites sourceWrites;
     private final List<String> rowKinds = new ArrayList<>();
     private final List<String> rowAccessors = new ArrayList<>();
     private final List<GeneratedClass> classes = new ArrayList<>();
     private final Set<String> awaits = new LinkedHashSet<>();
-    private final Map<String, String> beanStrategies = new LinkedHashMap<>();
-    private String defaultStrategy;
     private final List<SourcePath> sourcePaths = new ArrayList<>();
-    private final List<TargetPath> targetPaths = new ArrayList<>();
-    private final List<PathToPath> pathsToPaths = new ArrayList<>();
     private final List<ServiceUse> services = new ArrayList<>();
 
     /** How many rows have been read, which is the place of the row being read. */
@@ -2376,25 +2253,12 @@ final class FieldRows {
     /** The target property the last constant or compute row read fills. */
     private String lastFilled;
 
-    private final Map<String, Gate> gatedTargets = new LinkedHashMap<>();
-    private final Map<Integer, Gate> gatedPaths = new LinkedHashMap<>();
 
     /** The classes a path of these rows steps through below its root, by qualified name. */
     private final Set<String> pathIntermediates = new HashSet<>();
 
     /** The refusal of each writeBean hint keyed to a class other than the pair's, by that class. */
     private final Map<String, Refused> keyedElsewhere = new LinkedHashMap<>();
-
-    /**
-     * The refusal of the first writeBean hint keyed to a class neither side of the pair is and no
-     * path steps through, or null.
-     */
-    Refused hintsOffThePair() {
-      for (final var keyed : keyedElsewhere.entrySet()) {
-        if (!pathIntermediates.contains(keyed.getKey())) return keyed.getValue();
-      }
-      return null;
-    }
 
     /** Records the classes {@code hops} steps through below its root. */
     private void stepsThrough(final List<?> hops) {
@@ -2414,7 +2278,6 @@ final class FieldRows {
       final CompilationUnitTree unit,
       final TypeElement source,
       final TypeElement target,
-      final boolean strict,
       final String pkg,
       final String bridgeName,
       final String fieldName
@@ -2422,11 +2285,9 @@ final class FieldRows {
       this.unit = unit;
       this.source = source;
       this.target = target;
-      this.strict = strict;
       this.pkg = pkg;
       this.bridgeName = bridgeName;
       this.fieldName = fieldName;
-      this.sourceWrites = new SourceWrites(simple(source), simple(target), strict);
     }
 
     /** A chain's words as the shared pair walk reads them, or null for rows of a factory call. */
@@ -3468,7 +3329,7 @@ final class FieldRows {
       final var filled = defaultedOr(called, helper);
       final var into = writtenPrimitive(t);
       final var valueText = into != null ? intoPrimitive(filled, t, readField(args.getFirst(), t), into) : filled;
-      if (!writes(word, t.property()) || computes.containsKey(t.property())) {
+      if (!writes(word, t.property())) {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), valueText);
@@ -3673,7 +3534,7 @@ final class FieldRows {
       final var filled = defaultedOr(called, (String) helper);
       final var into = writtenPrimitive(t);
       final var valueText = into != null ? intoPrimitive(filled, t, t.property(), into) : filled;
-      if (!writes(word, t.property()) || computes.containsKey(t.property())) {
+      if (!writes(word, t.property())) {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), valueText);
@@ -4218,7 +4079,7 @@ final class FieldRows {
           : emptyOptional(shown(t))
         : valueText(given, "to", tgtArg);
       if (value instanceof Refused refused) return refused;
-      if (!writes(word, t.property()) || computes.containsKey(t.property())) {
+      if (!writes(word, t.property())) {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), (String) value);
@@ -4436,7 +4297,7 @@ final class FieldRows {
       final String kind,
       final String accessors
     ) {
-      if (!writes(word, t.property()) || computes.containsKey(t.property())) {
+      if (!writes(word, t.property())) {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       throughDefaults.remove(t.property());
@@ -4512,7 +4373,7 @@ final class FieldRows {
       final String helper,
       final String mark
     ) {
-      if (!writes(word, t.property()) || computes.containsKey(t.property())) {
+      if (!writes(word, t.property())) {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       throughDefaults.remove(t.property());
@@ -4814,29 +4675,15 @@ final class FieldRows {
       return new Parsed(
         source,
         target,
-        strict,
-        drops,
         renames,
         fanouts,
-        transforms,
-        transformMethods,
-        forwardOnly,
         viaMappers,
-        computes,
         placed(computedFrom),
         rowKinds,
         rowAccessors,
         classes,
         awaits,
-        beanStrategies,
-        defaultStrategy,
         sourcePaths,
-        targetPaths,
-        pathsToPaths,
-        gatedTargets,
-        gatedPaths,
-        backReferences,
-        backReferenceTypes,
         List.copyOf(services),
         chain == null ? null : List.copyOf(chain),
         constants,
@@ -4861,150 +4708,6 @@ final class FieldRows {
       );
     }
 
-    /** The factory these rows were given to, as a refusal names it. */
-    private String factory() {
-      return strict ? "Telescope.mapper" : "Telescope.mapperForward";
-    }
-
-    /** The property each {@code backReference} row names, by its element class. */
-    private final Map<String, String> backReferences = new LinkedHashMap<>();
-
-    /** The class each {@code backReference} row's getter returns, by its element class. */
-    private final Map<String, String> backReferenceTypes = new LinkedHashMap<>();
-
-    /**
-     * A {@code backReference(Element::getOwner)} row: the element class it is keyed to and the
-     * property it names. Whether a collection of the pair takes it is decided once the bridge plans
-     * its collections.
-     */
-    private Refused backReference(final MethodInvocationTree row) {
-      final var arg = row.getArguments().getFirst();
-      if (!(arg instanceof MemberReferenceTree reference)) {
-        return new Refused(
-          arg,
-          "a @Bridge mapper compiles a backReference row whose argument is a getter written as a method" +
-            " reference, such as OrderLine::getOrder"
-        );
-      }
-      final var qualifier = trees.getTypeMirror(TreePath.getPath(unit, reference.getQualifierExpression()));
-      if (
-        !(elementAt(unit, arg) instanceof ExecutableElement getter) ||
-        !getter.getParameters().isEmpty() ||
-        !(qualifier instanceof DeclaredType declared)
-      ) {
-        return new Refused(arg, "the processor cannot resolve this accessor");
-      }
-      final var element = (TypeElement) declared.asElement();
-      final var returned = env.getTypeUtils().erasure(getter.getReturnType());
-      final var key = element.getQualifiedName().toString();
-      if (backReferences.put(key, property(getter.getSimpleName().toString(), element)) != null) {
-        return new Refused(row, PairingMessages.duplicateBackReferenceRow(simple(element)));
-      }
-      backReferenceTypes.put(
-        key,
-        returned instanceof DeclaredType type ? ((TypeElement) type.asElement()).getQualifiedName().toString() : ""
-      );
-      rowKinds.add("BackReference");
-      return null;
-    }
-
-    /** Reads one row, or answers why it cannot be compiled. */
-    Refused read(final ExpressionTree arg) {
-      order++;
-      if (!(arg instanceof MethodInvocationTree row)) {
-        return new Refused(
-          arg,
-          "a @Bridge mapper compiles only rows written in place as a Mapping factory call; a row held in" +
-            " a variable or built by a helper method or a loop has no rows the processor can read"
-        );
-      }
-      final var rowElement = elementAt(unit, row.getMethodSelect());
-      if (ROW_FACTORIES.contains(selectedName(row))) {
-        // A row javac cannot type, an argument it cannot infer included, is javac's own error.
-        final var typed = trees.getTypeMirror(TreePath.getPath(unit, row));
-        if (rowElement == null || typed == null || typed.getKind() == TypeKind.ERROR) return Refused.javacReports(row);
-      }
-      if (
-        rowElement instanceof ExecutableElement hintExec &&
-        hintExec.getEnclosingElement() instanceof TypeElement hintOwner &&
-        hintOwner.getQualifiedName().contentEquals(MAPPING_FQN)
-      ) {
-        if (HINTS.contains(hintExec.getSimpleName().toString())) return hint(row, hintExec.getSimpleName().toString());
-        if (hintExec.getSimpleName().contentEquals("backReference")) return backReference(row);
-      }
-      if (
-        !(rowElement instanceof ExecutableElement rowExec) ||
-        !(rowExec.getEnclosingElement() instanceof TypeElement rowOwner) ||
-        !rowOwner.getQualifiedName().contentEquals(MAPPING_FQN)
-      ) {
-        return new Refused(
-          row,
-          row.getMethodSelect() +
-            "(...) is not a row a @Bridge mapper compiles; the generated bridge takes the Mapping rows" +
-            " to, toOneWay, toOrElse, toOrElseGet, toFormatted, toFormattedOneWay, toFormattedNumber," +
-            " toFormattedNumberOneWay, via, drop, constant, compute, when and backReference, and the hints" +
-            " writeBean and writeBeans"
-        );
-      }
-      final var rowArgs = row.getArguments();
-      final var kind = rowExec.getSimpleName().toString();
-      for (var i = 0; i < rowArgs.size(); i++) {
-        if (!(rowArgs.get(i) instanceof LambdaExpressionTree lambda)) continue;
-        final var mistake = mistakes.lambdaAccessor(kind, i, lambda, source, target);
-        if (mistake != null) return new Refused(mistake.at(), mistake.message());
-      }
-      final var computeForm = kind.equals("compute") ? ComputeForms.computeForm(rowExec) : null;
-      if (ComputeForms.FROM_SOURCE_FQN.equals(computeForm) && rowArgs.get(1) instanceof LambdaExpressionTree lambda) {
-        return new Refused(
-          lambda,
-          "an inline lambda can't be compiled into the generated bridge; write the compute row's function as" +
-            " a method reference the bridge calls directly, such as a static method taking the source" +
-            " (Names::full) or a method of the source (User::initials)"
-        );
-      }
-      for (final var rowArg : rowArgs) {
-        if (rowArg instanceof LambdaExpressionTree) {
-          return new Refused(
-            rowArg,
-            "an inline lambda can't be compiled into the generated bridge; write a method reference" +
-              " instead, such as String::trim or a static method like Conversions::normalise, so both" +
-              " paths call the same code"
-          );
-        }
-      }
-      if (kind.equals("compute") && takesService(rowExec, 1)) return servedCompute(row, takesSupplier(rowExec, 1));
-      if (kind.equals("toOneWay") && takesService(rowExec, 2)) return servedOneWay(row);
-      if (kind.equals("toOrElseGet") && takesService(rowExec, 2)) return servedOrElse(row);
-      return switch (kind) {
-        case "to" -> switch (rowArgs.size()) {
-          case 2 -> pathParameter(rowExec, 0)
-            ? pathParameter(rowExec, 1)
-              ? pathToPath(row)
-              : sourcePath(row)
-            : pathParameter(rowExec, 1)
-              ? targetPath(row)
-              : passThrough(row, row.getArguments());
-          case 3 -> twoWay(row);
-          default -> converting(row, true);
-        };
-        case "toOneWay" -> converting(row, false);
-        case "toOrElse", "toOrElseGet" -> orElse(row, kind);
-        case "when" -> gated(row);
-        case "toFormatted", "toFormattedOneWay", "toFormattedNumber", "toFormattedNumberOneWay" -> formatted(row, kind);
-        case "via" -> via(row);
-        case "drop" -> drop(row, rowExec);
-        case "constant" -> filled(row, true);
-        case "compute" -> ComputeForms.FROM_SOURCE_FQN.equals(computeForm)
-          ? computedFrom(row, rowArgs)
-          : filled(row, false);
-        default -> new Refused(
-          row,
-          kind +
-            "(...) has no generated form yet, so a @Bridge mapper cannot compile it; build this mapper" +
-            " without @Bridge to run it on the runtime path"
-        );
-      };
-    }
 
     /**
      * What a {@code service(...)} argument calls, as the generated bridge writes it: the Java
@@ -5013,31 +4716,6 @@ final class FieldRows {
      * the service, and how a message names it, as the runtime path names the function.
      */
     private record Served(String expression, TypeElement service, TypeMirror gives, TypeMirror takes, String name) {}
-
-    /**
-     * The call {@code arg}, a {@code service(...)} argument, makes, taking {@code arity} values
-     * after the service, or the refusal: an argument written otherwise, an inline lambda, and a
-     * function the generated bridge cannot call directly.
-     */
-    private Object served(final ExpressionTree arg, final String argument, final int arity) {
-      if (
-        !(arg instanceof MethodInvocationTree call) ||
-        !(elementAt(unit, call.getMethodSelect()) instanceof ExecutableElement factory) ||
-        !factory.getSimpleName().contentEquals("service") ||
-        !((TypeElement) factory.getEnclosingElement()).getQualifiedName().contentEquals(MAPPING_FQN)
-      ) {
-        return new Refused(
-          arg,
-          "a @Bridge mapper compiles a service row whose function is written in place as service(Catalog::price)," +
-            " which the generated bridge calls on the service it is handed"
-        );
-      }
-      final var typed = trees.getTypeMirror(TreePath.getPath(unit, call));
-      if (!(typed instanceof DeclaredType wrapper) || wrapper.getTypeArguments().isEmpty()) {
-        return Refused.javacReports(call);
-      }
-      return servedFunction(call.getArguments().getFirst(), call, wrapper.getTypeArguments(), argument, arity);
-    }
 
     /**
      * The call {@code function}, a service function whose functional type takes the service, then
@@ -5202,26 +4880,6 @@ final class FieldRows {
     }
 
     /**
-     * A {@code compute} row filling a target property with what a service makes of the source, or
-     * asks it for where {@code supplier}: written into the bridge as a direct call on the service
-     * the bridge is handed.
-     */
-    private Refused servedCompute(final MethodInvocationTree row, final boolean supplier) {
-      final var args = row.getArguments();
-      final var called = served(args.get(1), SOURCE, supplier ? 0 : 1);
-      if (called instanceof Refused refused) return refused;
-      final var s = (Served) called;
-      return servedFill(
-        row,
-        args.get(0),
-        args.get(1),
-        s,
-        supplier,
-        "compute(" + accessorName(args.get(0)) + ", service(" + s.name() + "))"
-      );
-    }
-
-    /**
      * The target property {@code tgtArg} names, filled with what the service call {@code s} makes
      * of the source, or gives where {@code supplier}, which {@code fnArg} wrote and a refusal of it
      * is reported on; {@code rowText} is how the bridge's {@code explain()} names the row.
@@ -5267,7 +4925,7 @@ final class FieldRows {
       final var into = writtenPrimitive(t);
       final var value =
         into != null ? intoPrimitive(defaulted(s.expression()), t, t.property(), into) : defaulted(s.expression());
-      if (!writes(row, t.property()) || computes.containsKey(t.property())) {
+      if (!writes(row, t.property())) {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), value);
@@ -5278,206 +4936,6 @@ final class FieldRows {
       services.add(
         new ServiceUse(s.service(), rowText, simple(target) + "." + t.property() + ": computed by " + callOf(s))
       );
-      return null;
-    }
-
-    /**
-     * A {@code toOneWay} row converting the source property through a function of a service,
-     * written as a class beside the bridge whose static {@code apply} takes the value and the
-     * service, which the bridge calls with the service it is handed.
-     */
-    private Refused servedOneWay(final MethodInvocationTree row) {
-      final var args = row.getArguments();
-      if (strict) {
-        return new Refused(
-          row,
-          "Telescope.mapper(...) cannot accept a Mapping.toOneWay(...) row: it is forward-only and the" +
-            " mapper converts both ways. Use Telescope.mapperForward(...)"
-        );
-      }
-      final var src = accessor(args.get(0), source);
-      if (src instanceof Refused refused) return refused;
-      final var tgt = accessor(args.get(1), target);
-      if (tgt instanceof Refused refused) return refused;
-      final var s = (Accessor) src;
-      final var t = (Accessor) tgt;
-      final var called = served(args.get(2), "v", 1);
-      if (called instanceof Refused refused) return refused;
-      final var c = (Served) called;
-      final var types = env.getTypeUtils();
-      if (!types.isAssignable(types.erasure(s.type()), types.erasure(c.takes()))) {
-        return new Refused(
-          args.get(2),
-          c.name() +
-            " takes " +
-            c.takes() +
-            ", which the " +
-            shown(s) +
-            " property '" +
-            s.property() +
-            "' does not hold"
-        );
-      }
-      if (!types.isAssignable(types.erasure(c.gives()), types.erasure(t.type()))) {
-        return new Refused(
-          args.get(2),
-          args.get(2) +
-            " gives " +
-            c.gives() +
-            ", which the " +
-            shown(t) +
-            " property '" +
-            t.property() +
-            "' does not hold"
-        );
-      }
-      final var unnamed = unnameable(s, t);
-      if (unnamed != null) return unnamed;
-      final var refusal = write(row, s.property(), t.property(), row);
-      if (refusal != null) return refusal;
-      final var name = bridgeName + camel(s.property()) + "Service";
-      transforms.put(s.property(), qualified(name));
-      transformMethods.put(s.property(), "apply");
-      forwardOnly.add(s.property());
-      classes.add(serviceHelper(name, s.type(), t.type(), c.service(), c.expression(), null));
-      rowKinds.add("ForwardOnlyTransformTo");
-      rowAccessors.add(s.method() + ">" + t.method());
-      services.add(
-        new ServiceUse(
-          c.service(),
-          "toOneWay(" + accessorName(args.get(0)) + ", " + accessorName(args.get(1)) + ", service(" + c.name() + "))",
-          simple(target) + "." + t.property() + ": converted by " + callOf(c)
-        )
-      );
-      return null;
-    }
-
-    /**
-     * A {@code toOrElseGet} row whose fallback a service gives: forward writes the service's value
-     * where the source value is null and the value itself otherwise, and backward writes the target
-     * value back as it is.
-     */
-    private Refused servedOrElse(final MethodInvocationTree row) {
-      final var args = row.getArguments();
-      final var src = accessor(args.get(0), source);
-      if (src instanceof Refused refused) return refused;
-      final var tgt = accessor(args.get(1), target);
-      if (tgt instanceof Refused refused) return refused;
-      final var s = (Accessor) src;
-      final var t = (Accessor) tgt;
-      final var called = served(args.get(2), null, 0);
-      if (called instanceof Refused refused) return refused;
-      final var c = (Served) called;
-      final var types = env.getTypeUtils();
-      if (!types.isAssignable(types.erasure(c.gives()), types.erasure(t.type()))) {
-        return new Refused(
-          args.get(2),
-          args.get(2) +
-            " gives " +
-            c.gives() +
-            ", which the " +
-            shown(t) +
-            " property '" +
-            t.property() +
-            "' does not hold"
-        );
-      }
-      final var refusal = write(row, s.property(), t.property(), row);
-      if (refusal != null) return refusal;
-      if (transforms.containsKey(s.property())) {
-        return new Refused(row, "a @Bridge mapper converts one source property through one row");
-      }
-      final var unnamed = unnameable(s, t);
-      if (unnamed != null) return unnamed;
-      final var name = bridgeName + camel(s.property()) + "Service";
-      transforms.put(s.property(), qualified(name));
-      transformMethods.put(s.property(), "apply");
-      classes.add(serviceHelper(name, s.type(), t.type(), c.service(), "v == null ? " + c.expression() + " : v", "v"));
-      rowKinds.add("TypedTransformTo");
-      rowAccessors.add(s.method() + ">" + t.method());
-      services.add(
-        new ServiceUse(
-          c.service(),
-          "toOrElseGet(" +
-            accessorName(args.get(0)) +
-            ", " +
-            accessorName(args.get(1)) +
-            ", service(" +
-            c.name() +
-            "))",
-          simple(target) + "." + t.property() + ": defaulted by " + callOf(c)
-        )
-      );
-      return null;
-    }
-
-    /**
-     * The class a service row's conversion is written as: a static {@code apply} taking the value
-     * and the service, which the bridge calls, one taking the value alone, which refuses since a
-     * row calling a service needs one, and for a row converting back a static {@code backward}.
-     */
-    private GeneratedClass serviceHelper(
-      final String name,
-      final TypeMirror from,
-      final TypeMirror to,
-      final TypeElement service,
-      final String forward,
-      final String backward
-    ) {
-      final var variable = serviceVariable(service, env.getElementUtils());
-      final var out = new StringBuilder();
-      if (!pkg.isEmpty()) out.append("package ").append(pkg).append(";\n\n");
-      out
-        .append("/** Generated by telescope-codegen: a conversion a row of ")
-        .append(bridgeName)
-        .append(" makes through a service. */\n")
-        .append("public final class ")
-        .append(name)
-        .append(" {\n\n  private ")
-        .append(name)
-        .append("() {}\n\n  /** Refuses: the row converts through a service, which the bridge hands on. */\n")
-        .append("  public static ")
-        .append(to)
-        .append(" apply(final ")
-        .append(from)
-        .append(" v) {\n    throw new IllegalStateException(\"")
-        .append(name)
-        .append(" converts through a ")
-        .append(service.getSimpleName())
-        .append(", and none was handed on\");\n  }\n\n  public static ")
-        .append(to)
-        .append(" apply(final ")
-        .append(from)
-        .append(" v, final ")
-        .append(service.getQualifiedName())
-        .append(" ")
-        .append(variable)
-        .append(") {\n    return ")
-        .append(forward)
-        .append(";\n  }\n");
-      if (backward != null) {
-        out
-          .append("\n  public static ")
-          .append(from)
-          .append(" backward(final ")
-          .append(to)
-          .append(" v) {\n    return ")
-          .append(backward)
-          .append(";\n  }\n");
-      }
-      out.append("}\n");
-      return new GeneratedClass(qualified(name), out.toString(), service.getQualifiedName().toString());
-    }
-
-    private Refused passThrough(final Tree row, final List<? extends ExpressionTree> args) {
-      final var src = accessor(args.get(0), source);
-      if (src instanceof Refused refused) return refused;
-      final var tgt = accessor(args.get(1), target);
-      if (tgt instanceof Refused refused) return refused;
-      final var refusal = write(row, ((Accessor) src).property(), ((Accessor) tgt).property(), null);
-      if (refusal != null) return refusal;
-      rowKinds.add("SameTypedTo");
-      rowAccessors.add(((Accessor) src).method() + ">" + ((Accessor) tgt).method());
       return null;
     }
 
@@ -5532,247 +4990,10 @@ final class FieldRows {
       if (!writes(row, t.property())) {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
-      if (!gating) {
-        final var claimed = sourceWrites.write(named, t.property());
-        if (claimed != null) return new Refused(row, claimed);
-        if (sourceWrites.fannedOut(named)) fannedOutAt.putIfAbsent(named, row);
-      }
       sourcePaths.add(written);
       stepsThrough(hops);
       rowKinds.add("FromTelescopeTo");
       rowAccessors.add(named + ">" + t.method());
-      return null;
-    }
-
-    /**
-     * A {@code to(accessor, path)} row: the source property written through the path, and the
-     * properties the path steps through from the target.
-     */
-    private Refused targetPath(final MethodInvocationTree row) {
-      final var args = row.getArguments();
-      final var src = accessor(args.get(0), source);
-      if (src instanceof Refused refused) return refused;
-      final var s = (Accessor) src;
-      final var path = steps(args.get(1), target);
-      if (path instanceof Refused refused) return refused;
-      final var hops = (List<?>) path;
-      final var leaf = (Accessor) hops.getLast();
-      final var types = env.getTypeUtils();
-      if (!types.isAssignable(s.type(), leaf.type()) || !types.isAssignable(leaf.type(), s.type())) {
-        return new Refused(
-          args.get(1),
-          "the path writes " +
-            shown(leaf) +
-            ", which is not the " +
-            shown(s) +
-            " the property '" +
-            s.property() +
-            "' holds; end the path at a property of that type, which backward reads back into it"
-        );
-      }
-      final var written = targetPathOf(s.property(), hops);
-      final var named = written.name();
-      if (!gating) {
-        final var claimed = sourceWrites.write(s.property(), named);
-        if (claimed != null) return new Refused(row, claimed);
-        if (sourceWrites.fannedOut(s.property())) fannedOutAt.putIfAbsent(s.property(), row);
-      }
-      targetPaths.add(written);
-      stepsThrough(hops);
-      rowKinds.add("TelescopeTo");
-      rowAccessors.add(s.method() + ">" + named);
-      return null;
-    }
-
-    /**
-     * A {@code when(predicate, row)} row: the inner row, read as it is read on its own but claiming
-     * nothing, gated on the predicate, which forward tests on the source. The runtime refuses a
-     * nested {@code when} and any row it does not gate, and so does the reader, in the same words.
-     * The predicate is a method reference or a {@code static final} field holding one.
-     */
-    private Refused gated(final MethodInvocationTree row) {
-      final var args = row.getArguments();
-      if (
-        !(args.get(1) instanceof MethodInvocationTree inner) ||
-        !(elementAt(unit, inner.getMethodSelect()) instanceof ExecutableElement innerExec) ||
-        !(innerExec.getEnclosingElement() instanceof TypeElement innerOwner) ||
-        !innerOwner.getQualifiedName().contentEquals(MAPPING_FQN)
-      ) {
-        return new Refused(
-          args.get(1),
-          "a @Bridge mapper compiles a when(...) row whose inner row is written in place as a Mapping factory call"
-        );
-      }
-      final var kind = innerKind(innerExec, inner);
-      if (kind.equals("Conditional")) return new Refused(row, PairingMessages.whenNested());
-      final var innerArgs = inner.getArguments();
-      if (!GATED.contains(kind)) {
-        return new Refused(
-          row,
-          PairingMessages.whenWrapsOnly(
-            kind,
-            referencedName(innerArgs.get(0)),
-            kind.equals("Drop") ? null : referencedName(innerArgs.get(1))
-          )
-        );
-      }
-      final var whenExec = (ExecutableElement) elementAt(unit, row.getMethodSelect());
-      final Object predicate;
-      if (takesService(whenExec, 0)) {
-        final var called = served(args.get(0), SERVED_VALUE, 1);
-        if (called instanceof Refused refused) return refused;
-        final var c = (Served) called;
-        predicate = new Gate(c.expression(), false, null, null, true);
-        services.add(new ServiceUse(c.service(), "when(service(" + c.name() + "), ...)", "rows gated by " + callOf(c)));
-      } else {
-        predicate = predicateValue(args.get(0));
-      }
-      if (predicate instanceof Refused refused) return refused;
-      final var sourceField = kind.equals("TelescopeTo") ? referencedName(innerArgs.get(0)) : null;
-      // The inner row takes the place of the when(...) row among the rows.
-      order--;
-      gating = true;
-      lastFilled = null;
-      final var refused = read(inner);
-      gating = false;
-      if (refused != null) return refused;
-      final var gate = new Gate(
-        ((Gate) predicate).predicate(),
-        ((Gate) predicate).held(),
-        kind,
-        sourceField,
-        ((Gate) predicate).served()
-      );
-      if (kind.startsWith("Compute") || kind.equals("Constant")) gatedTargets.put(lastFilled, gate);
-      else gatedPaths.put(order, gate);
-      // The runtime builds one Conditional row, which names the inner row's flat accessors alone.
-      rowKinds.set(rowKinds.size() - 1, "Conditional");
-      rowAccessors.set(
-        rowAccessors.size() - 1,
-        (kind.equals("TelescopeTo") ? sourceField : "") +
-          ">" +
-          (kind.equals("FromTelescopeTo") ? referencedName(innerArgs.get(1)) : "")
-      );
-      return null;
-    }
-
-    /**
-     * The class of the row the runtime builds for {@code row}, a call of the factory {@code exec}.
-     */
-    private String innerKind(final ExecutableElement exec, final MethodInvocationTree row) {
-      final var args = row.getArguments();
-      return switch (exec.getSimpleName().toString()) {
-        case "to" -> args.size() != 2
-          ? "TypedTransformTo"
-          : pathParameter(exec, 0)
-            ? pathParameter(exec, 1)
-              ? "TelescopeToTelescope"
-              : "FromTelescopeTo"
-            : pathParameter(exec, 1)
-              ? "TelescopeTo"
-              : "SameTypedTo";
-        case "toOneWay" -> "ForwardOnlyTransformTo";
-        case "via" -> args.size() == 4 ? "ViaMethods" : classLiteral(unit, args.get(2)) != null ? "ViaClass" : "Via";
-        case "drop" -> "Drop";
-        case "constant" -> "Constant";
-        case "compute" -> ComputeForms.FROM_SOURCE_FQN.equals(ComputeForms.computeForm(exec)) ||
-        (takesService(exec, 1) && !takesSupplier(exec, 1))
-          ? "ComputeFromSource"
-          : "Compute";
-        case "zip" -> "TelescopeToTelescope";
-        case "when" -> "Conditional";
-        default -> "TypedTransformTo";
-      };
-    }
-
-    /** The name of the method {@code arg} references, or null when it is not a method reference. */
-    private static String referencedName(final ExpressionTree arg) {
-      return arg instanceof MemberReferenceTree reference ? reference.getName().toString() : null;
-    }
-
-    /**
-     * The predicate {@code arg} names, as a {@link Gate} carrying only its Java text: a {@code
-     * static final} field holding a predicate, or a method reference written with its class in
-     * full, which the bridge calls through the same kind of predicate the runtime does; or the
-     * refusal.
-     */
-    private Object predicateValue(final ExpressionTree arg) {
-      if (
-        (arg instanceof IdentifierTree || arg instanceof MemberSelectTree) &&
-        elementAt(unit, arg) instanceof VariableElement held &&
-        held.getKind() == ElementKind.FIELD
-      ) {
-        if (!held.getModifiers().contains(Modifier.STATIC) || !held.getModifiers().contains(Modifier.FINAL)) {
-          return new Refused(
-            arg,
-            "a @Bridge mapper tests a predicate the generated bridge can name: a method reference" +
-              " (Orders::shipped), or a static final field holding the predicate; " +
-              held.getSimpleName() +
-              " is not static and final"
-          );
-        }
-        final var owner = (TypeElement) held.getEnclosingElement();
-        if (!reachable(held, owner)) return new Refused(arg, unreachable(owner, held.getSimpleName()));
-        return new Gate(owner.getQualifiedName() + "." + held.getSimpleName(), true, null, null);
-      }
-      if (!(arg instanceof MemberReferenceTree reference)) {
-        return new Refused(
-          arg,
-          "a @Bridge mapper tests a predicate written as a method reference (Orders::shipped, String::isBlank)," +
-            " or a static final field holding one; this argument is neither"
-        );
-      }
-      final var checked = call(arg, "v", 1);
-      if (checked instanceof Refused refused) return refused;
-      final var qualifier = elementAt(unit, reference.getQualifierExpression());
-      final String receiver;
-      if (qualifier instanceof TypeElement type) {
-        receiver = type.getQualifiedName().toString();
-      } else {
-        // A reference call(...) accepts is on a type or on a static final field.
-        final var held = (VariableElement) qualifier;
-        receiver = ((TypeElement) held.getEnclosingElement()).getQualifiedName() + "." + held.getSimpleName();
-      }
-      return new Gate(receiver + "::" + reference.getName(), false, null, null);
-    }
-
-    /**
-     * A {@code to(path, path)} row: the properties the source path steps through, read into the
-     * value the target path writes. Both paths end at a property of one type, since forward writes
-     * the value the one reads through the other and backward writes it back. The row claims no
-     * source property and no target property, as the runtime mapper's claims none: the first
-     * property of each path pairs by name, or not, as it would without the row, and the value is
-     * written over it.
-     */
-    private Refused pathToPath(final MethodInvocationTree row) {
-      final var args = row.getArguments();
-      final var read = steps(args.get(0), source);
-      if (read instanceof Refused refused) return refused;
-      final var written = steps(args.get(1), target);
-      if (written instanceof Refused refused) return refused;
-      final var readHops = (List<?>) read;
-      final var writtenHops = (List<?>) written;
-      final var from = (Accessor) readHops.getLast();
-      final var into = (Accessor) writtenHops.getLast();
-      final var types = env.getTypeUtils();
-      if (!types.isAssignable(from.type(), into.type()) || !types.isAssignable(into.type(), from.type())) {
-        return new Refused(
-          args.get(1),
-          "the path writes " +
-            shown(into) +
-            ", which is not the " +
-            shown(from) +
-            " the source path reads; end both paths at a property of one type, which backward reads back" +
-            " across"
-        );
-      }
-      final var readPath = sourcePathOf(null, readHops);
-      final var writtenPath = targetPathOf(null, writtenHops);
-      pathsToPaths.add(new PathToPath(readPath, writtenPath));
-      stepsThrough(readHops);
-      stepsThrough(writtenHops);
-      rowKinds.add("TelescopeToTelescope");
-      rowAccessors.add(readPath.name() + ">" + writtenPath.name());
       return null;
     }
 
@@ -5785,17 +5006,6 @@ final class FieldRows {
         methods.add(((Accessor) hop).method());
       }
       return new SourcePath(target, List.copyOf(properties), List.copyOf(methods), order);
-    }
-
-    /** The target path {@code hops} step through from {@code source}, at this row's place. */
-    private TargetPath targetPathOf(final String source, final List<?> hops) {
-      final var properties = new ArrayList<String>();
-      final var methods = new ArrayList<String>();
-      for (final var hop : hops) {
-        properties.add(((Accessor) hop).property());
-        methods.add(((Accessor) hop).method());
-      }
-      return new TargetPath(source, List.copyOf(properties), List.copyOf(methods), order);
     }
 
     /**
@@ -5973,975 +5183,10 @@ final class FieldRows {
       return env.getTypeUtils().asElement(root) instanceof TypeElement type ? type : null;
     }
 
-    /** Whether the factory's parameter at {@code index} is a telescope path. */
-    private boolean pathParameter(final ExecutableElement factory, final int index) {
-      final var parameter = env.getTypeUtils().erasure(factory.getParameters().get(index).asType());
-      return (
-        env.getTypeUtils().asElement(parameter) instanceof TypeElement type &&
-        type.getQualifiedName().contentEquals(TELESCOPE_FQN)
-      );
-    }
-
-    private Refused converting(final MethodInvocationTree row, final boolean twoWay) {
-      final var args = row.getArguments();
-      if (args.size() != (twoWay ? 4 : 3)) return new Refused(row, "this form of the row has no generated form yet");
-      if (!twoWay && strict) {
-        return new Refused(
-          row,
-          "Telescope.mapper(...) cannot accept a Mapping.toOneWay(...) row: it is forward-only and the" +
-            " mapper converts both ways. Use Telescope.mapperForward(...)"
-        );
-      }
-      final var src = accessor(args.get(0), source);
-      if (src instanceof Refused refused) return refused;
-      final var tgt = accessor(args.get(1), target);
-      if (tgt instanceof Refused refused) return refused;
-      final var s = (Accessor) src;
-      final var t = (Accessor) tgt;
-      final var forward = call(args.get(2), "v", 1);
-      if (forward instanceof Refused refused) return refused;
-      final String backward;
-      // A backward certain to give a class the property cannot hold is refused in a mapper that
-      // calls it, and not written for one that does not, which converts the row forward only.
-      final boolean oneWay;
-      if (twoWay) {
-        final var back = call(args.get(3), "v", 1);
-        if (back instanceof Refused refused) return refused;
-        final var unheld = backwardUnheld(args.get(3), ((Call) back).method(), s);
-        if (unheld != null && strict) return unheld;
-        oneWay = unheld != null;
-        backward = oneWay ? null : ((Call) back).expression();
-      } else {
-        backward = null;
-        oneWay = true;
-      }
-      final var refusal = write(row, s.property(), t.property(), ((Call) forward).method());
-      if (refusal != null) return refusal;
-      final var forwardMethod = ((Call) forward).method();
-      if (
-        !twoWay &&
-        !transforms.containsKey(s.property()) &&
-        forwardMethod.getKind() == ElementKind.METHOD &&
-        forwardMethod.getModifiers().contains(Modifier.STATIC) &&
-        ((TypeElement) forwardMethod.getEnclosingElement()).getNestingKind() == NestingKind.TOP_LEVEL
-      ) {
-        // A static method of a top-level class converting forward only is called by name from the
-        // bridge, with no generated class between them.
-        transforms.put(s.property(), ((TypeElement) forwardMethod.getEnclosingElement()).getQualifiedName().toString());
-        transformMethods.put(s.property(), forwardMethod.getSimpleName().toString());
-        forwardOnly.add(s.property());
-      }
-      if (!transforms.containsKey(s.property())) {
-        final var from = rowTyped(s);
-        final var into = rowTyped(t);
-        final var unnamed = unnameable(from, into);
-        if (unnamed != null) return unnamed;
-        final var gives = converted(args.get(2), forwardMethod, into);
-        if (gives instanceof Refused refused) return refused;
-        final var name = bridgeName + camel(s.property()) + "Fn";
-        transforms.put(s.property(), qualified(name));
-        if (oneWay) forwardOnly.add(s.property());
-        classes.add(bridgeFn(name, from.type(), (TypeMirror) gives, ((Call) forward).expression(), backward));
-      }
-      rowKinds.add(twoWay ? "TypedTransformTo" : "ForwardOnlyTransformTo");
-      rowAccessors.add(s.method() + ">" + t.method());
-      return null;
-    }
-
-    /**
-     * A formatted row, {@code kind}: the source property written into the target's {@code String}
-     * property through a pattern, which must be a string constant, with a zone or a locale held in
-     * a {@code static final} field the bridge can name. The shared spec decides the pattern for the
-     * property's class as the runtime decides it, and the processor writes the row's conversion as
-     * a {@code BridgeFn} class holding the formatter as a constant.
-     */
-    private Refused formatted(final MethodInvocationTree row, final String kind) {
-      final var args = row.getArguments();
-      final var src = accessor(args.get(0), source);
-      if (src instanceof Refused refused) return refused;
-      final var tgt = accessor(args.get(1), target);
-      if (tgt instanceof Refused refused) return refused;
-      final var s = (Accessor) src;
-      final var t = (Accessor) tgt;
-      final var oneWay = TextFormats.oneWay(kind);
-      if (oneWay && strict) {
-        return new Refused(
-          row,
-          PairingMessages.formatOneWayInMapper("Telescope.mapper", simple(source), simple(target), kind, s.property())
-        );
-      }
-      final var pattern = constantString(args.get(2));
-      if (pattern == null) {
-        return new Refused(
-          args.get(2),
-          "a @Bridge mapper takes the pattern of a " +
-            kind +
-            " row as a string constant, which the processor checks and the generated bridge holds; this" +
-            " argument is not one"
-        );
-      }
-      final var number = TextFormats.formatsNumber(kind);
-      final String given;
-      if (args.size() == 4) {
-        given = heldField(args.get(3));
-        if (given == null) {
-          return new Refused(
-            args.get(3),
-            "a @Bridge mapper takes the " +
-              (number ? "locale" : "zone") +
-              " of a " +
-              kind +
-              " row as a static final field the generated bridge can name, such as " +
-              (number ? "Locale.GERMANY" : "ZoneOffset.UTC") +
-              "; this argument is not one"
-          );
-        }
-      } else {
-        given = null;
-      }
-      final var types = env.getTypeUtils();
-      if (!(s.type() instanceof DeclaredType declared)) {
-        return new Refused(
-          args.get(0),
-          "the type " + s.type() + " this accessor reads is no class a formatted row takes"
-        );
-      }
-      final var typeElement = (TypeElement) declared.asElement();
-      final var typeName = env.getElementUtils().getBinaryName(typeElement).toString();
-      final var shown = s.primitive() ? types.unboxedType(s.type()).toString() : typeElement.getSimpleName().toString();
-      final var refusal = TextFormats.refusal(kind, s.property(), typeName, shown, pattern, !number && given != null);
-      if (refusal != null) return new Refused(row, refusal);
-      final var refused = write(row, s.property(), t.property(), kind + ":" + pattern + ":" + given);
-      if (refused != null) return refused;
-      if (!transforms.containsKey(s.property())) {
-        final var name = bridgeName + camel(s.property()) + "Fn";
-        transforms.put(s.property(), qualified(name));
-        if (oneWay) forwardOnly.add(s.property());
-        final var failure = PairingMessages.formattedPhrase(shown, pattern);
-        classes.add(
-          number
-            ? numberFn(name, s.type(), typeName, pattern, given, oneWay, t.property(), failure)
-            : temporalFn(name, s.type(), typeName, pattern, given, oneWay, t.property(), failure)
-        );
-      }
-      rowKinds.add(oneWay ? "ForwardOnlyTransformTo" : "TypedTransformTo");
-      rowAccessors.add(s.method() + ">" + t.method());
-      return null;
-    }
-
-    /** The value of {@code arg} where it is a string literal or a constant variable; else null. */
-    private String constantString(final ExpressionTree arg) {
-      if (arg instanceof LiteralTree literal) return literal.getValue() instanceof String text ? text : null;
-      if (!(arg instanceof IdentifierTree || arg instanceof MemberSelectTree)) return null;
-      return elementAt(unit, arg) instanceof VariableElement variable &&
-        variable.getConstantValue() instanceof String text
-        ? text
-        : null;
-    }
-
-    /**
-     * The qualified reference to the {@code static final} field {@code arg} names, where the
-     * generated bridge can reach it; else null.
-     */
-    private String heldField(final ExpressionTree arg) {
-      if (!(arg instanceof IdentifierTree || arg instanceof MemberSelectTree)) return null;
-      if (
-        !(elementAt(unit, arg) instanceof VariableElement held) ||
-        held.getKind() != ElementKind.FIELD ||
-        !held.getModifiers().contains(Modifier.STATIC) ||
-        !held.getModifiers().contains(Modifier.FINAL)
-      ) {
-        return null;
-      }
-      final var owner = (TypeElement) held.getEnclosingElement();
-      return reachable(held, owner) ? owner.getQualifiedName() + "." + held.getSimpleName() : null;
-    }
-
-    /** The head of the class the processor writes for a formatted row, through its constant. */
-    private StringBuilder formatHead(final String name, final TypeMirror from, final String constant) {
-      final var out = new StringBuilder();
-      if (!pkg.isEmpty()) out.append("package ").append(pkg).append(";\n\n");
-      return out
-        .append("/** Generated by telescope-codegen: a formatted row of ")
-        .append(bridgeName)
-        .append(". */\n")
-        .append("public final class ")
-        .append(name)
-        .append(" implements io.github.eschizoid.telescope.conversion.BridgeFn<")
-        .append(from)
-        .append(", java.lang.String> {\n\n")
-        .append(constant)
-        .append("\n");
-    }
-
-    /**
-     * The opening of the {@code backward} of a formatted row's class, which for a forward-only row
-     * refuses, as the class of a {@code toOneWay} row does; true where it continues.
-     */
-    private static boolean backwardHead(final StringBuilder out, final TypeMirror from, final boolean oneWay) {
-      out.append("  @Override\n  public ").append(from).append(" backward(final java.lang.String v) {\n");
-      if (oneWay) {
-        out.append("    throw new UnsupportedOperationException(\"the row converts forward only\");\n  }\n}\n");
-        return false;
-      }
-      out.append("    if (v == null) return null;\n");
-      return true;
-    }
-
-    /** The failure of text {@code v} that does not read back, in the spec's words. */
-    private static String failure(final String property, final String phrase) {
-      return (
-        javaLiteral(PairingMessages.notAValueHead(property)) +
-        " + v + " +
-        javaLiteral(PairingMessages.notAValueTail(phrase))
-      );
-    }
-
-    private GeneratedClass temporalFn(
-      final String name,
-      final TypeMirror from,
-      final String typeName,
-      final String pattern,
-      final String zone,
-      final boolean oneWay,
-      final String property,
-      final String phrase
-    ) {
-      final var constant =
-        "  private static final java.time.format.DateTimeFormatter FORMAT =\n" +
-        "    java.time.format.DateTimeFormatter.ofPattern(" +
-        javaLiteral(pattern) +
-        ")" +
-        (zone == null ? "" : ".withZone(" + zone + ")") +
-        ";\n";
-      final var out = formatHead(name, from, constant);
-      out
-        .append("  @Override\n  public java.lang.String forward(final ")
-        .append(from)
-        .append(" v) {\n    return v == null ? null : FORMAT.format(v);\n  }\n\n");
-      if (backwardHead(out, from, oneWay)) {
-        out
-          .append("    try {\n      return FORMAT.parse(v, ")
-          .append(typeName.replace('$', '.'))
-          .append("::from);\n    } catch (final java.time.DateTimeException e) {\n")
-          .append("      throw new java.lang.IllegalArgumentException(")
-          .append(failure(property, phrase))
-          .append(", e);\n    }\n  }\n}\n");
-      }
-      return new GeneratedClass(qualified(name), out.toString());
-    }
-
-    private GeneratedClass numberFn(
-      final String name,
-      final TypeMirror from,
-      final String typeName,
-      final String pattern,
-      final String locale,
-      final boolean oneWay,
-      final String property,
-      final String phrase
-    ) {
-      final var constant =
-        "  private static final java.text.DecimalFormat FORMAT = format();\n\n" +
-        "  private static java.text.DecimalFormat format() {\n" +
-        "    final var format = new java.text.DecimalFormat(\n      " +
-        javaLiteral(pattern) +
-        ",\n      java.text.DecimalFormatSymbols.getInstance(" +
-        (locale == null ? "java.util.Locale.getDefault(java.util.Locale.Category.FORMAT)" : locale) +
-        ")\n    );\n" +
-        "    format.setParseBigDecimal(true);\n" +
-        "    return format;\n" +
-        "  }\n";
-      final var out = formatHead(name, from, constant);
-      out
-        .append("  @Override\n  public java.lang.String forward(final ")
-        .append(from)
-        .append(" v) {\n    return v == null ? null : ((java.text.DecimalFormat) FORMAT.clone()).format(v);\n  }\n\n");
-      if (backwardHead(out, from, oneWay)) {
-        final var scalar = TextFormats.numberOf(typeName);
-        final var exact = TextFormats.exactConversion(scalar);
-        final var inexact = TextFormats.inexactConversion(scalar);
-        out
-          .append("    final var position = new java.text.ParsePosition(0);\n")
-          .append(
-            "    final java.lang.Number parsed = ((java.text.DecimalFormat) FORMAT.clone()).parse(v, position);\n"
-          )
-          .append("    if (parsed == null || position.getIndex() != v.length()) throw failure(v, null);\n");
-        if (inexact != null) {
-          out.append("    return parsed.").append(inexact).append("();\n");
-        } else {
-          out.append("    if (!(parsed instanceof java.math.BigDecimal exact)) throw failure(v, null);\n");
-          if (exact == null) {
-            out.append("    return exact;\n");
-          } else {
-            out
-              .append("    try {\n      return exact.")
-              .append(exact)
-              .append(
-                "();\n    } catch (final java.lang.ArithmeticException e) {\n      throw failure(v, e);\n    }\n"
-              );
-          }
-        }
-        out
-          .append("  }\n\n")
-          .append("  private static java.lang.IllegalArgumentException failure(\n")
-          .append("    final java.lang.String v,\n    final java.lang.Throwable cause\n  ) {\n")
-          .append("    return new java.lang.IllegalArgumentException(")
-          .append(failure(property, phrase))
-          .append(", cause);\n  }\n}\n");
-      }
-      return new GeneratedClass(qualified(name), out.toString());
-    }
-
-    /**
-     * {@code side} as the row's converter takes or gives it, where the property's own type names a
-     * type variable of its class: javac types a method reference to a member of a class named raw
-     * by the erasure, or by the type the row's type arguments give it, and the class the processor
-     * writes for the row takes that type, as a {@code BridgeFn} class declared for the row does.
-     * Otherwise {@code side} as it is.
-     */
-    private Accessor rowTyped(final Accessor side) {
-      if (nameable(side.type())) return side;
-      // A row is read only once javac has attributed it, so its accessor is an Accessor<A, X>.
-      final var accessor = (DeclaredType) trees.getTypeMirror(TreePath.getPath(unit, side.at()));
-      final var typed = accessor.getTypeArguments().get(1);
-      if (typed instanceof WildcardType || !nameable(typed)) return side;
-      return new Accessor(side.property(), typed, side.primitive(), side.method(), side.at());
-    }
-
-    /**
-     * What the class the processor writes for a converting row gives its values as: the property
-     * {@code into}'s own class, or a wider class that {@code forward}'s method returns, whose
-     * result is written into the property after a check of its class, as the runtime writes it. The
-     * refusal where the method returns a class no value of the property can be. Where the return
-     * names a type variable, the class Java infers for the row is read in its place, and where
-     * neither has a name the written class can use, the property's own.
-     */
-    private Object converted(final ExpressionTree forward, final ExecutableElement method, final Accessor into) {
-      final var types = env.getTypeUtils();
-      var gives = declaredResult(method);
-      if (gives == null) gives = inferredResult(forward);
-      if (gives == null || !nameable(gives) || types.isAssignable(gives, into.type())) return into.type();
-      if (types.isSubtype(types.erasure(into.type()), types.erasure(gives))) return gives;
-      return new Refused(
-        forward,
-        forward + " gives " + gives + ", which the " + shown(into) + " property '" + into.property() + "' does not hold"
-      );
-    }
-
-    /**
-     * The refusal of a two-way row whose {@code backward}, a reference to {@code method}, is
-     * certain to give a class no value of which can be an instance of the source property {@code
-     * from}'s class, in the words the runtime path refuses it with; or null. Java types the row by
-     * what both functions take and give, so it lets {@code backward} give a class the property
-     * cannot hold. It is certain only for a method of fixed arity whose declared return, or a
-     * constructor whose class, is a primitive or a class that declares no type variable, held
-     * against a property whose class is no array, by the rule the runtime path decides it with
-     * ({@link #mayBeInstance}); the decision never reads the type Java infers for the row.
-     */
-    private Refused backwardUnheld(final ExpressionTree backward, final ExecutableElement method, final Accessor from) {
-      final var types = env.getTypeUtils();
-      if (method.isVarArgs()) return null;
-      final var constructor = method.getKind() == ElementKind.CONSTRUCTOR;
-      final var returned = constructor ? method.getEnclosingElement().asType() : method.getReturnType();
-      final TypeMirror gives;
-      if (returned.getKind().isPrimitive()) gives = types.boxedClass((PrimitiveType) returned).asType();
-      else if (
-        returned instanceof DeclaredType declared && ((TypeElement) declared.asElement()).getTypeParameters().isEmpty()
-      ) gives = declared;
-      else return null;
-      final var held = boxedErasure(from.type());
-      if (held.getKind() == TypeKind.ARRAY || mayBeInstance(gives, held)) return null;
-      final var unbound =
-        !constructor &&
-        !method.getModifiers().contains(Modifier.STATIC) &&
-        backward instanceof MemberReferenceTree reference &&
-        elementAt(unit, reference.getQualifierExpression()) instanceof TypeElement;
-      // An unbound method is named by the class the row's type hands it, as the runtime path reads
-      // it from the reference's instantiation.
-      final var taken = unbound ? types.erasure(inferredArgument(backward)) : null;
-      return new Refused(
-        backward,
-        PairingMessages.backwardGivesUnheld(
-          simple(source),
-          simple(target),
-          from.property(),
-          ComputeForms.referenceName(types, method, unbound, taken),
-          simpleNameOf(gives),
-          simpleNameOf(types.erasure(shown(from)))
-        )
-      );
-    }
-
-    /**
-     * Whether one object can be an instance of both {@code a} and {@code b}, two erased classes, as
-     * the runtime path decides it: one extends the other; either is sealed and one of its permitted
-     * cases can be such an instance; or one is an interface and the other is a class neither final
-     * nor an enum, which a subclass can extend to implement it.
-     */
-    private boolean mayBeInstance(final TypeMirror a, final TypeMirror b) {
-      final var types = env.getTypeUtils();
-      if (types.isSubtype(a, b) || types.isSubtype(b, a)) return true;
-      final var aEl = (TypeElement) types.asElement(a);
-      final var bEl = (TypeElement) types.asElement(b);
-      if (aEl.getModifiers().contains(Modifier.SEALED)) {
-        return aEl
-          .getPermittedSubclasses()
-          .stream()
-          .anyMatch(c -> mayBeInstance(types.erasure(c), b));
-      }
-      if (bEl.getModifiers().contains(Modifier.SEALED)) {
-        return bEl
-          .getPermittedSubclasses()
-          .stream()
-          .anyMatch(c -> mayBeInstance(a, types.erasure(c)));
-      }
-      if (aEl.getKind().isInterface()) return extendable(bEl);
-      return bEl.getKind().isInterface() && extendable(aEl);
-    }
-
-    /**
-     * Whether a type that is not sealed can gain a subclass implementing another interface: an
-     * interface or a class neither final nor an enum. A record is final.
-     */
-    private static boolean extendable(final TypeElement type) {
-      return !type.getModifiers().contains(Modifier.FINAL) && type.getKind() != ElementKind.ENUM;
-    }
-
-    /**
-     * The argument type Java infers for a reference converting one value, which an unbound method
-     * is called on. A reference is typed by its functional interface's parameterization, which
-     * names no wildcard, so its first type argument is that type.
-     */
-    private TypeMirror inferredArgument(final ExpressionTree reference) {
-      final var function = (DeclaredType) trees.getTypeMirror(TreePath.getPath(unit, reference));
-      return function.getTypeArguments().getFirst();
-    }
-
-    /**
-     * What {@code method} returns, boxed, or the class a constructor builds; null where it names a
-     * type variable.
-     */
-    private TypeMirror declaredResult(final ExecutableElement method) {
-      final var types = env.getTypeUtils();
-      final var result =
-        method.getKind() == ElementKind.CONSTRUCTOR ? method.getEnclosingElement().asType() : method.getReturnType();
-      if (result.getKind().isPrimitive()) return types.boxedClass((PrimitiveType) result).asType();
-      if (result.getKind() == TypeKind.TYPEVAR || !nameable(result)) return null;
-      return result;
-    }
-
-    /** The result type Java infers for a reference converting one value, or null. */
-    private TypeMirror inferredResult(final ExpressionTree forward) {
-      if (!(trees.getTypeMirror(TreePath.getPath(unit, forward)) instanceof DeclaredType function)) return null;
-      final var arguments = function.getTypeArguments();
-      if (arguments.size() != 2) return null;
-      final var gives = arguments.get(1);
-      return gives instanceof WildcardType wildcard ? wildcard.getExtendsBound() : gives;
-    }
-
-    /**
-     * A {@code to} row converting through one {@code BridgeFn}: a class literal, which the bridge
-     * builds once through its no-argument constructor, or a {@code static final} field holding one,
-     * which a generated class calls.
-     */
-    private Refused twoWay(final MethodInvocationTree row) {
-      final var args = row.getArguments();
-      final var src = accessor(args.get(0), source);
-      if (src instanceof Refused refused) return refused;
-      final var tgt = accessor(args.get(1), target);
-      if (tgt instanceof Refused refused) return refused;
-      final var s = (Accessor) src;
-      final var t = (Accessor) tgt;
-      final var conversion = args.get(2);
-      final var named = classLiteral(unit, conversion);
-      final var element = named != null ? named : elementAt(unit, conversion);
-      final String using;
-      final GeneratedClass delegate;
-      if (named != null) {
-        final var unbuildable = unbuildable(named);
-        if (unbuildable != null) return new Refused(conversion, unbuildable);
-        using = named.getQualifiedName().toString();
-        delegate = null;
-      } else if (
-        (conversion instanceof IdentifierTree || conversion instanceof MemberSelectTree) &&
-        element instanceof VariableElement held &&
-        held.getKind() == ElementKind.FIELD &&
-        held.getModifiers().contains(Modifier.STATIC) &&
-        held.getModifiers().contains(Modifier.FINAL)
-      ) {
-        final var heldOwner = (TypeElement) held.getEnclosingElement();
-        if (!reachable(held, heldOwner)) return new Refused(conversion, unreachable(heldOwner, held.getSimpleName()));
-        final var unnamed = unnameable(s, t);
-        if (unnamed != null) return unnamed;
-        final var raw = rawMisfit(held, s, t);
-        if (raw != null) return new Refused(conversion, raw);
-        final var reference = heldOwner.getQualifiedName() + "." + held.getSimpleName();
-        final var name = bridgeName + camel(s.property()) + "Fn";
-        using = qualified(name);
-        delegate = bridgeFn(name, s.type(), t.type(), reference + ".forward(v)", reference + ".backward(v)");
-      } else {
-        return new Refused(
-          conversion,
-          "a @Bridge mapper converts through a BridgeFn the generated bridge can name: pass its class" +
-            " (EmailFn.class), or a static final field holding it (Emails.CONVERSION)"
-        );
-      }
-      final var refusal = write(row, s.property(), t.property(), element);
-      if (refusal != null) return refusal;
-      if (!transforms.containsKey(s.property())) {
-        transforms.put(s.property(), using);
-        if (delegate != null) classes.add(delegate);
-      }
-      rowKinds.add("TypedTransformTo");
-      rowAccessors.add(s.method() + ">" + t.method());
-      return null;
-    }
-
-    /**
-     * Why a {@code BridgeFn} that {@code held} declares raw cannot convert {@code src} into {@code
-     * tgt}, or null when it can: a raw class's {@code forward} and {@code backward} take and give
-     * what its type variables erase to, and the class the processor writes calls them with the
-     * property's values and returns what they give.
-     */
-    private String rawMisfit(final VariableElement held, final Accessor src, final Accessor tgt) {
-      // A field the row reads a BridgeFn from is typed by a class, never by a variable.
-      final var type = (DeclaredType) held.asType();
-      if (!type.getTypeArguments().isEmpty()) return null;
-      if (((TypeElement) type.asElement()).getTypeParameters().isEmpty()) return null;
-      final var types = env.getTypeUtils();
-      final var members = ElementFilter.methodsIn(env.getElementUtils().getAllMembers((TypeElement) type.asElement()));
-      for (final var direction : List.of("forward", "backward")) {
-        final var takes = direction.equals("forward") ? src.type() : tgt.type();
-        final var gives = direction.equals("forward") ? tgt.type() : src.type();
-        ExecutableType misfit = null;
-        var fits = false;
-        for (final var method : members) {
-          if (!method.getSimpleName().contentEquals(direction) || method.getParameters().size() != 1) continue;
-          if (method.getModifiers().contains(Modifier.STATIC)) continue;
-          final var erased = (ExecutableType) types.asMemberOf(type, method);
-          if (
-            types.isAssignable(takes, erased.getParameterTypes().getFirst()) &&
-            types.isAssignable(erased.getReturnType(), gives)
-          ) {
-            fits = true;
-          } else if (misfit == null) {
-            misfit = erased;
-          }
-        }
-        if (fits || misfit == null) continue;
-        return (
-          held.getSimpleName() +
-          " holds a raw " +
-          type.asElement().getSimpleName() +
-          ", whose " +
-          direction +
-          " is (" +
-          misfit.getParameterTypes().getFirst() +
-          ") -> " +
-          misfit.getReturnType() +
-          ", which does not carry " +
-          takes +
-          " -> " +
-          gives +
-          "; declare the field with its type arguments"
-        );
-      }
-      return null;
-    }
-
-    /**
-     * A {@code toOrElse} or {@code toOrElseGet} row: forward writes the fallback where the source
-     * value is null, or where the row's predicate, tested only on a value that is not null, accepts
-     * it, and the value itself otherwise; backward writes the target value back as it is.
-     */
-    private Refused orElse(final MethodInvocationTree row, final String kind) {
-      final var args = row.getArguments();
-      final var src = accessor(args.get(0), source);
-      if (src instanceof Refused refused) return refused;
-      final var tgt = accessor(args.get(1), target);
-      if (tgt instanceof Refused refused) return refused;
-      final var s = (Accessor) src;
-      final var t = (Accessor) tgt;
-      final String fallback;
-      if (kind.equals("toOrElse")) {
-        final var value = constantText(args.get(2), t);
-        if (value instanceof Refused refused) return refused;
-        fallback = (String) value;
-      } else {
-        final var supplier = call(args.get(2), null, 0);
-        if (supplier instanceof Refused refused) return refused;
-        final var refusedType = returnFits(args.get(2), ((Call) supplier).method(), t);
-        if (refusedType != null) return refusedType;
-        fallback = ((Call) supplier).expression();
-      }
-      final var refusal = write(row, s.property(), t.property(), row);
-      if (refusal != null) return refusal;
-      if (transforms.containsKey(s.property())) {
-        return new Refused(row, "a @Bridge mapper converts one source property through one row");
-      }
-      final var unnamed = unnameable(s, t);
-      if (unnamed != null) return unnamed;
-      final String missing;
-      if (args.size() == 4) {
-        final var predicate = predicateValue(args.get(3));
-        if (predicate instanceof Refused refused) return refused;
-        missing = "v == null || " + ((Gate) predicate).test(s.type().toString(), "v");
-      } else {
-        missing = "v == null";
-      }
-      final var name = bridgeName + camel(s.property()) + "Fn";
-      transforms.put(s.property(), qualified(name));
-      classes.add(bridgeFn(name, s.type(), t.type(), missing + " ? " + fallback + " : v", "v"));
-      rowKinds.add("TypedTransformTo");
-      rowAccessors.add(s.method() + ">" + t.method());
-      return null;
-    }
-
-    private Refused via(final MethodInvocationTree row) {
-      final var args = row.getArguments();
-      final var src = accessor(args.get(0), source);
-      if (src instanceof Refused refused) return refused;
-      final var tgt = accessor(args.get(1), target);
-      if (tgt instanceof Refused refused) return refused;
-      if (args.size() == 4) return viaMethods(row, (Accessor) src, (Accessor) tgt);
-      final var named = classLiteral(unit, args.get(2));
-      if (named != null) return viaClass(row, (Accessor) src, (Accessor) tgt, named);
-      final var mapper = elementAt(unit, args.get(2));
-      if (
-        !(args.get(2) instanceof IdentifierTree || args.get(2) instanceof MemberSelectTree) ||
-        !(mapper instanceof VariableElement mapperField) ||
-        mapperField.getKind() != ElementKind.FIELD ||
-        !annotatedBridge(mapperField)
-      ) {
-        return new Refused(
-          args.get(2),
-          "via(...) in a @Bridge mapper names another @Bridge mapper field, whose generated bridge the" +
-            " generated bridge calls, a class's static forward and backward methods, as Hw::forward," +
-            " Hw::backward, or the class itself, as Hw.class"
-        );
-      }
-      final var s = ((Accessor) src).property();
-      if (strict && oneWayField(mapperField)) return new Refused(
-        args.get(2),
-        PairingMessages.viaOneWayInTwoWay(simple(source), simple(target), s)
-      );
-      final var refusal = write(row, s, ((Accessor) tgt).property(), mapperField);
-      if (refusal != null) return refusal;
-      final var owner = (TypeElement) mapperField.getEnclosingElement();
-      final var ownerPkg = env.getElementUtils().getPackageOf(owner).getQualifiedName().toString();
-      final var viaName = bridgeSimpleName(mapperField);
-      if (viaName == null) {
-        return new Refused(
-          args.get(2),
-          "via(...) names " +
-            owner.getSimpleName() +
-            "." +
-            mapperField.getSimpleName() +
-            ", whose type does not name its pair; declare it as " +
-            (strict ? "TwoWayMapper" : "Mapper") +
-            "<Source, Target>"
-        );
-      }
-      final var via = (ownerPkg.isEmpty() ? "" : ownerPkg + ".") + viaName;
-      if (!viaMappers.containsKey(s)) viaMappers.put(s, via);
-      if (env.getElementUtils().getTypeElement(via) == null) {
-        if (trees.getTree(mapperField) == null) {
-          return new Refused(
-            args.get(2),
-            "via(...) names " +
-              owner.getSimpleName() +
-              "." +
-              mapperField.getSimpleName() +
-              ", whose generated bridge " +
-              via +
-              " is not on the class path; run the annotation processor where that field is compiled"
-          );
-        }
-        awaits.add(via);
-      }
-      rowKinds.add("Via");
-      rowAccessors.add(((Accessor) src).method() + ">" + ((Accessor) tgt).method());
-      return null;
-    }
-
-    /**
-     * A {@code via} row naming a class written by hand, whose static methods the bridge chooses for
-     * the property's types, converting the whole property or each element of a container.
-     */
-    private Refused viaClass(
-      final MethodInvocationTree row,
-      final Accessor src,
-      final Accessor tgt,
-      final TypeElement named
-    ) {
-      final var refusal = write(row, src.property(), tgt.property(), named);
-      if (refusal != null) return refusal;
-      if (!viaMappers.containsKey(src.property())) viaMappers.put(src.property(), named.getQualifiedName().toString());
-      rowKinds.add("ViaClass");
-      rowAccessors.add(src.method() + ">" + tgt.method());
-      return null;
-    }
-
-    /**
-     * A {@code via} row converting through two methods: the static {@code forward} and {@code
-     * backward} of one class, which compiles as the row naming that class does, so the bridge calls
-     * them on the whole property or on each element of a container, as the class's methods take.
-     */
-    private Refused viaMethods(final MethodInvocationTree row, final Accessor src, final Accessor tgt) {
-      final var args = row.getArguments();
-      final var forward = call(args.get(2), "v", 1);
-      if (forward instanceof Refused refused) return refused;
-      final var backward = call(args.get(3), "v", 1);
-      if (backward instanceof Refused refused) return refused;
-      final var f = ((Call) forward).method();
-      final var b = ((Call) backward).method();
-      final var owner = (TypeElement) f.getEnclosingElement();
-      if (
-        !f.getModifiers().contains(Modifier.STATIC) ||
-        !b.getModifiers().contains(Modifier.STATIC) ||
-        !f.getSimpleName().contentEquals("forward") ||
-        !b.getSimpleName().contentEquals("backward") ||
-        !b.getEnclosingElement().equals(owner)
-      ) {
-        return new Refused(
-          f.getSimpleName().contentEquals("forward") && f.getModifiers().contains(Modifier.STATIC)
-            ? args.get(3)
-            : args.get(2),
-          "via(...) with two methods in a @Bridge mapper takes the static forward and backward methods of one" +
-            " class, as Hw::forward, Hw::backward, which the generated bridge calls on each value"
-        );
-      }
-      final var narrowed = narrowedBy(src, f, b);
-      if (narrowed != null) return new Refused(
-        args.get(3),
-        "In the rows of @Bridge field " + fieldName + ": " + narrowed
-      );
-      final var refusal = write(row, src.property(), tgt.property(), owner);
-      if (refusal != null) return refusal;
-      if (!viaMappers.containsKey(src.property())) viaMappers.put(src.property(), owner.getQualifiedName().toString());
-      rowKinds.add("ViaMethods");
-      rowAccessors.add(src.method() + ">" + tgt.method());
-      return null;
-    }
-
-    /**
-     * The refusal of a via row of two methods whose {@code backward} returns a class narrower than
-     * what {@code src} holds, or null. The compiler types {@code forward} as taking what {@code
-     * backward} returns, and the lambda it builds casts each value to that class, so the row is
-     * refused where neither the property's elements nor the property are one, in the words the
-     * runtime path refuses with. A {@code forward} whose own parameter admits neither is left to
-     * the bridge's refusal of a class that never fits.
-     */
-    private String narrowedBy(final Accessor src, final ExecutableElement forward, final ExecutableElement backward) {
-      final var types = env.getTypeUtils();
-      final var takes = boxedErasure(backward.getReturnType());
-      final var declared = boxedErasure(forward.getParameters().getFirst().asType());
-      final var property = boxedErasure(src.type());
-      final var element = elementOf(src.type());
-      if (element != null && types.isAssignable(element, takes)) return null;
-      if (types.isAssignable(property, takes)) return null;
-      final var forElement = element != null && types.isAssignable(element, declared);
-      if (!forElement && !types.isAssignable(property, declared)) return null;
-      return PairingMessages.viaMethodsNarrowed(
-        simple(source),
-        simple(target),
-        src.property(),
-        simpleNameOf(takes),
-        simpleNameOf(forElement ? element : property)
-      );
-    }
-
-    /** {@code type}'s wrapper class where it is a primitive, and its erasure otherwise. */
-    private TypeMirror boxedErasure(final TypeMirror type) {
-      final var types = env.getTypeUtils();
-      return type.getKind().isPrimitive() ? types.boxedClass((PrimitiveType) type).asType() : types.erasure(type);
-    }
-
-    /**
-     * The erased class of the elements of {@code type} when it is a {@code List}, {@code Set} or
-     * {@code Optional}, or of its values when it is a {@code Map}, or null.
-     */
-    private TypeMirror elementOf(final TypeMirror type) {
-      if (!(type instanceof DeclaredType declared)) return null;
-      final var types = env.getTypeUtils();
-      final var elements = env.getElementUtils();
-      final var erased = types.erasure(type);
-      final int index;
-      if (types.isAssignable(erased, types.erasure(elements.getTypeElement("java.util.Map").asType()))) index = 1;
-      else if (
-        types.isAssignable(erased, types.erasure(elements.getTypeElement("java.util.List").asType())) ||
-        types.isAssignable(erased, types.erasure(elements.getTypeElement("java.util.Set").asType())) ||
-        types.isAssignable(erased, types.erasure(elements.getTypeElement("java.util.Optional").asType()))
-      ) index = 0;
-      else return null;
-      final var arguments = declared.getTypeArguments();
-      if (arguments.size() <= index || !(arguments.get(index) instanceof DeclaredType argument)) return null;
-      return types.erasure(argument);
-    }
-
     /** The simple name of the class {@code type} erases to. */
     private String simpleNameOf(final TypeMirror type) {
       final var element = env.getTypeUtils().asElement(type);
       return element == null ? type.toString() : element.getSimpleName().toString();
-    }
-
-    /**
-     * A {@code drop(Source::property, ...)} row: each source property it names is read by no row,
-     * read as a row of its own and refused at its own accessor.
-     */
-    private Refused drop(final MethodInvocationTree row, final ExecutableElement rowExec) {
-      final var args = row.getArguments();
-      if (!rowExec.isVarArgs() && args.size() != 1) return new Refused(
-        row,
-        "drop(...) keyed to a nested pair has no generated form yet"
-      );
-      for (final var arg : args) {
-        final var refused = dropOne(arg, args.size() == 1 ? row : arg);
-        if (refused != null) return refused;
-      }
-      return null;
-    }
-
-    /** The {@code drop} of the property {@code arg} names, refused at {@code at}. */
-    private Refused dropOne(final ExpressionTree arg, final Tree at) {
-      final var src = accessor(arg, source);
-      if (src instanceof Refused refused) return refused;
-      final var property = ((Accessor) src).property();
-      final var claimed = sourceWrites.drop(property);
-      if (claimed != null) return new Refused(at, claimed);
-      if (!drops.add(property)) {
-        return new Refused(
-          at,
-          "drop(...) of '" + property + "', which this mapper drops already; a property is dropped once"
-        );
-      }
-      rowKinds.add("Drop");
-      rowAccessors.add(((Accessor) src).method() + ">");
-      return null;
-    }
-
-    private Refused filled(final MethodInvocationTree row, final boolean constant) {
-      final var args = row.getArguments();
-      final var tgt = accessor(args.get(0), target);
-      if (tgt instanceof Refused refused) return refused;
-      final var t = (Accessor) tgt;
-      final String value;
-      if (constant) {
-        final var text = constantText(args.get(1), t);
-        if (text instanceof Refused refused) return refused;
-        value = (String) text;
-      } else {
-        final var held = heldSupplier(args.get(1), t);
-        if (held instanceof Refused refused) return refused;
-        if (held instanceof String read) {
-          value = read;
-        } else {
-          final var rowExec = (ExecutableElement) elementAt(unit, row.getMethodSelect());
-          if (ComputeForms.FRESH_FQN.equals(ComputeForms.computeForm(rowExec))) {
-            final var bothForms = ComputeForms.sourceFormRefusal(
-              trees,
-              env.getTypeUtils(),
-              env.getElementUtils(),
-              unit,
-              args.get(1),
-              source,
-              target,
-              t.property()
-            );
-            if (bothForms != null) return new Refused(args.get(1), bothForms);
-          }
-          final var supplier = call(args.get(1), null, 0);
-          if (supplier instanceof Refused refused) return refused;
-          final var refusedType = returnFits(args.get(1), ((Call) supplier).method(), t);
-          if (refusedType != null) return refusedType;
-          value = ((Call) supplier).expression();
-        }
-      }
-      if (!writes(row, t.property()) || computes.containsKey(t.property())) {
-        return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
-      }
-      final var filledAs = nameable(t.type()) ? t.type() : suppliedType(args.get(1), constant);
-      if (filledAs == null || !nameable(filledAs)) return unnameable(t);
-      final var name = bridgeName + camel(t.property()) + (constant ? "Constant" : "Compute");
-      computes.put(t.property(), qualified(name));
-      lastFilled = t.property();
-      classes.add(supplier(name, filledAs, value));
-      rowKinds.add(constant ? "Constant" : "Compute");
-      rowAccessors.add(">");
-      return null;
-    }
-
-    /**
-     * The class a constant or compute row's value is, which the class the processor writes for the
-     * row supplies where the property's own type has no name it can use, as a type variable: the
-     * value's own type for a constant, and what the supplier gives for a compute row; null for a
-     * null constant, which has no class.
-     */
-    private TypeMirror suppliedType(final ExpressionTree arg, final boolean constant) {
-      final var types = env.getTypeUtils();
-      final TypeMirror given;
-      if (constant) {
-        given = trees.getTypeMirror(TreePath.getPath(unit, arg));
-      } else if (elementAt(unit, arg) instanceof VariableElement held) {
-        // The field holding the supplier, which the row was read through.
-        final var get = env
-          .getElementUtils()
-          .getTypeElement("java.util.function.Supplier")
-          .getEnclosedElements()
-          .stream()
-          .filter(e -> e.getKind() == ElementKind.METHOD && e.getSimpleName().contentEquals("get"))
-          .findFirst()
-          .orElseThrow();
-        given = ((ExecutableType) types.asMemberOf((DeclaredType) held.asType(), get)).getReturnType();
-      } else {
-        // The method reference the row was read through.
-        final var method = (ExecutableElement) elementAt(unit, arg);
-        given =
-          method.getKind() == ElementKind.CONSTRUCTOR ? method.getEnclosingElement().asType() : method.getReturnType();
-      }
-      if (given.getKind() == TypeKind.NULL) return null;
-      return given.getKind().isPrimitive() ? types.boxedClass((PrimitiveType) given).asType() : given;
-    }
-
-    /**
-     * The expression a {@code compute} row reads its value with when its supplier is a {@code
-     * static final} field, {@code Clock.NOW} or {@code NOW}: a call of that field's {@code get()},
-     * which a generated class makes, as the runtime path calls the same instance. The refusal where
-     * the field is not static and final, the generated bridge cannot reach it, or its supplier
-     * gives a value the target's property does not hold; null where {@code arg} names no field.
-     */
-    private Object heldSupplier(final ExpressionTree arg, final Accessor into) {
-      if (!(arg instanceof IdentifierTree || arg instanceof MemberSelectTree)) return null;
-      if (!(elementAt(unit, arg) instanceof VariableElement held) || held.getKind() != ElementKind.FIELD) return null;
-      if (!held.getModifiers().contains(Modifier.STATIC) || !held.getModifiers().contains(Modifier.FINAL)) {
-        return new Refused(
-          arg,
-          "a @Bridge mapper computes a value from a supplier the generated bridge can name: a method" +
-            " reference (Clock::now), or a static final field holding the supplier; " +
-            held.getSimpleName() +
-            " is not static and final"
-        );
-      }
-      final var owner = (TypeElement) held.getEnclosingElement();
-      if (!reachable(held, owner)) return new Refused(arg, unreachable(owner, held.getSimpleName()));
-      final var types = env.getTypeUtils();
-      final var get = env
-        .getElementUtils()
-        .getTypeElement("java.util.function.Supplier")
-        .getEnclosedElements()
-        .stream()
-        .filter(e -> e.getKind() == ElementKind.METHOD && e.getSimpleName().contentEquals("get"))
-        .findFirst()
-        .orElseThrow();
-      final var gives = ((ExecutableType) types.asMemberOf((DeclaredType) held.asType(), get)).getReturnType();
-      if (!types.isAssignable(types.erasure(gives), types.erasure(into.type()))) {
-        return new Refused(
-          arg,
-          arg + " gives " + gives + ", which the " + shown(into) + " property '" + into.property() + "' does not hold"
-        );
-      }
-      return owner.getQualifiedName() + "." + held.getSimpleName() + ".get()";
     }
 
     /**
@@ -7009,7 +5254,7 @@ final class FieldRows {
         into != null && !gives.getKind().isPrimitive()
           ? intoPrimitive(defaulted(called), t, readField(arg, t), into)
           : defaulted(called);
-      if (!writes(row, t.property()) || computes.containsKey(t.property())) {
+      if (!writes(row, t.property())) {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), value);
@@ -7101,85 +5346,6 @@ final class FieldRows {
     }
 
     /**
-     * A {@code writeBean} or {@code writeBeans} hint, which decides how the bridge rebuilds a side
-     * of its pair, as {@code @Bridge(writeStrategy = ...)} does for both: {@code writeBean} keyed
-     * to the source or the target decides that side, and {@code writeBeans} every side no {@code
-     * writeBean} names. A {@code writeBean} keyed to any other class, and a {@code writeBeans}
-     * default on a pair whose bridge builds a nested bean pair, would reach a pair the bridge does
-     * not rebuild itself, which the generated bridge has no form for; the first is refused here,
-     * and the second when the nested pair is planned.
-     */
-    private Refused hint(final MethodInvocationTree row, final String kind) {
-      final var args = row.getArguments();
-      final var strategy = strategyOf(args.get(args.size() - 1));
-      if (strategy == null) {
-        return new Refused(
-          args.get(args.size() - 1),
-          "a @Bridge mapper compiles a write hint whose strategy is a WriteStrategy constant written in place," +
-            " such as SETTERS or WriteStrategy.BUILDER"
-        );
-      }
-      if (kind.equals("writeBeans")) {
-        if (defaultStrategy != null) return new Refused(row, PairingMessages.duplicateWriteBeansDefault());
-        defaultStrategy = strategy;
-        rowKinds.add("DefaultWriteHint");
-        return null;
-      }
-      final var keyed = classLiteral(unit, args.get(0));
-      if (keyed == null) {
-        return new Refused(args.get(0), "a @Bridge mapper compiles a writeBean hint keyed to a class literal");
-      }
-      final var binary = env.getElementUtils().getBinaryName(keyed).toString();
-      if (keyed.getKind() == ElementKind.RECORD) {
-        return new Refused(row, PairingMessages.writeBeanTargetsRecord(binary));
-      }
-      if (!keyed.equals(source) && !keyed.equals(target)) {
-        // A class a path steps through is built with the hint too; any other class is a nested
-        // pair the bridge does not build itself, which is refused once every row is read.
-        keyedElsewhere.putIfAbsent(
-          keyed.getQualifiedName().toString(),
-          new Refused(
-            row,
-            "writeBean(" +
-              keyed.getSimpleName() +
-              ".class, ...) is keyed to a class other than " +
-              simple(source) +
-              " and " +
-              simple(target) +
-              ", a nested pair the generated bridge has no hint for yet; give that pair its own @Bridge field" +
-              " with its own writeBean row"
-          )
-        );
-      }
-      if (beanStrategies.put(keyed.getQualifiedName().toString(), strategy) != null) {
-        return new Refused(row, PairingMessages.duplicateWriteBeanHint(binary));
-      }
-      rowKinds.add("BeanWriteHint");
-      return null;
-    }
-
-    /**
-     * The name of the {@code WriteStrategy} constant {@code arg} names, directly or through the
-     * field of the same name {@code Mapping} declares, or null.
-     */
-    private String strategyOf(final ExpressionTree arg) {
-      if (!(arg instanceof IdentifierTree || arg instanceof MemberSelectTree)) return null;
-      if (!(elementAt(unit, arg) instanceof VariableElement constant)) return null;
-      // javac typed the argument as a WriteStrategy, so an enum constant here is one of its
-      // constants, and a field of Mapping is the constant of its name.
-      if (constant.getKind() == ElementKind.ENUM_CONSTANT) return constant.getSimpleName().toString();
-      final var holder = constant.getEnclosingElement();
-      if (
-        constant.getKind() == ElementKind.FIELD &&
-        holder instanceof TypeElement mapping &&
-        mapping.getQualifiedName().contentEquals(MAPPING_FQN)
-      ) {
-        return constant.getSimpleName().toString();
-      }
-      return null;
-    }
-
-    /**
      * Records that {@code src} is written into {@code tgt}, refusing a second write into one
      * target, a source property the shared spec refuses to claim twice, and a source written into
      * two targets through different conversions.
@@ -7187,12 +5353,6 @@ final class FieldRows {
     private Refused write(final Tree row, final String src, final String tgt, final Object conversion) {
       if (!writes(row, tgt)) {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), tgt));
-      }
-      final var claimed = sourceWrites.write(src, tgt);
-      if (claimed != null) return new Refused(row, claimed);
-      if (sourceWrites.fannedOut(src)) {
-        fannedOutAt.putIfAbsent(src, row);
-        return null;
       }
       final var primary = written.get(src);
       if (primary == null) {
@@ -7224,20 +5384,6 @@ final class FieldRows {
 
     /** The row that wrote each refused fan-out's second target, in the order they were met. */
     private final Map<String, Tree> fannedOutAt = new LinkedHashMap<>();
-
-    /**
-     * The refusal of a source property the rows wrote into more than one target of a mapper that
-     * converts both ways, reported at the row giving its second target, once every row is read; or
-     * null.
-     */
-    Refused fanOut() {
-      final var refusal = sourceWrites.fanOutRefusal();
-      return refusal == null ? null : new Refused(fannedOutAt.values().iterator().next(), refusal);
-    }
-
-    private String qualified(final String simple) {
-      return pkg.isEmpty() ? simple : pkg + "." + simple;
-    }
 
     /** The accessor a row argument names on {@code side}, or the refusal. */
     private Object accessor(final ExpressionTree arg, final TypeElement side) {
@@ -7377,79 +5523,6 @@ final class FieldRows {
       return new Call(text, method);
     }
 
-    /**
-     * The Java source of a constant row's value, written into the property {@code into}, or the
-     * refusal: a value that is not a literal, a literal cast to a primitive type, or an enum
-     * constant, a {@code null} for a primitive property, or a value whose type the property does
-     * not hold. A {@code short} or {@code byte} value is written as a cast literal, since Java
-     * converts no {@code int} literal to {@code Short} or {@code Byte} in a method's argument.
-     */
-    private Object constantText(final ExpressionTree arg, final Accessor into) {
-      final String text;
-      if (arg instanceof LiteralTree literal && literal.getKind() == Tree.Kind.NULL_LITERAL) {
-        if (into.primitive()) {
-          return new Refused(
-            arg,
-            "the value null cannot be written into the property '" +
-              into.property() +
-              "', which holds a primitive; write a value of its type"
-          );
-        }
-        return "null";
-      } else if (arg instanceof LiteralTree literal) {
-        text = literal.toString();
-      } else if (
-        arg instanceof UnaryTree unary &&
-        unary.getKind() == Tree.Kind.UNARY_MINUS &&
-        unary.getExpression() instanceof LiteralTree
-      ) {
-        text = "(" + unary + ")";
-      } else if (
-        arg instanceof TypeCastTree cast &&
-        cast.getType() instanceof PrimitiveTypeTree &&
-        (cast.getExpression() instanceof LiteralTree ||
-          (cast.getExpression() instanceof UnaryTree negated &&
-            negated.getKind() == Tree.Kind.UNARY_MINUS &&
-            negated.getExpression() instanceof LiteralTree))
-      ) {
-        text = "(" + cast + ")";
-      } else if (
-        (arg instanceof IdentifierTree || arg instanceof MemberSelectTree) &&
-        elementAt(unit, arg) instanceof VariableElement constant &&
-        constant.getKind() == ElementKind.ENUM_CONSTANT
-      ) {
-        text = ((TypeElement) constant.getEnclosingElement()).getQualifiedName() + "." + constant.getSimpleName();
-      } else {
-        return new Refused(
-          arg,
-          "a value in a @Bridge mapper must be a literal or an enum constant, which the generated bridge" +
-            " writes in place"
-        );
-      }
-      // A property typed by its class's variable holds whatever the variable's bound holds; the
-      // class written for the row then supplies the value as its own class.
-      final var types = env.getTypeUtils();
-      final var holds = nameable(into.type()) ? into.type() : types.erasure(into.type());
-      final var valueType = trees.getTypeMirror(TreePath.getPath(unit, arg));
-      if (!types.isAssignable(valueType, holds)) {
-        return new Refused(
-          arg,
-          "the value " +
-            arg +
-            " is " +
-            valueType +
-            ", which the " +
-            shown(into) +
-            " property '" +
-            into.property() +
-            "' does not hold; write it as " +
-            withArticle(shown(into)) +
-            " value"
-        );
-      }
-      return text;
-    }
-
     /** {@code type} as a refusal names it after "a", or "an" before a vowel: "an int", "a long". */
     private static String withArticle(final TypeMirror type) {
       final var name = type.toString();
@@ -7459,43 +5532,6 @@ final class FieldRows {
     /** The type a refusal names {@code into}'s property by: the primitive, where it holds one. */
     private TypeMirror shown(final Accessor into) {
       return into.primitive() ? env.getTypeUtils().unboxedType(into.type()) : into.type();
-    }
-
-    /** The refusal of a supplier whose result the property {@code into} does not hold, or null. */
-    private Refused returnFits(final ExpressionTree arg, final ExecutableElement method, final Accessor into) {
-      final var types = env.getTypeUtils();
-      final var gives =
-        method.getKind() == ElementKind.CONSTRUCTOR ? method.getEnclosingElement().asType() : method.getReturnType();
-      if (types.isAssignable(types.erasure(gives), types.erasure(into.type()))) return null;
-      return new Refused(
-        arg,
-        arg + " gives " + gives + ", which the " + shown(into) + " property '" + into.property() + "' does not hold"
-      );
-    }
-
-    /**
-     * Why a {@code BridgeFn} class a row names cannot be built from the generated bridge, or null
-     * when it can: it is top-level, concrete, a {@code BridgeFn}, and has a no-argument constructor
-     * the bridge's package can call.
-     */
-    private String unbuildable(final TypeElement named) {
-      final var types = env.getTypeUtils();
-      final var bridgeFn = env.getElementUtils().getTypeElement("io.github.eschizoid.telescope.conversion.BridgeFn");
-      final var fix = "; declare it as a public top-level class with a public no-argument constructor";
-      if (named.getNestingKind() != NestingKind.TOP_LEVEL || !reachable(named, named)) {
-        return named.getSimpleName() + " cannot be built from the generated bridge in package '" + pkg + "'" + fix;
-      }
-      if (named.getKind() != ElementKind.CLASS || named.getModifiers().contains(Modifier.ABSTRACT)) {
-        return named.getSimpleName() + " is abstract or not a class, so the generated bridge cannot build it" + fix;
-      }
-      if (bridgeFn != null && !types.isAssignable(types.erasure(named.asType()), types.erasure(bridgeFn.asType()))) {
-        return named.getSimpleName() + " is not a BridgeFn, which a two-way conversion row takes";
-      }
-      final var constructors = ElementFilter.constructorsIn(named.getEnclosedElements());
-      for (final var constructor : constructors) {
-        if (constructor.getParameters().isEmpty() && reachable(constructor, named)) return null;
-      }
-      return named.getSimpleName() + " has no no-argument constructor the generated bridge can call" + fix;
     }
 
     /**
@@ -7521,86 +5557,6 @@ final class FieldRows {
         pkg +
         "'; make it public, or move it into that package"
       );
-    }
-
-    private GeneratedClass bridgeFn(
-      final String name,
-      final TypeMirror from,
-      final TypeMirror to,
-      final String forward,
-      final String backward
-    ) {
-      final var fnType = "io.github.eschizoid.telescope.conversion.BridgeFn<" + from + ", " + to + ">";
-      final var out = new StringBuilder();
-      if (!pkg.isEmpty()) out.append("package ").append(pkg).append(";\n\n");
-      out
-        .append("/** Generated by telescope-codegen: a conversion a row of ")
-        .append(bridgeName)
-        .append(" names. */\n")
-        .append("public final class ")
-        .append(name)
-        .append(" implements ")
-        .append(fnType)
-        .append(" {\n\n")
-        .append("  @Override\n  public ")
-        .append(to)
-        .append(" forward(final ")
-        .append(from)
-        .append(" v) {\n    return ")
-        .append(forward)
-        .append(";\n  }\n\n")
-        .append("  @Override\n  public ")
-        .append(from)
-        .append(" backward(final ")
-        .append(to)
-        .append(" v) {\n");
-      if (backward == null) {
-        out.append("    throw new UnsupportedOperationException(\"the row converts forward only\");\n");
-      } else {
-        out.append("    return ").append(backward).append(";\n");
-      }
-      out.append("  }\n}\n");
-      return new GeneratedClass(qualified(name), out.toString());
-    }
-
-    private GeneratedClass supplier(final String name, final TypeMirror type, final String value) {
-      final var out = new StringBuilder();
-      if (!pkg.isEmpty()) out.append("package ").append(pkg).append(";\n\n");
-      out
-        .append("/** Generated by telescope-codegen: a value a row of ")
-        .append(bridgeName)
-        .append(" fills the target with. */\n")
-        .append("public final class ")
-        .append(name)
-        .append(" implements java.util.function.Supplier<")
-        .append(type)
-        .append("> {\n\n")
-        .append("  @Override\n  public ")
-        .append(type)
-        .append(" get() {\n    return ")
-        .append(value)
-        .append(";\n  }\n}\n");
-      return new GeneratedClass(qualified(name), out.toString());
-    }
-
-    /**
-     * The refusal of a row whose conversion the processor writes as a class of its own, when that
-     * class cannot name the type of one of {@code sides}, as a type variable of a generic class; or
-     * null.
-     */
-    private Refused unnameable(final Accessor... sides) {
-      for (final var side : sides) {
-        if (!nameable(side.type())) {
-          return new Refused(
-            side.at(),
-            "the type " +
-              side.type() +
-              " this accessor reads has no name the class the processor writes for the row's conversion" +
-              " can use; convert it with a BridgeFn class, to(src, tgt, ItsFn.class), instead"
-          );
-        }
-      }
-      return null;
     }
 
     /**

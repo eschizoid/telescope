@@ -157,18 +157,6 @@ public interface BridgeProvider {
     return false;
   }
 
-  /**
-   * Codegen-support seam: the mapper a {@code Telescope.mapper} call for this bridge's pair
-   * returns, given {@code built}, the mapper over this bridge, and {@code grant}, which {@link
-   * BridgeRegistry#specialise(BridgeProvider, TwoWayMapper)} hands only to a registered provider.
-   * For a bridge a field declared, an instance of the class generated for the field, whose {@code
-   * forward}, {@code backward} and {@code patch}, and {@code into} where {@link #writesInto} says
-   * so, call the bridge directly; {@code built} itself otherwise.
-   */
-  default TwoWayMapper<?, ?> mapper(final TwoWayMapper<?, ?> built, final BridgeGrant grant) {
-    return built;
-  }
-
   /** As {@link #mapper}, for a {@code Telescope.mapperForward} call and its forward mapper. */
   default Mapper<?, ?> forwardMapper(final Mapper<?, ?> built, final BridgeGrant grant) {
     return built;

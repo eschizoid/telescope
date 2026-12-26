@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope.jpa;
 
 import io.github.eschizoid.telescope.internal.Beans;
+import java.util.List;
 
 /**
  * Increments the version of an entity whose {@code @OneToMany(mappedBy)} collection a write
@@ -33,8 +34,23 @@ final class InverseVersions {
     return MappedBy.of(type, property) != null && Identifiers.versioned(type);
   }
 
+  /**
+   * What a write did to the collection held: whether its members changed, the collection then
+   * holding other elements or the same ones in another order, and the held elements it wrote in
+   * place, whose own state may have changed.
+   *
+   * @param members whether the members changed
+   * @param inPlace the held elements written in place
+   */
+  record Change(boolean members, List<Object> inPlace) {
+    /** Whether the write may have changed the collection, in its members or in an element. */
+    boolean any() {
+      return members || !inPlace.isEmpty();
+    }
+  }
+
   /** Records that a write did {@code change} to {@code held}, a collection {@link #tracks} took. */
-  static void changed(final Object owner, final Object held, final IdMerge.Change change) {
+  static void changed(final Object owner, final Object held, final Change change) {
     if (change.any()) HibernateVersions.changed(owner, held, change);
   }
 }

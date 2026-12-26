@@ -4,7 +4,6 @@ import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -23,12 +22,12 @@ import org.springframework.boot.diagnostics.analyzer.AbstractInjectionFailureAna
 import org.springframework.core.Ordered;
 
 /**
- * Explains a startup that failed because no bean at all has the type a {@code TwoWayMapper<A, B>},
- * {@code Mapper<A, B>} or {@code Updater<A, B>} injection point asks for. The starter registers a
- * bean only for a mapper field marked {@code @Bridge} that telescope-codegen compiled, so a field
- * without the annotation, or a module whose build lost the processor, leaves the injection point
- * with nothing to take; and a {@code @Bridge} field of the pair declared as another of the three
- * types is a bean of that type, which the analysis names, every such field by its binary name.
+ * Explains a startup that failed because no bean at all has the type a {@code Mapper<A, B>},
+ * {@code MapChain<A, B>} or {@code Updater<A, B>} injection point asks for. The starter registers a
+ * bean only for a chain field telescope-codegen compiled, so a module whose build lost the
+ * processor leaves the injection point with nothing to take; and a chain field of the pair
+ * declared as another of the three types is a bean of that type, which the analysis names, every
+ * such field by its binary name.
  *
  * <p>Ordered first, it answers only for a missing bean of these types when the context holds no
  * bean of the injection point's type, its own or an ancestor's, and for any other failure answers
@@ -41,7 +40,6 @@ public final class MissingMapperBeanAnalyzer
 {
 
   private static final Set<Class<?>> MAPPER_TYPES = Set.of(
-    TwoWayMapper.class,
     Mapper.class,
     MapChain.class,
     Updater.class
