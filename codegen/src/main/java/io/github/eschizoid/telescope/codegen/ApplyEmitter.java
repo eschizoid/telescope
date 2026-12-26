@@ -515,16 +515,20 @@ final class ApplyEmitter {
       "  public static " + held + " update(final " + held + " held, final " + sent + " sent" + services + ") {"
     );
     if (direct.copiesOnly()) direct.directChange(body, true);
-    body.line("    Changes.change(writes -> prepareUpdate(held, sent" + args + ", writes));");
-    body.line("    return held;");
+    else {
+      body.line("    Changes.change(writes -> prepareUpdate(held, sent" + args + ", writes));");
+      body.line("    return held;");
+    }
     body.line("  }").blank();
     body.line("  /** Writes everything {@code sent} sends into {@code held}, and returns {@code held}. */");
     body.line(
       "  public static " + held + " replace(final " + held + " held, final " + sent + " sent" + services + ") {"
     );
     if (direct.copiesOnly()) direct.directChange(body, false);
-    body.line("    Changes.change(writes -> prepareReplace(held, sent" + args + ", writes));");
-    body.line("    return held;");
+    else {
+      body.line("    Changes.change(writes -> prepareReplace(held, sent" + args + ", writes));");
+      body.line("    return held;");
+    }
     body.line("  }").blank();
     pairs.emit(body);
     final var plan = analysis.plan();
@@ -894,64 +898,63 @@ final class ApplyEmitter {
     }
 
     /**
-     * The lines making an {@code update}, or a {@code replace}, of a pair that {@link #copiesOnly}
-     * with no list of writes: every value is read and converted, and every getter called, in the
-     * order working the change out does, into locals, and the setters are called once all of that
-     * is done. Anything refused or failing on the way leaves the change to the lines after these,
-     * which work it out in full and report it, before anything is written; a setter failing once
-     * the writes start fails the change as it would there.
+     * The body of an {@code update}, or a {@code replace}, of a pair that {@link #copiesOnly},
+     * which works the change out as {@code prepare} does, in the same order and refusing in the
+     * same words, but holds what it works out in locals rather than in a list of writes, and a list
+     * of refusals only from the first; the setters are called once nothing was refused, as the
+     * writes are made.
      */
     void directChange(final Source out, final boolean update) {
       locals = 0;
-      final var writing = fresh();
-      final var failure = fresh();
+      final var refused = fresh();
       final var writes = new ArrayList<String>();
-      out.line("    var " + writing + " = false;");
-      out.line("    try {");
+      out.line("    List<RefusedValueException> " + refused + " = null;");
       for (final var step : plan.steps()) {
         final var copy = (ApplyRules.Copy<TypeMirror>) step;
         final var property = copy.property();
         final var value = fresh();
-        out.line("      final var " + value + " = " + sentRead(copy.sent()) + ";");
-        // A null for a primitive is refused by the change worked out in full.
-        if (!update && copy.primitive()) out.line("      java.util.Objects.requireNonNull(" + value + ");");
+        out.line("    " + boxedText(propertyType(sent, copy.sent())) + " " + value + " = null;");
         final String written;
+        final String converting;
         if (copy.converts() != null) {
           final var converted = fresh();
-          final var none = update || copy.primitive() ? "null" : nullOf(copy);
-          out.line(
-            "      final " +
-              boxedText(copy.type()) +
-              " " +
-              converted +
-              " = " +
-              value +
-              " == null ? " +
-              none +
-              " : " +
-              converted(copy, value) +
-              ";"
-          );
+          out.line("    " + boxedText(copy.type()) + " " + converted + " = null;");
+          converting = converted + " = " + copied(copy, value, update) + "; ";
           written = converted;
-        } else if (!update && !copy.primitive() && copy.widen() != null) {
-          written = value + " == null ? " + nullOf(copy) + " : " + converted(copy, value);
-        } else written = converted(copy, value);
-        final var read = "held." + getter(held, property) + "();";
-        final var write = "held." + setter(property) + "(" + written + ");";
-        if (update) {
-          out.line("      if (" + value + " != null) " + read);
-          writes.add("      if (" + value + " != null) " + write);
         } else {
-          out.line("      " + read);
-          writes.add("      " + write);
+          converting = "";
+          written = copied(copy, value, update);
         }
+        final var read = "held." + getter(held, property) + "();";
+        final var one = fresh();
+        out.line("    try {");
+        out.line("      " + value + " = " + sentRead(copy.sent()) + ";");
+        if (update) out.line("      if (" + value + " != null) { " + converting + read + " }");
+        else {
+          if (copy.primitive()) refuseNull(out, copy, value);
+          out.line("      " + converting + read);
+        }
+        out.line("    } catch (final RefusedValueException " + one + ") {");
+        out.line(
+          "      " +
+            refused +
+            " = Changes.refused(" +
+            refused +
+            ", Changes.placed(" +
+            one +
+            ", \"" +
+            escape(placeOf(step)) +
+            "\"));"
+        );
+        out.line("    } catch (final RuntimeException " + one + ") {");
+        out.line("      throw Changes.failed(" + refused + ", " + one + ");");
+        out.line("    }");
+        final var write = "held." + setter(property) + "(" + written + ");";
+        writes.add("    " + (update ? "if (" + value + " != null) " : "") + write);
       }
-      out.line("      " + writing + " = true;");
+      refuse(out, refused);
       for (final var write : writes) out.line(write);
-      out.line("      return held;");
-      out.line("    } catch (final RuntimeException " + failure + ") {");
-      out.line("      if (" + writing + ") throw " + failure + ";");
-      out.line("    }");
+      out.line("    return held;");
     }
 
     /** A local not yet declared in the method being written. */

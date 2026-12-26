@@ -8,11 +8,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * The code generated for an updater that only copies sent values works the change out in locals and
- * writes through the setters once nothing is refused, holding no list of writes or of refusals, and
- * leaves any refusal to the change worked out in full. Matched elements that only copy are checked
- * first and written by one write for them all, and every list of refusals is made at its first
- * refusal.
+ * The code generated for an updater that only copies sent values works the change out in locals,
+ * collecting a refusal as working it out in full does, and calls the setters once nothing was
+ * refused, holding no list of writes, and of refusals only from the first. Matched elements that
+ * only copy are checked first, storing what they would write, and written by one write for them
+ * all, and every list of refusals is made at its first refusal.
  */
 class ApplyDirectWritesTest {
 
@@ -85,16 +85,14 @@ class ApplyDirectWritesTest {
   }
 
   @Test
-  @DisplayName("an update and a replace that only copy call the setters before they work the change out in full")
+  @DisplayName("an update and a replace that only copy call the setters themselves, gathering no write")
   void copiesAreWrittenDirectly() {
     final var code = compiled().generated().get("x.M_R");
     for (final var verb : List.of("update", "replace")) {
       final var body = method(code, " " + verb + "(final ");
-      final var direct = body.indexOf("held.setQuantity(");
-      final var full = body.indexOf("Changes.change(");
-      assertTrue(direct >= 0 && direct < full, () -> verb + " writes no setter before the full change:\n" + body);
-      assertTrue(body.indexOf("held.setName(") < full, () -> verb + ":\n" + body);
-      assertFalse(body.contains("new Writes"), () -> verb + ":\n" + body);
+      assertTrue(body.contains("held.setQuantity(") && body.contains("held.setName("), () -> verb + ":\n" + body);
+      assertTrue(body.contains("Changes.refuse("), () -> verb + " refuses nothing it collected:\n" + body);
+      assertFalse(body.contains("Changes.change(") || body.contains("Writes"), () -> verb + ":\n" + body);
     }
   }
 
