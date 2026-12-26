@@ -179,7 +179,7 @@ class MapChainOneBuildTest {
         assertEquals("disk", thrown.getMessage());
         assertTrue(
           Arrays.stream(thrown.getSuppressed()).anyMatch(
-            note -> note instanceof MappedAt && note.getMessage().contains("::name)")
+            note -> note instanceof MappedAt && note.getMessage().contains("set(")
           ),
           () -> Arrays.toString(thrown.getSuppressed())
         );

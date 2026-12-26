@@ -3962,9 +3962,7 @@ public final class DeepMap {
     };
     // In the conversion check runs, each element converts as the mapper's own check converts it,
     // as a place named by its position.
-    final Function<Object, Object> forward = checks
-      ? CheckPlaces.through(mapper)
-      : value -> value == null ? null : mapper.map(value);
+    final Function<Object, Object> forward = checks ? CheckPlaces.through(mapper) : value -> element(mapper, value);
     final Iso<Object, Object> single = Iso.of(forward, backward);
     final var nested = (Iso<Object, Object>) liftNested(
       checks ? Iso.identity() : single,
@@ -3994,6 +3992,22 @@ public final class DeepMap {
       },
       backward
     );
+  }
+
+  /**
+   * What {@code mapper} makes of {@code value}, an element; a checked exception its words throw
+   * without declaring it is carried to the edge of the conversion holding the element, which throws
+   * it as itself, as the element mapper does.
+   */
+  private static Object element(final Mapper<Object, Object> mapper, final Object value) {
+    if (value == null) return null;
+    try {
+      return mapper.map(value);
+    } catch (final RuntimeException unchecked) {
+      throw unchecked;
+    } catch (final Exception undeclared) {
+      throw MhIso.undeclared(undeclared);
+    }
   }
 
   /**

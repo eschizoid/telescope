@@ -1,5 +1,7 @@
 package io.github.eschizoid.telescope;
 
+import io.github.eschizoid.telescope.conversion.MappedAt;
+import io.github.eschizoid.telescope.internal.MhIso;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -20,7 +22,7 @@ final class WordHandles {
   private static final MethodHandle APPLY;
   // (Object, Supplier, Function) -> Object  ==  ChainWord.Steps.settled(at, orElse, convert).
   private static final MethodHandle SETTLED;
-  // (Exception, String) -> RuntimeException  ==  ChainWord.Placed.failedAt(failure, where).
+  // (Exception, String) -> RuntimeException  ==  failedAt(failure, where).
   private static final MethodHandle AT;
   // (Object) -> boolean  ==  value == null.
   private static final MethodHandle IS_NULL;
@@ -39,7 +41,7 @@ final class WordHandles {
         MethodType.methodType(Object.class, Object.class, Supplier.class, Function.class)
       );
       AT = lookup.findStatic(
-        ChainWord.Placed.class,
+        WordHandles.class,
         "failedAt",
         MethodType.methodType(RuntimeException.class, Exception.class, String.class)
       );
@@ -108,6 +110,16 @@ final class WordHandles {
       chain,
       MethodHandles.insertArguments(SETTLED, 1, steps.orElse(), steps.convert())
     );
+  }
+
+  /**
+   * {@code failure}, which a word's function threw, noted with {@code place} as Placed notes it, to
+   * be thrown on: a checked exception thrown undeclared is carried to the composed handle's edge,
+   * which throws it as itself.
+   */
+  private static RuntimeException failedAt(final Exception failure, final String place) {
+    if (failure instanceof RuntimeException unchecked) return MappedAt.at(unchecked, place);
+    return MhIso.undeclared(MappedAt.noted(failure, place));
   }
 
   private static Object or(final Object value, final Object fallback) {
