@@ -12780,15 +12780,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
   }
 
-  /**
-   * Whether the bridge this processor generates for the pair of {@code source} and {@code target}
-   * takes the active path of a runtime mapper converting the pair on a cycle, which it does where
-   * it guards against an object reaching itself ({@link #guardsCycles}).
-   */
-  boolean takesActivePath(final TypeElement source, final TypeElement target) {
-    return guardsCycles(source, target);
-  }
-
   /** Whether {@code a} and {@code b} each reach the other, so they lie on one cycle. */
   private boolean onOneCycle(final TypeElement a, final TypeElement b) {
     return (

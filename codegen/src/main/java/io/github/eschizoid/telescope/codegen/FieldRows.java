@@ -230,13 +230,6 @@ final class FieldRows {
     // the chains it hands the whole source to, which read for it, and what its except names.
     MapAll mapAll
   ) implements Result {
-    /** Every target property a {@code compute} row fills, from a supplier or from the source. */
-    Set<String> computedTargets() {
-      final var computed = new LinkedHashSet<>(computes.keySet());
-      computed.addAll(computedFrom.keySet());
-      return computed;
-    }
-
     /**
      * How {@code side} is rebuilt: the strategy a {@code writeBean} row keyed to it names, else the
      * {@code writeBeans} default, else {@code AUTO}.
