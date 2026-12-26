@@ -324,6 +324,12 @@ final class CheckPlaces {
     return read == null ? property : read;
   }
 
+  /** {@code step} as a trace names what threw: {@code Owner::method}, or {@code a lambda}. */
+  private static String stepText(final Accessor<?, ?> step) {
+    if (LambdaIntrospection.isLambda(step)) return "a lambda";
+    return LambdaIntrospection.receiverClassOf(step).getSimpleName() + "::" + LambdaIntrospection.methodNameOf(step);
+  }
+
   /**
    * Whether {@code failure} is a cast refusing {@link #REFUSED}, which only telescope's code makes.
    */
@@ -505,7 +511,10 @@ final class CheckPlaces {
       final Object handed
     ) {
       if (checks.isBug(failure)) throw failure;
-      if (!ours(failure)) checks.failed(true, handed, failure, false);
+      if (!ours(failure)) {
+        checks.failed(true, handed, failure, false);
+        if (k < steps.size()) checks.threw(stepText(steps.get(k)), k);
+      }
       if (failure instanceof RefusedValueException refused) {
         checks.refused(refused, read(steps, Math.max(k, 1)));
         return REFUSED;

@@ -5,6 +5,7 @@ import io.github.eschizoid.telescope.conversion.Checks;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Traced;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.NativeImage;
@@ -579,7 +580,8 @@ final class Explaining {
     final var pairs = new HashSet<String>();
     pairs.add(plan.rules().held() + ">" + plan.rules().sent());
     // An updater asked on its own still says which owner's collection sets its back-reference.
-    final var owned = back != null ? back : ownedBy((Class<?>) PROPS.erasure(plan.rules().held()));
+    final var owned =
+      back != null ? Map.of(back.property(), back) : ownedBy((Class<?>) PROPS.erasure(plan.rules().held()));
     final var lines = planLines(plan.rules(), plan, chain, context, pairs, owned);
     final var excepted = new ArrayList<String>();
     for (final var word : chain.words()) {
@@ -600,23 +602,28 @@ final class Explaining {
   }
 
   /**
-   * The back-reference of {@code held}: a property holding an entity whose collection of {@code
-   * held} names it in its {@code mappedBy}, set by that collection; null where there is none, or
-   * more than one.
+   * The back-references of {@code held}, by property: each property holding an entity whose
+   * collection of {@code held} names it in its {@code mappedBy}, set by that collection, or by each
+   * of them where several name it.
    */
-  private static Back ownedBy(final Class<?> held) {
-    Back found = null;
+  private static Map<String, Back> ownedBy(final Class<?> held) {
+    final var found = new LinkedHashMap<String, Back>();
     for (final var property : PROPS.properties(held)) {
       if (!(PROPS.rawType(property.member()) instanceof Class<?> owner) || owner.isPrimitive()) continue;
       if (owner.getName().startsWith("java.")) continue;
+      final var collections = new ArrayList<String>();
       for (final var collection : PROPS.properties(owner)) {
         if (!(collection.member() instanceof ParameterizedType listed)) continue;
         final var arguments = listed.getActualTypeArguments();
         if (arguments.length != 1 || PROPS.rawType(arguments[0]) != held) continue;
-        if (!property.name().equals(Applying.FACTS.mappedBy(owner, collection.name()))) continue;
-        if (found != null) return null;
-        found = new Back(owner, collection.name(), property.name());
+        if (property.name().equals(Applying.FACTS.mappedBy(owner, collection.name()))) {
+          collections.add(collection.name());
+        }
       }
+      if (collections.isEmpty()) continue;
+      // Several collections of one owner may each set the property; the line names them all.
+      final var setBy = String.join(" or " + owner.getSimpleName() + ".", collections);
+      found.put(property.name(), new Back(owner, setBy, property.name()));
     }
     return found;
   }
@@ -624,8 +631,8 @@ final class Explaining {
   /**
    * The lines of {@code steps}, the plan of one pair of {@code chain}'s: each held property a step
    * writes, or at the chain's own pair a {@code protect} names, its {@code matching} key, or the
-   * back-reference {@code back} names, which an owner naming the chain sets; then those nothing
-   * writes. {@code back} is null below the chain's own pair, and where no owner names it.
+   * back-references {@code backs} name by property, which an owner's collections set; then those
+   * nothing writes. {@code backs} is empty below the chain's own pair.
    */
   private static List<Line> planLines(
     final ApplyRules.Plan<Type> steps,
@@ -633,7 +640,7 @@ final class Explaining {
     final ApplyChain<?, ?> chain,
     final Context context,
     final Set<String> pairs,
-    final Back back
+    final Map<String, Back> backs
   ) {
     final var top = steps == plan.rules();
     final var held = (Class<?>) PROPS.erasure(steps.held());
@@ -665,7 +672,7 @@ final class Explaining {
       } else if (top && matching != null && name.equals(steps.keyHeld())) {
         // A key no change writes, as a generated identifier, still finds the element.
         lines.add(new Line(name, List.of(), matched(matching, held, sent)));
-      } else if (top && back != null && name.equals(back.property())) lines.add(back.line());
+      } else if (top && backs.containsKey(name)) lines.add(backs.get(name).line());
       else never.add(name);
     }
     if (!never.isEmpty()) lines.add(
@@ -806,7 +813,7 @@ final class Explaining {
     final var key = nested.held() + ">" + nested.sent();
     if (!pairs.add(key)) return List.of(Block.alone(pair(sent, held) + GAP + "as above", null));
     try {
-      return List.of(new Block(null, planLines(nested, plan, chain, context, pairs, null)));
+      return List.of(new Block(null, planLines(nested, plan, chain, context, pairs, Map.of())));
     } finally {
       pairs.remove(key);
     }
@@ -863,11 +870,11 @@ final class Explaining {
       case PairDecision.EnumByName<Type> __ -> "by the name of its constant";
       case PairDecision.BuiltIn<Type> __ -> scalar(source, target);
       case PairDecision.NullableToOptional<Type> d -> joined(
-        "empty if missing",
+        "an empty Optional where it is missing",
         conversion(PAIRING.decidePair(d.elementSrc(), d.elementTgt(), "", true), d.elementSrc(), d.elementTgt(), below)
       );
       case PairDecision.OptionalToNullable<Type> d -> joined(
-        "missing if empty",
+        "nothing where the Optional is empty",
         conversion(PAIRING.decidePair(d.elementSrc(), d.elementTgt(), "", true), d.elementSrc(), d.elementTgt(), below)
       );
       case PairDecision.LiftContainer<Type> d -> {
@@ -1066,8 +1073,9 @@ final class Explaining {
 
   /**
    * The method reference {@code function} as written: {@code Owner::method}, a bound receiver by
-   * the constant holding it where the class starting the chain declares one, and {@code a lambda}
-   * for a lambda, whose text the running program does not hold.
+   * the constant holding it where the class starting the chain declares one, as {@code DAY::parse},
+   * and by its class otherwise, as {@code a DateTimeFormatter's parse}; {@code a lambda} for a
+   * lambda, whose text the running program does not hold.
    */
   private static String reference(final Serializable function, final Class<?> caller) {
     if (LambdaIntrospection.isLambda(function)) return "a lambda";
@@ -1077,7 +1085,9 @@ final class Explaining {
       // The constant holding the receiver is named where the class starting the chain holds it;
       // elsewhere the running program has no name for it, only its class.
       final var field = constantHolding(receiver, caller);
-      return field != null ? field + "::" + method : method + " of a " + receiver.getClass().getSimpleName();
+      return field != null
+        ? field + "::" + method
+        : Tables.article(receiver.getClass().getSimpleName()) + "'s " + method;
     }
     final var gives = LambdaIntrospection.givesOf(function);
     if (gives != null) return gives.name();
@@ -1451,24 +1461,26 @@ final class Explaining {
     final var fields = new ArrayList<Field>();
     final var context = new Context(bound);
     context.named.add(chain);
-    new Walk(recording, fields).block(root(chain, context, new ArrayList<>()), "", null, 0);
-    if (chain.target().isEnum() && recording.result() != CheckPlaces.REFUSED && recording.escaped() == null) {
-      final var made = recording.result();
-      fields.add(
-        new Field(
-          made == null ? Columns.Mark.EMPTY : Columns.Mark.FILLED,
-          "",
-          null,
-          made == null ? null : Checks.shown(made),
-          null,
-          null,
-          null,
-          null
-        )
+    // An enum mapper makes a constant of a constant: one row, the constant made and its source.
+    if (chain.target().isEnum() && chain.source().isEnum()) {
+      final var given =
+        recording.source() instanceof Enum<?> constant ? chain.source().getSimpleName() + "." + constant.name() : null;
+      if (recording.escaped() != null) fields.add(
+        new Field(Columns.Mark.FAILED, "", null, null, given, null, refusal(recording.escaped()), null)
       );
+      else if (recording.result() instanceof Enum<?> made) fields.add(
+        new Field(Columns.Mark.FILLED, made.name(), null, null, given, null, null, null)
+      );
+      return fields;
     }
+    new Walk(recording, fields).block(root(chain, context, new ArrayList<>()), "", null, 0);
+    // A conversion that records no place, as one that is map itself, shows what it made, whole.
+    final var made = recording.result();
+    if (fields.isEmpty() && recording.escaped() == null && made != null && made != CheckPlaces.REFUSED) fields.add(
+      new Field(Columns.Mark.FILLED, "", null, Checks.shown(made), null, null, null, null)
+    );
     if (recording.escaped() != null) fields.add(
-      new Field(Columns.Mark.FAILED, "", null, null, null, null, thrown(recording.escaped()), null)
+      new Field(Columns.Mark.FAILED, "", null, null, null, null, refusal(recording.escaped()), null)
     );
     return fields;
   }
@@ -1551,14 +1563,40 @@ final class Explaining {
           if (nested.isEmpty() || deeper == 0) continue;
         }
         if (depth + 1 >= DEPTH) {
-          fields.add(new Field(Columns.Mark.NONE, element, comes, "… " + deeper + " more", null, null, null, null));
+          fields.add(
+            new Field(
+              Columns.Mark.NONE,
+              element,
+              comes,
+              null,
+              null,
+              null,
+              "… " +
+                deeper +
+                " more " +
+                (deeper == 1 ? "place" : "places") +
+                " below, deeper than " +
+                DEPTH +
+                " levels",
+              null
+            )
+          );
           continue;
         }
         final var under = read == null ? null : read + element.substring(path.length()) + ".";
         for (final var block : nested) block(block, element + ".", under, depth + 1);
       }
       if (left > 0) fields.add(
-        new Field(Columns.Mark.NONE, path + "[…]", comes, "… " + left + " more", null, null, null, null)
+        new Field(
+          Columns.Mark.NONE,
+          path + "[…]",
+          comes,
+          null,
+          null,
+          null,
+          "… " + left + " more " + (left == 1 ? "element" : "elements"),
+          null
+        )
       );
     }
 
@@ -1612,16 +1650,31 @@ final class Explaining {
     final String from
   ) {
     final var comes = line.comes();
-    if (seen.failed()) return new Field(
-      Columns.Mark.FAILED,
-      path,
-      comes,
-      null,
-      place,
-      seen.handed() ? Checks.shown(seen.input()) : null,
-      problem(seen),
-      null
-    );
+    if (seen.failed()) {
+      final var refused = seen.failure() == null || (!seen.bug() && !seen.problems().isEmpty());
+      final var reason =
+        refused || seen.thrower() == null ? problem(seen) : seen.thrower() + " threw " + thrown(seen.failure());
+      // A step that threw was handed what the steps before it read: the source, or a place in it.
+      var at = place;
+      if (seen.failedStep() >= 0 && comes != null && comes.kind() == Kind.FROM) {
+        at =
+          seen.failedStep() == 0
+            ? from != null
+              ? from.substring(0, from.length() - 1)
+              : comes.source()
+            : comes.step(from, seen.failedStep() - 1);
+      }
+      return new Field(
+        Columns.Mark.FAILED,
+        path,
+        comes,
+        null,
+        at,
+        seen.handed() ? Checks.shown(seen.input()) : null,
+        reason,
+        null
+      );
+    }
     if (seen.nullStep() >= 0 && comes != null) {
       final var missing = comes.step(from, seen.nullStep());
       return seen.value() == null
@@ -1643,6 +1696,11 @@ final class Explaining {
     final var reasons = new ArrayList<String>(seen.problems().size());
     for (final var each : seen.problems()) reasons.add(each.reason());
     return String.join("; ", reasons);
+  }
+
+  /** Why {@code failure} stopped a conversion: the reason of a refusal, else what was thrown. */
+  private static String refusal(final RuntimeException failure) {
+    return failure instanceof RefusedValueException refused ? refused.getMessage() : thrown(failure);
   }
 
   /** {@code failure} as a trace shows it: its class, and its message cut as a value's text is. */

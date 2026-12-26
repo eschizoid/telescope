@@ -57,6 +57,7 @@ public final class Checks {
     private final Map<String, Seen> seen = new LinkedHashMap<>();
     private RuntimeException escaped;
     private Object result;
+    private Object source;
     private List<Problem> problems = List.of();
 
     private Recording() {}
@@ -74,6 +75,11 @@ public final class Checks {
     /** Every value refused, as {@code check} would name them, in the order they were met. */
     public List<Problem> problems() {
       return problems;
+    }
+
+    /** The value traced, for the length of the call that traces it. */
+    public Object source() {
+      return source;
     }
 
     /** What the conversion gave: the object made, the mark of a refusal, or null. */
@@ -108,6 +114,8 @@ public final class Checks {
     private final List<Problem> problems = new ArrayList<>();
     private RuntimeException failure;
     private boolean bug;
+    private String thrower;
+    private int failedStep = -1;
 
     private Seen() {}
 
@@ -144,6 +152,16 @@ public final class Checks {
       return failure;
     }
 
+    /** The method that threw the failure, as {@code Order::getNumber}, or null where unknown. */
+    public String thrower() {
+      return thrower;
+    }
+
+    /** The step of a {@code from} that threw, or -1. */
+    public int failedStep() {
+      return failedStep;
+    }
+
     public boolean bug() {
       return bug;
     }
@@ -167,6 +185,7 @@ public final class Checks {
     try {
       @SuppressWarnings("unchecked")
       final var converting = (Function<Object, Object>) conversion;
+      recording.source = source;
       recording.result = converting.apply(source);
     } catch (final RuntimeException failure) {
       recording.escaped = failure;
@@ -303,6 +322,18 @@ public final class Checks {
       seen.handed = true;
       seen.input = input;
     }
+  }
+
+  /**
+   * A trace records that {@code thrower}, a getter or a step, as {@code Order::getNumber}, threw
+   * the failure standing at the current place, step {@code step} of a {@code from} where it is not
+   * negative.
+   */
+  public void threw(final String thrower, final int step) {
+    if (recording == null) return;
+    final var seen = recording.seen(target());
+    seen.thrower = thrower;
+    seen.failedStep = step;
   }
 
   /** The current place of what is made, as {@code lines[0].sku}. */

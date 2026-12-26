@@ -247,6 +247,22 @@ final class Tables {
       (failed.path().isEmpty() ? failed.reason() : failed.path() + " (" + failed.reason() + ")");
     else first = label + " made " + article(made);
     final var rows = new ArrayList<Columns.Row>(fields.size() + 1);
+    if (target.isEnum() && source.isEnum()) {
+      rows.add(Columns.Row.of(Columns.Mark.NONE, "CONSTANT", "COMES FROM"));
+      for (final var field : fields) {
+        final var given = field.place() == null ? "" : field.place();
+        rows.add(
+          field.mark() == Columns.Mark.FAILED
+            ? new Columns.Row(
+                field.mark(),
+                List.of("-", given.isEmpty() ? field.reason() : given + ", " + field.reason()),
+                1
+              )
+            : new Columns.Row(field.mark(), List.of(field.path(), given), 0)
+        );
+      }
+      return first + "\n\n" + String.join("\n", Columns.lay(rows, 2, colour));
+    }
     rows.add(Columns.Row.of(Columns.Mark.NONE, "FIELD", "VALUE", "COMES FROM"));
     for (final var field : fields) rows.add(row(field));
     return first + "\n\n" + String.join("\n", Columns.lay(rows, 2, colour));
@@ -281,10 +297,7 @@ final class Tables {
           : traced(comes, place);
       case NONE -> field.reason() == null ? "" : field.reason();
     };
-    final var value =
-      field.mark() == Columns.Mark.FILLED || (field.mark() == Columns.Mark.NONE && field.value() != null)
-        ? field.value()
-        : "-";
+    final var value = field.mark() == Columns.Mark.FILLED ? field.value() : "-";
     return new Columns.Row(
       field.mark(),
       List.of(field.path(), value, from),

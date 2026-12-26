@@ -330,7 +330,7 @@ class ExplainTest {
       M.X makes a T from an S
 
         FIELD    COMES FROM
-        day      S.day, read by parse of a DateTimeFormatter, then LocalDate::from
+        day      S.day, read by a DateTimeFormatter's parse, then LocalDate::from
         due      S.due, read by DAY::parse, then LocalDate::from
 
         RUNS AS  generated code"""
@@ -367,7 +367,7 @@ class ExplainTest {
           sku      Line.sku
         byCode     Order.byCode, each value field by field, keys as they are
           sku      Line.sku
-        note       Order.note, missing if empty, field by field
+        note       Order.note, nothing where the Optional is empty, field by field
           sku      Line.sku
 
         RUNS AS    generated code"""

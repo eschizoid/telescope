@@ -362,7 +362,7 @@ public class Mapper<A, B> implements Function<A, B> {
   public final Traced trace(final A input) {
     final var words = chain != null ? chain.get() : this;
     final var tracer = explain().tracer();
-    if (tracer == null || words.checker == null) {
+    if (tracer == null) {
       // A mapper of the older factories says, property by property, what its report names.
       final var text = MappingTraces.of(input, map(input), explainTrail).toString();
       return Traced.of(text, text);

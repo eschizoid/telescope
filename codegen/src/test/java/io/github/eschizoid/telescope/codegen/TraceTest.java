@@ -194,6 +194,7 @@ class TraceTest {
 
   private static final String RUN = """
         package PKG;
+        import static io.github.eschizoid.telescope.Telescope.map;
         import java.util.*;
 
         public final class Run {
@@ -220,6 +221,28 @@ class TraceTest {
 
           public static String unbound() {
             return M.ITEM.trace(new CartItem("PEN", 1)).toString();
+          }
+
+          public static String status() {
+            return M.STATUS.check(Status.DELETED) + "\\n" + M.STATUS.trace(Status.DELETED);
+          }
+
+          enum Src { X, Y, Z }
+
+          enum Tgt { X, Y }
+
+          public static List<String> unplaced() {
+            final var mapper = map(Src.class).to(Tgt.class);
+            final var said = new ArrayList<String>();
+            for (final Runnable call : List.<Runnable>of(() -> mapper.map(Src.Z), () -> mapper.check(Src.Z))) {
+              try {
+                call.run();
+                said.add("no refusal");
+              } catch (final RuntimeException e) {
+                said.add(e.getClass().getSimpleName() + ": " + e.getMessage());
+              }
+            }
+            return said;
           }
 
           static Child child() {
@@ -398,7 +421,7 @@ class TraceTest {
         FIELD         VALUE          COMES FROM
       ✓ number        "SO-3"         Order.number
       ✓ customerName  "ZED"          Order.customer.name, written by Formats::up
-      ✓ day           2026-12-24     Order.placedOn, read by parse of a DateTimeFormatter, then LocalDate::from
+      ✓ day           2026-12-24     Order.placedOn, read by a DateTimeFormatter's parse, then LocalDate::from
       – shop          -              nothing, left empty on purpose
       ✓ label         "none\\n\\"x\\""  Order.internalNote is missing, so the default
       ✓ lines         []             Order.lines, by LINE"""
@@ -450,6 +473,26 @@ class TraceTest {
     final var traces = (Map<String, String>) compiled(processed).run().getMethod("traces").invoke(null);
     assertEquals(EXPECTED.keySet(), traces.keySet());
     for (final var name : EXPECTED.keySet()) assertEquals(EXPECTED.get(name), traces.get(name), name);
+  }
+
+  @ParameterizedTest(name = "processed: {0}")
+  @ValueSource(booleans = { false, true })
+  @DisplayName("an enum mapper is checked as map converts, and its trace is the constant made and its source")
+  void enums(final boolean processed) throws Exception {
+    final var run = compiled(processed).run();
+    assertEquals(
+      """
+      Accepted[value=CLOSED]
+      M.STATUS made a StatusView
+
+        CONSTANT  COMES FROM
+      ✓ CLOSED    Status.DELETED""",
+      run.getMethod("status").invoke(null)
+    );
+    @SuppressWarnings("unchecked")
+    final var said = (List<String>) run.getMethod("unplaced").invoke(null);
+    assertEquals(said.get(0), said.get(1), "check refuses a constant with no place as map does");
+    assertTrue(said.get(0).contains("nothing says what Src.Z becomes"), said::toString);
   }
 
   @ParameterizedTest(name = "processed: {0}")

@@ -4565,11 +4565,22 @@ public final class DeepMap {
           for (final var i : order) {
             if (!fwdTakes[i]) continue;
             final var sp = slotMaps.fwdSrcPos()[i];
-            final var v = sp < 0 ? null : srcReaders[sp].apply(s);
             final var iso = slotMaps.fwdIso()[i];
             // A trace records what each property was handed and given, by the property's name.
             checking.enterTarget(tgtNames[i]);
             try {
+              final Object v;
+              try {
+                v = sp < 0 ? null : srcReaders[sp].apply(s);
+              } catch (final RuntimeException failure) {
+                // A trace shows the getter that threw at the field it fills, and goes on.
+                if (!checking.tracing()) throw failure;
+                checking.failed(false, null, failure, true);
+                checking.threw(source.getSimpleName() + "::" + Applying.FACTS.accessor(source, srcNames[sp]), -1);
+                tgtArr[i] = CheckPlaces.REFUSED;
+                refused = true;
+                continue;
+              }
               tgtArr[i] = iso == identity ? v : iso.to(v);
               // A null a primitive would have to take is refused where map refuses it.
               if (tgtArr[i] == null && needed != null && needed[i] != null) {

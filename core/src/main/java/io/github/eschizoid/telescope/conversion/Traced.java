@@ -8,8 +8,8 @@ import java.io.PrintStream;
  * –} where it was left empty, with the source value that failed or the place a null came from.
  *
  * <p>It holds text alone, no value the conversion was given or made. A text past 60 characters and
- * a container past 10 elements are cut, as is an object more than 5 levels down, each with how much
- * was left out.
+ * a container past 10 elements are cut, as is a place deeper than 5 levels, each with how much was
+ * left out.
  */
 public final class Traced {
 
