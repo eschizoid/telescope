@@ -235,6 +235,33 @@ class SealedRootChainTest {
   }
 
   @Test
+  @DisplayName("a word on a property every case shares fills it in each case, on both paths")
+  void wordOnASharedProperty() {
+    assertEquals(
+      "CardView:CardView[ref=c-1, number=4242] | CashView:CashView[ref=c-2, amount=3] | null | " +
+        "CardView:CardView[ref=c-1, number=4242]",
+      both(
+        model(
+          "  static final Mapper<Payment, PaymentView> VIEW = map(Payment.class).to(PaymentView.class)\n" +
+            "    .set(PaymentView::ref).from(Payment::id);",
+          "public sealed interface Payment permits Card, Cash { String id(); }",
+          "public record Card(String id, String number) implements Payment {}",
+          "public record Cash(String id, int amount) implements Payment {}",
+          "public sealed interface PaymentView permits CardView, CashView { String ref(); }",
+          "public record CardView(String ref, String number) implements PaymentView {}",
+          "public record CashView(String ref, int amount) implements PaymentView {}",
+          """
+          public final class Samples {
+            private Samples() {}
+            static final List<Payment> SENT = List.of(new Card("c-1", "4242"), new Cash("c-2", 3));
+          }
+          """
+        )
+      )
+    );
+  }
+
+  @Test
   @DisplayName("a sealed root mapped through a mapper another field declares for a case runs its generated class")
   void caseNamedByAMapper() {
     assertEquals(
