@@ -422,7 +422,6 @@ public final class ChainRules<T> {
       source,
       target,
       rows,
-      true,
       new PairWalk.Decisions<>() {
         @Override
         public boolean ownBridge(final T s, final T t, final List<PairWalk.Pair<T>> around) {
@@ -1712,7 +1711,7 @@ public final class ChainRules<T> {
 
   /** The decision of the pair, read for a value; {@code optionals} where an Optional converts. */
   private boolean converts(final T gives, final T holds, final String property, final boolean optionals) {
-    return switch (rules.decidePair(gives, holds, property, true)) {
+    return switch (rules.decidePair(gives, holds, property)) {
       case PairDecision.Identity<T> __ -> true;
       case PairDecision.PrimitiveWrapper<T> __ -> true;
       case PairDecision.BuiltIn<T> __ -> true;
@@ -1740,7 +1739,7 @@ public final class ChainRules<T> {
    * only through a mapper the word names.
    */
   public boolean convertsAsPair(final T gives, final T holds, final String property) {
-    return switch (rules.decidePair(gives, holds, property, true)) {
+    return switch (rules.decidePair(gives, holds, property)) {
       case PairDecision.OptionalToNullable<T> d -> convertsAsElement(d.elementSrc(), d.elementTgt(), property);
       case PairDecision.NullableToOptional<T> d -> convertsAsElement(d.elementSrc(), d.elementTgt(), property);
       case PairDecision.LiftContainer<T> d -> (d.src().keyType() == null ||
@@ -2237,7 +2236,7 @@ public final class ChainRules<T> {
       namesArguments(gives) &&
       rules.containerViewOf(gives) == null &&
       rules.containerViewOf(holds) == null &&
-      !(rules.decidePair(gives, holds, place, true) instanceof PairDecision.Incompatible<T>)
+      !(rules.decidePair(gives, holds, place) instanceof PairDecision.Incompatible<T>)
     ) {
       return null;
     }

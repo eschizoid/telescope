@@ -9906,11 +9906,10 @@ class CrossPathCorpusTest {
    * Rows of a {@code @Bridge} field and the runtime rows over the same pair that claim one source
    * property twice: written into two targets of a mapper that converts both ways, or both dropped
    * and written. The declarations each take {@code %1$s} as the row's prefix, the last of them the
-   * runtime row, which may give its rows in another order than the field does; {@code generated}
-   * and {@code runtime} are the refusals each path owes, the field's when the bridge is built and
-   * the runtime's when the mapper is.
+   * runtime row, which may give its rows in another order than the field does. The chain column
+   * reads each as the chain it translates to.
    */
-  record SourceClaimedTwice(String name, List<String> declarations, String generated, String runtime) {}
+  record SourceClaimedTwice(String name, List<String> declarations) {}
 
   static final List<SourceClaimedTwice> SOURCES_CLAIMED_TWICE = sourcesClaimedTwice();
 
@@ -9936,9 +9935,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b"))
+        )
       ),
       new SourceClaimedTwice(
         "the same fan-out with the runtime rows given the other way round",
@@ -9956,9 +9953,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("b", "a"))
+        )
       ),
       new SourceClaimedTwice(
         "a property written into three targets, with the runtime rows given the other way round",
@@ -9978,9 +9973,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b", "c")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("c", "b", "a"))
+        )
       ),
       new SourceClaimedTwice(
         "a fan-out beside a target property no row writes, which the fan-out is refused before",
@@ -9998,9 +9991,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("b", "a"))
+        )
       ),
       new SourceClaimedTwice(
         "a property written into a renamed target and its namesake by a two-way mapper",
@@ -10018,9 +10009,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("label", "n")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("label", "n"))
+        )
       ),
       new SourceClaimedTwice(
         "the same namesake fan-out with the runtime rows given the other way round",
@@ -10038,9 +10027,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("label", "n")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("n", "label"))
+        )
       ),
       new SourceClaimedTwice(
         "a fan-out through one two-way conversion, with the runtime rows given the other way round",
@@ -10059,9 +10046,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::y, fn::forward, fn::backward)",
             "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::x, fn::forward, fn::backward)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("x", "y")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("y", "x"))
+        )
       ),
       new SourceClaimedTwice(
         "a fan-out whose rows convert the property differently, by a two-way mapper",
@@ -10080,9 +10065,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, Integer>to(%1$sSrc::n, %1$sTgt::a)",
             "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::b, fn::forward, fn::backward)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b"))
+        )
       ),
       new SourceClaimedTwice(
         "a fan-out through via rows, with the runtime rows given the other way round",
@@ -10103,9 +10086,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::y, via)",
             "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::x, via)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "a", List.of("x", "y")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "a", List.of("y", "x"))
+        )
       ),
       new SourceClaimedTwice(
         "a property dropped and then written into its namesake",
@@ -10123,9 +10104,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
           )
-        ),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
+        )
       ),
       new SourceClaimedTwice(
         "a property written into its namesake and then dropped, with the runtime rows given the other way round",
@@ -10143,9 +10122,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
           )
-        ),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
+        )
       ),
       new SourceClaimedTwice(
         "a property dropped and renamed, with the runtime rows given the other way round",
@@ -10163,9 +10140,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
             "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)"
           )
-        ),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
+        )
       ),
       new SourceClaimedTwice(
         "a property dropped and written by a forward-only mapper, with the runtime rows given the other way round",
@@ -10183,9 +10158,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)",
             "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)"
           )
-        ),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
+        )
       ),
       new SourceClaimedTwice(
         "a source path written into two targets by a two-way mapper",
@@ -10195,9 +10168,7 @@ class CrossPathCorpusTest {
           typedField(false, "to(" + TWO_STEP_NAME + ", %1$sTgt::a)", "to(" + TWO_STEP_NAME + ", %1$sTgt::b)"),
           "public record %1$sTgt(String a, String b) {}\n",
           runtimeMapper(false, "", "to(" + TWO_STEP_NAME + ", %1$sTgt::a)", "to(" + TWO_STEP_NAME + ", %1$sTgt::b)")
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "customer.name", List.of("a", "b")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "customer.name", List.of("a", "b"))
+        )
       ),
       new SourceClaimedTwice(
         "a property dropped and read through by a source path, with the runtime rows given the other way round",
@@ -10207,9 +10178,7 @@ class CrossPathCorpusTest {
           typedField(false, "drop(%1$sSrc::customer)", "to(" + TWO_STEP_NAME + ", %1$sTgt::a)"),
           "public record %1$sTgt(String a) {}\n",
           runtimeMapper(false, "", "to(" + TWO_STEP_NAME + ", %1$sTgt::a)", "drop(%1$sSrc::customer)")
-        ),
-        PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.name"),
-        PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.name")
+        )
       ),
       new SourceClaimedTwice(
         "a property read through by a source path and dropped, by a forward-only mapper",
@@ -10220,9 +10189,7 @@ class CrossPathCorpusTest {
           typedField(true, "to(" + THREE_STEP_CITY + ", %1$sTgt::city)", "drop(%1$sSrc::customer)"),
           "public record %1$sTgt(String city) {}\n",
           runtimeMapper(true, "", "drop(%1$sSrc::customer)", "to(" + THREE_STEP_CITY + ", %1$sTgt::city)")
-        ),
-        PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.address.city"),
-        PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.address.city")
+        )
       ),
       new SourceClaimedTwice(
         "a two-way source path through a class no write strategy builds",
@@ -10239,9 +10206,7 @@ class CrossPathCorpusTest {
             "",
             "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::shape", "%1$sShape::getLabel") + ", %1$sTgt::label)"
           )
-        ),
-        PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape"),
-        PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape")
+        )
       ),
       new SourceClaimedTwice(
         "a source property written into two target paths by a two-way mapper",
@@ -10260,9 +10225,7 @@ class CrossPathCorpusTest {
             "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::a", "%1$sMid::name") + ")",
             "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::b", "%1$sMid::name") + ")"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a.name", "b.name")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a.name", "b.name"))
+        )
       ),
       new SourceClaimedTwice(
         "a property dropped and written into a target path of two steps",
@@ -10281,9 +10244,7 @@ class CrossPathCorpusTest {
             "drop(%1$sSrc::n)",
             "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::name") + ")"
           )
-        ),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
+        )
       ),
       new SourceClaimedTwice(
         "a forward-only target path through a class no write strategy builds",
@@ -10300,9 +10261,7 @@ class CrossPathCorpusTest {
             "",
             "to(%1$sSrc::label, " + pathOf("of", "%1$sTgt", "%1$sTgt::shape", "%1$sShape::getLabel") + ")"
           )
-        ),
-        PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape"),
-        PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape")
+        )
       ),
       new SourceClaimedTwice(
         "a two-way source path through a bean a writeBeans default does not build",
@@ -10328,9 +10287,7 @@ class CrossPathCorpusTest {
             MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::getS") + ", %1$sTgt::s)",
             SETTERS_FOR_EVERY_BEAN
           )
-        ),
-        PairingMessages.pathIntermediateUnbuiltBy("%1$sSrc", "%1$sTgt", "box.s", "%1$sBox", "SETTERS"),
-        PairingMessages.pathIntermediateUnbuiltBy("%1$sSrc", "%1$sTgt", "box.s", "%1$sBox", "SETTERS")
+        )
       ),
       new SourceClaimedTwice(
         "a two-way source path through a bean with a private no-argument constructor that a writeBeans SETTERS default names",
@@ -10354,9 +10311,7 @@ class CrossPathCorpusTest {
             MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sHb::getCity") + ", %1$sTgt::city)",
             SETTERS_FOR_EVERY_BEAN
           )
-        ),
-        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS"),
-        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS")
+        )
       ),
       new SourceClaimedTwice(
         "the same bean named by a writeBean SETTERS hint keyed to it",
@@ -10382,9 +10337,7 @@ class CrossPathCorpusTest {
             "io.github.eschizoid.telescope.mapping.Mapping.writeBean(%1$sHb.class," +
               " io.github.eschizoid.telescope.mapping.WriteStrategy.SETTERS)"
           )
-        ),
-        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS"),
-        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS")
+        )
       ),
       new SourceClaimedTwice(
         "a two-way source path through a bean whose setters write no property the path writes",
@@ -10403,9 +10356,7 @@ class CrossPathCorpusTest {
             false,
             MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sRo::getCity") + ", %1$sTgt::city)"
           )
-        ),
-        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sRo", "city", null),
-        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sRo", "city", null)
+        )
       )
     );
   }

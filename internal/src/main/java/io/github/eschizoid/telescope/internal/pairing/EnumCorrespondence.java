@@ -37,11 +37,8 @@ public record EnumCorrespondence(List<String> missingOnTarget, List<String> miss
     );
   }
 
-  /**
-   * Whether every constant converts in each direction the mapper runs: forward alone when {@code
-   * forwardOnly}, and both forward and backward otherwise.
-   */
-  public boolean converts(final boolean forwardOnly) {
-    return missingOnTarget.isEmpty() && (forwardOnly || missingOnSource.isEmpty());
+  /** Whether every constant of the source has a constant of its name on the target. */
+  public boolean converts() {
+    return missingOnTarget.isEmpty();
   }
 }

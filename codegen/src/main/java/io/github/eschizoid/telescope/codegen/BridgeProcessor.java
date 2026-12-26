@@ -7,9 +7,6 @@ import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.Tree;
-import com.sun.source.util.JavacTask;
-import com.sun.source.util.TaskEvent;
-import com.sun.source.util.TaskListener;
 import com.sun.source.util.TreeScanner;
 import com.sun.source.util.Trees;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
@@ -134,31 +131,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var props = new MirrorProps(processingEnv.getTypeUtils(), processingEnv.getElementUtils());
     rules = new PairingRules<>(props);
     allocation = new ContainerAllocation<>(props);
-    try {
-      final var trees = Trees.instance(processingEnv);
-      // A class's calls are resolved once javac has attributed it, when each tree carries the
-      // method it calls; resolving them during a round would attribute bodies javac attributes
-      // again later.
-      JavacTask.instance(processingEnv).addTaskListener(
-        new TaskListener() {
-          @Override
-          public void finished(final TaskEvent event) {
-            if (event.getKind() == TaskEvent.Kind.ANALYZE && event.getTypeElement() != null) {
-              refuseResolvedCalls(trees, event.getTypeElement());
-            }
-          }
-        }
-      );
-    } catch (final IllegalArgumentException e) {
-      // Only javac offers the tree API and its task events; the round's own reading stands alone.
-    }
   }
-
-  /**
-   * The classes declaring a {@code @Bridge} field whose calls are still to be resolved once javac
-   * has attributed them, by qualified name.
-   */
-  private final Set<String> fieldCarriers = new HashSet<>();
 
   /**
    * For each top-level class whose {@code @Bridge} fields and chains this round has met, by
@@ -167,44 +140,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private final Map<String, Optional<FieldRows.Unread>> unwrittenSupertypes = new HashMap<>();
 
-  /**
-   * Refuses, in each class declaring a {@code @Bridge} field within {@code analysed}, every call
-   * and method reference resolving to a mapper factory the class may not make, other than those the
-   * round already refused by name.
-   */
-  private void refuseResolvedCalls(final Trees trees, final TypeElement analysed) {
-    if (fieldCarriers.isEmpty()) return;
-    final var rows = new FieldRows(processingEnv, trees).writtenBy(this::writtenParameter);
-    for (final var name : List.copyOf(fieldCarriers)) {
-      final var carrier = processingEnv.getElementUtils().getTypeElement(name);
-      if (carrier == null || !outermost(carrier).equals(outermost(analysed))) continue;
-      fieldCarriers.remove(name);
-      final var path = trees.getPath(carrier);
-      if (path == null) continue;
-      final var unit = path.getCompilationUnit();
-      for (final var other : rows.unsanctionedResolved(carrier)) {
-        final var at = trees.getSourcePositions().getStartPosition(unit, other);
-        if (!reportedCalls.add(carrier.getQualifiedName() + "@" + at)) continue;
-        trees.printMessage(Diagnostic.Kind.ERROR, unsanctioned(carrier), other, unit);
-      }
-    }
-  }
-
   private static TypeElement outermost(final TypeElement type) {
     var top = type;
     while (top.getEnclosingElement() instanceof TypeElement enclosing) top = enclosing;
     return top;
-  }
-
-  /** The refusal of a mapper {@code carrier}, a class declaring a {@code @Bridge} field, builds. */
-  private static String unsanctioned(final TypeElement carrier) {
-    return (
-      carrier.getSimpleName() +
-      " declares a @Bridge field, and the runtime hands a field's bridge to a mapper of its pair this" +
-      " class builds, so every mapper the class builds is a static field initialised by" +
-      " Telescope.mapper(...) or mapperForward(...) written in place, naming its classes as literals," +
-      " for a pair no @Bridge field of the class declares; build this one in another class"
-    );
   }
 
   /**
@@ -487,11 +426,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /** The providers of the bridges {@code @Bridge} fields declare, to the class declaring each. */
   private final Map<String, TypeElement> fieldProviders = new LinkedHashMap<>();
-
-  /**
-   * The calls refused for a class's {@code @Bridge} fields, as {@code Class@position}, once each.
-   */
-  private final Set<String> reportedCalls = new HashSet<>();
 
   /**
    * The references, as a container plan names them, of the generated bridges that convert the
@@ -1648,23 +1582,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     );
     final var fieldName = field.getSimpleName().toString();
     if (generatedTwice(field, carrier)) return;
-    final var held = configOf(pair);
-    if (
-      held != null &&
-      !(fieldName.equals(held.declaringField()) && carrier.getQualifiedName().contentEquals(held.carrierFq()))
-    ) {
-      error(field, declaredTwice(pair, held));
-      return;
-    }
-    fieldCarriers.add(carrier.getQualifiedName().toString());
-    var refused = false;
-    for (final var other : rows.unsanctionedCalls(carrier)) {
-      refused = true;
-      final var at = trees.getSourcePositions().getStartPosition(trees.getPath(field).getCompilationUnit(), other);
-      if (!reportedCalls.add(carrier.getQualifiedName() + "@" + at)) continue;
-      errorAt(trees, field, other, unsanctioned(carrier));
-    }
-    if (refused) return;
     // The pair is held under the field's name while its classes are written.
     configsByPair.putIfAbsent(pair, BridgeConfig.placeholder(carrier, fieldName));
     seen.add(pair);
@@ -1975,23 +1892,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /** The binary name of {@code type}, as {@link Class#getName()} gives it. */
   private String binaryName(final TypeElement type) {
     return processingEnv.getElementUtils().getBinaryName(type).toString();
-  }
-
-  /** Why a pair a {@code @Bridge} field declares cannot be declared again. */
-  private static String declaredTwice(final TypePair pair, final BridgeConfig held) {
-    final var by =
-      held.declaringField() == null
-        ? "another @Bridge"
-        : "@Bridge field " + held.carrierFq() + "." + held.declaringField();
-    return (
-      by +
-      " already declares " +
-      pair.sourceFq() +
-      " -> " +
-      pair.targetFq() +
-      ". A pair has one generated bridge, which converts it wherever it is met; declare it once," +
-      " and reach it from other mappers with via(...)"
-    );
   }
 
   /**
@@ -4636,7 +4536,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       fieldComponent = component;
       fieldSource = sf.name();
       fieldTarget = tf.name();
-      final var builtIn = lift == null ? rules.builtIn(sf.type(), tf.type(), component, true) : null;
+      final var builtIn = lift == null ? rules.builtIn(sf.type(), tf.type(), component) : null;
       if (builtIn != null) {
         final var name = planBuiltIn(source, target, sf.type(), tf.type(), component, builtIn);
         if (name == null) return null;
@@ -4948,7 +4848,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var name = planEnum(parentSource, parentTarget, fieldName, srcElement, tgtElement);
       return name == null ? null : FieldPlan.ofKind(kind, name);
     }
-    final var builtIn = rules.builtIn(srcElement, tgtElement, fieldComponent + "[*]", true);
+    final var builtIn = rules.builtIn(srcElement, tgtElement, fieldComponent + "[*]");
     if (builtIn != null) {
       final var name = planBuiltIn(parentSource, parentTarget, srcElement, tgtElement, fieldComponent + "[*]", builtIn);
       return name == null ? null : FieldPlan.ofKind(kind, name);
@@ -5123,7 +5023,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeMirror srcType,
     final TypeMirror tgtType
   ) {
-    final var decision = rules.decidePair(srcType, tgtType, fieldName, true);
+    final var decision = rules.decidePair(srcType, tgtType, fieldName);
     if (!(decision instanceof PairDecision.EnumByName)) {
       final var reason =
         decision instanceof PairDecision.Incompatible<TypeMirror> refused
@@ -5290,7 +5190,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final Set<TypePair> seen,
     final String parentPkg
   ) {
-    final var decision = rules.decidePair(srcContainer, tgtContainer, fieldName, true);
+    final var decision = rules.decidePair(srcContainer, tgtContainer, fieldName);
     if (decision instanceof PairDecision.Incompatible<TypeMirror> refused) {
       error(source, "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + refused.message());
       return null;
@@ -5591,7 +5491,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         final var component = builtInComponents.get(entry.getKey());
         final var needed = builtInNeeded.get(entry.getKey());
         final var boxedNull = builtInBoxed.contains(entry.getKey());
-        emitConvertDirection(out, "forward", element.src(), element.tgt(), component, false, needed, boxedNull);
+        emitConvertDirection(out, "forward", element.src(), element.tgt(), component, needed, boxedNull);
       } else if (plan.kind() == FieldPlan.Kind.RESHAPE) {
         emitReshapeDirection(out, "forward", element.src(), element.tgt(), plan.subBridgeName(), bridgePkg);
       } else if (plan.kind() == FieldPlan.Kind.COPY) {
@@ -5704,11 +5604,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * null converts to null, or to the default of a primitive it is written into; a {@code String} is
    * parsed by the JDK call the runtime makes, and a value it does not name fails with the property
    * and the value in the shared spec's words; a value is written as text by {@code String.valueOf},
-   * an enum constant by its name; and a number is widened as Java widens it. The backward direction
-   * of a widening, which only a forward-only bridge has, refuses, as the runtime's does. {@code
-   * backward} is true for that direction, whose {@code from} is the pair's target. {@code needed},
-   * where not null, is what a null gives in place of the primitive's default: a chain's refusal.
-   * Where {@code boxedNull}, the direction gives the wrapper of {@code to}, and null for a null.
+   * an enum constant by its name; and a number is widened as Java widens it. {@code needed}, where
+   * not null, is what a null gives in place of the primitive's default: a chain's refusal. Where
+   * {@code boxedNull}, the direction gives the wrapper of {@code to}, and null for a null.
    */
   private void emitConvertDirection(
     final PrintWriter out,
@@ -5716,7 +5614,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeMirror from,
     final TypeMirror to,
     final String component,
-    final boolean backward,
     final String needed,
     final boolean boxedNull
   ) {
@@ -5727,16 +5624,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       ? processingEnv.getTypeUtils().boxedClass((PrimitiveType) to).getQualifiedName().toString()
       : scalarTypeName(to);
     out.println("    static " + gives + " " + direction + "(final " + scalarTypeName(from) + " in) {");
-    if (backward && in != Scalar.STRING && outScalar != Scalar.STRING) {
-      final var props = mirrorProps();
-      out.println(
-        "      throw new java.lang.UnsupportedOperationException(" +
-          literal(PairingMessages.wideningOneWay(component, props.typeName(to), props.typeName(from))) +
-          ");"
-      );
-      out.println("    }");
-      return;
-    }
     if (!from.getKind().isPrimitive()) {
       out.println(
         "      if (in == null) return " +

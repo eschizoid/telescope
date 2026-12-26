@@ -411,7 +411,7 @@ final class Explaining {
     final var pairs = new HashSet<String>();
     pairs.add(key(source, target));
     final var lines = new ArrayList<Line>();
-    if (PAIRING.decidePair(source, target, "", true) instanceof PairDecision.DispatchCases<Type>) {
+    if (PAIRING.decidePair(source, target, "") instanceof PairDecision.DispatchCases<Type>) {
       pairs.clear();
       lines.addAll(cases(source, target, pairs));
     } else {
@@ -844,7 +844,7 @@ final class Explaining {
       source,
       target
     );
-    final var decision = PAIRING.decidePair(paired.source(), paired.target(), read.name(), true);
+    final var decision = PAIRING.decidePair(paired.source(), paired.target(), read.name());
     final var below = new ArrayList<Block>();
     nested(decision, paired.source(), paired.target(), pairs, below);
     return new Line(
@@ -874,15 +874,15 @@ final class Explaining {
       case PairDecision.BuiltIn<Type> __ -> scalar(source, target);
       case PairDecision.NullableToOptional<Type> d -> joined(
         "an empty Optional where it is missing",
-        conversion(PAIRING.decidePair(d.elementSrc(), d.elementTgt(), "", true), d.elementSrc(), d.elementTgt(), below)
+        conversion(PAIRING.decidePair(d.elementSrc(), d.elementTgt(), ""), d.elementSrc(), d.elementTgt(), below)
       );
       case PairDecision.OptionalToNullable<Type> d -> joined(
         "nothing where the Optional is empty",
-        conversion(PAIRING.decidePair(d.elementSrc(), d.elementTgt(), "", true), d.elementSrc(), d.elementTgt(), below)
+        conversion(PAIRING.decidePair(d.elementSrc(), d.elementTgt(), ""), d.elementSrc(), d.elementTgt(), below)
       );
       case PairDecision.LiftContainer<Type> d -> {
         final var element = conversion(
-          PAIRING.decidePair(d.src().elementType(), d.tgt().elementType(), "", true),
+          PAIRING.decidePair(d.src().elementType(), d.tgt().elementType(), ""),
           d.src().elementType(),
           d.tgt().elementType(),
           below
@@ -951,21 +951,21 @@ final class Explaining {
         new Block(null, cases(PROPS.rawType(source), PROPS.rawType(target), pairs))
       );
       case PairDecision.OptionalToNullable<Type> d -> nested(
-        PAIRING.decidePair(d.elementSrc(), d.elementTgt(), "", true),
+        PAIRING.decidePair(d.elementSrc(), d.elementTgt(), ""),
         d.elementSrc(),
         d.elementTgt(),
         pairs,
         below
       );
       case PairDecision.NullableToOptional<Type> d -> nested(
-        PAIRING.decidePair(d.elementSrc(), d.elementTgt(), "", true),
+        PAIRING.decidePair(d.elementSrc(), d.elementTgt(), ""),
         d.elementSrc(),
         d.elementTgt(),
         pairs,
         below
       );
       case PairDecision.LiftContainer<Type> d -> nested(
-        PAIRING.decidePair(d.src().elementType(), d.tgt().elementType(), "", true),
+        PAIRING.decidePair(d.src().elementType(), d.tgt().elementType(), ""),
         d.src().elementType(),
         d.tgt().elementType(),
         pairs,
@@ -1372,7 +1372,7 @@ final class Explaining {
       !typeText(read.member()).equals(typeText(written.member())) &&
       !boxed(read.member()).equals(boxed(written.member()));
     if (!apart) return Comes.byName(sent, null);
-    final var decision = PAIRING.decidePair(read.member(), written.member(), sent, true);
+    final var decision = PAIRING.decidePair(read.member(), written.member(), sent);
     return Comes.byName(sent, conversion(decision, read.member(), written.member(), List.of()));
   }
 

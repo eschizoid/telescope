@@ -266,7 +266,7 @@ class PairWalkTest {
     @Test
     @DisplayName("the mapper's own pair and the pair a same-named property leads to")
     void nestedPair() {
-      final var walk = WALK.walk(Outer.class, OuterDto.class, List.of(), false, plain());
+      final var walk = WALK.walk(Outer.class, OuterDto.class, List.of(), plain());
       assertEquals(pairs(Outer.class, OuterDto.class, Leaf.class, LeafDto.class), walk.visited());
       assertFalse(walk.open());
       assertNull(walk.refusal());
@@ -275,7 +275,7 @@ class PairWalkTest {
     @Test
     @DisplayName("each element pair a list, an Optional, a map's values and an Optional bridge lead to, once")
     void containerElements() {
-      final var walk = WALK.walk(Containers.class, ContainersDto.class, List.of(), false, plain());
+      final var walk = WALK.walk(Containers.class, ContainersDto.class, List.of(), plain());
       assertEquals(pairs(Containers.class, ContainersDto.class, Leaf.class, LeafDto.class), walk.visited());
     }
 
@@ -286,7 +286,7 @@ class PairWalkTest {
         row(Outer.class, Renamed.class, RowKind.PASS_THROUGH, "leaf", "renamed"),
         row(Leaf.class, LeafDto.class, RowKind.PASS_THROUGH, "label", "name")
       );
-      final var walk = WALK.walk(Outer.class, Renamed.class, rows, false, plain());
+      final var walk = WALK.walk(Outer.class, Renamed.class, rows, plain());
       assertEquals(pairs(Outer.class, Renamed.class, Leaf.class, LeafDto.class), walk.visited());
       assertNull(walk.refusal());
     }
@@ -294,21 +294,21 @@ class PairWalkTest {
     @Test
     @DisplayName("each pair of a cycle once")
     void cycle() {
-      final var walk = WALK.walk(Node.class, NodeDto.class, List.of(), false, plain());
+      final var walk = WALK.walk(Node.class, NodeDto.class, List.of(), plain());
       assertEquals(pairs(Node.class, NodeDto.class), walk.visited());
     }
 
     @Test
     @DisplayName("the pair a generic superclass's property leads to, typed as the subclass fixes it")
     void inheritedVariable() {
-      final var walk = WALK.walk(LeafBox.class, BoxedDto.class, List.of(), true, plain());
+      final var walk = WALK.walk(LeafBox.class, BoxedDto.class, List.of(), plain());
       assertEquals(pairs(LeafBox.class, BoxedDto.class, Leaf.class, LeafDto.class), walk.visited());
     }
 
     @Test
     @DisplayName("a pair given type arguments as its classes")
     void genericPair() {
-      final var walk = WALK.walk(HoldsHeld.class, HoldsHeldDto.class, List.of(), false, plain());
+      final var walk = WALK.walk(HoldsHeld.class, HoldsHeldDto.class, List.of(), plain());
       assertEquals(
         pairs(HoldsHeld.class, HoldsHeldDto.class, Held.class, HeldDto.class, Leaf.class, LeafDto.class),
         walk.visited()
@@ -319,7 +319,7 @@ class PairWalkTest {
     @DisplayName("past a property the shared decision refuses, which leaves the walk open and refuses no row")
     void pastAnIncompatibleProperty() {
       final var rows = List.of(row(Other.class, OtherDto.class, RowKind.PASS_THROUGH, "name", "name"));
-      final var walk = WALK.walk(Mismatch.class, MismatchDto.class, rows, false, plain());
+      final var walk = WALK.walk(Mismatch.class, MismatchDto.class, rows, plain());
       assertEquals(pairs(Mismatch.class, MismatchDto.class, Leaf.class, LeafDto.class), walk.visited());
       assertTrue(walk.open());
       assertEquals(List.of(), walk.neverVisited());
@@ -330,7 +330,7 @@ class PairWalkTest {
     @DisplayName("a pair of sealed interfaces case by case, as the world pairs the cases")
     void sealedCases() {
       final var answers = new Answers(Set.of(), Map.of(Circle.class, CircleDto.class, Square.class, SquareDto.class));
-      final var walk = WALK.walk(Drawing.class, DrawingDto.class, List.of(), false, answers);
+      final var walk = WALK.walk(Drawing.class, DrawingDto.class, List.of(), answers);
       assertEquals(
         pairs(
           Drawing.class,
@@ -355,7 +355,7 @@ class PairWalkTest {
     @DisplayName("a mapper's own pair of sealed interfaces case by case")
     void sealedRoot() {
       final var answers = new Answers(Set.of(), Map.of(Circle.class, CircleDto.class, Square.class, SquareDto.class));
-      final var walk = WALK.walk(Shape.class, ShapeDto.class, List.of(), false, answers);
+      final var walk = WALK.walk(Shape.class, ShapeDto.class, List.of(), answers);
       assertEquals(pairs(Shape.class, ShapeDto.class), walk.dispatched());
       assertEquals(
         pairs(
@@ -383,7 +383,7 @@ class PairWalkTest {
     @DisplayName("below a property a row with a conversion of its own claims")
     void belowAConvertingRow() {
       final var rows = List.of(row(Outer.class, OuterDto.class, RowKind.CONVERTING, "leaf", "leaf"));
-      final var walk = WALK.walk(Outer.class, OuterDto.class, rows, false, plain());
+      final var walk = WALK.walk(Outer.class, OuterDto.class, rows, plain());
       assertEquals(pairs(Outer.class, OuterDto.class), walk.visited());
     }
 
@@ -391,7 +391,7 @@ class PairWalkTest {
     @DisplayName("below a pair whose own bridge stands in for the walk")
     void belowABridge() {
       final var answers = new Answers(Set.of(Leaf.class), Map.of());
-      final var walk = WALK.walk(Outer.class, OuterDto.class, List.of(), false, answers);
+      final var walk = WALK.walk(Outer.class, OuterDto.class, List.of(), answers);
       assertEquals(pairs(Outer.class, OuterDto.class), walk.visited());
       assertEquals(List.of(pairs(Outer.class, OuterDto.class)), answers.asked);
     }
@@ -400,7 +400,7 @@ class PairWalkTest {
     @DisplayName("below a pair of sealed interfaces whose cases the world cannot pair, and refuses nothing")
     void belowUnpairedCases() {
       final var rows = List.of(row(Other.class, LeafDto.class, RowKind.PASS_THROUGH, "name", "name"));
-      final var walk = WALK.walk(Drawing.class, DrawingDto.class, rows, false, new Answers(Set.of(), null));
+      final var walk = WALK.walk(Drawing.class, DrawingDto.class, rows, new Answers(Set.of(), null));
       assertTrue(walk.open());
       assertEquals(pairs(Drawing.class, DrawingDto.class, Shape.class, ShapeDto.class), walk.visited());
       assertEquals(List.of(), walk.neverVisited());
@@ -412,7 +412,7 @@ class PairWalkTest {
   @DisplayName("a bridge is asked about with the pairs being walked around it, innermost first")
   void bridgeAskedWithAncestors() {
     final var answers = plain();
-    WALK.walk(HoldsHeld.class, HoldsHeldDto.class, List.of(), false, answers);
+    WALK.walk(HoldsHeld.class, HoldsHeldDto.class, List.of(), answers);
     assertEquals(
       List.of(
         pairs(HoldsHeld.class, HoldsHeldDto.class),
@@ -429,7 +429,7 @@ class PairWalkTest {
       row(Outer.class, OuterDto.class, RowKind.PATH, null, null),
       row(Leaf.class, LeafDto.class, RowKind.PASS_THROUGH, "label", "name")
     );
-    final var walk = WALK.walk(Outer.class, OuterDto.class, rows, false, plain());
+    final var walk = WALK.walk(Outer.class, OuterDto.class, rows, plain());
     assertNull(walk.refusal());
   }
 
@@ -438,7 +438,7 @@ class PairWalkTest {
   void fills() {
     final var answers = plain();
     final var rows = List.of(row(LeafBean.class, LeafBeanDto.class, RowKind.CONVERTING, "getName", "getTitle"));
-    WALK.walk(BeanOuter.class, BeanOuterDto.class, rows, false, answers);
+    WALK.walk(BeanOuter.class, BeanOuterDto.class, rows, answers);
     assertEquals(List.of("BeanOuter.leaf -> BeanOuterDto.leaf", "LeafBean.name -> LeafBeanDto.title"), answers.filled);
   }
 
@@ -450,7 +450,7 @@ class PairWalkTest {
       row(LeafBean.class, LeafBeanDto.class, RowKind.CONVERTING, "getName", "getTitle"),
       row(BeanOuter.class, BeanOuterDto.class, RowKind.DROP, "leaf", null)
     );
-    final var walk = WALK.walk(BeanOuter.class, BeanOuterDto.class, rows, false, answers);
+    final var walk = WALK.walk(BeanOuter.class, BeanOuterDto.class, rows, answers);
     assertEquals(List.of(), answers.filled);
     assertEquals(List.of(rows.getFirst()), walk.neverVisited());
   }
@@ -460,7 +460,7 @@ class PairWalkTest {
   void renamedPropertyIsNotPairedByName() {
     final var answers = plain();
     final var rows = List.of(row(Relabel.class, RelabelDto.class, RowKind.PASS_THROUGH, "name", "label"));
-    WALK.walk(Relabel.class, RelabelDto.class, rows, false, answers);
+    WALK.walk(Relabel.class, RelabelDto.class, rows, answers);
     assertEquals(List.of("Relabel.name -> RelabelDto.label"), answers.filled);
   }
 
@@ -468,7 +468,7 @@ class PairWalkTest {
   @DisplayName("a row naming a property neither class has leads nowhere")
   void unknownProperty() {
     final var rows = List.of(row(Outer.class, OuterDto.class, RowKind.PASS_THROUGH, "missing", "leaf"));
-    final var walk = WALK.walk(Outer.class, OuterDto.class, rows, false, plain());
+    final var walk = WALK.walk(Outer.class, OuterDto.class, rows, plain());
     assertEquals(pairs(Outer.class, OuterDto.class), walk.visited());
   }
 
@@ -486,7 +486,7 @@ class PairWalkTest {
         row(Other.class, OtherDto.class, RowKind.CONVERTING, "name", "name"),
         row(Leaf.class, LeafDto.class, RowKind.PATH, null, "name")
       );
-      final var walk = WALK.walk(Outer.class, OuterDto.class, rows, false, plain());
+      final var walk = WALK.walk(Outer.class, OuterDto.class, rows, plain());
       assertEquals(List.of(rows.get(2), rows.get(3), rows.get(4)), walk.neverVisited());
       assertEquals(
         PairingMessages.rowsNeverVisited(
@@ -509,7 +509,7 @@ class PairWalkTest {
     @DisplayName("are not refused when every one is a drop row")
     void onlyDrops() {
       final var rows = List.of(row(Other.class, OtherDto.class, RowKind.DROP, "name", null));
-      assertNull(WALK.walk(Outer.class, OuterDto.class, rows, false, plain()).refusal());
+      assertNull(WALK.walk(Outer.class, OuterDto.class, rows, plain()).refusal());
     }
   }
 
@@ -581,7 +581,7 @@ class PairWalkTest {
     @DisplayName("renames a property on a pair of cases, leading below it")
     void passesThroughOnEachCase() {
       final var rows = List.of(row(Tag.class, TagDto.class, RowKind.PASS_THROUGH, "leaf", "inner"));
-      final var walk = WALK.walk(TagOne.class, TagOneDto.class, rows, false, plain());
+      final var walk = WALK.walk(TagOne.class, TagOneDto.class, rows, plain());
       assertEquals(pairs(TagOne.class, TagOneDto.class, Leaf.class, LeafDto.class), walk.visited());
       assertFalse(walk.open());
     }
@@ -593,7 +593,7 @@ class PairWalkTest {
         row(Tag.class, TagDto.class, RowKind.PASS_THROUGH, "label", "title"),
         row(Other.class, OtherDto.class, RowKind.PASS_THROUGH, "name", "name")
       );
-      final var walk = WALK.walk(Tagged.class, TaggedDto.class, rows, false, tags);
+      final var walk = WALK.walk(Tagged.class, TaggedDto.class, rows, tags);
       assertTrue(walk.open());
       assertNull(walk.refusal());
       assertEquals(1, walk.offCase().size());
@@ -651,7 +651,7 @@ class PairWalkTest {
     @DisplayName("counts as visited where a pair it applies to is visited, the pair of interfaces aside")
     void visitedThroughACase() {
       final var rows = List.of(row(Tag.class, TagDto.class, RowKind.PASS_THROUGH, "label", "title"));
-      final var walk = WALK.walk(TagOne.class, TagOneDto.class, rows, false, plain());
+      final var walk = WALK.walk(TagOne.class, TagOneDto.class, rows, plain());
       assertEquals(List.of(), walk.neverVisited());
       assertNull(walk.refusal());
     }
@@ -663,7 +663,7 @@ class PairWalkTest {
         row(Tag.class, TagDto.class, RowKind.PASS_THROUGH, "missing", "title"),
         row(TagOne.class, TagOneDto.class, RowKind.CONVERTING, "label", "title")
       );
-      final var walk = WALK.walk(TagOne.class, TagOneDto.class, rows, false, plain());
+      final var walk = WALK.walk(TagOne.class, TagOneDto.class, rows, plain());
       assertFalse(walk.open());
       assertEquals(List.of(), walk.offCase());
       assertEquals(List.of(rows.getFirst()), walk.neverVisited());

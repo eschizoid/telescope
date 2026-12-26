@@ -73,9 +73,7 @@ final class BuiltIns {
     final var forward = direction(source, target, from, to, componentName, enumName, nullStays, clientValues, checks);
     if (from != Scalar.STRING && to != Scalar.STRING) {
       return Iso.of(forward, value -> {
-        throw new UnsupportedOperationException(
-          PairingMessages.wideningOneWay(componentName, source.getTypeName(), target.getTypeName())
-        );
+        throw new UnsupportedOperationException("a map(...).to(...) mapper converts forward only");
       });
     }
     return Iso.of(

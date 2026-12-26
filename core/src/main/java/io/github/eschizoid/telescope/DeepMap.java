@@ -457,7 +457,7 @@ public final class DeepMap {
     final var sealedCases = new SealedCases(caseRows);
     // A mapper between two sealed interfaces dispatches on the case; any other pair is walked by
     // property.
-    final var sealedRoot = PAIRING.decidePair(source, target, "", true) instanceof PairDecision.DispatchCases;
+    final var sealedRoot = PAIRING.decidePair(source, target, "") instanceof PairDecision.DispatchCases;
     if (sealedRoot) populateSealed(
       source,
       target,
@@ -1520,7 +1520,7 @@ public final class DeepMap {
     // decision to its runtime Iso. Branch rationale (kind discriminators, scalar exclusions,
     // ordering) lives on PairingRules#decidePair, consumed identically by the processors so what
     // constructs here and what compiles there cannot drift.
-    final var decision = PAIRING.decidePair(srcType, tgtType, componentName, true);
+    final var decision = PAIRING.decidePair(srcType, tgtType, componentName);
 
     // (a) Same type, and not a container the allocation table rebuilds → identity Iso. A
     //     container of one declared type takes the copy in (a.2) instead.

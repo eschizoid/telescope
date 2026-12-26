@@ -62,25 +62,10 @@ public final class PairingRules<T> {
   }
 
   /**
-   * Decide the conversion for one (source type, target type) field pair, for a mapper that converts
-   * in both directions. Never returns null.
+   * Decide the conversion for one (source type, target type) field pair, which a chain converts
+   * forward. Never returns null.
    */
   public PairDecision<T> decidePair(final T srcType, final T tgtType, final String componentName) {
-    return decidePair(srcType, tgtType, componentName, false);
-  }
-
-  /**
-   * Decide the conversion for one (source type, target type) field pair. {@code forwardOnly} is
-   * true for a mapper with no backward direction to satisfy, as every chain. It changes only which
-   * enum pairs convert, since an enum pair converts in the directions the mapper runs. Never
-   * returns null.
-   */
-  public PairDecision<T> decidePair(
-    final T srcType,
-    final T tgtType,
-    final String componentName,
-    final boolean forwardOnly
-  ) {
     // (a) Same type → identity, or a copy for a container the allocation table can rebuild.
     if (props.sameType(srcType, tgtType)) return unchanged(srcType);
 
@@ -117,21 +102,20 @@ public final class PairingRules<T> {
       // refused naming the constants that have no counterpart.
       if (bothEnums(srcType, tgtType)) {
         final var correspondence = enumCorrespondence(srcType, tgtType);
-        if (correspondence.converts(forwardOnly)) return new PairDecision.EnumByName<>();
+        if (correspondence.converts()) return new PairDecision.EnumByName<>();
         return new PairDecision.Incompatible<>(
           PairingMessages.unmatchedEnumConstants(
             componentName,
             props.typeName(srcType),
             props.typeName(tgtType),
-            correspondence.missingOnTarget(),
-            forwardOnly ? List.of() : correspondence.missingOnSource()
+            correspondence.missingOnTarget()
           )
         );
       }
 
       // (a.1c) Two different scalars a built-in conversion takes between, or the refusal of a
       // pair of scalars no conversion is built in for, naming the row that converts it.
-      final var builtIn = builtIn(srcType, tgtType, componentName, forwardOnly);
+      final var builtIn = builtIn(srcType, tgtType, componentName);
       if (builtIn != null) return builtIn;
 
       // (a.2) Same-kind Collection / Map pair written without type arguments on both sides:
@@ -244,8 +228,7 @@ public final class PairingRules<T> {
       }
       if (
         tgt.kind() == ContainerView.Kind.MAP_VALUES &&
-        !(decidePair(src.elementType(), tgt.elementType(), componentName, forwardOnly) instanceof
-            PairDecision.Incompatible) &&
+        !(decidePair(src.elementType(), tgt.elementType(), componentName) instanceof PairDecision.Incompatible) &&
         unorderableSortedKeys(tgt.keyType(), tgtType)
       ) {
         return new PairDecision.Incompatible<>(
@@ -254,8 +237,7 @@ public final class PairingRules<T> {
       }
       if (
         tgt.kind() == ContainerView.Kind.SET &&
-        !(decidePair(src.elementType(), tgt.elementType(), componentName, forwardOnly) instanceof
-            PairDecision.Incompatible) &&
+        !(decidePair(src.elementType(), tgt.elementType(), componentName) instanceof PairDecision.Incompatible) &&
         unorderableSortedTarget(src.elementType(), tgt.elementType(), tgtType)
       ) {
         return new PairDecision.Incompatible<>(
@@ -312,19 +294,13 @@ public final class PairingRules<T> {
    * the other a date or time; null for any other pair, which the branches after it decide.
    *
    * <p>A {@code String} converts to and from a number other than {@code char}, an enum by constant
-   * name, and a boolean, in both directions. A number converts forward to one it widens to ({@link
-   * Scalar#widensTo}), so a mapper converting both ways refuses the pair, since the way back would
-   * narrow. Every other pair of numbers would narrow forward and is refused, as is a {@code String}
-   * against a date or time, whose text needs a format. Each refusal names the row that converts the
-   * pair. A pair of one scalar is decided before this, as the same type or a primitive against its
-   * wrapper, and so is a pair of enums.
+   * name, and a boolean, in both directions. A number converts to one it widens to ({@link
+   * Scalar#widensTo}). Every other pair of numbers would narrow and is refused, as is a {@code
+   * String} against a date or time, whose text needs a format. Each refusal names the row that
+   * converts the pair. A pair of one scalar is decided before this, as the same type or a primitive
+   * against its wrapper, and so is a pair of enums.
    */
-  public PairDecision<T> builtIn(
-    final T srcType,
-    final T tgtType,
-    final String componentName,
-    final boolean forwardOnly
-  ) {
+  public PairDecision<T> builtIn(final T srcType, final T tgtType, final String componentName) {
     final var source = scalarOf(srcType);
     final var target = scalarOf(tgtType);
     if (source == null || target == null) {
@@ -347,12 +323,7 @@ public final class PairingRules<T> {
       return other == Scalar.CHAR ? null : new PairDecision.BuiltIn<>(source, target);
     }
     if (!source.widens() || !target.widens()) return null;
-    if (source.widensTo(target)) {
-      if (forwardOnly) return new PairDecision.BuiltIn<>(source, target);
-      return new PairDecision.Incompatible<>(
-        PairingMessages.wideningOneWay(componentName, props.typeName(srcType), props.typeName(tgtType))
-      );
-    }
+    if (source.widensTo(target)) return new PairDecision.BuiltIn<>(source, target);
     return new PairDecision.Incompatible<>(
       PairingMessages.narrowing(componentName, props.typeName(srcType), props.typeName(tgtType))
     );

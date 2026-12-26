@@ -575,49 +575,6 @@ public final class PairingMessages {
   }
 
   /**
-   * A source property a mapper that converts backward writes into several targets, {@code targets}
-   * in the order its rows write them: backward reads each source property back from one target.
-   */
-  public static String fanOutBothWays(
-    final String source,
-    final String target,
-    final String srcField,
-    final List<String> targets
-  ) {
-    final var named = new ArrayList<String>();
-    for (final var each : targets) named.add("'" + each + "'");
-    final var listed = String.join(", ", named.subList(0, named.size() - 1)) + " and " + named.getLast();
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": source property '" +
-      srcField +
-      "' is written into " +
-      listed +
-      ", and a mapper that converts both ways has no one target to read it back from. Fan it out" +
-      " with Telescope.mapperForward(...), one row per target, or write '" +
-      srcField +
-      "' into one target with a single two-way row and fill the others another way, such as a" +
-      " constant or compute row."
-    );
-  }
-
-  /** A source property one row drops and another writes. */
-  public static String droppedAndWritten(final String source, final String target, final String srcField) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": source property '" +
-      srcField +
-      "' is dropped by one row and written by another. Drop it, or write it, not both."
-    );
-  }
-
-  /**
    * A {@code compute} row filling {@code tgtField} through {@code reference}, which Java binds as a
    * supplier taking no argument, while {@code sourceForm}, a form of the same name, takes the
    * source. The supplier is rarely the one meant, and nothing in the call says which is.
@@ -676,29 +633,6 @@ public final class PairingMessages {
       ", or a method of " +
       source +
       "."
-    );
-  }
-
-  /**
-   * A source property one row drops while another reads the source path {@code path} through it,
-   * which backward writes back.
-   */
-  public static String droppedAndReadThrough(
-    final String source,
-    final String target,
-    final String srcField,
-    final String path
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": source property '" +
-      srcField +
-      "' is dropped by one row, and another reads the path '" +
-      path +
-      "' through it. Drop it, or read through it, not both."
     );
   }
 
@@ -1660,42 +1594,28 @@ public final class PairingMessages {
   }
 
   /**
-   * Two enums whose constants do not line up by name in a direction the mapper converts. {@code
-   * missingOnTarget} lists the source constants forward has nowhere to send, and {@code
-   * missingOnSource} the target constants backward has nowhere to send; the caller passes an empty
-   * list for a direction the mapper does not run.
+   * Two enums whose constants do not line up by name: {@code missingOnTarget} lists the source
+   * constants that have no constant of their name on the target.
    */
   public static String unmatchedEnumConstants(
     final String componentName,
     final String srcType,
     final String tgtType,
-    final List<String> missingOnTarget,
-    final List<String> missingOnSource
+    final List<String> missingOnTarget
   ) {
-    final var sb = new StringBuilder("Component '")
-      .append(componentName)
-      .append("' maps enum ")
-      .append(srcType)
-      .append(" to enum ")
-      .append(tgtType)
-      .append(" by constant name, but");
-    if (!missingOnTarget.isEmpty()) {
-      sb.append(" ").append(tgtType).append(" has no constant named ").append(String.join(", ", missingOnTarget));
-      if (!missingOnSource.isEmpty()) sb.append(", and");
-    }
-    if (!missingOnSource.isEmpty()) {
-      sb
-        .append(" ")
-        .append(srcType)
-        .append(" has no constant named ")
-        .append(String.join(", ", missingOnSource))
-        .append(", which the backward direction needs");
-    }
-    sb.append(". Add the missing constants, or convert the component explicitly");
-    if (missingOnTarget.isEmpty()) {
-      sb.append(", or map forward only (Telescope.mapperForward, or @Bridge(lenient = true))");
-    }
-    return sb.append(".").toString();
+    return (
+      "Component '" +
+      componentName +
+      "' maps enum " +
+      srcType +
+      " to enum " +
+      tgtType +
+      " by constant name, but " +
+      tgtType +
+      " has no constant named " +
+      String.join(", ", missingOnTarget) +
+      ". Add the missing constants, or convert the component explicitly."
+    );
   }
 
   /** The row that converts a pair both ways, as a refusal names it. */
@@ -1703,28 +1623,6 @@ public final class PairingMessages {
 
   /** The row that converts a pair forward only, as a refusal names it. */
   private static final String ONE_WAY_ROW = "toOneWay(source, target, forward)";
-
-  /**
-   * A number widened to a type that holds each of its values, on a mapper that also converts back,
-   * where the way back would narrow.
-   */
-  public static String wideningOneWay(final String componentName, final String srcType, final String tgtType) {
-    return (
-      "Component '" +
-      componentName +
-      "' widens " +
-      srcType +
-      " to " +
-      tgtType +
-      ", which converts forward only: the way back would narrow " +
-      tgtType +
-      " to " +
-      srcType +
-      " and can lose the value. Convert it both ways with a " +
-      TWO_WAY_ROW +
-      " row, or map forward only (Telescope.mapperForward, or @Bridge(lenient = true))."
-    );
-  }
 
   /** A number converted to a type that does not hold each of its values. */
   public static String narrowing(final String componentName, final String srcType, final String tgtType) {
