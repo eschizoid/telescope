@@ -975,8 +975,7 @@ public final class DeepMap {
    * True when {@code (srcType, tgtType)} recurses into a nested record/bean pair AND carries no
    * explicit override rows — the pure-auto nesting the introspection trail can safely descend into
    * with dotted paths. A nested pair WITH rows is left as a single node (conservative): its rows
-   * are resolved by {@code populateIso}, not re-walked here. A pair converted by its own bridge is
-   * a single node too, because the bridge decides its fields and the walk would describe others.
+   * are resolved by {@code populateIso}, not re-walked here.
    */
   private static boolean isNestedAutoPair(
     final Type srcType,
@@ -1078,8 +1077,8 @@ public final class DeepMap {
     inProgress.push(key);
     // The pop lives in finally (at the end of this method) so a thrown refusal doesn't corrupt the
     // `inProgress` stack. `inProgress` holds the pairs being converted around a pair as it is met,
-    // which decide cycle marking and whether a pair's own bridge may stand in for its walk; a
-    // leaked frame would count as an ancestor of every pair met afterwards.
+    // which decide cycle marking; a leaked frame would count as an ancestor of every pair met
+    // afterwards.
     try {
       final var srcRefl = pickReflective(source, beanRefl);
       final var tgtRefl = pickReflective(target, beanRefl);
@@ -1195,9 +1194,8 @@ public final class DeepMap {
       }
       // A target field no word writes pairs with the source field of its name only when no word
       // reads that source field. At a chain's own pair, a target property a constant or compute
-      // word
-      // writes takes no source property of its name, so that value is the word's on every call and
-      // the source's property of the name is read by nothing unless a word reads it.
+      // word writes takes no source property of its name, so that value is the word's on every call
+      // and the source's property of the name is read by nothing unless a word reads it.
       final var tgtNames = tgtRefl.names(target);
       final var pairedTargets = new HashSet<>(claimedTgt);
       if (topStepsOut != null) for (final var fixup : telescopeFixups) {
@@ -1216,9 +1214,8 @@ public final class DeepMap {
       for (final var name : tgtNames) {
         if (claimedTgt.contains(name)) continue;
         // A target field nothing pairs with by name gets a placeholder, which a word writing
-        // through
-        // that field overlays; the chain's rules refused one nothing fills before anything was
-        // built.
+        // through that field overlays; the chain's rules refused one nothing fills before anything
+        // was built.
         if (!byName.contains(name)) {
           // A property a constant or a computed value writes, into a bean built through its
           // setters, is written once, in place, once the bean is built, so the build leaves its
@@ -1251,8 +1248,7 @@ public final class DeepMap {
         cache.reaching(back == null ? null : elementPairOf(autoSrcType, autoTgtType), back);
         // A property the persistence mapping makes a reference to another entity is written as the
         // entity its source names by identifier. At a chain's own pair, and wherever the pair is
-        // not
-        // reached through the owner's collection, a back-reference is such a reference too.
+        // not reached through the owner's collection, a back-reference is such a reference too.
         final var reference = EditReferences.conversion(
           target,
           name,
@@ -1309,10 +1305,8 @@ public final class DeepMap {
         }
       }
       // At the chain's own pair, a property one unconditional word writes, into a bean built
-      // through
-      // its setters, is left to that word even where a source property of its name pairs with it,
-      // so
-      // its setter runs once.
+      // through its setters, is left to that word even where a source property of its name pairs
+      // with it, so its setter runs once.
       if (topStepsOut != null && !onceTgt.isEmpty() && PathWrites.inPlace(target, tgtRefl)) {
         for (final var name : onceTgt) {
           if (!defaultTreeTgt.contains(name) && byTargetName.containsKey(name)) {
@@ -1329,9 +1323,8 @@ public final class DeepMap {
       // The target is refused here when the strategy it is built through cannot build it, or would
       // not write a property the chain writes: a setter that cannot take a value of the property's
       // own type, and a setters strategy with no setter for it. How each collection the chain
-      // writes
-      // is tied to its owner, through the owner's adder, remover and the element's back-reference,
-      // is decided once here.
+      // writes is tied to its owner, through the owner's adder, remover and the element's
+      // back-reference, is decided once here.
       final var ties = PairTies.of(target, source, tgtRefl, srcRefl, byTargetName.values(), overrides, trailOut);
       refuseUnwritableSetters(source, target, tgtRefl, byTargetName, telescopeWritesTgt, ties.writer(), handedForward);
       // At a pair building a record, the chain's words are slots of the record's one build.
@@ -1385,7 +1378,6 @@ public final class DeepMap {
       if (cache.get(key) == null) {
         cyclicPairs.add(key);
         cyclicPairs.addAll(inProgress);
-        return;
       }
       return;
     }
@@ -1734,9 +1726,6 @@ public final class DeepMap {
       final var tgtCls = rawClassOf(tgtType);
       final var owned = cache.owned(srcCls, tgtCls);
       final var subKey = new TypePair(srcCls, tgtCls, owned);
-      // A bridge is decided where the pair is met, from the pairs being converted around it, and is
-      // never stored in the cache: a walked pair on a cycle reads the cache when it runs, so a
-      // bridge stored there would stand in for the walk on the cycle too.
       populateIso(srcCls, tgtCls, overrides, beanRefl, cache, null, cyclicPairs, inProgress, sealedCases, null, owned);
       return lazyCacheIso(cache, subKey, !cyclicPairs.contains(subKey), cache);
     }
@@ -2993,8 +2982,7 @@ public final class DeepMap {
       if (pointBack.length == 0) return iso;
       final var links = pointBack;
       // In the conversion check runs, an object one of whose values was refused is not built, and
-      // so
-      // nothing points back at it.
+      // so nothing points back at it.
       if (checks) return Iso.of(
         value -> {
           final var made = iso.to(value);
@@ -3108,8 +3096,8 @@ public final class DeepMap {
   }
 
   /**
-   * Refuses a target, {@code cls} of the pair of {@code source} and {@code target}, that the chain
-   * cannot build as it writes it: for every property of the target a step fills from the source,
+   * Refuses {@code target}, of the pair of {@code source} and {@code target}, where the chain
+   * cannot build it as it writes it: for every property of the target a step fills from the source,
    * and each in {@code rowWritten}, which a word writes, a setter that cannot take a value of the
    * property's own type is refused for a property a step fills, and then a setters strategy that
    * has no setter for a property the chain writes, which would drop the value. A property nothing
@@ -3125,8 +3113,7 @@ public final class DeepMap {
     final Beans.BeanWriter<?> narrowed,
     final Map<String, Type> handed
   ) {
-    final var cls = target;
-    final var writer = narrowed != null ? narrowed : refl.writerFor(cls);
+    final var writer = narrowed != null ? narrowed : refl.writerFor(target);
     if (writer == null) return;
     final var written = new LinkedHashSet<String>();
     for (final var step : steps.values()) {
@@ -3135,7 +3122,7 @@ public final class DeepMap {
       if (name == null || from == null) continue;
       final var sent = handed.get(name);
       final var refusal =
-        sent == null ? Beans.setterRefusal(writer, cls, name) : Beans.setterRefusal(writer, cls, name, sent);
+        sent == null ? Beans.setterRefusal(writer, target, name) : Beans.setterRefusal(writer, target, name, sent);
       if (refusal != null) throw new IllegalStateException(refusal);
       written.add(name);
     }
@@ -3144,13 +3131,13 @@ public final class DeepMap {
     for (final var name : written) {
       if (!writer.writes(name)) {
         // A setter left out because it takes no value of the property's type is named for that.
-        final var refusal = Beans.setterRefusal(writer, cls, name);
+        final var refusal = Beans.setterRefusal(writer, target, name);
         if (refusal != null) throw new IllegalStateException(refusal);
         throw new IllegalArgumentException(
           PairingMessages.beanPropertyUnwritable(
             source.getSimpleName(),
             target.getSimpleName(),
-            PairingMessages.className(cls),
+            PairingMessages.className(target),
             name,
             null
           )

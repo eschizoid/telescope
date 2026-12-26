@@ -54,8 +54,8 @@ final class RuntimePaths {
   /** The types a mapper factory returns, which a starter registers a field of as a bean. */
   private static final Set<Class<?>> MAPPER_TYPES = Set.of(Mapper.class, MapChain.class, Updater.class);
 
-  /** A static field of a mapper type for a pair, and whether it is declared as a chain. */
-  record MapperField(String name, Class<?> source, Class<?> target, boolean chainTyped) {}
+  /** A static field declared as a {@code Mapper} or {@code MapChain} of a pair. */
+  record MapperField(String name, Class<?> source, Class<?> target) {}
 
   /**
    * A static field of a class declared as a mapper of a pair, as the processor sees a chain's
@@ -71,8 +71,8 @@ final class RuntimePaths {
   record Recorded(String field, String source, String target, String provider) {}
 
   /**
-   * The static fields of a mapper type for a pair a class declares, read once per class; empty when
-   * they cannot be read, as inside a native image.
+   * The static fields a class declares as a {@code Mapper} or {@code MapChain} of a pair, read once
+   * per class; empty when they cannot be read, as inside a native image.
    */
   private static final ClassValue<Optional<List<MapperField>>> FIELDS = new ClassValue<>() {
     @Override
@@ -83,17 +83,10 @@ final class RuntimePaths {
         for (final var field : type.getDeclaredFields()) {
           if (!Modifier.isStatic(field.getModifiers())) continue;
           if (!(field.getGenericType() instanceof ParameterizedType declared)) continue;
-          if (!MAPPER_TYPES.contains(declared.getRawType())) continue;
+          if (declared.getRawType() != Mapper.class && declared.getRawType() != MapChain.class) continue;
           final var arguments = declared.getActualTypeArguments();
           if (!(arguments[0] instanceof Class<?> source) || !(arguments[1] instanceof Class<?> target)) continue;
-          found.add(
-            new MapperField(
-              field.getName(),
-              source,
-              target,
-              declared.getRawType() == Mapper.class || declared.getRawType() == MapChain.class
-            )
-          );
+          found.add(new MapperField(field.getName(), source, target));
         }
         return Optional.of(List.copyOf(found));
       } catch (
@@ -226,7 +219,6 @@ final class RuntimePaths {
     if (fields.isEmpty()) return List.of();
     final var found = new ArrayList<DeclaredChain>();
     for (final var field : fields.get()) {
-      if (!field.chainTyped()) continue;
       Object value;
       var modifiers = 0;
       try {
@@ -481,12 +473,7 @@ final class RuntimePaths {
    * Warns, once, that the {@code mapAll} chain {@code name}, run without telescope-codegen, cannot
    * check what its lambdas read, and checks only the rest.
    */
-  static void lambdaReadsUnseen(
-    final Class<?> caller,
-    final Class<?> source,
-    final Class<?> target,
-    final String name
-  ) {
+  static void lambdaReadsUnseen(final Class<?> caller, final Class<?> source, final String name) {
     // A chain built in a method has no initialising class; it is warned of once by its source.
     if (!WARNED.get(caller == null ? source : caller).add("lambdas " + name)) return;
     LOGGER.log(Level.WARNING, () -> ChainWording.lambdaReadsUnseen(name));
@@ -502,9 +489,7 @@ final class RuntimePaths {
       caller,
       source,
       target,
-      "the mapper " + name,
-      false,
-      PairingMessages.className(source) + " → " + PairingMessages.className(target),
+      name,
       "no static field of " +
         caller.getName() +
         " typed as a mapper holds it, and the code telescope-codegen generates belongs to the field whose" +
@@ -523,9 +508,7 @@ final class RuntimePaths {
       caller,
       source,
       target,
-      "the mapper " + name,
-      false,
-      PairingMessages.className(source) + " → " + PairingMessages.className(target),
+      name,
       "a lambda of its from captures a local value, which only the chain written where it runs holds, so" +
         " telescope-codegen generates no code for it and it works out each conversion as it runs, which is" +
         " slower. For generated code, declare the chain as a static field's initializer and read the value" +
@@ -534,23 +517,19 @@ final class RuntimePaths {
   }
 
   /**
-   * Logs, once per class and pair, that {@code subject} runs on the runtime path, saying {@code
-   * whyAndFix}.
+   * Logs, once per class and pair, that the chain {@code name} runs on the runtime path, saying
+   * {@code whyAndFix}.
    */
   private static void warnOnce(
     final Class<?> caller,
     final Class<?> source,
     final Class<?> target,
-    final String subject,
-    final boolean plural,
-    final String pair,
+    final String name,
     final String whyAndFix
   ) {
     if (!WARNED.get(caller).add(source.getName() + " -> " + target.getName())) return;
-    LOGGER.log(
-      Level.WARNING,
-      () -> capitalised(subject) + " (" + pair + ") " + (plural ? "run" : "runs") + " on the runtime path: " + whyAndFix
-    );
+    final var pair = PairingMessages.className(source) + " → " + PairingMessages.className(target);
+    LOGGER.log(Level.WARNING, () -> "The mapper " + name + " (" + pair + ") runs on the runtime path: " + whyAndFix);
   }
 
   private static String capitalised(final String text) {

@@ -46,11 +46,8 @@ final class TelescopeFixups {
     final var inPlace = PathWrites.inPlace(target, tgtRefl);
     final var plans = new IdentityHashMap<Mapping<?, ?>, InPlace>();
     for (final var fx : fixups) {
-      final var targetPlan = PathWrites.plan(wordTarget(fx), target);
-      if (inPlace && targetPlan != null && targetPlan.names().length == 1) {
-        final var name = targetPlan.names()[0];
-        plans.put(fx, new InPlace(target, name, leftToWords.contains(name)));
-      }
+      final var name = inPlace ? PathWrites.property(wordTarget(fx)) : null;
+      if (name != null) plans.put(fx, new InPlace(target, name, leftToWords.contains(name)));
     }
     if (checks) return Iso.of(s -> applyChecked(base.to(s), s, fixups, plans, tgtRefl), base::from);
     return Iso.of(s -> applyForward(base.to(s), s, fixups, plans), base::from);
