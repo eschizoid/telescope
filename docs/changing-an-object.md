@@ -125,6 +125,12 @@ OrderMappers.ORDER_LINE: a new OrderLine gets no unitPrice
     Write setOnce(OrderLine::getUnitPrice).using(...), or .to(null) to leave it empty, or protect(OrderLine::getUnitPrice) to keep what new OrderLine() gives it
 ```
 
+An updater named after a step changes what the step gives, or each element where it gives several. Where the change
+calls the lines `items`, name the updater after that step,
+`.set(Order::getLines).from(OrderChanges::items, ORDER_LINE)`: it is `each(Order::getLines, ORDER_LINE)` under another
+name, matching, adding and removing lines as `each` does, and a refusal names the place sent, `items[1].id`. A map of
+objects is changed the same way, key by key.
+
 `setOnce(OrderLine::getNote).to(null)` writes a new line's note empty: null, 0 or false for a primitive, an empty
 `Optional`, whatever the class initializes it to, as `to(null)` does in `map`. Where the class is built by a constructor
 taking nothing and setters, `protect(OrderLine::getNote)` keeps what `new OrderLine()` gives it instead. An updater with
@@ -264,22 +270,23 @@ place.
 
 ## What each word does
 
-| Word                            | `update` writes the property                                              | `replace`                                              |
-| ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
-| (none)                          | where the sent property of its name is not null                           | always; a null writes null                             |
-| `set(H::x).from(S::y)`          | as a property `x` sent by name, merging; `orElse` only where nothing is   | as a property `x` sent by name                         |
-| `set(H::x).from(S::y, ...)`     | a value, replacing whole, where `S::y` gives one                          | always                                                 |
-| `set(H::x).using(Bean::method)` | where the bean answers a value, or with its `orElse`                      | always                                                 |
-| `set(H::x).to(value)`           | always                                                                    | always                                                 |
-| `setOnce(H::x)` and its word    | of an object the change makes only                                        | the same                                               |
-| a property nothing names        | never                                                                     | never                                                  |
-| `protect(H::x, ...)`            | never; the build stops if the class sent names it                         | the same                                               |
-| a nested object                 | in the one held, by these rules at every depth; built whole where none is | the same; a null clears it                             |
-| `set(H::x).from(S::y, UPDATER)` | the object held, by the updater; made complete by it where none is        | the same; a null clears it                             |
-| `each(H::xs, UPDATER)`          | matched elements updated, new ones added, held ones not sent kept         | held ones not sent removed, the rest in the order sent |
-| a map                           | by key: an entry sent written, an object held under a key sent updated    | the map sent is the map                                |
-| `each(H::map, UPDATER)`         | by key: an object held under a key sent updated, a new key's made         | the keys sent alone                                    |
-| a list or set of values         | its contents replaced by the one sent, an empty one included              | the list sent is the list                              |
+| Word                              | `update` writes the property                                              | `replace`                                              |
+| --------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
+| (none)                            | where the sent property of its name is not null                           | always; a null writes null                             |
+| `set(H::x).from(S::y)`            | as a property `x` sent by name, merging; `orElse` only where nothing is   | as a property `x` sent by name                         |
+| `set(H::x).from(S::y, ...)`       | a value, replacing whole, where `S::y` gives one                          | always                                                 |
+| `set(H::x).using(Bean::method)`   | where the bean answers a value, or with its `orElse`                      | always                                                 |
+| `set(H::x).to(value)`             | always                                                                    | always                                                 |
+| `setOnce(H::x)` and its word      | of an object the change makes only                                        | the same                                               |
+| a property nothing names          | never                                                                     | never                                                  |
+| `protect(H::x, ...)`              | never; the build stops if the class sent names it                         | the same                                               |
+| a nested object                   | in the one held, by these rules at every depth; built whole where none is | the same; a null clears it                             |
+| `set(H::x).from(S::y, UPDATER)`   | the object held, by the updater; made complete by it where none is        | the same; a null clears it                             |
+| `each(H::xs, UPDATER)`            | matched elements updated, new ones added, held ones not sent kept         | held ones not sent removed, the rest in the order sent |
+| `set(H::xs).from(S::ys, UPDATER)` | as `each(H::xs, UPDATER)`, from the sent `ys`                             | the same                                               |
+| a map                             | by key: an entry sent written, an object held under a key sent updated    | the map sent is the map                                |
+| `each(H::map, UPDATER)`           | by key: an object held under a key sent updated, a new key's made         | the keys sent alone                                    |
+| a list or set of values           | its contents replaced by the one sent, an empty one included              | the list sent is the list                              |
 
 One property read alone is a rename and merges, refused where the same property sent by name would be; a further step,
 or a method that is no property, gives a value and replaces whole. A getter that makes a new object counts as a property

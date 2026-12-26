@@ -484,6 +484,142 @@ public final class ApplyWording {
   }
 
   /**
+   * {@code word} naming {@code mapper}, an updater of {@code changes}, a generic class named raw,
+   * for {@code place}, of {@code held}, which gives that class type arguments the updater says
+   * nothing of.
+   */
+  public static String rawUpdater(
+    final String field,
+    final String word,
+    final String mapper,
+    final String changes,
+    final String place,
+    final String held
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " names " +
+      mapper +
+      ", which changes " +
+      changes +
+      " with no type arguments, and " +
+      place +
+      " holds " +
+      held +
+      ", whose arguments it says nothing of" +
+      "\n  Name an updater of a class that is not generic, or give the property no type arguments"
+    );
+  }
+
+  /**
+   * {@code word}, an {@code each} or a {@code from(step, UPDATER)}, changing each element of the
+   * held collection or map {@code held} from {@code sent}, a {@code type} that holds no elements an
+   * each can match or key, as an {@code Optional}: an each changes the elements of a collection or
+   * the values of a map, sent as one.
+   */
+  public static String eachSentNoContainer(
+    final String field,
+    final String word,
+    final String held,
+    final String sent,
+    final String type,
+    final String element
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " changes each element of " +
+      held +
+      " from " +
+      sent +
+      ", " +
+      article(type) +
+      ", and an each takes the elements of a collection or the values of a map alone" +
+      "\n  Send a list, a set or a map of " +
+      element
+    );
+  }
+
+  /**
+   * A {@code set(written).from(step, mapper)} whose updater changes each element of a collection or
+   * a map, given an {@code orElse}: a collection sent null changes nothing on an update and empties
+   * the held one on a replace, as an {@code each} does, so nothing is left for a default to fill.
+   */
+  public static String eachOrElse(final String field, final String written, final String mapper) {
+    return (
+      field +
+      ": set(" +
+      written +
+      ").from(..., " +
+      mapper +
+      ").orElse(...) changes each element through " +
+      mapper +
+      ", and a collection sent null is no value an orElse fills" +
+      "\n  Take the orElse out"
+    );
+  }
+
+  /**
+   * The updater {@code mapper}, named by {@code word} for a nested object, which changes {@code
+   * mapperHeld} from {@code mapperSent} where the property holds {@code held} and is sent as {@code
+   * sent}, or null where the step reads no sent property.
+   */
+  public static String nestedMisfit(
+    final String field,
+    final String word,
+    final String mapper,
+    final String mapperSent,
+    final String mapperHeld,
+    final String sent,
+    final String held
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " names " +
+      mapper +
+      ", which changes " +
+      mapperHeld +
+      " from " +
+      mapperSent +
+      ", and the property holds " +
+      held +
+      (sent == null ? "" : " and is sent as " + sent) +
+      "\n  Name an updater of " +
+      (sent == null ? mapperSent : sent) +
+      " to " +
+      held
+    );
+  }
+
+  /**
+   * A {@code setOnce(written).from(step, mapper)} whose updater changes each element of a
+   * collection or a map: the elements are matched, added and kept as an {@code each} says, and a
+   * {@code setOnce} of the updater's own says what only a new element takes.
+   */
+  public static String eachOnce(final String field, final String written, final String mapper) {
+    return (
+      field +
+      ": setOnce(" +
+      written +
+      ").from(..., " +
+      mapper +
+      ") changes each element through " +
+      mapper +
+      ", and setOnce writes only an object a change makes" +
+      "\n  Write set(" +
+      written +
+      ").from(...), and setOnce in " +
+      mapper +
+      " for what only a new element takes"
+    );
+  }
+
+  /**
    * The name a refusal proposes for the constant holding an updater of the objects {@code property}
    * holds: the property's name in capitals, its words joined by underscores.
    */

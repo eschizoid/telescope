@@ -7350,7 +7350,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeElement parentSource,
     final TypeElement parentTarget,
     final String fieldName,
-    final TypeMirror srcElement,
+    final TypeMirror sourceElement,
     final TypeMirror tgtElement,
     final FieldPlan.Kind kind,
     final Deque<TypePair> pending,
@@ -7358,6 +7358,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final boolean lenient,
     final String parentPkg
   ) {
+    // The elements of a source container given as a wildcard extending a class are of that
+    // class, which is what they convert as into elements of a class; two wildcards pass as they
+    // are.
+    final TypeMirror srcElement =
+      sourceElement instanceof WildcardType wildcard &&
+      wildcard.getExtendsBound() != null &&
+      !(tgtElement instanceof WildcardType)
+        ? wildcard.getExtendsBound()
+        : sourceElement;
     // An element a chain's word converts through a mapper the chain names is converted through
     // it, whatever its two classes.
     if (isSameType(srcElement, tgtElement) && !namedBelow(fieldName)) {

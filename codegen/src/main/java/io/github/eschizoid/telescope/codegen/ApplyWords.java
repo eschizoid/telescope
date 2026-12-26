@@ -535,9 +535,16 @@ final class ApplyWords {
                   held,
                   "from names " + args.get(1) + ", whose type names no class it changes"
                 );
+                // An updater named after a step giving several changes each element, as an each
+                // of the sent property's name does.
+                final var sentType = reads == null ? null : propertyType(sent, reads);
+                final var elements = new ApplyRules<>(
+                  new MirrorProps(types(), env.getElementUtils()),
+                  null
+                ).updatesElements(sentType, type, elementSent);
                 words.add(
                   new Word(
-                    ApplyRules.Kind.UPDATER,
+                    elements ? ApplyRules.Kind.EACH : ApplyRules.Kind.UPDATER,
                     property,
                     written,
                     reads,

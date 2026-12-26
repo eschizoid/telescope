@@ -326,7 +326,8 @@ final class ApplyEmitter {
               : null,
           word.element() == null ? Set.of() : reader.excepted(word.element(), word.elementSent()),
           word.kind() == ApplyRules.Kind.FROM && word.steps().size() == 1 && word.orElse() == null,
-          word.kind() == ApplyRules.Kind.FROM && word.steps().size() == 1 && word.orElse() != null,
+          (word.kind() == ApplyRules.Kind.EACH || (word.kind() == ApplyRules.Kind.FROM && word.steps().size() == 1)) &&
+            word.orElse() != null,
           word.once(),
           word.element() != null && !word.elementKeyed() && analysed.containsKey(keyOf(word.element()))
             ? analysed.get(keyOf(word.element())).plan().incomplete()
@@ -2405,7 +2406,20 @@ final class ApplyEmitter {
         keys.line("    \"" + escape(label) + "\",");
         keys.line("    \"" + sentPath + "." + each.sent() + "\",");
         keys.line("    \"" + word.elementSent().getSimpleName() + "\",");
-        keys.line("    \"each(" + word.written() + ", " + mapper + ")\",");
+        // The word as written: an each, or a from(step, UPDATER) changing each element.
+        final var written =
+          word.reads() == null
+            ? "each(" + word.written() + ", " + mapper + ")"
+            : "set(" +
+              word.written() +
+              ").from(" +
+              analysis.read().sent().getSimpleName() +
+              "::" +
+              word.steps().getFirst().method() +
+              ", " +
+              mapper +
+              ")";
+        keys.line("    \"" + written + "\",");
         keys.line("    \"" + mapper + "\",");
         final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
         final var line = new ApplyRules<>(props, new MirrorFacts(props)).matchingLine(word.elementHeld().asType());

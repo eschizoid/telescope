@@ -476,7 +476,7 @@ public final class ApplyRules<T> {
           continue;
         }
         if (word.kind() == Kind.UPDATER) {
-          updater(field, word, at, held, property, heldName, refusals, steps, read);
+          updater(field, word, at, held, property, sentProps, heldName, refusals, steps, read);
           continue;
         }
         // A set(...).from(...) reading one sent property alone changes the held object, collection
@@ -780,6 +780,7 @@ public final class ApplyRules<T> {
     final int at,
     final T held,
     final Property<T> property,
+    final Map<String, Property<T>> sentProps,
     final String heldName,
     final List<String> refusals,
     final List<Step<T>> steps,
@@ -788,6 +789,43 @@ public final class ApplyRules<T> {
     final var name = property.name();
     final var wordText = "set(" + word.written() + ").from(..., " + word.mapper() + ")";
     if (word.reads() != null) read.add(word.reads());
+    // The updater takes what the step gives and changes what the property holds, checked by name,
+    // since the word's types no longer say it.
+    final var sentProperty = word.reads() == null ? null : sentProps.get(word.reads());
+    if (rawGeneric(word.elementHeld(), property.member())) {
+      refusals.add(
+        ApplyWording.rawUpdater(
+          field,
+          wordText,
+          word.mapper(),
+          props.simpleName(props.erasure(word.elementHeld())),
+          heldName + "." + name,
+          shownType(property.member())
+        )
+      );
+      return;
+    }
+    if (
+      !props.isAssignable(props.erasure(word.elementHeld()), props.erasure(property.member())) ||
+      // An updater changes only an object of its class: one of a subclass cannot change what the
+      // property may hold.
+      !props.isAssignable(props.erasure(property.member()), props.erasure(word.elementHeld())) ||
+      (sentProperty != null &&
+        !props.isAssignable(props.erasure(sentProperty.member()), props.erasure(word.elementSent())))
+    ) {
+      refusals.add(
+        ApplyWording.nestedMisfit(
+          field,
+          wordText,
+          word.mapper(),
+          props.simpleName(word.elementSent()),
+          props.simpleName(word.elementHeld()),
+          sentProperty == null ? null : props.simpleName(props.erasure(sentProperty.member())),
+          props.simpleName(props.erasure(property.member()))
+        )
+      );
+      return;
+    }
     if (word.elementKeyed()) {
       refusals.add(ApplyWording.nestedKeyed(field, wordText, word.mapper()));
       return;
@@ -829,14 +867,28 @@ public final class ApplyRules<T> {
     final Set<String> read
   ) {
     final var name = property.name();
-    final var wordText = "each(" + word.written() + ", " + word.mapper() + ")";
+    final var sentAs = word.reads() != null ? word.reads() : name;
+    final var wordText = wordText(word);
     final var heldType = property.member();
-    final var sentProperty = sentProps.get(name);
+    final var sentProperty = sentProps.get(sentAs);
     if (sentProperty == null) {
-      refusals.add(ApplyWording.eachUnsent(field, wordText, name, sentName));
+      refusals.add(ApplyWording.eachUnsent(field, wordText, sentAs, sentName));
       return;
     }
-    read.add(name);
+    read.add(sentAs);
+    if (!container(sentProperty.member())) {
+      refusals.add(
+        ApplyWording.eachSentNoContainer(
+          field,
+          wordText,
+          heldName + "." + name,
+          sentName + "." + sentAs,
+          props.simpleName(props.erasure(sentProperty.member())),
+          props.simpleName(word.elementSent())
+        )
+      );
+      return;
+    }
     final var heldArgs = props.typeArgumentsAs(heldType, PropertySystem.WellKnown.MAP);
     final var sentArgs = map(sentProperty.member())
       ? props.typeArgumentsAs(sentProperty.member(), PropertySystem.WellKnown.MAP)
@@ -886,10 +938,50 @@ public final class ApplyRules<T> {
       refusals.addAll(word.elementIncomplete());
       return;
     }
-    steps.add(new EachValue<>(name, name, heldType, at));
+    steps.add(new EachValue<>(name, sentAs, heldType, at));
   }
 
-  /** An {@code each} at {@code at}, writing collection {@code property} from its sent namesake. */
+  /**
+   * Whether an updater of {@code updaterSent} named after a step giving {@code read}, writing a
+   * held property of {@code held}, changes each element rather than one nested object: the step
+   * gives, or the property holds, a collection or a map, and the updater does not take what is sent
+   * whole. A sent value of another kind into a held collection is then refused as an {@code each}
+   * of that collection refuses it.
+   */
+  public boolean updatesElements(final T read, final T held, final T updaterSent) {
+    if (read == null || updaterSent == null) return false;
+    if (props.isAssignable(props.erasure(read), props.erasure(updaterSent))) return false;
+    return container(read) || (held != null && container(held));
+  }
+
+  /**
+   * Whether an updater of the class {@code changes}, a generic class it names raw, writes what a
+   * property declares as {@code held}, giving that class type arguments: the updater says nothing
+   * of them, so what it writes may be of others.
+   */
+  private boolean rawGeneric(final T changes, final T held) {
+    if (changes == null || held == null) return false;
+    return !props.typeParameters(props.erasure(changes)).isEmpty() && !props.typeArguments(held).isEmpty();
+  }
+
+  /** {@code type} as a message shows it, by simple names, as {@code Base<Integer>}. */
+  private String shownType(final T type) {
+    final var arguments = props.typeArguments(type);
+    if (arguments.isEmpty()) return props.simpleName(props.erasure(type));
+    final var shown = new ArrayList<String>(arguments.size());
+    for (final var argument : arguments) shown.add(props.isWildcard(argument) ? "?" : shownType(argument));
+    return props.simpleName(props.erasure(type)) + "<" + String.join(", ", shown) + ">";
+  }
+
+  /** Whether {@code type} is a collection or a map. */
+  private boolean container(final T type) {
+    return map(type) || props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.COLLECTION);
+  }
+
+  /**
+   * An {@code each} at {@code at}, writing collection {@code property} from its sent namesake, or
+   * from the sent property a {@code from(step, UPDATER)} reads.
+   */
   private void each(
     final String field,
     final Word<T> word,
@@ -905,8 +997,17 @@ public final class ApplyRules<T> {
     final Set<String> read
   ) {
     final var name = property.name();
-    final var wordText = "each(" + word.written() + ", " + word.mapper() + ")";
+    final var sentAs = word.reads() != null ? word.reads() : name;
+    final var wordText = wordText(word);
     final var heldType = property.member();
+    if (word.once()) {
+      refusals.add(ApplyWording.eachOnce(field, word.written(), word.mapper()));
+      return;
+    }
+    if (word.aloneOrElse()) {
+      refusals.add(ApplyWording.eachOrElse(field, word.written(), word.mapper()));
+      return;
+    }
     if (map(heldType)) {
       eachValue(field, word, at, property, sentProps, heldName, sentName, refusals, steps, read);
       return;
@@ -915,18 +1016,32 @@ public final class ApplyRules<T> {
       refusals.add(ApplyWording.eachNoCollection(field, wordText, heldName + "." + name));
       return;
     }
-    final var sentProperty = sentProps.get(name);
+    final var sentProperty = sentProps.get(sentAs);
     if (sentProperty == null) {
-      refusals.add(ApplyWording.eachUnsent(field, wordText, name, sentName));
+      refusals.add(ApplyWording.eachUnsent(field, wordText, sentAs, sentName));
       return;
     }
-    read.add(name);
+    read.add(sentAs);
     final var heldElement = element(heldType);
-    final var sentElement = element(sentProperty.member());
+    final var sentElement = sentElement(sentProperty.member());
+    if (!container(sentProperty.member())) {
+      refusals.add(
+        ApplyWording.eachSentNoContainer(
+          field,
+          wordText,
+          heldName + "." + name,
+          sentName + "." + sentAs,
+          props.simpleName(props.erasure(sentProperty.member())),
+          props.simpleName(word.elementSent())
+        )
+      );
+      return;
+    }
     if (
       heldElement == null ||
       sentElement == null ||
       !props.isAssignable(word.elementHeld(), heldElement) ||
+      !props.isAssignable(props.erasure(heldElement), props.erasure(word.elementHeld())) ||
       !props.isAssignable(sentElement, word.elementSent())
     ) {
       refusals.add(
@@ -942,6 +1057,19 @@ public final class ApplyRules<T> {
       );
       return;
     }
+    if (rawGeneric(word.elementHeld(), heldElement)) {
+      refusals.add(
+        ApplyWording.rawUpdater(
+          field,
+          wordText,
+          word.mapper(),
+          props.simpleName(props.erasure(word.elementHeld())),
+          heldName + "." + name,
+          shownType(heldType)
+        )
+      );
+      return;
+    }
     if (!nestable(word.elementHeld())) {
       refusals.add(
         ApplyWording.eachOfValues(
@@ -949,7 +1077,7 @@ public final class ApplyRules<T> {
           wordText,
           props.simpleName(word.elementHeld()),
           heldName + "." + name,
-          sentName + "." + name,
+          sentName + "." + sentAs,
           valuesFit(heldType, sentProperty.member())
         )
       );
@@ -1013,7 +1141,17 @@ public final class ApplyRules<T> {
       );
       return;
     }
-    steps.add(new Each<>(name, name, at, writable ? mappedBy : null));
+    steps.add(new Each<>(name, sentAs, at, writable ? mappedBy : null));
+  }
+
+  /**
+   * {@code word}, an {@code each} or a {@code from(step, UPDATER)} changing each element, as a
+   * refusal shows it.
+   */
+  private static String wordText(final Word<?> word) {
+    return word.reads() == null
+      ? "each(" + word.written() + ", " + word.mapper() + ")"
+      : "set(" + word.written() + ").from(..., " + word.mapper() + ")";
   }
 
   /**
@@ -1571,6 +1709,20 @@ public final class ApplyRules<T> {
       props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.COLLECTION) ||
       props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.MAP)
     );
+  }
+
+  /**
+   * The element type of the sent collection {@code type}: as {@link #element}, a wildcard extending
+   * a class read as that class, which every element sent is.
+   */
+  private T sentElement(final T type) {
+    if (!props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.COLLECTION)) return null;
+    final var arguments = props.typeArgumentsAs(type, PropertySystem.WellKnown.COLLECTION);
+    if (arguments.size() != 1) return null;
+    final var argument = arguments.getFirst();
+    if (!props.isWildcard(argument)) return argument;
+    final var upper = props.upperBound(argument);
+    return upper == null || props.lowerBound(argument) != null ? null : upper;
   }
 
   /** The element of a collection type, or null. */

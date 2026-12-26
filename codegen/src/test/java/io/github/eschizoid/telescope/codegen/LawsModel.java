@@ -107,8 +107,11 @@ final class LawsModel {
   /** {@code set(T::target).from(S::source, M.mapper)}. */
   record Named(String target, String source, String mapper) implements Word {}
 
-  /** {@code each(T::target, M.mapper)}. */
-  record Each(String target, String mapper) implements Word {}
+  /**
+   * {@code each(T::target, M.mapper)}, or {@code set(T::target).from(S::source, M.mapper)} where
+   * the source property has another name: the same each, its source renamed.
+   */
+  record Each(String target, String source, String mapper) implements Word {}
 
   /**
    * A mapper of {@code map(...).to(...)} held by a field of {@code M}, with no word: its pair maps
@@ -380,7 +383,9 @@ final class LawsModel {
       case Using u -> set + ".using(Labels::label)";
       case Lambda l -> set + ".from(s -> Fns.join(" + read(s, "s", l.a()) + ", " + read(s, "s", l.b()) + "))";
       case Named n -> set + ".from(" + ref(s, n.source()) + ", " + n.mapper() + ")";
-      case Each e -> ".each(" + ref(t, e.target()) + ", " + e.mapper() + ")";
+      case Each e -> e.source().equals(e.target())
+        ? ".each(" + ref(t, e.target()) + ", " + e.mapper() + ")"
+        : set + ".from(" + ref(s, e.source()) + ", " + e.mapper() + ")";
     };
   }
 
@@ -443,6 +448,7 @@ final class LawsModel {
     body.append("  Updater<").append(x.name()).append(", ").append(h.name()).append("> U = apply(");
     body.append(x.name()).append(".class).to(").append(h.name()).append(".class)");
     for (final var rename : m.renames().entrySet()) {
+      if (rename.getKey().equals(m.lines())) continue;
       body
         .append("\n    .set(")
         .append(ref(h, rename.getKey()))
@@ -452,7 +458,16 @@ final class LawsModel {
       // A renamed object given a default: a new one, built where nothing is sent.
       if (m.defaulted().contains(rename.getKey())) body.append(".orElse(NB::new)");
     }
-    if (m.lines() != null) body.append("\n    .each(").append(ref(h, m.lines())).append(", LINE)");
+    if (m.lines() != null && m.sentOf(m.lines()).equals(m.lines())) body
+      .append("\n    .each(")
+      .append(ref(h, m.lines()))
+      .append(", LINE)");
+    else if (m.lines() != null) body
+      .append("\n    .set(")
+      .append(ref(h, m.lines()))
+      .append(").from(")
+      .append(ref(x, m.sentOf(m.lines())))
+      .append(", LINE)");
     if (m.bean() != null) body.append("\n    .set(").append(ref(h, m.bean())).append(").using(Notes::note)");
     if (m.self() != null && !m.self().equals("protect")) body
       .append("\n    .setOnce(")

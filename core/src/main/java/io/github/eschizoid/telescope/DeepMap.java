@@ -3166,6 +3166,30 @@ public final class DeepMap {
   }
 
   /**
+   * The conversion of a container of {@code gives}, the source property {@code read}, into the
+   * target property {@code written}, of {@code holds}, each element through {@code mapper}: the
+   * conversion of an {@code each} row, an element refusing a value named by its position.
+   */
+  @SuppressWarnings("unchecked")
+  static Function<Object, Object> eachConverter(
+    final Mapper<?, ?> mapper,
+    final Type gives,
+    final Type holds,
+    final String read,
+    final String written
+  ) {
+    final var iso = (Iso<Object, Object>) liftEach(
+      new Each<>(Object.class, read, null, mapper),
+      gives,
+      holds,
+      new RowSides(Object.class, Object.class, read, written),
+      true,
+      false
+    );
+    return iso::to;
+  }
+
+  /**
    * As {@link #valueConverter(Type, Type, String)}; where {@code checks}, for the conversion {@code
    * check} runs, whose places record what they refuse.
    */
@@ -4100,9 +4124,18 @@ public final class DeepMap {
       srcShape.kind() != tgtShape.kind() &&
       Set.of(ContainerView.Kind.LIST, ContainerView.Kind.SET).containsAll(Set.of(srcShape.kind(), tgtShape.kind())) &&
       elementTypeMatches(srcShape.elementType(), mapperSrc) &&
-      tgtShape.elementType() instanceof Class<?> written &&
+      elementClassOf(tgtShape.elementType()) instanceof Class<?> written &&
       written.isAssignableFrom(mapperTgt)
     );
+  }
+
+  /**
+   * The class an element of {@code type} is: the class itself, the raw class of one given type
+   * arguments, or the upper bound of a wildcard; null for a type variable.
+   */
+  private static Class<?> elementClassOf(final Type type) {
+    if (type instanceof WildcardType wildcard) return elementClassOf(wildcard.getUpperBounds()[0]);
+    return rawClassOf(type);
   }
 
   /**
@@ -4122,8 +4155,8 @@ public final class DeepMap {
       tgtShape != null &&
       srcShape.kind() == tgtShape.kind() &&
       (elementTypeMatches(srcShape.elementType(), mapperSrc) ||
-        (srcShape.elementType() instanceof Class<?> element && mapperSrc.isAssignableFrom(element))) &&
-      tgtShape.elementType() instanceof Class<?> written &&
+        (elementClassOf(srcShape.elementType()) instanceof Class<?> element && mapperSrc.isAssignableFrom(element))) &&
+      elementClassOf(tgtShape.elementType()) instanceof Class<?> written &&
       written.isAssignableFrom(mapperTgt)
     );
   }
@@ -4364,6 +4397,8 @@ public final class DeepMap {
       mapperClass
     );
     if (elementType instanceof Class<?> cls) return cls.equals(mapperClass);
+    // An element given type arguments is of its raw class, whose arguments the rules check apart.
+    if (elementType instanceof ParameterizedType parameterized) return mapperClass.equals(rawClassOf(parameterized));
     return elementType instanceof TypeVariable<?> variable && boundOf(variable).isAssignableFrom(mapperClass);
   }
 
