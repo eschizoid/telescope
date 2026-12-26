@@ -276,7 +276,9 @@ public final class ChainWording {
    * which the chain does not name. {@code words} are the words naming each mapper a field holds;
    * {@code byNameDeclaration}, where not null, declares a mapper of the pair that maps it by name,
    * which {@code byNameWord} names; {@code later} are the mappers the words name that are declared
-   * after the chain, and so are not yet set when it is.
+   * after the chain, and so are not yet set when it is. Where {@code wayBack} is not null, the pair
+   * is on a cycle through the chain's own pair: each word comes with the word leaving the way back
+   * empty in the mapper it names, and the lambda naming it where the data never leads back.
    */
   public static String otherMapper(
     final String field,
@@ -287,7 +289,8 @@ public final class ChainWording {
     final List<String> words,
     final String byNameDeclaration,
     final String byNameWord,
-    final List<String> later
+    final List<String> later,
+    final WayBack wayBack
   ) {
     final var chain = field.substring(field.lastIndexOf('.') + 1);
     final var them = others.size() == 1 ? "it" : "them";
@@ -324,7 +327,15 @@ public final class ChainWording {
       .write(".set(" + UNKNOWN + ").from(" + UNKNOWN + ", " + UNKNOWN + ")", "a mapper of " + from + " to " + to)
       .text();
     for (var i = 0; i < words.size(); i++) {
-      layout.write("." + words.get(i), words.size() == 1 ? "" : "through " + others.get(i));
+      if (wayBack == null) {
+        layout.write("." + words.get(i), words.size() == 1 ? "" : "through " + others.get(i));
+        continue;
+      }
+      layout
+        .write("." + words.get(i), "")
+        .with("." + wayBack.leaveEmpty(), "in " + others.get(i) + ", so it leads back no more");
+      final var lambda = wayBack.lambda().apply(others.get(i));
+      if (lambda != null) layout.write("." + lambda, "where the data never leads back");
     }
     if (byNameDeclaration != null) layout
       .write("." + byNameWord, "a second mapper that only matches names")
@@ -333,37 +344,12 @@ public final class ChainWording {
   }
 
   /**
-   * {@code refusal}, the refusal of a property on a cycle through the chain's own pair whose words
-   * name the mappers of the pair, rewritten: each mapper leaves the way back empty with {@code
-   * leaveEmpty} and is named by the word, which is right for any data; or, where the data never
-   * leads back, {@code lambda} names it, where it gives a word.
+   * The way back of a pair on a cycle through a chain's own pair: {@code leaveEmpty}, the word that
+   * leaves it empty in a mapper of the pair, which is right for any data; and {@code lambda}, the
+   * word naming a mapper, by its label, in a lambda, right where the data never leads back, or
+   * giving null where there is none.
    */
-  public static String onCycle(final String refusal, final String leaveEmpty, final Function<String, String> lambda) {
-    final var out = new StringBuilder();
-    for (final var line : refusal.split("\n", -1)) {
-      final var trimmed = line.strip();
-      final var through = trimmed.indexOf(" to convert it through ");
-      final var write = trimmed.startsWith("Write ");
-      if (through < 0 || (!write && !trimmed.startsWith("or "))) {
-        if (!out.isEmpty()) out.append('\n');
-        out.append(line);
-        continue;
-      }
-      final var word = trimmed.substring(write ? "Write ".length() : "or ".length(), through);
-      final var mapper = trimmed.substring(through + " to convert it through ".length());
-      final var named = lambda.apply(mapper);
-      out
-        .append("\n  ")
-        .append(write ? "Write " : "or ")
-        .append(leaveEmpty)
-        .append(" in ")
-        .append(mapper)
-        .append(" to leave the way back empty, and name it: ")
-        .append(word);
-      if (named != null) out.append(",\n  or, where the data never leads back, ").append(named);
-    }
-    return out.toString();
-  }
+  public record WayBack(String leaveEmpty, Function<String, String> lambda) {}
 
   /**
    * {@code message}, a refusal of the rows a chain stands for, led by the field holding it and in

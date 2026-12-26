@@ -182,15 +182,15 @@ class ChainProposalsCompileTest {
     )
   );
 
-  private static final Pattern REFUSED = Pattern.compile("^(\\w+)\\.(\\w+): ");
+  private static final Pattern REFUSED = Pattern.compile("^(\\w+)\\.(\\w+)(?:: | (?:cannot|fills|does not) )");
   private static final Pattern MOVE = Pattern.compile("\\n\\s*Move (\\w+) above (\\w+)");
   private static final Pattern DECLARE = Pattern.compile("\\n\\s*Declare above (\\w+)(?:, below \\w+)?: ([^\\n]+)");
   private static final Pattern THEN = Pattern.compile("\\n\\s*Then write in (\\w+): ([^\\n]+)");
-  private static final Pattern WRITE = Pattern.compile("\\n\\s*Write ([^\\n]+?) to convert it through");
+  private static final Pattern WRITE = Pattern.compile("\\n\\s*Write +\\.([^\\n]+?)(?: {2,}[^\\n]*)?(?=\\n|$)");
   private static final Pattern WAY_BACK = Pattern.compile(
-    "\\n\\s*Write ([^\\n]+?) in (?:\\w+\\.)?(\\w+) to leave the way back empty, and name it: ([^\\n]+?),?\\n"
+    "\\n\\s*Write +\\.([^\\n]+?)(?: {2,}[^\\n]*)?\\n\\s*with +\\.([^\\n]+?) {2,}in (?:\\w+\\.)?(\\w+), so it leads back"
   );
-  private static final Pattern MOVE_BEFORE = Pattern.compile("\\n\\s*and move (\\w+) before (\\w+)");
+  private static final Pattern MOVE_BEFORE = Pattern.compile("\\n\\s*(\\w+) {2,}declared after (\\w+)");
 
   /** The index of the line declaring field {@code name}. */
   private static int lineOf(final List<String> fields, final String name) {
@@ -248,8 +248,8 @@ class ChainProposalsCompileTest {
         final var then = THEN.matcher(message);
         if (then.find()) append(fields, then.group(1), then.group(2));
       } else if (wayBack.find()) {
-        append(fields, wayBack.group(2), wayBack.group(1));
-        append(fields, refused.group(2), wayBack.group(3));
+        append(fields, wayBack.group(3), wayBack.group(2));
+        append(fields, refused.group(2), wayBack.group(1));
       } else if (write.find()) {
         append(fields, refused.group(2), write.group(1));
       } else {

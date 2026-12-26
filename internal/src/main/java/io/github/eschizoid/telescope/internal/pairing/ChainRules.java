@@ -833,7 +833,8 @@ public final class ChainRules<T> {
         other,
         word,
         missing.isEmpty(),
-        false
+        false,
+        null
       );
     }
     if (missing.isEmpty()) return null;
@@ -1016,21 +1017,18 @@ public final class ChainRules<T> {
           many,
           written.member()
         );
-        return ChainWording.onCycle(
-          otherMappers(
-            field,
-            props.simpleName(sourceOwner),
-            props.simpleName(targetOwner),
-            read.name(),
-            props.simpleName(s),
-            props.simpleName(t),
-            other,
-            word,
-            false,
-            false
-          ),
-          "set(" + props.simpleName(t) + "::" + wayBack + ").to(null)",
-          lambda
+        return otherMappers(
+          field,
+          props.simpleName(sourceOwner),
+          props.simpleName(targetOwner),
+          read.name(),
+          props.simpleName(s),
+          props.simpleName(t),
+          other,
+          word,
+          false,
+          false,
+          new ChainWording.WayBack("set(" + props.simpleName(t) + "::" + wayBack + ").to(null)", lambda)
         );
       }
       final Function<String, String> said;
@@ -1049,7 +1047,8 @@ public final class ChainRules<T> {
         other,
         said,
         byNamePasses && !below && !onCycle,
-        onCycle
+        onCycle,
+        null
       );
     }
     return otherMappers(
@@ -1062,7 +1061,8 @@ public final class ChainRules<T> {
       other,
       null,
       false,
-      false
+      false,
+      null
     );
   }
 
@@ -1072,7 +1072,8 @@ public final class ChainRules<T> {
    * word that names a mapper, or null where none can be named: the word naming each mapper a field
    * holds, and, where {@code byNamePasses}, a mapper of the pair declared beside this one that maps
    * it by name. Where {@code qualified}, a mapper is named by its class and field wherever it is
-   * declared.
+   * declared. Where {@code wayBack} is not null, the pair is on a cycle through the chain's own
+   * pair, and each word comes with the way back it leaves empty.
    */
   private String otherMappers(
     final String field,
@@ -1084,7 +1085,8 @@ public final class ChainRules<T> {
     final List<Declared> others,
     final Function<String, String> word,
     final boolean byNamePasses,
-    final boolean qualified
+    final boolean qualified,
+    final ChainWording.WayBack wayBack
   ) {
     final var labels = new ArrayList<String>();
     final var words = new ArrayList<String>();
@@ -1127,7 +1129,8 @@ public final class ChainRules<T> {
       words,
       byNameDeclaration,
       byNameWord,
-      words.isEmpty() ? List.of() : declaredAfter
+      words.isEmpty() ? List.of() : declaredAfter,
+      wayBack
     );
   }
 
@@ -1259,7 +1262,8 @@ public final class ChainRules<T> {
         List.of(),
         null,
         null,
-        List.of()
+        List.of(),
+        null
       );
     }
     final var own = own(named, field);
