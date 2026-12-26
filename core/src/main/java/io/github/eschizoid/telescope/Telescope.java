@@ -1629,28 +1629,6 @@ public sealed class Telescope<
   }
 
   /**
-   * <b>Codegen-support seam — NOT for hand-written call sites.</b> The failure a generated bridge
-   * throws when the predicate of a {@code when(...)} row throws {@code failure}, carrying it as its
-   * cause: the same words the runtime mapper reports, naming {@code inner}, the class of the row
-   * the predicate gates, and {@code sourceField}, the source property that row reads, or null. A
-   * {@link RefusedValueException} is that refusal itself, which travels on as it is, as the runtime
-   * mapper throws it on.
-   *
-   * @param inner the simple name of the gated row's class, as {@code TelescopeTo}
-   * @param sourceField the method name of the source accessor the gated row reads, or null
-   * @param failure what the predicate threw
-   * @return the failure to throw
-   */
-  public static RuntimeException whenPredicateThrew(
-    final String inner,
-    final String sourceField,
-    final Throwable failure
-  ) {
-    if (failure instanceof RefusedValueException refused) return refused;
-    return new IllegalStateException(PairingMessages.whenPredicateThrew(inner, sourceField, failure), failure);
-  }
-
-  /**
    * <b>Codegen-support seam — NOT for hand-written call sites.</b> The step to one property that
    * generated code builds: each per-property method of a generated {@code <X>Telescope} navigator
    * composes it, and each constant of a generated {@code <X>FieldOptics} holder is it. It carries
@@ -2583,14 +2561,13 @@ public sealed class Telescope<
    * deep) which truncate with a {@code … (+K more)} marker.
    *
    * <p><b>Structural fidelity caveat.</b> For a <em>navigation</em> path, {@code trace} re-reads
-   * values by field name; it does not execute the built optic. {@code filter}, {@code as} (narrow),
-   * and a recorded bridge are recorded and their value is passed through unchanged — the predicate,
-   * subtype check, and bridge conversion are not captured in the trail, so trace cannot apply them.
-   * A trace may therefore show a value a real {@code read} would exclude (a filtered-out element, a
-   * non-matching subtype), and a field read downstream of an unapplied bridge/narrow that doesn't
-   * exist on the un-converted value renders as {@code (n/a)} rather than throwing. Use {@code
-   * trace} to see the path shape and per-field values; use {@code read} / {@code find} for the
-   * exact result.
+   * values by field name; it does not execute the built optic. {@code filter} and {@code as}
+   * (narrow) are recorded and their value is passed through unchanged — the predicate and subtype
+   * check are not captured in the trail, so trace cannot apply them. A trace may therefore show a
+   * value a real {@code read} would exclude (a filtered-out element, a non-matching subtype), and a
+   * field read downstream of an unapplied narrow that doesn't exist on the value renders as {@code
+   * (n/a)} rather than throwing. Use {@code trace} to see the path shape and per-field values; use
+   * {@code read} / {@code find} for the exact result.
    *
    * @param input the value to run the path against
    * @return the executed trace tree; never null
@@ -2663,9 +2640,9 @@ public sealed class Telescope<
       );
       return new Trace.Node("each " + t.path(), children, false);
     }
-    // Narrow / Filter / Bridge are structural annotations: the subtype check, predicate, and bridge
-    // conversion are NOT captured in the trail, so trace cannot apply them — it records the hop and
-    // passes the value through unchanged. See the trace() javadoc caveat.
+    // Narrow and Filter are structural annotations: the subtype check and the predicate are NOT
+    // captured in the trail, so trace cannot apply them — it records the hop and passes the value
+    // through unchanged. See the trace() javadoc caveat.
     if (hop instanceof OpticNode.Narrow n) return passThrough(
       hops,
       i,
@@ -2676,15 +2653,6 @@ public sealed class Telescope<
       last
     );
     if (hop instanceof OpticNode.Filter) return passThrough(hops, i, "filter", value, limits, depth, last);
-    if (hop instanceof OpticNode.Bridge b) return passThrough(
-      hops,
-      i,
-      "as " + b.targetType(),
-      value,
-      limits,
-      depth,
-      last
-    );
     return Trace.Node.leaf(String.valueOf(hop));
   }
 

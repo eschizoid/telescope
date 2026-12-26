@@ -2818,15 +2818,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The settings of a bridge that decide how fields convert, by kind, that {@code config} gives: a
-   * bridge between two sealed interfaces converts no field itself, so none applies to it.
+   * Whether {@code config} holds words that convert a property: a pair of two sealed interfaces
+   * converts no property itself, so none applies to it.
    */
-  private static List<String> caseSettings(final BridgeConfig config) {
-    final var given = new ArrayList<String>();
-    if (!config.renames().isEmpty() || !config.renameFanouts().isEmpty()) given.add("renaming rows");
-    if (!config.computedFrom().isEmpty()) given.add("constant and compute rows");
-    if (!config.viaMappers().isEmpty()) given.add("via rows");
-    return given;
+  private static boolean convertsProperties(final BridgeConfig config) {
+    return (
+      !config.renames().isEmpty() ||
+      !config.renameFanouts().isEmpty() ||
+      !config.computedFrom().isEmpty() ||
+      !config.viaMappers().isEmpty()
+    );
   }
 
   // A sealed source: dispatch on the permits and hand each case to the class of its own case pair.
@@ -2863,8 +2864,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       ownPair.lane(),
       EntityFacts.refersBelow(mirrorProps(), mirrorLinks().entities(), target.asType())
     );
-    final var unapplied = ownConfig == null ? List.<String>of() : caseSettings(ownConfig);
-    if (!unapplied.isEmpty()) {
+    if (ownConfig != null && convertsProperties(ownConfig)) {
       error(source, ChainWording.caseWordsUnreached(chainLabel(), source.getSimpleName().toString()));
       return;
     }

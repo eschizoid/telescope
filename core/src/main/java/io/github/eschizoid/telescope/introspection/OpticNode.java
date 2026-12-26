@@ -12,7 +12,7 @@ import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
  *
  * <ul>
  *   <li>{@link Hop} — a step of a path built by {@code of(…).field(…).each(…)…}: {@link Focus},
- *       {@link Traverse}, {@link Filter}, {@link Narrow}, {@link Bridge}.
+ *       {@link Traverse}, {@link Filter}, {@link Narrow}.
  *   <li>{@link Row} — a field correspondence of a conversion built by {@code map} / {@code
  *       fromMap}: {@link Mapped}, {@link Transformed}, {@link Extracted}, {@link Skipped}, {@link
  *       UnusedSource}, {@link Dispatched}, {@link CollectionWrite}, which says how a collection's
@@ -29,8 +29,8 @@ public sealed interface OpticNode {
   /** Why a field was left out of a clean mapping. See {@link Skipped} for which side each names. */
   enum Reason {
     /**
-     * An explicit {@code Mapping.drop(src)} row removed a source field from the mapping, or, on a
-     * JSON binder, Jackson's {@code @JsonIgnore} leaves a property unbound.
+     * A source property the chain leaves unread by name, or, on a JSON binder, a property Jackson's
+     * {@code @JsonIgnore} leaves unbound.
      */
     DROPPED,
     /**
@@ -103,9 +103,6 @@ public sealed interface OpticNode {
 
   /** A sealed-type narrowing — {@code .as(Dog.class)} → {@code Narrow("Dog")}. */
   record Narrow(String targetType) implements Hop {}
-
-  /** A bridge composed into a path, recorded as {@code Bridge("UserDto")} through {@code hop}. */
-  record Bridge(String targetType) implements Hop {}
 
   // ---- Mapping rows --------------------------------------------------------------------------
 

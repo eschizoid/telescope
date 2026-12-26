@@ -9,7 +9,6 @@ import java.io.Serializable;
 import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -70,14 +69,12 @@ abstract sealed class Served implements Serializable {
     final var out = new StringBuilder(row).append('(');
     for (final var accessor : accessors) out.append(named(accessor)).append(", ");
     out.append("service(").append(functionName()).append(')');
-    if (row.equals("when")) out.append(", ...");
     return out.append(')').toString();
   }
 
   /**
    * What {@code explain()} says the row does: the target property and the call, as {@code
-   * OrderLine.unitPrice: computed by Catalog.price(LineDto)}, or for a {@code when} row the call
-   * gating the rows it wraps.
+   * OrderLine.unitPrice: computed by Catalog.price(LineDto)}.
    */
   public final String explain() {
     final String takes;
@@ -89,13 +86,7 @@ abstract sealed class Served implements Serializable {
     }
     final var name = functionName();
     final var call = name.contains("::") ? name.replace("::", ".") + "(" + takes + ")" : name;
-    if (row.equals("when")) return "rows gated by " + call;
-    final var verb = switch (row) {
-      case "toOneWay" -> "converted by ";
-      case "toOrElseGet" -> "defaulted by ";
-      default -> "computed by ";
-    };
-    return property(accessors[accessors.length - 1]) + ": " + verb + call;
+    return property(accessors[accessors.length - 1]) + ": computed by " + call;
   }
 
   /** A target accessor as {@code OrderLine.unitPrice}. */
@@ -277,49 +268,6 @@ abstract sealed class Served implements Serializable {
     }
   }
 
-  /** {@code when}'s predicate of the source. */
-  public static final class Test extends Served implements Predicate<Object> {
-
-    @Serial
-    private static final long serialVersionUID = 1L;
-
-    Test(final Serializable function, final Object service) {
-      super(function, service, "when");
-    }
-
-    @Override
-    public Test bind(final Object service) {
-      return new Test(function(), Objects.requireNonNull(service, "service"));
-    }
-
-    @Override
-    @SuppressWarnings("unchecked")
-    public boolean test(final Object value) {
-      return (Boolean) ((BiFunction<Object, Object, Object>) function()).apply(bound(), value);
-    }
-  }
-
-  /** {@code toOrElseGet}'s forward: the value read, or the service's when it is null. */
-  public static final class OrElse extends Served implements Function<Object, Object> {
-
-    @Serial
-    private static final long serialVersionUID = 1L;
-
-    OrElse(final Serializable function, final Object service, final Serializable... accessors) {
-      super(function, service, "toOrElseGet", accessors);
-    }
-
-    @Override
-    public OrElse bind(final Object service) {
-      return new OrElse(function(), Objects.requireNonNull(service, "service"), accessors());
-    }
-
-    @Override
-    @SuppressWarnings("unchecked")
-    public Object apply(final Object value) {
-      return value != null ? value : ((Function<Object, Object>) function()).apply(bound());
-    }
-  }
 
   final String rowName() {
     return row;

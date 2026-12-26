@@ -178,7 +178,7 @@ public final class PairingMessages {
     final String property
   ) {
     return (
-      "Mapping rows " +
+      "Steps " +
       firstRow +
       ", keyed to the sealed interfaces (" +
       firstSource +
@@ -196,8 +196,7 @@ public final class PairingMessages {
       caseTarget +
       ") and both claim its property '" +
       property +
-      "', and neither pair of interfaces extends the other, so neither is the more specific. Key a row to the" +
-      " pair of cases to say which applies there, or remove one."
+      "', and neither pair of interfaces extends the other, so neither is the more specific."
     );
   }
 
@@ -216,7 +215,7 @@ public final class PairingMessages {
     final String property
   ) {
     return (
-      "Mapping row " +
+      "The step " +
       row +
       " is keyed to the sealed interfaces (" +
       sealedSource +
@@ -232,7 +231,7 @@ public final class PairingMessages {
       caseTarget +
       "). Give " +
       lacking +
-      " the property, or key the row to the pairs of cases that have it."
+      " the property."
     );
   }
 
@@ -252,13 +251,13 @@ public final class PairingMessages {
    */
   public static String rowsNeverVisited(final String topSource, final String topTarget, final List<String> pairs) {
     return (
-      "Mapping rows bound to a type pair the mapper (" +
+      "Steps bound to a type pair the mapper (" +
       topSource +
       " -> " +
       topTarget +
       ") never visits — they would be silently ignored: " +
       String.join("; ", pairs) +
-      ". Bind the rows to a type pair this mapper's recursion actually reaches, or remove them."
+      "."
     );
   }
 
@@ -346,7 +345,7 @@ public final class PairingMessages {
   }
 
   private static String viaClassPrefix(final String source, final String target, final String property) {
-    return "Deep map " + source + " → " + target + ": via(...) of '" + property + "': ";
+    return "Deep map " + source + " → " + target + ": field '" + property + "': ";
   }
 
   /**
@@ -641,24 +640,6 @@ public final class PairingMessages {
   }
 
   /**
-   * What a {@code when(...)} row's predicate throwing {@code failure} is reported with: the class
-   * of the row it gates, {@code inner}, and the source property that row reads, {@code
-   * sourceField}, or null where it reads none. Both paths report it in these words.
-   */
-  public static String whenPredicateThrew(final String inner, final String sourceField, final Throwable failure) {
-    final var failureMessage = failure.getMessage();
-    return (
-      "Mapping.when(...) predicate threw — inner=" +
-      inner +
-      " (sourceField=" +
-      (sourceField == null ? "<telescope>" : sourceField) +
-      "). Predicate failure: " +
-      className(failure.getClass()) +
-      (failureMessage == null ? "" : ": " + failureMessage)
-    );
-  }
-
-  /**
    * A collection {@code property} of {@code owner} that is written while the owner's methods leave
    * its adder or remover undecided: each of {@code candidates} takes a {@code element}, and none is
    * named for the property or for another collection of the owner.
@@ -847,9 +828,9 @@ public final class PairingMessages {
       source +
       " → " +
       target +
-      ": duplicate override row for target field '" +
+      ": two steps write the target field '" +
       tgtField +
-      "'. Each (source, target) type pair may declare at most one row per target field."
+      "'."
     );
   }
 
@@ -872,7 +853,7 @@ public final class PairingMessages {
       target +
       ": " +
       row +
-      " row writes '" +
+      " writes '" +
       tgtField +
       "' of " +
       owner +
@@ -902,7 +883,7 @@ public final class PairingMessages {
       target +
       ": " +
       row +
-      " row's target path narrows to " +
+      "'s target path narrows to " +
       narrowed +
       ", which " +
       target +
@@ -933,7 +914,7 @@ public final class PairingMessages {
       target +
       ": " +
       row +
-      " row's target path starts at " +
+      "'s target path starts at " +
       root +
       ", which " +
       target +
@@ -963,7 +944,7 @@ public final class PairingMessages {
       target +
       ": " +
       row +
-      " row replaces the whole " +
+      " replaces the whole " +
       target +
       " with a value of class " +
       valueClass +
@@ -993,7 +974,7 @@ public final class PairingMessages {
       target +
       ": " +
       row +
-      " row's target path returned " +
+      "'s target path returned " +
       writtenClass +
       " from a write on " +
       target +
@@ -1024,9 +1005,7 @@ public final class PairingMessages {
       name +
       "' has no same-name source " +
       srcSlot +
-      ". Add a rename row to(sourceAccessor, targetAccessor) that maps to '" +
-      name +
-      "'."
+      "."
     );
   }
 
@@ -1052,9 +1031,7 @@ public final class PairingMessages {
       name +
       "' is not paired with the source " +
       srcSlot +
-      " of its name, which another row reads or drops. Add a row that writes '" +
-      name +
-      "'."
+      " of its name, which another step reads or drops."
     );
   }
 
@@ -1077,9 +1054,7 @@ public final class PairingMessages {
       name +
       "' has no same-name target " +
       tgtSlot +
-      ". Add a rename row to(sourceAccessor, targetAccessor) that consumes '" +
-      name +
-      "'."
+      "."
     );
   }
 
@@ -1786,8 +1761,7 @@ public final class PairingMessages {
       srcType +
       " vs " +
       tgtType +
-      ". Shapes must match: same scalar, both records/beans, or both same-kind container. For " +
-      "differing scalar types, add a to(src, tgt, forward, backward) row to supply the conversion."
+      ". Shapes must match: same scalar, both records/beans, or both same-kind container."
     );
   }
 
@@ -1857,8 +1831,7 @@ public final class PairingMessages {
       row +
       ": " +
       className +
-      " is not a permitted subclass of a sealed interface. A cases row pairs a case of a sealed" +
-      " source with a case of the sealed target it converts to."
+      " is not a permitted subclass of a sealed interface."
     );
   }
 
@@ -2160,7 +2133,7 @@ public final class PairingMessages {
       target +
       ": case " +
       sourceCase +
-      " is paired by more than one cases(...) row. Each case of " +
+      " is paired more than once. Each case of " +
       source +
       " pairs with one case of " +
       target +
@@ -2179,14 +2152,13 @@ public final class PairingMessages {
     final List<String> rows
   ) {
     return (
-      "cases(...) rows the mapper (" +
+      "Case pairs the mapper (" +
       topSource +
       " → " +
       topTarget +
       ") never dispatches on — they would be silently ignored: " +
       String.join(", ", rows) +
-      ". Each row names a case of a sealed source and a case of the sealed target the mapper" +
-      " converts it to."
+      "."
     );
   }
 
@@ -2341,7 +2313,7 @@ public final class PairingMessages {
       "." +
       names.property() +
       " is the back-reference " +
-      (collection == null ? "a backReference row names" : collection + " sets") +
+      (collection == null ? "a step names" : collection + " sets") +
       "; an edit never writes it into " +
       article(names.owner()) +
       names.owner() +

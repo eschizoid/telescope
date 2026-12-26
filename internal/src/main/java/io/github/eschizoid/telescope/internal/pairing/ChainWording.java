@@ -465,19 +465,7 @@ public final class ChainWording {
         .write("public static " + UNKNOWN + " builder()", "in " + bean)
         .text();
     }
-    final var named = named(field, unled);
-    final var sentences = named.split("(?<=\\.) ");
-    // A message whose first sentence names a row is not one this knows how to reword: it comes
-    // through as it is, rather than losing its first line.
-    if (namesARow(sentences[0])) return named;
-    final var kept = new StringBuilder(sentences[0]);
-    var dropped = false;
-    for (var i = 1; i < sentences.length; i++) {
-      if (namesARow(sentences[i])) dropped = true;
-      else kept.append(' ').append(sentences[i]);
-    }
-    if (!dropped) return named;
-    return kept.toString();
+    return named(field, unled);
   }
 
   /**
@@ -1057,16 +1045,6 @@ public final class ChainWording {
   private static final Pattern ENGINE_LEAD = Pattern.compile(
     "^Deep map(?: [\\w$.<>?, \\[\\]]+ → [\\w$.<>?, \\[\\]]+)?: "
   );
-
-  /** Whether {@code sentence} offers a row or an annotation a chain does not write. */
-  private static boolean namesARow(final String sentence) {
-    return (
-      sentence.contains("via(") ||
-      sentence.contains("Mapping.") ||
-      sentence.contains(" to(src") ||
-      sentence.contains(" row")
-    );
-  }
 
   /**
    * Two words of a chain filling the property {@code property} of {@code target}, which a chain

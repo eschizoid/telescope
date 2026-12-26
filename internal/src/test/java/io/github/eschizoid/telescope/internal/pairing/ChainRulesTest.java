@@ -261,21 +261,6 @@ class ChainRulesTest {
     assertFalse(RULES.elementsArePair(Order.class, Gift.class, "number", Line.class, PickLine.class));
   }
 
-  @Test
-  @DisplayName(
-    "a refusal is put in a chain's words only where its first sentence survives, and never loses its first line"
-  )
-  void chainWordsKeepTheFirstLine() {
-    assertEquals(
-      "M.X cannot be built: the row reading A has no constructor. Add one.",
-      ChainWording.inChainWords("M.X", "the row reading A has no constructor. Add one.")
-    );
-    assertEquals(
-      "M.X cannot fill a: it cannot convert.",
-      ChainWording.inChainWords("M.X", "component 'a' cannot convert. Add a to(src, tgt, f, b) row.")
-    );
-  }
-
   /** The type of the property {@code name} of {@code owner}, as the chain reads it. */
   private static Type typeOf(final Class<?> owner, final String name) {
     for (final var property : new ReflectionProps().properties(owner)) {

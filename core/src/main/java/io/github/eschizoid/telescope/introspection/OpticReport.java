@@ -220,7 +220,6 @@ public record OpticReport(List<OpticNode> nodes) {
     if (node instanceof OpticNode.Traverse t) return "Traverse: " + t.path() + " (" + t.container() + ")";
     if (node instanceof OpticNode.Filter f) return "Filter:   " + f.description();
     if (node instanceof OpticNode.Narrow n) return "Narrow:   " + n.targetType();
-    if (node instanceof OpticNode.Bridge b) return "Bridge:   " + b.targetType();
     return String.valueOf(node);
   }
 }
