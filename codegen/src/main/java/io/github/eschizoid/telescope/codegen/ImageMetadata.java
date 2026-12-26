@@ -1,22 +1,30 @@
 package io.github.eschizoid.telescope.codegen;
 
+import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.VariableTree;
+import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
 import com.sun.source.util.Trees;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
-import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import javax.annotation.processing.ProcessingEnvironment;
+import javax.lang.model.element.Element;
+import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
@@ -32,14 +40,18 @@ import javax.tools.StandardLocation;
 
 /**
  * The reachability metadata a native image needs for the chains and updaters of one compilation,
- * written under {@code META-INF/native-image/io.github.eschizoid/telescope-codegen/<hash>/}, where
- * {@code <hash>} is taken from the names of the classes declaring them, so two compilations on one
- * path, as in a jar holding several modules, each keep their own files.
+ * written under {@code META-INF/native-image/io.github.eschizoid/telescope-codegen/<name>/}. {@code
+ * <name>} is the processor option {@value #OPTION} where it is set, else the named module holding
+ * every class that declares a chain, else a hash of the names of those classes, so two compilations
+ * packed into one jar keep their own files.
  *
- * <p>{@code reflect-config.json} registers, whole, every record, bean, enum and sealed case the two
- * classes of each chain reach through their fields, getters, setters, builders, supertypes and
- * permitted subclasses, and every class a method reference or class literal of the chain names; a
- * class of the JDK is registered by name alone, and is not walked into. {@code
+ * <p>{@code reflect-config.json} registers, whole, what a conversion opens: the two classes of each
+ * chain, and below them each pair of properties of one name whose classes differ, through the
+ * elements of a collection or an optional and the cases of a sealed type, with an enum on either
+ * side, the superclasses of each and a builder a static {@code builder()} gives; and every class a
+ * method reference or class literal of the chain names, with the class declaring the method a
+ * reference reads. A class handed across unchanged, a property of one class on both sides, is not
+ * opened and is not registered; a class of the JDK is registered by name alone. {@code
  * serialization-config.json} registers each declaring class for lambda serialization, which reading
  * back a method reference it wrote needs.
  */
@@ -48,9 +60,17 @@ final class ImageMetadata {
   /** The folder every compilation's files are written below. */
   static final String FOLDER = "META-INF/native-image/io.github.eschizoid/telescope-codegen/";
 
+  /** The processor option naming the folder this compilation's files are written in. */
+  static final String OPTION = "telescope.module";
+
+  private static final Pattern NAME = Pattern.compile("[A-Za-z0-9._-]+");
+
+  /** A pair a chain converts, by the canonical names of its classes, and its renamed properties. */
+  private record Pair(String source, String target, Map<String, String> renames) {}
+
   private final ProcessingEnvironment env;
   private final Set<String> holders = new TreeSet<>();
-  private final Set<String> roots = new TreeSet<>();
+  private final Set<Pair> pairs = new LinkedHashSet<>();
   private final Set<String> named = new TreeSet<>();
 
   ImageMetadata(final ProcessingEnvironment env) {
@@ -58,17 +78,19 @@ final class ImageMetadata {
   }
 
   /**
-   * Records the chain {@code field} holds between {@code source} and {@code target}: its declaring
-   * class, its two classes, and the classes its initializer names.
+   * Records the chain {@code field} holds between {@code source} and {@code target}, whose target
+   * properties named in {@code renames} read the source property each maps to: its declaring class,
+   * its pair, and the classes its initializer names.
    */
-  void chain(final VariableElement field, final TypeMirror source, final TypeMirror target) {
+  void chain(
+    final VariableElement field,
+    final TypeMirror source,
+    final TypeMirror target,
+    final Map<String, String> renames
+  ) {
     final var holder = (TypeElement) field.getEnclosingElement();
     holders.add(holder.getQualifiedName().toString());
-    for (final var side : List.of(source, target)) {
-      if (env.getTypeUtils().asElement(env.getTypeUtils().erasure(side)) instanceof TypeElement type) {
-        roots.add(type.getQualifiedName().toString());
-      }
-    }
+    pair(source, target, renames);
     final Trees trees;
     try {
       trees = Trees.instance(env);
@@ -80,37 +102,72 @@ final class ImageMetadata {
     new TreeScanner<Void, Void>() {
       @Override
       public Void visitMemberReference(final MemberReferenceTree node, final Void unused) {
-        name(node.getQualifierExpression());
+        name(trees, unit, node.getQualifierExpression(), holder);
+        if (elementAt(trees, unit, node) instanceof ExecutableElement method) {
+          named.add(((TypeElement) method.getEnclosingElement()).getQualifiedName().toString());
+        }
         return super.visitMemberReference(node, unused);
       }
 
       @Override
       public Void visitMemberSelect(final MemberSelectTree node, final Void unused) {
-        if (node.getIdentifier().contentEquals("class")) name(node.getExpression());
+        if (node.getIdentifier().contentEquals("class")) name(trees, unit, node.getExpression(), holder);
         return super.visitMemberSelect(node, unused);
-      }
-
-      private void name(final ExpressionTree tree) {
-        if (!(tree instanceof IdentifierTree) && !(tree instanceof MemberSelectTree)) return;
-        final var type = ScopedTypes.resolve(env.getElementUtils(), unit, tree.toString(), holder);
-        if (type != null) named.add(type.getQualifiedName().toString());
       }
     }
       .scan(variable.getInitializer(), null);
+  }
+
+  /** Records a pair a word of a chain converts, as the elements of a collection it changes. */
+  void pair(final TypeMirror source, final TypeMirror target, final Map<String, String> renames) {
+    final var types = env.getTypeUtils();
+    if (
+      types.asElement(types.erasure(source)) instanceof TypeElement from &&
+      types.asElement(types.erasure(target)) instanceof TypeElement to
+    ) {
+      pairs.add(new Pair(from.getQualifiedName().toString(), to.getQualifiedName().toString(), Map.copyOf(renames)));
+    }
+  }
+
+  /** Adds the class a type name in the chain names, typed where javac typed it, else looked up. */
+  private void name(
+    final Trees trees,
+    final CompilationUnitTree unit,
+    final ExpressionTree tree,
+    final TypeElement holder
+  ) {
+    if (!(tree instanceof IdentifierTree) && !(tree instanceof MemberSelectTree)) return;
+    final var typed = elementAt(trees, unit, tree);
+    final var type =
+      typed instanceof TypeElement found
+        ? found
+        : ScopedTypes.resolve(env.getElementUtils(), unit, tree.toString(), holder);
+    if (type != null) named.add(type.getQualifiedName().toString());
+  }
+
+  private static Element elementAt(final Trees trees, final CompilationUnitTree unit, final ExpressionTree tree) {
+    final var path = TreePath.getPath(unit, tree);
+    return path == null ? null : trees.getElement(path);
   }
 
   /** Writes the two files for every chain recorded, and forgets them. */
   void write() {
     if (holders.isEmpty()) return;
     final var whole = new TreeMap<String, Boolean>();
-    final var walked = new TreeSet<String>();
-    for (final var root : roots) {
-      final var type = env.getElementUtils().getTypeElement(root);
-      if (type != null) walk(type.asType(), whole, walked);
+    final var seen = new HashSet<String>();
+    for (final var pair : pairs) {
+      final var source = env.getElementUtils().getTypeElement(pair.source());
+      final var target = env.getElementUtils().getTypeElement(pair.target());
+      if (source == null || target == null) continue;
+      open(source, whole);
+      open(target, whole);
+      walk(source.asType(), target.asType(), pair.renames(), whole, seen);
     }
     for (final var name : named) {
       final var type = env.getElementUtils().getTypeElement(name);
-      if (type != null) whole.putIfAbsent(binaryName(type), !jdk(type));
+      if (type == null) continue;
+      if (jdk(type)) whole.putIfAbsent(binaryName(type), false);
+      else open(type, whole);
     }
     final var capturing = new TreeSet<String>();
     for (final var holder : holders) {
@@ -119,7 +176,7 @@ final class ImageMetadata {
       capturing.add(binaryName(type));
       whole.putIfAbsent(binaryName(type), false);
     }
-    final var folder = FOLDER + digest(capturing) + "/";
+    final var folder = FOLDER + folderName(capturing) + "/";
     final var reflect = new StringBuilder("[");
     var first = true;
     for (final var entry : whole.entrySet()) {
@@ -143,59 +200,169 @@ final class ImageMetadata {
     resource(folder + "reflect-config.json", reflect.toString());
     resource(folder + "serialization-config.json", serialization.toString());
     holders.clear();
-    roots.clear();
+    pairs.clear();
     named.clear();
   }
 
   /**
-   * Adds {@code type}'s class to {@code whole} and walks every class it reaches, unless it is a
-   * class of the JDK, whose type arguments alone are walked.
+   * The folder this compilation's files go in: the option where it is set, else the one named
+   * module holding every class in {@code capturing}, else a hash of their names.
    */
-  private void walk(final TypeMirror type, final TreeMap<String, Boolean> whole, final Set<String> walked) {
-    switch (type) {
-      case ArrayType array -> walk(array.getComponentType(), whole, walked);
-      case WildcardType wildcard -> {
-        if (wildcard.getExtendsBound() != null) walk(wildcard.getExtendsBound(), whole, walked);
+  private String folderName(final Set<String> capturing) {
+    final var option = env.getOptions().get(OPTION);
+    if (option != null && NAME.matcher(option).matches()) return option;
+    if (option != null) {
+      env
+        .getMessager()
+        .printMessage(
+          Diagnostic.Kind.WARNING,
+          "-A" +
+            OPTION +
+            "=" +
+            option +
+            " is not a name of letters, digits, '.', '_' and '-'; the native-image" +
+            " metadata is written under a hash of the classes declaring the chains instead"
+        );
+    }
+    final var modules = new HashSet<String>();
+    for (final var holder : holders) {
+      final var type = env.getElementUtils().getTypeElement(holder);
+      final var module = type == null ? null : env.getElementUtils().getModuleOf(type);
+      modules.add(module == null || module.isUnnamed() ? "" : module.getQualifiedName().toString());
+    }
+    if (modules.size() == 1 && !modules.contains("")) return modules.iterator().next();
+    return digest(capturing);
+  }
+
+  /**
+   * Opens each pair of properties of one name, or of a name {@code renames} maps to, of {@code
+   * source} and {@code target}, and of the cases of each where both are sealed.
+   */
+  private void walk(
+    final TypeMirror source,
+    final TypeMirror target,
+    final Map<String, String> renames,
+    final TreeMap<String, Boolean> whole,
+    final Set<String> seen
+  ) {
+    final var from = typeOf(source);
+    final var to = typeOf(target);
+    if (from == null || to == null || !seen.add(from.getQualifiedName() + "->" + to.getQualifiedName())) return;
+    final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
+    if (!from.getPermittedSubclasses().isEmpty() || !to.getPermittedSubclasses().isEmpty()) {
+      final var cases = new HashMap<String, TypeMirror>();
+      for (final var permitted : from.getPermittedSubclasses()) {
+        openAll(permitted, whole);
+        cases.put(env.getTypeUtils().asElement(permitted).getSimpleName().toString(), permitted);
       }
-      case DeclaredType declared -> {
-        for (final var argument : declared.getTypeArguments()) walk(argument, whole, walked);
-        final var element = (TypeElement) declared.asElement();
-        if (jdk(element) || !walked.add(binaryName(element))) return;
-        whole.put(binaryName(element), true);
-        walk(element.getSuperclass(), whole, walked);
-        for (final var implemented : element.getInterfaces()) walk(implemented, whole, walked);
-        for (final var permitted : element.getPermittedSubclasses()) walk(permitted, whole, walked);
-        for (final var field : ElementFilter.fieldsIn(element.getEnclosedElements())) {
-          if (!field.getModifiers().contains(Modifier.STATIC)) walk(field.asType(), whole, walked);
-        }
-        for (final var method : ElementFilter.methodsIn(element.getEnclosedElements()))
-          walkMethod(method, whole, walked);
+      for (final var permitted : to.getPermittedSubclasses()) {
+        openAll(permitted, whole);
+        final var match = cases.get(env.getTypeUtils().asElement(permitted).getSimpleName().toString());
+        if (match != null) walk(match, permitted, Map.of(), whole, seen);
       }
-      default -> {
-      }
+    }
+    final var sourceProperties = new HashMap<String, TypeMirror>();
+    for (final var property : props.properties(from.asType())) sourceProperties.put(property.name(), property.member());
+    for (final var property : props.properties(to.asType())) {
+      final var read = sourceProperties.get(renames.getOrDefault(property.name(), property.name()));
+      if (read != null) converted(read, property.member(), whole, seen);
     }
   }
 
   /**
-   * Walks what a public method of a class gives or takes as a property: a getter's result, a
-   * setter's or an adder's argument, and the builder a static {@code builder()} gives.
+   * Opens what converting a value of {@code source} into one of {@code target} opens: nothing where
+   * the two are one class, the elements where both are containers of the JDK, else the classes of
+   * both and the pairs below them.
    */
-  private void walkMethod(
-    final ExecutableElement method,
+  private void converted(
+    final TypeMirror written,
+    final TypeMirror into,
     final TreeMap<String, Boolean> whole,
-    final Set<String> walked
+    final Set<String> seen
   ) {
-    if (!method.getModifiers().contains(Modifier.PUBLIC)) return;
-    final var parameters = method.getParameters();
-    if (method.getModifiers().contains(Modifier.STATIC)) {
-      if (method.getSimpleName().contentEquals("builder") && parameters.isEmpty()) {
-        walk(method.getReturnType(), whole, walked);
+    final var source = bound(written);
+    final var target = bound(into);
+    if (source == null || target == null) return;
+    final var types = env.getTypeUtils();
+    if (source instanceof ArrayType from && target instanceof ArrayType to) {
+      converted(from.getComponentType(), to.getComponentType(), whole, seen);
+      return;
+    }
+    if (types.isSameType(types.erasure(source), types.erasure(target))) {
+      if (
+        source instanceof DeclaredType from &&
+        target instanceof DeclaredType to &&
+        jdk((TypeElement) from.asElement()) &&
+        from.getTypeArguments().size() == to.getTypeArguments().size()
+      ) {
+        for (var i = 0; i < from.getTypeArguments().size(); i++) {
+          converted(from.getTypeArguments().get(i), to.getTypeArguments().get(i), whole, seen);
+        }
       }
       return;
     }
-    if (parameters.isEmpty() && method.getReturnType().getKind() != TypeKind.VOID) {
-      walk(method.getReturnType(), whole, walked);
-    } else if (parameters.size() == 1) walk(parameters.getFirst().asType(), whole, walked);
+    if (source instanceof DeclaredType from && target instanceof DeclaredType to) {
+      final var fromArguments = from.getTypeArguments();
+      final var toArguments = to.getTypeArguments();
+      if (
+        jdk((TypeElement) from.asElement()) &&
+        jdk((TypeElement) to.asElement()) &&
+        !fromArguments.isEmpty() &&
+        fromArguments.size() == toArguments.size()
+      ) {
+        for (var i = 0; i < fromArguments.size(); i++) converted(fromArguments.get(i), toArguments.get(i), whole, seen);
+        return;
+      }
+    }
+    final var from = typeOf(source);
+    final var to = typeOf(target);
+    if (from != null) open(from, whole);
+    if (to != null) open(to, whole);
+    if (from != null && to != null) walk(source, target, Map.of(), whole, seen);
+  }
+
+  /**
+   * The type a wildcard is bounded by, the type itself for any other, or null for an unbounded one.
+   */
+  private static TypeMirror bound(final TypeMirror type) {
+    if (type instanceof WildcardType wildcard) return wildcard.getExtendsBound();
+    return type.getKind() == TypeKind.TYPEVAR ? null : type;
+  }
+
+  /** Opens {@code type} and, where it is sealed, every case below it. */
+  private void openAll(final TypeMirror type, final TreeMap<String, Boolean> whole) {
+    final var element = typeOf(type);
+    if (element == null) return;
+    open(element, whole);
+    for (final var permitted : element.getPermittedSubclasses()) openAll(permitted, whole);
+  }
+
+  /**
+   * Registers {@code type} whole, unless it is a class of the JDK, with its superclasses and the
+   * builder a static {@code builder()} gives.
+   */
+  private void open(final TypeElement type, final TreeMap<String, Boolean> whole) {
+    if (jdk(type) || Boolean.TRUE.equals(whole.get(binaryName(type)))) return;
+    whole.put(binaryName(type), true);
+    if (typeOf(type.getSuperclass()) instanceof TypeElement superclass) open(superclass, whole);
+    for (final var permitted : type.getPermittedSubclasses()) {
+      if (typeOf(permitted) instanceof TypeElement found) open(found, whole);
+    }
+    for (final var method : ElementFilter.methodsIn(type.getEnclosedElements())) {
+      if (
+        method.getModifiers().contains(Modifier.STATIC) &&
+        method.getSimpleName().contentEquals("builder") &&
+        method.getParameters().isEmpty() &&
+        typeOf(method.getReturnType()) instanceof TypeElement builder
+      ) open(builder, whole);
+    }
+  }
+
+  /** The class {@code type} names, or null for a primitive, an array or a type variable. */
+  private TypeElement typeOf(final TypeMirror type) {
+    if (type == null || type.getKind() != TypeKind.DECLARED) return null;
+    final var element = env.getTypeUtils().asElement(type);
+    return element instanceof TypeElement found && found.getKind() != ElementKind.ANNOTATION_TYPE ? found : null;
   }
 
   /** Whether {@code type} is a class of the JDK, which an image registers by name alone. */

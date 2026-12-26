@@ -94,20 +94,26 @@ codegen navigators are the `SerializedLambda`-free alternatives that need no suc
 
 - **Chains and updaters the processor compiles — nothing to configure.** For every `map(...).to(...)` and
   `apply(...).to(...)` field it reads, telescope-codegen writes a `reflect-config.json` and a
-  `serialization-config.json` under `META-INF/native-image/io.github.eschizoid/telescope-codegen/<hash>/`, where
-  `<hash>` comes from the names of the classes declaring the fields, so the files of two compilations packed into one
-  jar do not overwrite each other. They register, whole, every record, bean, enum and sealed case the two classes of
-  each field reach through fields, getters, setters, a static `builder()`, supertypes and permitted subclasses, and
-  every class a method reference or class literal of the chain names; a JDK class is not registered. They register each
-  declaring class for lambda serialization. So `map`, `update`, `check`, `trace` and `explain()` on such a field run in
-  an image with no registration of the application's own: `check`, `trace` and `explain()` read the classes reflectively
-  even where the conversion is generated.
+  `serialization-config.json` under `META-INF/native-image/io.github.eschizoid/telescope-codegen/<name>/`. They
+  register, whole, what a conversion opens: the two classes of each field, and below them each pair of properties of one
+  name whose classes differ, through the elements of a collection or an optional and the cases of sealed types, with the
+  enums on either side, the superclasses of each and a builder a static `builder()` gives; and every class a method
+  reference or class literal of the chain names, with the class declaring the method a reference reads. A class handed
+  across unchanged, of one class on both sides, is never opened and is not registered, so a library's value type costs
+  nothing; a JDK class is registered by name alone. Each class declaring a chain is registered for lambda serialization.
+  So `map`, `update`, `check`, `trace` and `explain()` on such a field run in an image with no registration of the
+  application's own: `check`, `trace` and `explain()` read the classes reflectively even where the conversion is
+  generated.
+- **The folder's name.** `<name>` is the processor option `-Atelescope.module=<name>` where it is set, else the named
+  module holding every class that declares a chain, else a hash of the names of those classes, so the files of two
+  compilations packed into one jar do not overwrite each other. Under the hash, a compilation whose set of declaring
+  classes changed writes a new folder beside the old one where the build leaves the class output in place; set the
+  option, or build clean before a native build.
 - **A chain the processor does not compile — the application registers what the processor would.** A chain built in a
-  method body, or in a class compiled without the processor, runs on the runtime path. Before it converts anything it
-  reads the properties of every record and bean below its pair, a list's elements included, even those a step converts
-  and the mapper never builds, so each needs an entry with its constructors, methods and fields; a class whose method a
-  step names needs the class alone; and the class whose code wrote the chain's method references needs registering for
-  lambda serialization. A record or bean that shows no member in an image is refused, naming it:
+  method body, or in a class compiled without the processor, runs on the runtime path. What its conversion opens needs
+  an entry with its constructors, methods and fields, as above; a class whose method a step names needs the class alone;
+  and the class whose code wrote the chain's method references needs registering for lambda serialization. A record or
+  bean that a conversion opens and that shows no member in an image is refused, naming it:
   `Cannot read com.example.Line in a native image: ... Register com.example.Line for reflection`, never read as a class
   with no properties.
 - **Build-time init — `telescope-core`'s own `native-image.properties`.** The `@Bridge` / `@FromMap` codegen constants

@@ -68,7 +68,8 @@ public interface EntityFacts<T> {
    * and the cases of a sealed type. Anything the tree leaves unsure answers that it may: a type
    * variable or a wildcard, a class with type parameters of its own, a class others can extend or
    * an interface that is not sealed, and a class of the application that is itself a collection, a
-   * map or an optional. Known when the mapper is built, so a mapper that can make none opens no
+   * map or an optional, and a class whose properties this world cannot read, as a class a native
+   * image did not register. Known when the mapper is built, so a mapper that can make none opens no
    * check of the references a call makes.
    */
   static <T> boolean refersBelow(final PropertySystem<T> props, final EntityFacts<T> facts, final T target) {
@@ -100,6 +101,7 @@ public interface EntityFacts<T> {
         return true;
       }
       queue.addAll(cases);
+      if (!props.readable(at)) return true;
       for (final var property : props.properties(at)) {
         if (facts.reference(at, property.name()) != null) return true;
         queue.add(property.member());

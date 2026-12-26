@@ -29,15 +29,22 @@ public final class NativeImage {
    * @throws IllegalStateException naming the class and the registration that lets it be read
    */
   public static void requireRegistered(final Class<?> type) {
-    if (!IN_IMAGE || type.isInterface() || type.isArray() || type.isPrimitive()) return;
+    if (!readable(type)) throw new IllegalStateException(unregistered(type.getName()));
+  }
+
+  /**
+   * Whether the members of {@code type} can be read: always outside an image, and inside one unless
+   * it shows no constructor, method or field, as {@link #requireRegistered} refuses.
+   */
+  public static boolean readable(final Class<?> type) {
+    if (!IN_IMAGE || type.isInterface() || type.isArray() || type.isPrimitive()) return true;
     final var module = type.getModule();
-    if (module.isNamed() && (module.getName().startsWith("java.") || module.getName().startsWith("jdk."))) return;
-    if (
+    if (module.isNamed() && (module.getName().startsWith("java.") || module.getName().startsWith("jdk."))) return true;
+    return (
       type.getDeclaredConstructors().length > 0 ||
       type.getDeclaredMethods().length > 0 ||
       type.getDeclaredFields().length > 0
-    ) return;
-    throw new IllegalStateException(unregistered(type.getName()));
+    );
   }
 
   /** Why the class {@code name} cannot be read in an image, and the registration that lets it. */
