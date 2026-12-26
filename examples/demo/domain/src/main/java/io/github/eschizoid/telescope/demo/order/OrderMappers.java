@@ -29,9 +29,9 @@ import java.time.format.DateTimeFormatter;
  * final} field whose words name only what differs between the two types. Fields of the same name
  * map without a word, nested objects and lists included.
  *
- * <p>A mapper whose result a client reads is a {@code mapStrict}: every property of the entity is read
- * by a word or named in {@code ignoring}, so a property the entity gains stops the build until
- * someone says whether the client may see it.
+ * <p>A mapper that shows a client a whole entity is a {@code mapStrict}: every property of the entity
+ * is read by a word or named in {@code ignoring}, so a property the entity gains stops the build until
+ * someone says whether the client may see it. A row of a few properties is a plain {@code map}.
  *
  * <p>With {@code telescope-codegen} on the processor path, each field gets a plain Java class named
  * after it, as {@code OrderMappers_DTO}, and the field runs it. Without the processor the same field
@@ -71,12 +71,9 @@ public final class OrderMappers {
     .ignoring(Order::getInternalNotes, Order::getId, Customer::getId, Customer::getEmail);
 
   /** One row of the order list. */
-  public static final Mapper<Order, OrderSummary> SUMMARY = mapStrict(Order.class).to(OrderSummary.class)
+  public static final Mapper<Order, OrderSummary> SUMMARY = map(Order.class).to(OrderSummary.class)
     .set(OrderSummary::customerName).from(Order::getCustomer, Customer::getName)
-    .set(OrderSummary::total).from(Pricing::total)
-    .ignoring(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Customer::getEmail)
-    .ignoring(Order::getDelivery, Order::isGiftWrap, Order::getPlacedOn, Order::getDiscountCode, Order::getTags)
-    .ignoring(Order::getLines, Order::getPayment, Order::getTrackingNumber);
+    .set(OrderSummary::total).from(Pricing::total);
 
   /**
    * One row of the back office's dashboard. The tags have the same type on both sides, so the row
@@ -160,7 +157,7 @@ public final class OrderMappers {
   /**
    * An invoice, from what the desk gathers for it: the order, the seller and the order's totals.
    */
-  public static final Mapper<Billing, InvoiceDto> INVOICE = mapStrict(Billing.class).to(InvoiceDto.class)
+  public static final Mapper<Billing, InvoiceDto> INVOICE = map(Billing.class).to(InvoiceDto.class)
     .set(InvoiceDto::number).from(Billing::order, Order::getNumber)
     .set(InvoiceDto::issuedOn).from(Billing::order, Order::getPlacedOn)
     .set(InvoiceDto::billTo).from(Billing::order, Order::getCustomer, Customer::getName)
@@ -169,10 +166,7 @@ public final class OrderMappers {
     .set(InvoiceDto::sellerVatId).from(Billing::seller, Seller::sellerVatId)
     .set(InvoiceDto::subtotal).from(Billing::totals, Totals::subtotal)
     .set(InvoiceDto::discount).from(Billing::totals, Totals::discount)
-    .set(InvoiceDto::total).from(Billing::totals, Totals::total)
-    .ignoring(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Order::getStatus)
-    .ignoring(Order::getDelivery, Order::isGiftWrap, Order::getDiscountCode, Order::getTags, Order::getLines)
-    .ignoring(Order::getPayment, Order::getTrackingNumber);
+    .set(InvoiceDto::total).from(Billing::totals, Totals::total);
 
   /** A payment as the public API shows it, each case through its own mapper. */
   public static PaymentDto payment(final Payment payment) {

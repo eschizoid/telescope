@@ -240,6 +240,7 @@ final class Notes {
 | `@ValueMapping`                                | `.set(T.X).from(S.Y, S.Z)`                                                 |
 | `@SubclassMapping` on sealed types             | nothing: the cases match by their fields                                   |
 | `unmappedTargetPolicy = ReportingPolicy.ERROR` | always on: a field nothing fills stops the build                           |
+| `@Mapping(target = "x", ignore = true)`        | `.set(T::x).to(null)`                                                      |
 | `componentModel = "spring"` or `"cdi"`         | each mapper is a bean on the Spring Boot and Quarkus starters              |
 | `@MappingTarget`                               | `apply(...).to(...)`, in [changing an entity](changing-an-entity.md)       |
 
@@ -247,7 +248,6 @@ final class Notes {
 
 A telescope mapper cannot yet do these, so keep those mappers on MapStruct until it can:
 
-- **A field left empty on purpose**, as `@Mapping(target = "x", ignore = true)`. Every field of the result is filled.
 - **The other direction**, as `@InheritInverseConfiguration`. A telescope mapper goes one way; write a second one.
 - **`@SubclassMapping` on a hierarchy that is not sealed.**
 - **A `@Context` parameter, several source parameters, `Stream` sources and targets, `@BeforeMapping` and

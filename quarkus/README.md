@@ -146,6 +146,12 @@ public class OrderResource {
 The same requests answer as they do on Spring, a stale PATCH with 409, an unknown SKU or customer with 422 and a taken
 number with 409.
 
+Two PATCHes of one order written at the same moment both pass the service's version check, and the later fails at the
+flush with the `OptimisticLockException` Hibernate throws. The extension maps only telescope's `StaleEditException`, so
+that one answers 500, with nothing written ([two people at once](../docs/changing-an-entity.md#two-people-at-once)). To
+answer 409, declare an `ExceptionMapper<OptimisticLockException>`. It then answers the `StaleEditException` too, which
+extends it, since the extension registers no mapper of its own where the application declares one.
+
 ## Every mapper field is a bean
 
 A mapper written as `map(...).to(...)` needs no annotation. As soon as `telescope-codegen` compiles it, the extension

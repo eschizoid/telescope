@@ -8,8 +8,8 @@ built once in the setup, so the rows measure using it.
 
 The figures come from [Actions run 51850317408](https://github.com/eschizoid/telescope/actions/runs/51850317408), which
 measured every benchmark class with 1 fork of 2 warmup and 3 measured iterations of 2 s each and `-Pjmh.profilers=gc`.
-[Telescope vs MapStruct](perf-mapstruct-comparison.md#the-run) describes the run. Ratios are read within it. These
-figures stand until a run after the work on the runtime path and the generated copy-on-write list.
+[Telescope vs MapStruct](perf-mapstruct-comparison.md#a-run-of-every-class) describes the run. Ratios are read within
+it. These figures stand until a run after the work on the runtime path and the generated copy-on-write list.
 
 ## Results
 
@@ -35,10 +35,10 @@ Time in nanoseconds and allocation in bytes per call, at 16, 256 and 4,096 eleme
 
 What the run shows:
 
-- **The generated copy-on-write list is quadratic.** It copies the list's backing array on every element it adds, so at
-  4,096 elements it takes 162 times the hand-written loop's time and allocates 33.7 MB where the loop allocates 98 KB.
-  The runtime path fills a list sized for the elements and copies it once, within 13 percent of the loop and 24 bytes
-  above it. This is a defect of the generated code, not of the benchmark.
+- **The generated copy-on-write list in these rows is quadratic.** It copied the list's backing array on every element
+  it added, so at 4,096 elements it took 162 times the hand-written loop's time and allocated 33.7 MB where the loop
+  allocated 98 KB. Since #986 the generated code builds it in one copy, as the runtime path does, which
+  `ContainerImplSelectionTest` holds; no run has measured it since.
 - On `List`, `Map`, `Set` and `SortedSet` the generated chain runs within the hand-written loop's error band and
   allocates what it allocates; at 256 elements of `Set` the loop allocates 32 bytes more than the generated chain.
 - The runtime path runs within the loop's band on `List`, and costs 13 to 23 percent more on `Map` and up to 56 percent

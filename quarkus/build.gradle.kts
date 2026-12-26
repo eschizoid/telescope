@@ -22,7 +22,7 @@ plugins {
     jacoco
 }
 
-description = "telescope-quarkus — Quarkus CDI extension: a bean of every telescope mapper field"
+description = "Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This extension makes every mapper field a Quarkus 4 bean and answers telescope's refusals over HTTP."
 
 base {
     archivesName = "telescope-quarkus"
@@ -216,9 +216,7 @@ publishing {
 
             pom {
                 name.set("telescope-quarkus")
-                description.set(
-                    "Quarkus CDI extension for telescope: a bean of every mapper field, and the answers to its refusals."
-                )
+                description.set("Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This extension makes every mapper field a Quarkus 4 bean and answers telescope's refusals over HTTP.")
                 url.set("https://github.com/eschizoid/telescope")
                 inceptionYear.set("2026")
 

@@ -6,7 +6,7 @@ plugins {
     jacoco
 }
 
-description = "telescope-codegen — compiles static final map(...).to(...) and apply(...).to(...) mappers into generated code, and the @Focus / @BeanFocus / @FromMap processors that emit typed navigators and binders"
+description = "Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This annotation processor writes plain Java for each mapper and checks every mapper while the code compiles."
 
 base {
     archivesName = "telescope-codegen"
@@ -183,7 +183,7 @@ publishing {
 
             pom {
                 name.set("telescope-codegen")
-                description.set("Compile-time codegen for telescope — compiles static final map(...).to(...) and apply(...).to(...) mappers into generated code, and the @Focus / @BeanFocus / @FromMap processors that emit typed navigators and binders.")
+                description.set("Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This annotation processor writes plain Java for each mapper and checks every mapper while the code compiles.")
                 url.set("https://github.com/eschizoid/telescope")
                 inceptionYear.set("2025")
 

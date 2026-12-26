@@ -18,6 +18,7 @@ On this page:
   [a list of objects](#a-list-of-objects), [types that contain themselves](#types-that-contain-themselves).
 - **When something is wrong:** [errors](#errors), each with its text and what to write,
   [what is generated](#what-is-generated) and [what mappers cannot do yet](#what-mappers-cannot-do-yet).
+- **Every rule in one sentence:** [the laws](laws.md), each with a line of Java.
 
 ## How do I…
 
@@ -235,18 +236,21 @@ shipment with no tracking number says `not tracked`. `orElse` comes last on a `f
 value has the type of the field `set` names. It fills the field wherever the word gave null, whichever step gave it.
 Give it a method reference to a method that takes nothing, and the method is called only when the value is missing.
 
-Two more rules:
+Three more rules:
 
 - A null source gives a null result: `RECEIPT.map(null)` is null.
-- A null never becomes 0 or false. Say the default with `orElse`. A `null` `Integer` that would fill an `int`, whether
-  by name, through a renamed property, steps, a lambda, an object of yours or a mapper, stops the mapping with an
+- A null is never turned into 0 or false. A `null` `Integer` that would fill an `int`, whether by name, through a
+  renamed property, steps, a lambda, an object of yours or a mapper, stops the mapping with an
   `IllegalArgumentException` naming where it was read,
-  `items[1].quantity: a value is needed here (Item.quantity is an int)`. An empty `Optional` counts as a null.
-  `set(Item::quantity).from(CartItem::quantity).orElse(0)` gives 0 where the cart item has none, and
-  `set(Item::quantity).to(null)` writes 0 on purpose.
+  `items[1].quantity: a value is needed here (Item.quantity is an int)`. An empty `Optional` counts as a null. Say the
+  default with `orElse`: `set(Item::quantity).from(CartItem::quantity).orElse(0)` gives 0 where the cart item has none.
+- `set(...).to(null)` leaves a field empty on purpose. A field the source has nothing for is refused until you say so,
+  as `set(Receipt::giftNote).to(null)` does. It writes null, or the default of a primitive:
+  `set(Item::quantity).to(null)` writes 0 every time.
 
-`orElse(null)` stops the build, because a field nothing else fills is null already. A field the source has nothing for
-is refused unless you say so: `set(Receipt::giftNote).to(null)` leaves it empty on purpose.
+`orElse(null)` stops the build, because a field nothing else fills is null already: write `to(null)`, or no `orElse` at
+all. In an updater, `set(...).to(null)` stops the build too, since it would clear the property on every change, and
+`setOnce(...).to(null)` leaves a new element's property empty ([changing an object](changing-an-object.md)).
 
 ## Conditions
 
@@ -343,9 +347,8 @@ OrderMappers.ORDER cannot choose how to fill items: OrderMappers.ITEM also maps 
     Write  .each(Order::getItems, ITEM)
 ```
 
-A mapper in another module or a jar is not looked for, and neither is an older-form `@Bridge` field: there the values
-map by their names. Without the processor the mapper is stopped when it is first used, for a mapper declared in its own
-class or in a class it extends, and no other.
+A mapper in another module or a jar is not looked for: there the values map by their names. Without the processor the
+mapper is stopped when it is first used, for a mapper declared in its own class or in a class it extends, and no other.
 
 ## Beans, and testing without a container
 
@@ -422,8 +425,9 @@ mapper, and sits in the package of the interface or class that declares the mapp
 `build/generated/sources/annotationProcessor`, Maven under `target/generated-sources/annotations`. You never call it:
 the constant runs it.
 
-Without the processor the mappers still run, at 1.04 to 3.5 times MapStruct's time, and nothing is checked until one is
-first used. The same mistakes are refused then, in the same words. Each mapper logs a warning once:
+Without the processor the mappers still run, at 1.1 to 2.3 times MapStruct's time
+([the benchmarks](perf-mapstruct-comparison.md)), and nothing is checked until one is first used. The same mistakes are
+refused then, in the same words. Each mapper logs a warning once:
 
 ```text
 The mapper com.example.shop.OrderMappers.RECEIPT (Order → Receipt) has no generated code, so it works out each conversion as it runs, which is slower: telescope-codegen did not compile com.example.shop.OrderMappers. Put telescope-codegen on the annotation processor path of the module that compiles it. Where it is there already, a processor ahead of it claimed every annotation and started no further round, so javac never called it: put telescope-codegen before the other processors on the path.

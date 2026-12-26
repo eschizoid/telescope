@@ -6,28 +6,10 @@ generated code.
 
 ## Headline
 
-**The generated chain is in MapStruct's class on every shape measured, 0.97 to 1.06 times MapStruct's time, and
-allocates what MapStruct allocates, 32 bytes more on a set of 100.** The runtime path, a chain the processor did not
-compile, is not: it takes 1.04 to 3.47 times MapStruct's time, the most on the smallest objects. That is slower than the
-older runtime mapper measured before, which took 1.07 to 1.79 times MapStruct's time; see
-[against earlier runs](#against-earlier-runs).
-
-Every figure below comes from one run, and every ratio is read within it. These figures stand until one last run of the
-comparison and update classes alone, with 3 forks and 5 iterations, since one fork leaves the hand-written nested row an
-error as wide as its value.
-
-## The run
-
-[Actions run 51850317408](https://github.com/eschizoid/telescope/actions/runs/51850317408) measured every benchmark
-class at commit `a8c413c5` on `ubuntu-latest`, JDK 25, JMH 1.37 and MapStruct 1.6.3, with 1 fork of 2 warmup and 3
-measured iterations of 2 s each and `-Pjmh.profilers=gc`. One fork of three iterations is a short run: a row whose error
-band is wide is called out where it matters, and allocation, which does not depend on the runner, is the steadier
-figure.
-
-The control is `flat_handwritten`, the five reads and the constructor call written by hand, which no change to telescope
-or MapStruct moves. It measured 4.601 ± 0.021 ns, against 4.594 ± 0.017 ns on the run before this one (Actions run
-51669357955), so the runner was of the same speed. As on every earlier run, the hand-written flat row is slower than
-MapStruct's, and so are the hand-written nested rows.
+**The generated code allocates what MapStruct allocates and takes 0.93 to 1.11 times its time on flat records and on a
+set or map of 100.** On nested and deep objects the same code swings from run to run, between about MapStruct's time and
+1.8 times it, and a hand-written copy of the deep code swings with it. The runtime path, a chain the processor did not
+compile, takes 1.1 to 2.3 times MapStruct's time.
 
 ## What is measured
 
@@ -52,6 +34,71 @@ Each tier has four rows:
 
 The setup refuses to run when a generated row would run on the runtime path or a runtime row would run generated code,
 as each mapper's `explain()` says, and when any row maps another value than the hand-written one.
+
+## The final runs
+
+Every run is on GitHub's `ubuntu-latest` with JDK 25, JMH 1.37, MapStruct 1.6.3 and the `gc` profiler, at commit
+`dc5ebcc6` of `main` unless it says otherwise. Every ratio is read within one run. A range means the runs disagreed, and
+the range covers all of them. Bytes are exact.
+
+| Run         | What                                                                                                 | Forks × iterations |
+| ----------- | ---------------------------------------------------------------------------------------------------- | ------------------ |
+| 51954194102 | `MapStructComparisonBenchmark`, all five tiers                                                       | 3 × 5 of 2 s       |
+| 51956529872 | the nested tier alone                                                                                | 5 × 5 of 1 s       |
+| 51956533745 | the nested tier alone                                                                                | 5 × 5 of 1 s       |
+| 51956758123 | the nested tier with `-XX:+PrintInlining`                                                            | diagnosis only     |
+| 51957302322 | a scratch branch: the nested body copied by hand into a class of its own, with and without its `try` | 5 × 5              |
+| 51961239936 | a scratch branch: one class per tier, with a hand copy of the generated body as the control          | 3 × 5 of 3 s       |
+| 51961248442 | the same, a second time                                                                              | 3 × 5 of 3 s       |
+
+Generated code against MapStruct:
+
+- **Flat:** 1.06 to 1.11 times MapStruct's time (51954194102, 51961239936, 51961248442). 32 bytes in every row.
+- **Set of 100:** 0.95 to 1.09 times (the same three runs). It allocates 7,544 to 7,565 bytes, within 32 bytes of
+  MapStruct.
+- **Map of 100:** 0.95 and 0.93 times (51961239936, 51961248442). 7,528 bytes by hand, by MapStruct and generated. The
+  map rows of 51954194102 have error bands a quarter of their value, so that run gives no ratio for map.
+- **Deep:** 0.94 times MapStruct in 51954194102, 1.16 in 51961239936 and 1.44 in 51961248442. 376 bytes in every row. In
+  both tier runs the generated row ran within 4 percent of the hand copy of its own body (1.01 and 1.04).
+- **Nested:** 1.58 (51954194102), 1.17 (51956529872), 1.78 (51956533745), 1.05 (51957302322, through the field), 1.65
+  (51961239936) and 1.06 (51961248442) times MapStruct's time. 48 bytes in every row.
+
+The nested and deep rows jump from run to run and from fork to fork. The generated nested row took 1.05 to 1.78 times
+MapStruct's time across six runs, and a hand-written copy of the deep body took 51 ns in one fork and 74 ns in the other
+two forks of run 51961248442.
+
+No form we tried made the rows steady: not one class per tier (runs 51961239936 and 51961248442), and not the body in a
+class of its own (run 51957302322). So the page gives a range for these tiers. The code is the same in every fork and
+fully inlined (run 51956758123). What changes is the machine code the JIT compiles from it, not the code telescope
+writes.
+
+The runtime path against MapStruct, from 51954194102, 51961239936 and 51961248442 (map from the two tier runs alone),
+with nested also from 51956529872 and 51956533745:
+
+| Tier   | runtime to MapStruct |
+| ------ | -------------------- |
+| flat   | 1.28 to 1.65         |
+| nested | 1.23 to 2.27         |
+| deep   | 1.27 to 1.76         |
+| set    | 1.24 to 1.41         |
+| map    | 1.07 and 1.09        |
+
+It allocates what the generated chain allocates on flat, nested and deep, 7,544 to 7,555 bytes on set, and 7,549 to
+7,560 on map, where the generated chain allocates 7,528.
+
+## A run of every class
+
+The final runs give the figures above. For the other classes, and the rows of each tier in detail,
+[Actions run 51850317408](https://github.com/eschizoid/telescope/actions/runs/51850317408) measured every benchmark
+class at commit `a8c413c5` on `ubuntu-latest`, JDK 25, JMH 1.37 and MapStruct 1.6.3, with 1 fork of 2 warmup and 3
+measured iterations of 2 s each and `-Pjmh.profilers=gc`. One fork of three iterations is a short run: a row whose error
+band is wide is called out where it matters, and allocation, which does not depend on the runner, is the steadier
+figure.
+
+The control is `flat_handwritten`, the five reads and the constructor call written by hand, which no change to telescope
+or MapStruct moves. It measured 4.601 ± 0.021 ns, against 4.594 ± 0.017 ns on the run before this one (Actions run
+51669357955), so the runner was of the same speed. As on every earlier run, the hand-written flat row is slower than
+MapStruct's, and so are the hand-written nested rows.
 
 ## Results
 
@@ -97,25 +144,6 @@ The hand-written row of `BuiltInConversionBenchmark` has a band of a third of it
 `FormatBenchmark`'s amount goes through a static method that makes a `DecimalFormat` for each call, as MapStruct's
 `numberFormat` does, so the three rows do the same formatting work.
 
-## Against earlier runs
-
-The runs before this one measured the older form: `@Bridge` classes and fields, and `Telescope.mapper(...)` as the
-runtime path. The page as it stood, with every run of that form, is in the repository's history at commit `57293c60`.
-Two of its figures compare with this run as ratios to MapStruct, each within its own run; those runs had 5 forks of 10
-iterations, this one 1 fork of 3.
-
-| Tier   | generated chain, this run | generated chain, run 51669357955 | runtime chain, this run | `Telescope.mapper`, Run 12 |
-| ------ | ------------------------- | -------------------------------- | ----------------------- | -------------------------- |
-| flat   | 1.06                      | 1.07, and 1.14 on two reruns     | 3.47                    | 1.79                       |
-| nested | 1.04                      | 1.07, and 1.01 and 1.04          | 2.78                    | 1.34                       |
-| deep   | 1.00                      | 0.98                             | 1.46                    | 1.20                       |
-| set    | 0.97                      | 0.91                             | 1.23                    | 1.07                       |
-| map    | 1.00                      | 0.97 to 1.07                     | 1.04                    | 1.07                       |
-
-The generated chain holds where it was. The runtime path is slower than the runtime mapper it replaces: about twice the
-older ratio on flat and nested, higher on deep and set, and the same on map. The older figure of 1.1 to 1.8 times
-MapStruct for a mapper with no generated code does not hold for a chain.
-
 ## Beyond the comparison
 
 The same run measured every other benchmark class. The figures that say most about the two paths:
@@ -137,12 +165,14 @@ The same run measured every other benchmark class. The figures that say most abo
   `MethodHandle` it builds on (`MethodHandleChainSpikeBenchmark`, 12.8 ns against 6.0).
 - **telescope-jpa's policy.** A chain whose target holds no entity costs the same with the container policy registered
   and without it, in time within the band and in bytes exactly (`ChainPolicyBenchmark`).
-- **Changing an object held.** `apply(...).update` works the whole change out before it writes, and that shows. Writing
-  five sent `String`s into a bean took 23 times five setter calls on the generated path (119.6 ns against 5.1) and 50
-  times on the runtime path, allocating 984 and 1,000 bytes where the setters allocate none; twenty took 22 and 66 times
-  (`UpdateBenchmark`). Matching 10 to 1,000 lines by `id` took 4.7 to 6.2 times a loop that indexes them in a `HashMap`,
-  generated, and 10 to 14.5 times on the runtime path, allocating 7.5 to 9.3 times the loop's bytes; a list of values
-  took 3.6 to 7.2 times a `clear` and `addAll` on both paths (`UpdateCollectionBenchmark`).
+- **Changing an object held.** Writing five sent properties into a held bean takes 1.3 to 1.6 times five setter calls on
+  the generated path, and twenty take 1.1 to 1.3 times twenty, allocating nothing like the setters (runs 51954196857,
+  51880643165, 51883979905). On the runtime path five take 35 to 43 times and twenty 47 to 52 times. Matching 10 to
+  1,000 lines by `id` takes 1.7 to 3.1 times a loop that indexes them in a `HashMap`, with 1.5 to 2.3 times its bytes,
+  generated, and 8.6 to 13.9 times on the runtime path (runs 51954199554, 51880643165, 51883979905). A list of values
+  takes 2.2 to 3.6 times a `clear` and `addAll`, with 3.0 to 5.5 times its bytes, on the generated path (run
+  51959553272). Before #1014 it took 3.7 to 5.5 times, with 5.0 to 7.9 times its bytes (runs 51954199554 and
+  51957351307).
 
 The collection rows, including a defect the generated copy-on-write list shows, are in
 [runtime collection measurements](perf-runtime-collections.md).
