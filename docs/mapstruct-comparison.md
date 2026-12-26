@@ -7,7 +7,8 @@ in how you name fields, what stops the build, and what each can express. This pa
 [← back to README](../README.md)
 
 To move a project over, read the [migration guide](mapstruct-migration.md). It shows the shop's MapStruct mappers beside
-the telescope mappers that replace them, all compiled in one build.
+the telescope mappers that replace them, all compiled in one build. A smaller module,
+[`mapstruct-vs-telescope`](../examples/mapstruct-vs-telescope/README.md), runs one mapping through both.
 
 ## How you name a field
 
@@ -48,9 +49,13 @@ MapStruct warns about a target property nothing fills, and does not fill it. Tha
 Telescope has no setting: a field nothing fills always stops the build.
 
 ```text
-OrderMappers.RECEIPT: nothing fills Receipt.giftNote from Order
-    Add giftNote to Order, or set(Receipt::giftNote).from(...)
-    To leave it empty on purpose: set(Receipt::giftNote).to(null)
+OrderMappers.RECEIPT cannot fill giftNote: Order has no giftNote
+
+    Order             has no giftNote
+    Receipt.giftNote  String
+
+    Write  .set(Receipt::giftNote).from(…)   the property of Order that holds it
+    or     .set(Receipt::giftNote).to(null)  left empty on purpose
 ```
 
 Both reach the same safety. The difference is that you cannot forget to turn it on.
@@ -105,9 +110,9 @@ over itself with `with(new Catalog())` ([beans](mapping.md#beans-and-testing-wit
 
 These are in MapStruct's guide, and a telescope mapper cannot do them yet:
 
-- Leave a target property empty on purpose with `ignore = true`, and write nested target properties such as
-  `target = "fish.kind"`
-  ([nested mappings](https://mapstruct.org/documentation/1.6/reference/html/#controlling-nested-bean-mappings)).
+- Write nested target properties such as `target = "fish.kind"`
+  ([nested mappings](https://mapstruct.org/documentation/1.6/reference/html/#controlling-nested-bean-mappings)). A
+  telescope mapper makes the nested object through a mapper of the whole source, `set(Tank::fish).from(FISH)`.
 - Map the other way from the same configuration with `@InheritInverseConfiguration`
   ([inverse mappings](https://mapstruct.org/documentation/1.6/reference/html/#inverse-mappings)). A telescope mapper
   goes one way.
@@ -118,8 +123,6 @@ These are in MapStruct's guide, and a telescope mapper cannot do them yet:
 - Map a `java.util.stream.Stream` ([streams](https://mapstruct.org/documentation/1.6/reference/html/#mapping-streams)).
 - Run `@BeforeMapping` and `@AfterMapping` methods around a mapping
   ([before and after](https://mapstruct.org/documentation/1.6/reference/html/#customizing-mappings-with-before-and-after)).
-- Map a `Map<String, ?>` into a bean
-  ([map to bean](https://mapstruct.org/documentation/1.6/reference/html/#mapping-map-to-bean)).
 - Map a hierarchy that is not sealed, as above.
 
 A telescope mapper does not match an interface's properties by name yet, as a Spring Data projection's: name each getter
@@ -133,7 +136,7 @@ Both write into an object you already hold. MapStruct marks a parameter `@Mappin
 
 - A field nothing fills always stops the build, as above.
 - Two sealed interfaces map case by case with nothing written.
-- Without the processor the same mappers still run, a little slower, and are checked the first time each is used
+- Without the processor the same mappers still run, slower, and are checked the first time each is used
   ([what is generated](mapping.md#what-is-generated)).
 - The mappers are built on typed paths, which also change values deep inside an object and return a new one
   ([navigation](navigation.md)).
@@ -142,13 +145,14 @@ Both write into an object you already hold. MapStruct marks a parameter `@Mappin
 
 ## Speed
 
-The code telescope generates for a `map(...).to(...)` mapper took 0.97 to 1.06 times MapStruct's time on every shape
-measured: flat, nested, three levels deep, and a `Set` and a `Map` of 100 entries. It allocated the same bytes per call
-on every shape but the `Set`, where it allocated 32 bytes more. The figures and the method are in
+The generated code allocates what MapStruct allocates and takes 0.93 to 1.11 times its time on flat records and on a set
+or map of 100 (runs 51954194102, 51961239936, 51961248442). On nested and deep objects the same code swings from run to
+run, between about MapStruct's time and 1.8 times it, and a hand-written copy of the deep code swings with it (runs
+51956533745, 51961239936, 51961248442). The figures and the method are in
 [the benchmark results](perf-mapstruct-comparison.md), measured on GitHub Actions against MapStruct 1.6.3 on JDK 25.
 
-Without the processor a mapper is slower. In the same run, a chain with no generated code took 3.47 times MapStruct's
-time on a flat object, 2.78 on a nested one, 1.46 three levels deep, 1.23 on the `Set` and 1.04 on the `Map`.
+Without the processor the mappers still run, at 1.1 to 2.3 times MapStruct's time (runs 51954194102, 51961239936,
+51961248442, 51956529872, 51956533745).
 
 ## Which to pick
 

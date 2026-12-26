@@ -39,11 +39,11 @@ the class has a name-matched all-args constructor, and otherwise every property 
 silently drops a property it has no member for, so taking it would lose a value the other strategy keeps. Second, when a
 member named for any property cannot take a value of that property's type (a varargs `p(String...)` behind a `String`
 property, a `long` member behind a `Long` getter), since every write through the builder would then fail. A null bound
-to a primitive property ends at the type's default (`0`, `false`) whichever strategy builds the bean. The generated
-mapper, `@BeanFocus` and `@FromMap` code take the same order, so a POJO offering several of these is built the same way
-on both paths. A class whose only write path is its private fields — a no-arg constructor and no other constructor, no
-public setters and no static `builder()` — is refused: add public setters, an all-args constructor or a static
-`builder()`. Package-private setters do not count; neither path calls them.
+to a primitive property is refused whichever strategy builds the bean. The generated mapper, `@BeanFocus` and `@FromMap`
+code take the same order, so a POJO offering several of these is built the same way on both paths. A class whose only
+write path is its private fields — a no-arg constructor and no other constructor, no public setters and no static
+`builder()` — is refused: add public setters, an all-args constructor or a static `builder()`. Package-private setters
+do not count; neither path calls them.
 
 A getter the class derives from its other state, such as a `getFull()` joining two names, has no setter, no builder
 member and no constructor parameter of its name. A mapper leaves it out of the pairing, and the class derives it as it
@@ -88,16 +88,12 @@ public class OrderEntity {
   // ...
 }
 
-Mapper<Order, OrderEntity> ENTITY = map(Order.class).to(OrderEntity.class);
+Mapper<Line, LineEntity> LINE = map(Line.class).to(LineEntity.class).set(LineEntity::getOrder).to(null); // addLine sets it
+
+Mapper<Order, OrderEntity> ENTITY = map(Order.class).to(OrderEntity.class).each(OrderEntity::getLines, LINE);
 ```
 
-`explain()` reports how each collection is written, one line each, under `Collections`, on the runtime and the generated
-mapper alike:
-
-```text
-Collections
-  • OrderEntity.lines: through OrderEntity.addLine(LineEntity)
-```
+A mapper fills every property of the element, so the line's `order` is named: `to(null)` leaves it to `addLine`.
 
 **Two directions.** A mapper converts one way. A conversion you need both ways is two chains, one per direction, and a
 test of the round trip, `assertEquals(user, BACK.map(FORTH.map(user)))`, says they agree.

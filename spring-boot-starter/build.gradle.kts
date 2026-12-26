@@ -5,7 +5,7 @@ plugins {
     jacoco
 }
 
-description = "telescope-spring-boot-starter — Spring Boot 4 autoconfig: a bean of every telescope mapper field"
+description = "Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This starter makes every mapper field a Spring Boot 4 bean and answers telescope's refusals over HTTP."
 
 base {
     archivesName = "telescope-spring-boot-starter"
@@ -91,9 +91,7 @@ publishing {
 
             pom {
                 name.set("telescope-spring-boot-starter")
-                description.set(
-                    "Spring Boot 4 autoconfig for telescope: a bean of every mapper field, and the answers to its refusals."
-                )
+                description.set("Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This starter makes every mapper field a Spring Boot 4 bean and answers telescope's refusals over HTTP.")
                 url.set("https://github.com/eschizoid/telescope")
                 inceptionYear.set("2026")
 

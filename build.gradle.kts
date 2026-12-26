@@ -179,7 +179,7 @@ jreleaser {
 
     project {
         name.set("telescope")
-        description.set("Typed mappers for Java records and POJOs between the REST, service and entity layers of a JVM service.")
+        description.set("Telescope maps Java objects into other Java objects: requests, entities, DTOs, events.")
         authors.set(listOf("Mariano Gonzalez"))
         license.set("Apache-2.0")
         links {

@@ -78,11 +78,12 @@ request meets them.
 ### 1. REST ↔ service: wire DTOs, and the bodies mapped on the way in and out
 
 **The public API hides the cost price, the card token and the warehouse's notes.** The entity holds all three, and the
-DTO has no field for any of them. Every mapper whose result a client reads is a `mapStrict`, which reads every property
-of the entity or names it in `ignoring`, so the day the entity gains a property, or the DTO gains a field named after
-one that stays behind, the build stops until someone says whether the client may see it. The customer's name is read
-through the order's customer, the total is computed, and the tracking number is shown only once the order has shipped,
-which [the service hop](#2-service-domain-rules-computed-values-and-an-invoice) explains:
+DTO has no field for any of them. Every mapper that shows a client the whole order is a `mapStrict`, which reads every
+property of the entity or names it in `ignoring`, so the day the entity gains a property, or the DTO gains a field named
+after one that stays behind, the build stops until someone says whether the client may see it. A small row of a few
+properties, as the order list's summary or the invoice, is a plain `map`: what it does not name stays behind. The
+customer's name is read through the order's customer, the total is computed, and the tracking number is shown only once
+the order has shipped, which [the service hop](#2-service-domain-rules-computed-values-and-an-invoice) explains:
 
 <!-- prettier-ignore -->
 ```java
@@ -276,7 +277,7 @@ gathers the three into a [`Billing`](domain/src/main/java/io/github/eschizoid/te
 
 <!-- prettier-ignore -->
 ```java
-public static final Mapper<Billing, InvoiceDto> INVOICE = mapStrict(Billing.class).to(InvoiceDto.class)
+public static final Mapper<Billing, InvoiceDto> INVOICE = map(Billing.class).to(InvoiceDto.class)
   .set(InvoiceDto::number).from(Billing::order, Order::getNumber)
   .set(InvoiceDto::issuedOn).from(Billing::order, Order::getPlacedOn)
   .set(InvoiceDto::billTo).from(Billing::order, Order::getCustomer, Customer::getName)
@@ -285,10 +286,7 @@ public static final Mapper<Billing, InvoiceDto> INVOICE = mapStrict(Billing.clas
   .set(InvoiceDto::sellerVatId).from(Billing::seller, Seller::sellerVatId)
   .set(InvoiceDto::subtotal).from(Billing::totals, Totals::subtotal)
   .set(InvoiceDto::discount).from(Billing::totals, Totals::discount)
-  .set(InvoiceDto::total).from(Billing::totals, Totals::total)
-  .ignoring(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Order::getStatus)
-  .ignoring(Order::getDelivery, Order::isGiftWrap, Order::getDiscountCode, Order::getTags, Order::getLines)
-  .ignoring(Order::getPayment, Order::getTrackingNumber);
+  .set(InvoiceDto::total).from(Billing::totals, Totals::total);
 ```
 
 ### 3. Service ↔ entity: JPA, collection identity and the bidirectional association

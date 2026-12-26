@@ -5,7 +5,7 @@ plugins {
     jacoco
 }
 
-description = "telescope-jpa — mapping JPA entities without loading the lazy collections the mapping does not read"
+description = "Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This module maps JPA entities without loading the lazy collections a mapper does not read."
 
 base {
     archivesName = "telescope-jpa"
@@ -140,7 +140,7 @@ publishing {
 
             pom {
                 name.set("telescope-jpa")
-                description.set("Mapping JPA entities without loading the lazy collections the mapping does not read.")
+                description.set("Telescope maps Java objects into other Java objects: requests, entities, DTOs, events. This module maps JPA entities without loading the lazy collections a mapper does not read.")
                 url.set("https://github.com/eschizoid/telescope")
                 inceptionYear.set("2026")
 
