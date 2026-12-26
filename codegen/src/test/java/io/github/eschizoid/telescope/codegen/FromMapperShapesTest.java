@@ -216,11 +216,17 @@ class FromMapperShapesTest {
       files.add("$.T_" + target.getKey());
       files.add("import java.util.*;\npublic record T_" + target.getKey() + "(" + target.getValue() + " p) {}");
     }
-    final var body = new StringBuilder(HEAD + "public interface M {\n");
-    for (final var mapper : table.mappers().values()) body.append("  ").append(mapper).append('\n');
+    // The mappers are declared once; the cells of each source shape in a holder of their own, so
+    // no class initialiser grows past what a method may hold.
+    final var mappers = new StringBuilder(HEAD + "public interface Ms {\n");
+    for (final var mapper : table.mappers().values()) mappers.append("  ").append(mapper).append('\n');
+    files.add("$.Ms");
+    files.add(mappers.append("}\n").toString());
+    final var holders = new LinkedHashMap<String, StringBuilder>();
     for (final var cell : cells) {
       final var parts = cell.split("_");
-      body
+      holders
+        .computeIfAbsent(parts[1], shape -> new StringBuilder(HEAD + "public interface M_" + shape + " {\n"))
         .append("  Mapper<S_")
         .append(parts[1])
         .append(", T_")
@@ -235,12 +241,14 @@ class FromMapperShapesTest {
         .append(parts[2])
         .append("::p).from(S_")
         .append(parts[1])
-        .append("::p, ")
+        .append("::p, Ms.")
         .append(parts[3])
         .append(");\n");
     }
-    files.add("$.M");
-    files.add(body.append("}\n").toString());
+    for (final var holder : holders.entrySet()) {
+      files.add("$.M_" + holder.getKey());
+      files.add(holder.getValue().append("}\n").toString());
+    }
     return CrossPathCorpusTest.sourcesOf(q, files.toArray(String[]::new));
   }
 
@@ -250,8 +258,8 @@ class FromMapperShapesTest {
   @SuppressWarnings("unchecked")
   private static String answer(final Map<String, Class<?>> classes, final String q, final String field) {
     try {
-      final var mapper = (Mapper<Object, Object>) classes.get(q + ".M").getField(field).get(null);
       final var shape = field.split("_")[1];
+      final var mapper = (Mapper<Object, Object>) classes.get(q + ".M_" + shape).getField(field).get(null);
       final var source = classes.get(q + ".S_" + shape).getConstructors()[0].newInstance(value(classes, q, shape));
       return String.valueOf(mapper.map(source));
     } catch (final InvocationTargetException | RuntimeException | ExceptionInInitializerError e) {
@@ -283,7 +291,8 @@ class FromMapperShapesTest {
     for (final var error : all.errors()) {
       final var message = error.getMessage(Locale.ROOT);
       for (final var cell : cells) {
-        if (message.startsWith("M." + cell + ": ")) refusedAt.putIfAbsent(cell, message.lines().findFirst().orElse(""));
+        final var label = "M_" + cell.split("_")[1] + "." + cell + ": ";
+        if (message.startsWith(label)) refusedAt.putIfAbsent(cell, message.lines().findFirst().orElse(""));
       }
     }
     final var accepted = cells

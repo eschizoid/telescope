@@ -375,23 +375,22 @@ class RenamedEachTest {
   }
 
   @Test
-  @DisplayName("explain() shows the mapper the word names, with its own lines below")
+  @DisplayName("explain() says where each element comes from and the mapper converting it, alike on both paths")
   void explainShowsTheElementMapper() {
     final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "explained");
     final var generated = ApplyColumns.run(columns.generated, "re.Probe", "explained");
-    // The header of each mapper says which path runs it, so the paths differ there alone.
+    // The line saying how the mapper runs is the one the paths differ in.
     assertEquals(
       runtime
         .lines()
-        .filter(line -> !line.contains(" → "))
+        .filter(line -> !line.contains("RUNS AS"))
         .toList(),
       generated
         .lines()
-        .filter(line -> !line.contains(" → "))
+        .filter(line -> !line.contains("RUNS AS"))
         .toList()
     );
-    assertTrue(runtime.contains("set(T::lines).from(NewS::items, M.LINE)"), runtime);
-    assertTrue(runtime.lines().anyMatch(line -> line.startsWith("    ") && line.contains("sku")), runtime);
+    assertTrue(runtime.lines().anyMatch(line -> line.matches(" *lines +NewS\\.items, by LINE")), runtime);
   }
 
   @Test
