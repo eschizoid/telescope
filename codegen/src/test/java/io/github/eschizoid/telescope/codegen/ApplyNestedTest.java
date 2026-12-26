@@ -1170,9 +1170,11 @@ class ApplyNestedTest {
   void namingItself() {
     assertEquals(
       """
-      Mappers.M: set(Node::getChild).from(..., ...) is handed null, as Mappers.M itself, or a field declared after \
-      it, is while Mappers.M is initialised, so an updater cannot change a nested object of its own kind
-        Take child out of NodeChanges, and change that object in your service""",
+      Mappers.M cannot use the updater set(Node::getChild).from(..., ...) names: it is still null
+
+          set(Node::getChild).from(..., ...)  names Mappers.M itself, or an updater declared after it
+
+          Write  take child out of NodeChanges  and change that object in your service""",
       refused(
         """
         Updater<NodeChanges, Node> M = apply(NodeChanges.class).to(Node.class)

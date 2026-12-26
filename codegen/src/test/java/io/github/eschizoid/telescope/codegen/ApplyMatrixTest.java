@@ -742,9 +742,9 @@ class ApplyMatrixTest {
         yield row.kind() == Kind.PRIMITIVE
           ? "IllegalStateException: " +
             cell +
-            ": B::v gave null for H.v, " +
+            " cannot write H.v: B::v gave null for " +
             article(row.held()) +
-            ", which a change must write; nothing was written | " +
+            "; nothing was written | " +
             held
           : ok("null");
       }

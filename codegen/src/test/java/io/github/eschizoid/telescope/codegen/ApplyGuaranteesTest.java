@@ -460,10 +460,12 @@ class ApplyGuaranteesTest {
   void anUpdaterDeclaredLaterIsRefused() {
     assertEquals(
       """
-      Mappers.M: each(Owner::getKids, ...) is handed null, as Mappers.M itself, or a field declared after it, is \
-      while Mappers.M is initialised
-        Declare the updater it names above Mappers.M; where it is Mappers.M itself, an updater cannot change a \
-      collection of its own kind, so take kids out of OwnerSent and change that collection in your service""",
+      Mappers.M cannot use the updater each(Owner::getKids, ...) names: it is still null
+
+          each(Owner::getKids, ...)  names Mappers.M itself, or an updater declared after it
+
+          Write  …                           the updater it names, declared above Mappers.M
+          or     take kids out of OwnerSent  where it is Mappers.M itself; change that collection in your service""",
       refused(
         "Updater<OwnerSent, Owner> M = apply(OwnerSent.class).to(Owner.class).each(Owner::getKids, Mappers.LATER);\n" +
           "  Updater<KidSent, Kid> LATER = apply(KidSent.class).to(Kid.class).matching(Kid::getId);",
@@ -500,9 +502,9 @@ class ApplyGuaranteesTest {
     );
     assertEquals(
       """
-      Mappers.M: Animal is sealed, and an updater changes an object of one class
-        Write an updater for each class Animal permits, and pick one in your service by the class of the object \
-      held""",
+      Mappers.M cannot change an Animal: it is sealed, and an updater changes one class
+
+          Write  …  an updater for each class Animal permits, picked in your service by the class held""",
       refused(
         "Updater<PetSent, Animal> M = apply(PetSent.class).to(Animal.class);",
         "public sealed abstract class Animal permits Cow { private String name; public String getName() {" +

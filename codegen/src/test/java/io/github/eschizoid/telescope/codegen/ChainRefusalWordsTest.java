@@ -128,21 +128,6 @@ class ChainRefusalWordsTest {
       (classes, column) -> record(classes, column + ".S", 1)
     ),
     new Case(
-      "a builder with no method for a property at all",
-      join(
-        new String[] {
-          "$.S",
-          "public record S(Integer n) {}",
-          "$.T",
-          "public class T { private final Integer n; private T(Integer n) { this.n = n; } public Integer getN() { return n; }" +
-          " public static B builder() { return new B(); } public static class B {" +
-          " public T build() { return new T(null); } } }",
-        },
-        holder("M", "  Mapper<S, T> R = map(S.class).to(T.class);\n")
-      ),
-      (classes, column) -> record(classes, column + ".S", 1)
-    ),
-    new Case(
       "a bean written only through its private fields",
       join(
         new String[] {
