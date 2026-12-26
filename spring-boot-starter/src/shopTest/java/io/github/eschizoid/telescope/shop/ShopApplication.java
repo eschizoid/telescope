@@ -18,11 +18,6 @@ class ShopApplication {
   }
 
   @Bean
-  Orders orders() {
-    return new Orders();
-  }
-
-  @Bean
   Clock clock() {
     return Clock.systemUTC();
   }
