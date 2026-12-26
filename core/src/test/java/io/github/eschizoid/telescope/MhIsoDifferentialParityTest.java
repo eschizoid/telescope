@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -688,6 +689,9 @@ final class MhIsoDifferentialParityTest {
     fuzzNested();
     fuzzDeep();
     fuzzContainers();
+    fuzzRenameWithConversion();
+    fuzzFixedAndComputed();
+    fuzzNamedMapper();
     fuzzNullEdges();
     fuzzConstructorAndBuilderBeans();
 
@@ -783,6 +787,26 @@ final class MhIsoDifferentialParityTest {
     assertEquals("hi", pb.getLabel());
     assertTrue(pb.isActive());
     assertEquals(3.5, pb.getRatio());
+
+    // a step converting the property at the leaf
+    final var yd = Telescope.map(YearEntity.class)
+      .to(YearDto.class)
+      .set(YearDto::year)
+      .from(YearEntity::year, (final Integer i) -> Integer.toString(i))
+      .map(new YearEntity("a", 2024));
+    assertEquals("2024", yd.year());
+
+    // a fixed value and a computed one
+    final var wide = Telescope.map(SrcNarrow.class)
+      .to(TgtWide.class)
+      .set(TgtWide::tenant)
+      .to("prod")
+      .set(TgtWide::seq)
+      .from(n -> 42)
+      .map(new SrcNarrow("neo"));
+    assertEquals("neo", wide.name());
+    assertEquals("prod", wide.tenant());
+    assertEquals(42, wide.seq());
 
     // container recursion with rename inside the element is exercised by parity; here pin the
     // list element identity conversion produced a distinct-but-equal element type.
@@ -1146,6 +1170,110 @@ final class MhIsoDifferentialParityTest {
   }
 
   // ---- null source; null everything ----
+  private void fuzzRenameWithConversion() {
+    final List<YearEntity> samples = List.of(
+      new YearEntity("a", 2024),
+      new YearEntity(null, 0),
+      new YearEntity("b", -7)
+    );
+    for (final var s : samples) {
+      diff(
+        "YearEntity->YearDto (a step converting the property)",
+        YearEntity.class,
+        YearDto.class,
+        () ->
+          Telescope.map(YearEntity.class)
+            .to(YearDto.class)
+            .set(YearDto::year)
+            .from(YearEntity::year, (final Integer i) -> Integer.toString(i)),
+        s
+      );
+    }
+
+    // A step giving null into a primitive record slot, which a chain refuses on both leaves.
+    for (final var s : List.of(new YearDto("a", "2024"))) {
+      diff(
+        "YearDto->YearEntity (null into primitive record slot)",
+        YearDto.class,
+        YearEntity.class,
+        () ->
+          Telescope.map(YearDto.class)
+            .to(YearEntity.class)
+            .set(YearEntity::year)
+            .from(YearDto::year, (final String year) -> (Integer) null),
+        s
+      );
+    }
+
+    // A step giving null into a primitive bean slot, refused alike.
+    for (final var s : List.of(new FlatRec(1, "ignored", true, 1.0))) {
+      diff(
+        "FlatRec->FluentBean (null into primitive bean slot)",
+        FlatRec.class,
+        FluentBean.class,
+        () ->
+          Telescope.map(FlatRec.class)
+            .to(FluentBean.class)
+            .set(FluentBean::getCount)
+            .from(FlatRec::label, (final String label) -> (Integer) null),
+        s
+      );
+    }
+  }
+
+  // ---- a fixed value and values computed from the whole source (slots no source property fills)
+  private void fuzzFixedAndComputed() {
+    final List<SrcNarrow> samples = List.of(new SrcNarrow("neo"), new SrcNarrow(null));
+    for (final var s : samples) {
+      diffForward(
+        "SrcNarrow->TgtWide (a fixed value and a computed one)",
+        src ->
+          Telescope.map(SrcNarrow.class)
+            .to(TgtWide.class)
+            .set(TgtWide::tenant)
+            .to("prod")
+            .set(TgtWide::seq)
+            .from(n -> n.name() == null ? 0 : n.name().length())
+            .map(src),
+        s
+      );
+      diffForward(
+        "SrcNarrow->TgtWide (a value computed where the source holds one)",
+        src ->
+          Telescope.map(SrcNarrow.class)
+            .to(TgtWide.class)
+            .set(TgtWide::tenant)
+            .from(n -> n.name() != null ? n.name().toUpperCase(Locale.ROOT) : null)
+            .set(TgtWide::seq)
+            .to(0)
+            .map(src),
+        s
+      );
+    }
+  }
+
+  // ---- a named mapper converting each element of a list of records ----
+  private void fuzzNamedMapper() {
+    final List<ContRec> samples = List.of(
+      new ContRec(List.of(new InnerRec("a", 1)), Set.of(), Map.of(), Optional.empty()),
+      new ContRec(List.of(new InnerRec("b", 2), new InnerRec(null, 0)), Set.of(), Map.of(), Optional.empty()),
+      new ContRec(List.of(), Set.of(), Map.of(), Optional.empty())
+    );
+    for (final var s : samples) {
+      diff(
+        "ContRec->ContRec2 (a named mapper over a list)",
+        ContRec.class,
+        ContRec2.class,
+        () ->
+          Telescope.map(ContRec.class)
+            .to(ContRec2.class)
+            .set(ContRec2::list)
+            .from(ContRec::list, Telescope.map(InnerRec.class).to(InnerRec2.class)),
+        s
+      );
+    }
+  }
+
   private void fuzzNullEdges() {
     diff("null PrimRec", PrimRec.class, PrimRec2.class, () -> Telescope.map(PrimRec.class).to(PrimRec2.class), null);
     diff("null PrimBean", PrimBean.class, PrimBean.class, () -> Telescope.map(PrimBean.class).to(PrimBean.class), null);
