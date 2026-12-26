@@ -195,7 +195,11 @@ class ChainRulesTest {
       RULES.filledTwice("Mappers.X", Gift.class, List.of("note", "number", "note"))
     );
     assertEquals(
-      "Mappers.X: Summary.number is filled twice\n  Keep one set(Summary::getNumber) or each(Summary::getNumber, ...)",
+      "Mappers.X fills number twice\n" +
+        "\n" +
+        "    Summary.number  String  filled by two words\n" +
+        "\n" +
+        "    Write  one of the two",
       RULES.filledTwice("Mappers.X", Summary.class, List.of("number", "number"))
     );
   }
