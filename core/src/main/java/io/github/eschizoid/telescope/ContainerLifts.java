@@ -7,6 +7,7 @@ import io.github.eschizoid.telescope.internal.MhIso;
 import io.github.eschizoid.telescope.internal.optics.Iso;
 import io.github.eschizoid.telescope.internal.pairing.Allocation;
 import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
+import io.github.eschizoid.telescope.internal.pairing.ContainerNotBuilt;
 import io.github.eschizoid.telescope.internal.pairing.ContainerView;
 import io.github.eschizoid.telescope.internal.pairing.Ordering;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
@@ -859,13 +860,23 @@ final class ContainerLifts {
     }
     if (ALLOCATION.builderKeepsPromise(declared)) {
       final var builder = Beans.intermediateAllocator(raw);
-      if (builder.get() != null) return orderingAware(raw, declared, kind, ignored -> builder.get());
+      if (builder.get() != null) return orderingAware(raw, declared, kind, ignored -> built(builder.get(), raw));
     }
     throw new IllegalStateException(
       decision instanceof Allocation.Refuse refuse
         ? refuse.reason()
         : PairingMessages.noReachableConstructor(canonical(raw))
     );
+  }
+
+  /**
+   * {@code value}, what a container's builder gave, where it is a {@code raw}; a builder giving a
+   * value of another class is refused naming the class, a failure of the application's, which the
+   * conversion of the property holding the container names by the property.
+   */
+  private static Object built(final Object value, final Class<?> raw) {
+    if (raw.isInstance(value)) return value;
+    throw ContainerNotBuilt.builtOther(canonical(raw), value.getClass().getName());
   }
 
   /**

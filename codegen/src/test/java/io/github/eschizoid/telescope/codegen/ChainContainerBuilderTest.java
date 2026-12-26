@@ -129,7 +129,18 @@ class ChainContainerBuilderTest {
           " public static class Builder<T> { @SuppressWarnings(\"unchecked\") public T build() {" +
           " return (T) new Impl<>(); } }"
       ),
-      REFUSED + NO_INSTANCE
+      "$.C$Impl"
+    ),
+    new Case(
+      "a builder whose build() gives a type variable bounded by the container, as @SuperBuilder writes it",
+      abstractWith(
+        "public static CBuilder<?, ?> builder() { return new ImplBuilder(); }" +
+          " public abstract static class CBuilder<X extends C<%4$s>, B extends CBuilder<X, B>> {" +
+          " public abstract X build(); }" +
+          " public static final class ImplBuilder extends CBuilder<C<%4$s>, ImplBuilder> {" +
+          " @Override public C<%4$s> build() { return new Impl<>(); } }"
+      ),
+      "$.C$Impl"
     ),
     new Case(
       "a class with a constructor, built through it beside its builder",
@@ -185,7 +196,7 @@ class ChainContainerBuilderTest {
         "public static Builder builder() { return new Builder(); }" +
           " public static final class Builder { public %3$s<%4$s> build() { return new %3$s<>(); } }"
       ),
-      REFUSED + NO_INSTANCE
+      "refused when given"
     ),
     new Case("no builder at all", abstractWith(""), REFUSED + NO_INSTANCE),
     new Case(
@@ -196,6 +207,38 @@ class ChainContainerBuilderTest {
       ),
       "$.C$Impl"
     )
+  );
+
+  /** Words of the runtime path's refusal of a value a builder gave that is not of its class. */
+  private static final String GAVE_OTHER = "could not be built: its builder's build() gave a ";
+
+  /**
+   * Cases the generated path refuses and the runtime path builds, each with the reason. Generated
+   * code judges a builder by the erasure of the type {@code build()} declares, so a {@code build()}
+   * giving a type variable the builder's own type arguments fix reads as giving {@code Object}
+   * there; the runtime path calls it and checks what it gives.
+   */
+  private static final Map<String, String> GENERATED_REFUSES = Map.of(
+    "a generic builder whose build() gives its type argument",
+    "generated code reads build()'s T as Object",
+    "a generic builder whose argument is a wildcard bounded by the container",
+    "generated code reads build()'s T as Object",
+    "a generic builder whose argument is a type variable bounded by the container",
+    "generated code reads build()'s T as Object",
+    "a builder class fixing a generic builder's argument to the container",
+    "generated code reads build()'s T as Object",
+    "a generic builder used raw, whose build() gives an Object",
+    "generated code reads build()'s T as Object"
+  );
+
+  /**
+   * Cases the generated path refuses while it compiles and the runtime path refuses when it is
+   * given the value, each with the reason: what a builder gives at run time is checked where it is
+   * given, naming the property.
+   */
+  private static final Map<String, String> REFUSED_WHEN_GIVEN = Map.of(
+    "a build() giving the JDK class the container extends",
+    "generated code reads build()'s declared class, the runtime path the value's"
   );
 
   @Test
@@ -225,7 +268,17 @@ class ChainContainerBuilderTest {
           ? c.owed()
           : (f.label().equals("Map") ? "{k=SB[v=a]}" : "[SB[v=a]]") + " in " + c.owed();
         final var name = c.name() + ", " + f.label();
-        if (!owes(owed, answers)) failures.add(name + ": owed " + owed + ", got " + answers);
+        final var refusedBuilt = answers.get(0).startsWith(REFUSED) && answers.get(0).contains(NO_INSTANCE);
+        if (GENERATED_REFUSES.containsKey(c.name())) {
+          if (!refusedBuilt || !answers.get(1).equals(owed)) failures.add(
+            name + ": owed refused and " + owed + ", got " + answers
+          );
+        } else if (REFUSED_WHEN_GIVEN.containsKey(c.name())) {
+          final var runtime = answers.get(1);
+          if (!refusedBuilt || !runtime.startsWith("IllegalStateException: items: ") || !runtime.contains(GAVE_OTHER)) {
+            failures.add(name + ": owed refused and refused when given, got " + answers);
+          }
+        } else if (!owes(owed, answers)) failures.add(name + ": owed " + owed + ", got " + answers);
       }
     }
     assertTrue(failures.isEmpty(), () -> failures.size() + " case(s) failed:\n  " + String.join("\n  ", failures));

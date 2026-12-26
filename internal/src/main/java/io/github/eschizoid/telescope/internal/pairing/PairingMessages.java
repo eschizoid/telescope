@@ -2178,6 +2178,15 @@ public final class PairingMessages {
   }
 
   /**
+   * A container class whose builder's {@code build()} gave a value of class {@code given}, which is
+   * no instance of it: {@code com.acme.Bag could not be built: its builder's build() gave a
+   * java.util.ArrayList, which is not one}.
+   */
+  public static String builderGaveOther(final String container, final String given) {
+    return container + " could not be built: its builder's build() gave a " + given + ", which is not one";
+  }
+
+  /**
    * A container class whose constructor threw {@code thrown} when a conversion built one, which the
    * exception carries as its cause: {@code com.acme.Bag could not be built: its constructor threw
    * java.lang.IllegalStateException: full}.

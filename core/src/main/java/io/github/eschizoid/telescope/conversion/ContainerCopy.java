@@ -1390,6 +1390,7 @@ public final class ContainerCopy {
    */
   public static RuntimeException under(final RuntimeException failure, final String property) {
     if (failure instanceof ValueRefused needed) return needed.under(property);
+    if (failure instanceof ContainerNotBuilt unbuilt) return unbuilt.under(property);
     return failure instanceof RefusedValueException refused ? refused.under(property) : failure;
   }
 

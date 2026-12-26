@@ -10287,9 +10287,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     for (final var m : ElementFilter.methodsIn(processingEnv.getElementUtils().getAllMembers(builderEl))) {
       if (m.getModifiers().contains(Modifier.STATIC) || !m.getModifiers().contains(Modifier.PUBLIC)) continue;
       if (!m.getParameters().isEmpty() || !m.getSimpleName().contentEquals("build")) continue;
-      // What build() gives is read as the builder's type arguments fix it, as a call of it is.
-      final var gives = ((ExecutableType) types.asMemberOf((DeclaredType) factory.getReturnType(), m)).getReturnType();
-      if (types.isAssignable(allocation.builderGives(gives), types.erasure(container))) {
+      if (types.isAssignable(types.erasure(m.getReturnType()), types.erasure(container))) {
         return el.getQualifiedName().toString();
       }
     }

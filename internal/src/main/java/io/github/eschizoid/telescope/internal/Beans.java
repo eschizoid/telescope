@@ -5,7 +5,6 @@ import io.github.eschizoid.telescope.internal.optics.Lens;
 import io.github.eschizoid.telescope.internal.pairing.BeanWriteStrategy;
 import io.github.eschizoid.telescope.internal.pairing.CollectionLinks;
 import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
-import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PairingRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
@@ -22,7 +21,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
-import java.lang.reflect.TypeVariable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -89,8 +87,6 @@ public final class Beans {
   private static final ReflectionProps PROPS = new ReflectionProps();
 
   private static final PairingRules<Type> RULES = new PairingRules<>(PROPS);
-
-  private static final ContainerAllocation<Type> ALLOCATION = new ContainerAllocation<>(PROPS);
 
   // Per-class cache of each property's setter choice, filled one property at a time as a write
   // path asks for it, so a lens checking its property on every write pays one map lookup.
@@ -243,7 +239,7 @@ public final class Beans {
       if (
         Modifier.isStatic(builderMethod.getModifiers()) &&
         Modifier.isPublic(builderMethod.getModifiers()) &&
-        builderRoute(type, builderMethod)
+        builderRoute(builderMethod)
       ) {
         return builderDefaultSupplier(type, builderMethod);
       }
@@ -254,32 +250,16 @@ public final class Beans {
   }
 
   /**
-   * Whether {@code builderMethod}, a static {@code builder()} of {@code type}, is a route to an
-   * instance of {@code type}: no class the type it returns is nested in is private, since code
-   * outside them, generated or written by hand, cannot call a method on it, and that type's public
-   * {@code build()} taking nothing gives {@code type} or a subclass, so what it builds is one. What
-   * {@code build()} gives is read as the builder's type arguments fix it, as Java reads a call of
-   * it: a {@code Builder<Bag>} whose {@code build()} gives its {@code T} gives a {@code Bag}, as
-   * {@link ContainerAllocation#builderGives} reads it.
+   * Whether {@code builderMethod}, a public static {@code builder()}, is a route code outside the
+   * builder's class can take: no class the type it returns is nested in is private, since no code
+   * outside them, generated or written by hand, can call {@code build()} on it. What {@code
+   * build()} gives is checked where it is given, by the allocation that calls it.
    */
-  private static boolean builderRoute(final Class<?> type, final Method builderMethod) {
-    final var builder = builderMethod.getReturnType();
-    for (var c = builder; c != null; c = c.getEnclosingClass()) if (Modifier.isPrivate(c.getModifiers())) return false;
-    final Method build;
-    try {
-      build = builder.getMethod("build");
-    } catch (final NoSuchMethodException e) {
-      return false;
+  private static boolean builderRoute(final Method builderMethod) {
+    for (var c = builderMethod.getReturnType(); c != null; c = c.getEnclosingClass()) {
+      if (Modifier.isPrivate(c.getModifiers())) return false;
     }
-    var built = PROPS.memberOf(build.getGenericReturnType(), build.getDeclaringClass(), builder);
-    if (
-      built instanceof TypeVariable<?> variable &&
-      builderMethod.getGenericReturnType() instanceof ParameterizedType given
-    ) {
-      final var at = Arrays.asList(builder.getTypeParameters()).indexOf(variable);
-      if (at >= 0) built = given.getActualTypeArguments()[at];
-    }
-    return type.isAssignableFrom((Class<?>) ALLOCATION.builderGives(built));
+    return true;
   }
 
   /**

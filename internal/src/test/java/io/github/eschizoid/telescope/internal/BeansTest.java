@@ -1674,22 +1674,6 @@ class BeansTest {
       }
     }
 
-    /** A class whose builder's build() gives a class it is not. */
-    public abstract static class MisBuilt {
-
-      public static Builder builder() {
-        return new Builder();
-      }
-
-      /** Builds an Object rather than a MisBuilt. */
-      public static final class Builder {
-
-        public Object build() {
-          return new Object();
-        }
-      }
-    }
-
     /** A class whose generic builder's build() gives the builder's type argument. */
     public abstract static class GenericBuilt {
 
@@ -1720,12 +1704,6 @@ class BeansTest {
     @DisplayName("a builder type no code outside its class can name is no route, so there is no allocator")
     void privateBuilderTypeYieldsNoAllocator() {
       assertNull(Beans.intermediateAllocator(PrivateBuilt.class).get());
-    }
-
-    @Test
-    @DisplayName("a builder whose build() gives a class the type is not is no route, so there is no allocator")
-    void buildOfAnotherClassYieldsNoAllocator() {
-      assertNull(Beans.intermediateAllocator(MisBuilt.class).get());
     }
 
     @Test
