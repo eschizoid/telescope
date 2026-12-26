@@ -60,6 +60,62 @@ annotation on it; `map` is a static import from `Telescope`.
 names it. `check` is `map` for what a client sent: it gives the order, or refuses with every problem at once, which
 Spring and Quarkus answer with a 422 naming each field ([every problem at once](docs/checking.md)).
 
+## The same three mappers in MapStruct
+
+If you write MapStruct today, this is the shop above in MapStruct 1.6.3, with its strict settings, giving the same
+receipt:
+
+<!-- prettier-ignore -->
+```java
+import static org.mapstruct.MappingConstants.ComponentModel.SPRING;
+import static org.mapstruct.ReportingPolicy.ERROR;
+
+@Mapper(
+    componentModel = SPRING,
+    uses = {Catalog.class, Pricing.class},
+    unmappedTargetPolicy = ERROR,
+    unmappedSourcePolicy = ERROR)
+public interface OrderMapper {
+
+  // a cart item becomes an order item, at the shop's price
+  @Mapping(target = "price", source = "item")
+  Item toItem(CartItem item);
+
+  // what comes in becomes what is stored
+  @Mapping(target = "margin", source = "checkout")
+  Order toOrder(Checkout checkout);
+
+  // what is stored becomes what the customer sees
+  @BeanMapping(ignoreUnmappedSourceProperties = "margin")
+  @Mapping(target = "customerName", source = "customer.name", defaultValue = "walk-in")
+  @Mapping(target = "total", expression = "java(order.total())")
+  Receipt toReceipt(Order order);
+
+  @SubclassMapping(source = Card.class, target = CardView.class)
+  @SubclassMapping(source = PayPal.class, target = PayPalView.class)
+  PaymentView toPaymentView(Payment payment);
+}
+```
+
+Both stop the build when the receipt gains a field nothing fills, or a third kind of payment appears. They differ in
+what they say about a field nobody reads: MapStruct's `toReceipt` stops when the order gains one, telescope's `RECEIPT`
+only as a `mapAll`; telescope's `ITEM` and `ORDER` stop when the cart item or the checkout gains one, MapStruct's do
+not, because a whole parameter used as `source` counts as read; a call written in an `expression` gets that check back.
+Telescope checks with `telescope-codegen` on the annotation processor path.
+
+- **Names.** MapStruct names a property or a parameter in a string, eight times here, and calls `order.total()` inside a
+  ninth; telescope names each with a method reference.
+- **A rename** stops both builds. An IDE's plain rename follows telescope's method references, and MapStruct's strings
+  only with its plugin.
+- **The payment.** MapStruct needs a method and one line for each kind; telescope matches a sealed interface's cases by
+  their fields.
+- **The item list.** MapStruct finds `toItem` on its own. Telescope asks you to name it: `each(Order::getItems, ITEM)`.
+
+MapStruct still does things telescope does not: it needs no library at run time, maps the inverse direction, takes
+several sources, `@Context`, `@BeforeMapping` and `@AfterMapping`, `Stream` and class hierarchies that are not sealed,
+and matches an interface's properties by name. Both run in one build, so you can move one mapper at a time
+([migration guide](docs/mapstruct-migration.md)).
+
 ## Everything a mapper can say
 
 The order leaves, and the customer gets an email. One mapper, and each line says one thing:
@@ -286,21 +342,8 @@ Everything is on Maven Central under `io.github.eschizoid`:
 
 ## Coming from MapStruct
 
-| MapStruct                                                        | telescope                                                                                   |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `@Mapping(target = "customerName", source = "customer.name")`    | `.set(Receipt::customerName).from(Order::getCustomer, Customer::getName)`                   |
-| `defaultValue = "walk-in"`                                       | `.orElse("walk-in")`                                                                        |
-| `@Mapping(target = "total", expression = "java(order.total())")` | `.set(Receipt::total).from(Order::total)`                                                   |
-| `dateFormat = "dd/MM/yyyy"`                                      | `.from(Shipment::shippedOn, DAY::format)`                                                   |
-| `@Mapper(uses = ItemMapper.class)`                               | `.each(Order::getItems, ITEM)`                                                              |
-| an abstract mapper with the catalog injected                     | `.set(Item::getPrice).using(Catalog::price)`                                                |
-| `@ValueMapping(source = "ARCHIVED", target = "CLOSED")`          | `.set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED)`                             |
-| `@SubclassMapping` for each payment                              | nothing: the cases of a sealed interface match by their fields                              |
-| `@MappingTarget` to update an entity you already hold            | `ORDER_CHANGES.update(order, changes)`, in [changing an object](docs/changing-an-object.md) |
-
-MapStruct still does things telescope does not: map the inverse direction, take several sources, `@Context`,
-`@BeforeMapping` and `@AfterMapping`, `Stream`, and class hierarchies that are not sealed. Both run in one build, so you
-can move one mapper at a time ([migration guide](docs/mapstruct-migration.md)).
+[From MapStruct to telescope](docs/mapstruct-migration.md) moves a mapper over one at a time, with the shop's MapStruct
+words and the telescope words for them.
 
 ## Changing values deep inside an object
 

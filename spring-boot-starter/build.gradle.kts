@@ -325,6 +325,8 @@ dependencies {
     "shopTestImplementation"(testFixtures(project(":codegen")))
     "shopTestImplementation"(project(":codegen"))
     "shopTestImplementation"("org.mapstruct:mapstruct:1.6.3")
+    // compiles the README's MapStruct block, beside the shop's model, in the test that holds its claims
+    "shopTestImplementation"("org.mapstruct:mapstruct-processor:1.6.3")
     "shopTestRuntimeOnly"(libs.h2)
 }
 
