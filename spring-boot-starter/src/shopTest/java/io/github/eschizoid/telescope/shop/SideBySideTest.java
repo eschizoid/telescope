@@ -151,14 +151,16 @@ class SideBySideTest {
       final var mapStruct = make(loader, "OrderMapperImpl");
       final var orders = loader.loadClass(PACKAGE + ".OrderMappers");
       @SuppressWarnings("unchecked")
-      final var order = ((Mapper<Object, Object>) orders.getField("ORDER").get(null)).with(
+      final var order = ((Mapper<Object, Object>) constant(orders, "ORDER")).with(
         make(loader, "Catalog"),
         make(loader, "Pricing")
       );
       @SuppressWarnings("unchecked")
-      final var receipt = (Mapper<Object, Object>) orders.getField("RECEIPT").get(null);
+      final var receipt = (Mapper<Object, Object>) constant(orders, "RECEIPT");
       final var toOrder = mapStruct.getClass().getMethod("toOrder", loader.loadClass(PACKAGE + ".Checkout"));
       final var toReceipt = mapStruct.getClass().getMethod("toReceipt", loader.loadClass(PACKAGE + ".Order"));
+      toOrder.setAccessible(true);
+      toReceipt.setAccessible(true);
       var compared = 0;
       for (final var customer : new Object[] { make(loader, "Customer", "Ada Lovelace", "ada@example.com"), null }) {
         for (final var payment : List.of(make(loader, "Card", "4242"), make(loader, "PayPal", "ada@example.com"))) {
@@ -283,6 +285,16 @@ class SideBySideTest {
       "MapStruct names a property or a parameter in a string, eight times here, and calls `order.total()` inside a ninth.",
       "**The item list.** MapStruct finds `toItem` on its own. Telescope asks you to name it: `each(Order::getItems, ITEM)`."
     );
+  }
+
+  /**
+   * The value of {@code owner}'s static field {@code name}, which the test reads from another
+   * package at run time, since the loader defines the shop's classes itself.
+   */
+  private static Object constant(final Class<?> owner, final String name) throws ReflectiveOperationException {
+    final var field = owner.getField(name);
+    field.setAccessible(true);
+    return field.get(null);
   }
 
   /** An instance of the shop's class {@code name} of {@code loader}, made of {@code args}. */
