@@ -1,4 +1,3 @@
 package io.github.eschizoid.telescope.sealedroots;
 
-public record SvX(String name, SvShape shape) {
-}
+public record SvX(String name, SvShape shape) {}

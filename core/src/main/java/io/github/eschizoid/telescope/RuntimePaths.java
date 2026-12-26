@@ -32,8 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * generated code was found for it.
  *
  * <p>A chain built in a method, a lambda or a test is never a field and never a bean, so it runs on
- * the runtime path on purpose and nothing is said of it. A chain a static field holds is compiled by
- * the processor, so its first use warns once per class and pair, saying why it has no generated
+ * the runtime path on purpose and nothing is said of it. A chain a static field holds is compiled
+ * by the processor, so its first use warns once per class and pair, saying why it has no generated
  * code: the processor did not compile the class, it did and {@code ServiceLoader} finds no provider
  * for it, or the code on the class path was generated from other words.
  *
@@ -52,11 +52,7 @@ final class RuntimePaths {
   private static final Logger LOGGER = System.getLogger(Telescope.class.getName());
 
   /** The types a mapper factory returns, which a starter registers a field of as a bean. */
-  private static final Set<Class<?>> MAPPER_TYPES = Set.of(
-    Mapper.class,
-    MapChain.class,
-    Updater.class
-  );
+  private static final Set<Class<?>> MAPPER_TYPES = Set.of(Mapper.class, MapChain.class, Updater.class);
 
   /** A static field of a mapper type for a pair, and whether it is declared as a chain. */
   record MapperField(String name, Class<?> source, Class<?> target, boolean chainTyped) {}
@@ -222,8 +218,8 @@ final class RuntimePaths {
   /**
    * The static fields of {@code caller} declared as a {@code Mapper} or {@code MapChain} of a pair,
    * in the order the class declares them, with the chain each holds: a field holding a mapper of
-   * another kind is left out, and one its class has not set yet is kept with no chain. None inside a
-   * native image, which reads no field, or where the fields cannot be read.
+   * another kind is left out, and one its class has not set yet is kept with no chain. None inside
+   * a native image, which reads no field, or where the fields cannot be read.
    */
   static List<DeclaredChain> declaredChains(final Class<?> caller) {
     final var fields = FIELDS.get(caller);

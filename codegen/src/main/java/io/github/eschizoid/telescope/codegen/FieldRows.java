@@ -92,6 +92,7 @@ final class FieldRows {
   private static final String MAPPING_FQN = "io.github.eschizoid.telescope.mapping.Mapping";
   private static final String BRIDGE_FQN = "io.github.eschizoid.telescope.annotations.Bridge";
   private static final Set<String> DISPATCHING = Set.of("mapper", "mapperForward");
+
   /** What the reader found for a field. */
   sealed interface Result permits Parsed, Refused {}
 
@@ -157,8 +158,7 @@ final class FieldRows {
     // For a mapAll(...) chain, what it insists is read: whether it is one, what its words read,
     // the chains it hands the whole source to, which read for it, and what its except names.
     MapAll mapAll
-  ) implements Result {
-  }
+  ) implements Result {}
 
   /**
    * A {@code from} whose value names the entity target property {@code property} refers to: the
@@ -2252,7 +2252,6 @@ final class FieldRows {
 
     /** The target property the last constant or compute row read fills. */
     private String lastFilled;
-
 
     /** The classes a path of these rows steps through below its root, by qualified name. */
     private final Set<String> pathIntermediates = new HashSet<>();
@@ -4707,7 +4706,6 @@ final class FieldRows {
             )
       );
     }
-
 
     /**
      * What a {@code service(...)} argument calls, as the generated bridge writes it: the Java

@@ -155,5 +155,4 @@ class NavigatorFusionTest {
     assertEquals("CREW", out.getTitle());
     assertEquals("c-1", out.getCode());
   }
-
 }

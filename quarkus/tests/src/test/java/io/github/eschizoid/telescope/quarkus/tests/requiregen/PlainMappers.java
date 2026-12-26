@@ -8,5 +8,4 @@ public final class PlainMappers {
   public record Thing(String name) {}
 
   public record ThingDto(String name) {}
-
 }

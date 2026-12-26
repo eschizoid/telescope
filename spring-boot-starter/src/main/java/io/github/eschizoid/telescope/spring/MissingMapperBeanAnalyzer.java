@@ -22,12 +22,12 @@ import org.springframework.boot.diagnostics.analyzer.AbstractInjectionFailureAna
 import org.springframework.core.Ordered;
 
 /**
- * Explains a startup that failed because no bean at all has the type a {@code Mapper<A, B>},
- * {@code MapChain<A, B>} or {@code Updater<A, B>} injection point asks for. The starter registers a
- * bean only for a chain field telescope-codegen compiled, so a module whose build lost the
- * processor leaves the injection point with nothing to take; and a chain field of the pair
- * declared as another of the three types is a bean of that type, which the analysis names, every
- * such field by its binary name.
+ * Explains a startup that failed because no bean at all has the type a {@code Mapper<A, B>}, {@code
+ * MapChain<A, B>} or {@code Updater<A, B>} injection point asks for. The starter registers a bean
+ * only for a chain field telescope-codegen compiled, so a module whose build lost the processor
+ * leaves the injection point with nothing to take; and a chain field of the pair declared as
+ * another of the three types is a bean of that type, which the analysis names, every such field by
+ * its binary name.
  *
  * <p>Ordered first, it answers only for a missing bean of these types when the context holds no
  * bean of the injection point's type, its own or an ancestor's, and for any other failure answers
@@ -39,11 +39,7 @@ public final class MissingMapperBeanAnalyzer
   implements Ordered
 {
 
-  private static final Set<Class<?>> MAPPER_TYPES = Set.of(
-    Mapper.class,
-    MapChain.class,
-    Updater.class
-  );
+  private static final Set<Class<?>> MAPPER_TYPES = Set.of(Mapper.class, MapChain.class, Updater.class);
 
   private final BeanFactory beanFactory;
 

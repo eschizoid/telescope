@@ -61,9 +61,9 @@ import java.util.function.Supplier;
  *
  * <p>The copy and what a persistence module says of a property go through one {@link Policy}. The
  * standard policy is the behavior described above. A module that knows more about a container, such
- * as whether a persistence provider has loaded it, replaces the policy as a whole by registering one
- * implementation of {@link Policy} through {@link ServiceLoader}; every mapper and every generated
- * class then takes it.
+ * as whether a persistence provider has loaded it, replaces the policy as a whole by registering
+ * one implementation of {@link Policy} through {@link ServiceLoader}; every mapper and every
+ * generated class then takes it.
  *
  * <p>Public so generated code in any package can call it; not meant to be called directly.
  */
@@ -1170,7 +1170,6 @@ public final class ContainerCopy {
     return POLICY == STANDARD ? standardCopy(source, declared) : (C) POLICY.copy(source, declared);
   }
 
-
   /** Whether collection {@code property} of {@code owner} may be replaced through its setter. */
   static boolean replaceable(final Object owner, final String property) {
     return POLICY.replaceable(Beans.persistentClassOf(owner), property);
@@ -1239,7 +1238,6 @@ public final class ContainerCopy {
     final var call = (BiConsumer<Object, Object>) adder;
     for (final var element : elements) call.accept(owner, element);
   }
-
 
   /**
    * The standard copy: a shallow copy of {@code source} into its own class where it is a JDK

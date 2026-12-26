@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope.sealedroots;
 
-
 public final class ScGroup implements ScShape {
 
   private ScNode node;

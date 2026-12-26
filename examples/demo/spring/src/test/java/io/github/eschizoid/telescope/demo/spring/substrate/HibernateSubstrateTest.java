@@ -3,7 +3,6 @@ package io.github.eschizoid.telescope.demo.spring.substrate;
 import static io.github.eschizoid.telescope.Telescope.map;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.MetadataHolderProbe;
 import java.util.List;
@@ -152,5 +151,4 @@ class HibernateSubstrateTest {
     assertThat(carol.manager()).as("the back-edge to bob is cut").isEqualTo(Optional.empty());
     assertThat(carol.reports()).isEmpty();
   }
-
 }

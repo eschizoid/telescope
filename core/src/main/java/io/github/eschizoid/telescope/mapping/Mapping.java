@@ -3,21 +3,11 @@ package io.github.eschizoid.telescope.mapping;
 import io.github.eschizoid.telescope.Edit;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.Telescope.Accessor;
-import io.github.eschizoid.telescope.conversion.BridgeFn;
-import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
-import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.io.Serializable;
-import java.text.DecimalFormat;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.time.temporal.TemporalAccessor;
-import java.util.ArrayList;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -56,10 +46,7 @@ import java.util.function.Supplier;
  * package — {@link SameTypedTo}, {@link TypedTransformTo}, {@link Via}, {@link Drop}. Users
  * construct via the static factories below; the record types are not public API.
  */
-public sealed interface Mapping<A, B>
-  extends MapStep
-  permits Constant, Compute, ComputeFromSource, Each
-{
+public sealed interface Mapping<A, B> extends MapStep permits Constant, Compute, ComputeFromSource, Each {
   /**
    * Source class this row keys against — the class the source accessor is applied to, recovered via
    * {@code SerializedLambda}. For a getter inherited from a superclass that is the subclass the row
@@ -391,5 +378,4 @@ public sealed interface Mapping<A, B>
       return get();
     }
   }
-
 }

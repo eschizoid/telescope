@@ -1,7 +1,6 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.conversion.Checks;
-import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.ResultCheck;
@@ -103,9 +102,10 @@ final class TelescopeFixups {
     for (var i = 0; i < fixups.size(); i++) {
       final var fx = fixups.get(i);
       final var inPlace = plans.get(fx);
-      t = inPlace != null && t != null
-        ? inPlace.write(t, values[i], wordTarget(fx))
-        : ((Telescope<T, Object>) wordTarget(fx)).set(t, values[i]);
+      t =
+        inPlace != null && t != null
+          ? inPlace.write(t, values[i], wordTarget(fx))
+          : ((Telescope<T, Object>) wordTarget(fx)).set(t, values[i]);
     }
     return t;
   }

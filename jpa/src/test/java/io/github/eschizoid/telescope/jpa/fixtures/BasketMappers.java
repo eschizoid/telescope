@@ -8,5 +8,4 @@ package io.github.eschizoid.telescope.jpa.fixtures;
 public final class BasketMappers {
 
   private BasketMappers() {}
-
 }

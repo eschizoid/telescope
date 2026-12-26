@@ -232,9 +232,9 @@ final class ServiceThreading {
 
   /**
    * {@code text} with the services handed to every call of {@code methods} made without a
-   * qualifier, and every call of a callee's methods; a method reference to one of the bridge's methods, of which
-   * {@code arity} holds how many parameters each declares, becomes a lambda handing them on. String
-   * and character literals and comments are left alone.
+   * qualifier, and every call of a callee's methods; a method reference to one of the bridge's
+   * methods, of which {@code arity} holds how many parameters each declares, becomes a lambda
+   * handing them on. String and character literals and comments are left alone.
    */
   private static String calls(
     final String text,

@@ -139,24 +139,6 @@ public interface BridgeProvider {
     return List.of();
   }
 
-  /**
-   * For a bridge a field declared, the target's properties, which {@code TwoWayMapper.into} writes.
-   * Empty for a bridge a class declared.
-   */
-  default List<String> targetProperties() {
-    return List.of();
-  }
-
-  /**
-   * For a bridge a field declared, whether the bridge updates a target in place itself, which the
-   * field's mapper's {@code TwoWayMapper.into} then calls: true where the target is a bean with a
-   * setter for every property the bridge writes. False for a bridge a class declared, and where
-   * {@code into} writes through the setters it looks up at run time instead.
-   */
-  default boolean writesInto() {
-    return false;
-  }
-
   /** As {@link #mapper}, for a {@code Telescope.mapperForward} call and its forward mapper. */
   default Mapper<?, ?> forwardMapper(final Mapper<?, ?> built, final BridgeGrant grant) {
     return built;

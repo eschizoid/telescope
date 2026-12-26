@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope.sealedroots;
 
-
 /** The root of a cycle that runs through the cases of two sealed fields. */
 public class ScSrc {
 

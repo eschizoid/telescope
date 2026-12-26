@@ -41,7 +41,6 @@ import io.github.eschizoid.telescope.mapping.Mapping;
 import io.github.eschizoid.telescope.mapping.Served;
 import java.io.IOException;
 import java.io.Serial;
-import java.io.Serializable;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.invoke.MethodType;
@@ -66,7 +65,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -126,8 +124,8 @@ public final class DeepMap {
   /**
    * What a chain started from {@code caller} for the pair resolves to: the provider of the class
    * the processor generated for the field holding it, which the chain dispatches to, and the node
-   * {@code explain()} reports for the path the mapper runs on. A chain no field of {@code caller} is
-   * known to hold has neither.
+   * {@code explain()} reports for the path the mapper runs on. A chain no field of {@code caller}
+   * is known to hold has neither.
    */
   record Declaration(BridgeProvider provider, OpticNode.Declared node) {
     static final Declaration NONE = new Declaration(null, null);
@@ -137,10 +135,10 @@ public final class DeepMap {
    * The {@link Declaration} for a chain started by {@code map(...)} from {@code caller}'s static
    * initialiser and held by its field {@code field}, or by no field known where null, whose words
    * are of the kinds {@code kinds} and name the accessors {@code accessors} gives. Two fields may
-   * hold chains of one pair, so a held chain's code is found by its field. A provider generated from
-   * words of other kinds is passed over, and the runtime mapper is built from the words instead,
-   * since the code was generated from another version of the chain: the processor stopped running
-   * on the class and an older class stayed on the class path.
+   * hold chains of one pair, so a held chain's code is found by its field. A provider generated
+   * from words of other kinds is passed over, and the runtime mapper is built from the words
+   * instead, since the code was generated from another version of the chain: the processor stopped
+   * running on the class and an older class stayed on the class path.
    */
   static Declaration chainDeclaration(
     final Class<?> caller,
@@ -626,8 +624,8 @@ public final class DeepMap {
 
   /**
    * The walk's questions, answered as the build answers them: a chain converts every pair below its
-   * own by name, through no bridge of its own, and the cases of two sealed interfaces pair as {@link
-   * SealedCases} pairs them.
+   * own by name, through no bridge of its own, and the cases of two sealed interfaces pair as
+   * {@link SealedCases} pairs them.
    */
   private record Walking(SealedCases sealedCases) implements PairWalk.Decisions<Type> {
     @Override
@@ -673,9 +671,9 @@ public final class DeepMap {
   }
 
   /**
-   * A word whose target path writes the top-level target, with that path started at the chain's
-   * own target class, checked against it, or refused, through {@link #targetRooted}. An {@code
-   * each} is returned unchanged.
+   * A word whose target path writes the top-level target, with that path started at the chain's own
+   * target class, checked against it, or refused, through {@link #targetRooted}. An {@code each} is
+   * returned unchanged.
    */
   @SuppressWarnings("unchecked")
   private static Mapping<?, ?> rootedRow(final Mapping<?, ?> row, final Class<?> topSource, final Class<?> topTarget) {
@@ -988,9 +986,7 @@ public final class DeepMap {
     if (!(srcType instanceof Class<?> srcCls) || !(tgtType instanceof Class<?> tgtCls)) return false;
     if (!(PAIRING.decidePair(srcType, tgtType, "") instanceof PairDecision.RecursePair)) return false;
     final var pair = new TypePair(srcCls, tgtCls);
-    return (
-      overrides.getOrDefault(pair, List.of()).isEmpty() && !inheritsRows(overrides, pair)
-    );
+    return (overrides.getOrDefault(pair, List.of()).isEmpty() && !inheritsRows(overrides, pair));
   }
 
   /**
@@ -1041,8 +1037,8 @@ public final class DeepMap {
 
   /**
    * Build the Iso for {@code (source, target)} and store it in {@code cache}. {@code topStepsOut}
-   * is non-null for the chain's own pair, whose words apply there, and null for every pair below it,
-   * which converts by its names.
+   * is non-null for the chain's own pair, whose words apply there, and null for every pair below
+   * it, which converts by its names.
    */
   private static <S, T> void populateIso(
     final Class<S> source,
@@ -1056,7 +1052,8 @@ public final class DeepMap {
     final SealedCases sealedCases,
     // Introspection collector: non-null only for the top-level pair, where each field decision
     // appends one OpticNode as it is made. Recursive (nested-pair) Iso-building calls pass null;
-    // nested dotted paths are captured separately by collectNested from the top-level pair, so the
+    // nested dotted paths are captured separately by collectNested from the top-level pair, so
+    // the
     // collector is not threaded through the Iso recursion.
     final List<OpticNode> trailOut,
     // The back-reference the owner fills where the pair is reached as its collection's elements.
@@ -1165,7 +1162,11 @@ public final class DeepMap {
         claimedTgt.add(name);
         byTargetName.put(
           name,
-          new FieldStep(null, name, Placeholders.placeholderIsoFor(rawClassOf(tgtRefl.genericType(target, name)), false))
+          new FieldStep(
+            null,
+            name,
+            Placeholders.placeholderIsoFor(rawClassOf(tgtRefl.genericType(target, name)), false)
+          )
         );
         if (trailOut != null) trailOut.add(new OpticNode.Skipped(name, OpticNode.Reason.GENERATED));
       }
@@ -1193,7 +1194,8 @@ public final class DeepMap {
         if (trailOut != null) trailOut.add(new OpticNode.Skipped(ownerFilled, OpticNode.Reason.BACK_REFERENCE));
       }
       // A target field no word writes pairs with the source field of its name only when no word
-      // reads that source field. At a chain's own pair, a target property a constant or compute word
+      // reads that source field. At a chain's own pair, a target property a constant or compute
+      // word
       // writes takes no source property of its name, so that value is the word's on every call and
       // the source's property of the name is read by nothing unless a word reads it.
       final var tgtNames = tgtRefl.names(target);
@@ -1213,8 +1215,10 @@ public final class DeepMap {
       final var byName = new HashSet<>(match.matched());
       for (final var name : tgtNames) {
         if (claimedTgt.contains(name)) continue;
-        // A target field nothing pairs with by name gets a placeholder, which a word writing through
-        // that field overlays; the chain's rules refused one nothing fills before anything was built.
+        // A target field nothing pairs with by name gets a placeholder, which a word writing
+        // through
+        // that field overlays; the chain's rules refused one nothing fills before anything was
+        // built.
         if (!byName.contains(name)) {
           // A property a constant or a computed value writes, into a bean built through its
           // setters, is written once, in place, once the bean is built, so the build leaves its
@@ -1246,7 +1250,8 @@ public final class DeepMap {
         final var back = ContainerCopy.backReference(target, name);
         cache.reaching(back == null ? null : elementPairOf(autoSrcType, autoTgtType), back);
         // A property the persistence mapping makes a reference to another entity is written as the
-        // entity its source names by identifier. At a chain's own pair, and wherever the pair is not
+        // entity its source names by identifier. At a chain's own pair, and wherever the pair is
+        // not
         // reached through the owner's collection, a back-reference is such a reference too.
         final var reference = EditReferences.conversion(
           target,
@@ -1265,7 +1270,17 @@ public final class DeepMap {
           reference != null
             ? reference
             : checkedAgainstFixed(
-                autoIso(autoSrcType, autoTgtType, name, overrides, beanRefl, cache, cyclicPairs, inProgress, sealedCases),
+                autoIso(
+                  autoSrcType,
+                  autoTgtType,
+                  name,
+                  overrides,
+                  beanRefl,
+                  cache,
+                  cyclicPairs,
+                  inProgress,
+                  sealedCases
+                ),
                 autoPaired,
                 new RowSides(source, target, name, name),
                 name
@@ -1293,8 +1308,10 @@ public final class DeepMap {
           addDispatched(trailOut, name, autoSrcType, autoTgtType, sealedCases);
         }
       }
-      // At the chain's own pair, a property one unconditional word writes, into a bean built through
-      // its setters, is left to that word even where a source property of its name pairs with it, so
+      // At the chain's own pair, a property one unconditional word writes, into a bean built
+      // through
+      // its setters, is left to that word even where a source property of its name pairs with it,
+      // so
       // its setter runs once.
       if (topStepsOut != null && !onceTgt.isEmpty() && PathWrites.inPlace(target, tgtRefl)) {
         for (final var name : onceTgt) {
@@ -1311,7 +1328,8 @@ public final class DeepMap {
 
       // The target is refused here when the strategy it is built through cannot build it, or would
       // not write a property the chain writes: a setter that cannot take a value of the property's
-      // own type, and a setters strategy with no setter for it. How each collection the chain writes
+      // own type, and a setters strategy with no setter for it. How each collection the chain
+      // writes
       // is tied to its owner, through the owner's adder, remover and the element's back-reference,
       // is decided once here.
       final var ties = PairTies.of(target, source, tgtRefl, srcRefl, byTargetName.values(), overrides, trailOut);
@@ -1377,33 +1395,35 @@ public final class DeepMap {
       var forward = Match.<Object, Object>of((Class<Object>) source);
       for (final var pair : sealedCases.pairsOf(key)) {
         final Iso<Object, Object> caseIso = eraseIso(
-            autoIso(
-              pair.source,
-              pair.target,
-              pair.source.getSimpleName(),
-              overrides,
-              beanRefl,
-              cache,
-              cyclicPairs,
-              inProgress,
-              sealedCases
-            )
-          );
+          autoIso(
+            pair.source,
+            pair.target,
+            pair.source.getSimpleName(),
+            overrides,
+            beanRefl,
+            cache,
+            cyclicPairs,
+            inProgress,
+            sealedCases
+          )
+        );
         forward = forward.when((Class<Object>) pair.source, caseIso::to);
         if (trailOut != null) trailOut.add(new OpticNode.Dispatched("", pair.source, pair.target));
       }
       final var to = forward.exhaustive();
       cache.put(
         key,
-        Iso.of(value -> value == null ? null : to.apply(value), value -> {
-          throw new UnsupportedOperationException("a map(...).to(...) mapper converts forward only");
-        })
+        Iso.of(
+          value -> value == null ? null : to.apply(value),
+          value -> {
+            throw new UnsupportedOperationException("a map(...).to(...) mapper converts forward only");
+          }
+        )
       );
     } finally {
       inProgress.pop();
     }
   }
-
 
   // ---------- Per-component auto resolution ----------
 
@@ -1551,9 +1571,9 @@ public final class DeepMap {
   /**
    * {@code iso}, an {@code each}'s conversion, with its result checked against the class the target
    * property takes before it is written: the class the member the property's type chooses takes
-   * ({@link Beans#writtenClass}), or, where narrower, the class the target fixes the property's type
-   * variable to ({@link #fixedBy}). An {@code each} whose mapper returns a class no value of which
-   * the property can take is refused here, while the mapper is built.
+   * ({@link Beans#writtenClass}), or, where narrower, the class the target fixes the property's
+   * type variable to ({@link #fixedBy}). An {@code each} whose mapper returns a class no value of
+   * which the property can take is refused here, while the mapper is built.
    */
   @SuppressWarnings("unchecked")
   private static Iso<?, ?> eachChecked(
@@ -2093,7 +2113,6 @@ public final class DeepMap {
       elementTypeMatches(tgtShape.elementType(), mapperTgt)
     );
   }
-
 
   /** The pair a row converts at and the two properties it reads and writes, named for a refusal. */
   private record RowSides(Class<?> source, Class<?> target, String srcField, String tgtField) {}
@@ -2807,7 +2826,6 @@ public final class DeepMap {
       return decided;
     }
 
-
     /** The case pairs already decided for {@code roots}, or null when the mapper never met it. */
     List<TypePair> decided(final TypePair roots) {
       return paired.get(roots);
@@ -2826,7 +2844,6 @@ public final class DeepMap {
       );
     }
   }
-
 
   /**
    * A bean side built from {@code arr} through {@code writer}, which fills some collection through
@@ -2854,7 +2871,12 @@ public final class DeepMap {
     static final PairTies NONE = new PairTies(null, new ContainerCopy.Links[0]);
 
     /** One collection the conversion writes, as {@link #of} finds it. */
-    private record Written(String name, Beans.Members members, Function<Object, Object> backRead, BiConsumer<Object, Object> backWrite) {}
+    private record Written(
+      String name,
+      Beans.Members members,
+      Function<Object, Object> backRead,
+      BiConsumer<Object, Object> backWrite
+    ) {}
 
     /**
      * The ties of {@code owner}, the target of a pair whose source is {@code other} and whose steps
@@ -2934,7 +2956,8 @@ public final class DeepMap {
           if (!trailOut.contains(node)) trailOut.add(node);
         }
       }
-      // An adder or remover the owner's methods leave undecided is not used, and the mapper says so.
+      // An adder or remover the owner's methods leave undecided is not used, and the mapper says
+      // so.
       for (final var warning : warnings) LOGGER.log(Level.WARNING, warning);
       if (written.isEmpty()) return NONE;
       // A target the shared order builds through setters, or one it passes over for having no
@@ -2969,7 +2992,8 @@ public final class DeepMap {
     <S, T> Iso<S, T> pointingBack(final Iso<S, T> iso, final boolean checks) {
       if (pointBack.length == 0) return iso;
       final var links = pointBack;
-      // In the conversion check runs, an object one of whose values was refused is not built, and so
+      // In the conversion check runs, an object one of whose values was refused is not built, and
+      // so
       // nothing points back at it.
       if (checks) return Iso.of(
         value -> {
@@ -3087,10 +3111,10 @@ public final class DeepMap {
    * Refuses a target, {@code cls} of the pair of {@code source} and {@code target}, that the chain
    * cannot build as it writes it: for every property of the target a step fills from the source,
    * and each in {@code rowWritten}, which a word writes, a setter that cannot take a value of the
-   * property's own type is refused for a property a step fills, and then a setters strategy that has
-   * no setter for a property the chain writes, which would drop the value. A property nothing writes
-   * is left as the strategy leaves it. A property {@code handed} names is filled by the source's
-   * property of its name, whose type it gives, and its setter is judged by that type.
+   * property's own type is refused for a property a step fills, and then a setters strategy that
+   * has no setter for a property the chain writes, which would drop the value. A property nothing
+   * writes is left as the strategy leaves it. A property {@code handed} names is filled by the
+   * source's property of its name, whose type it gives, and its setter is judged by that type.
    */
   private static void refuseUnwritableSetters(
     final Class<?> source,
@@ -3145,7 +3169,10 @@ public final class DeepMap {
     return null;
   }
 
-  /** What {@link #resolution} builds: the conversion, the trail {@code explain()} reports, and the pairs walked. */
+  /**
+   * What {@link #resolution} builds: the conversion, the trail {@code explain()} reports, and the
+   * pairs walked.
+   */
   private record Resolution<A, B>(Iso<A, B> iso, List<OpticNode> trail, PairCache cache) {}
 
   /**
