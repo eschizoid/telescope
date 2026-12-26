@@ -116,7 +116,9 @@ public final class Matching<H, S> {
     ) {
       if (sent == null || sendsNothing(sent, code)) return new Matching<>(
         collection(),
-        List.of(),
+        NO_PAIRS,
+        NO_INDICES,
+        0,
         List.of(),
         List.of(),
         List.of()
@@ -196,7 +198,15 @@ public final class Matching<H, S> {
           at.add(i);
         }
       }
-      final var every = new Matching<H, S>(collection(), List.of(), List.copyOf(added), List.copyOf(at), holding);
+      final var every = new Matching<H, S>(
+        collection(),
+        NO_PAIRS,
+        NO_INDICES,
+        0,
+        List.copyOf(added),
+        List.copyOf(at),
+        holding
+      );
       every.refused.addAll(refused);
       return every;
     }
@@ -208,7 +218,7 @@ public final class Matching<H, S> {
      * @throws RefusedValueException for a null element
      */
     public Matching<H, S> all(final Collection<? extends S> sent) {
-      if (sent == null) return new Matching<>(collection(), List.of(), List.of(), List.of(), List.of());
+      if (sent == null) return new Matching<>(collection(), NO_PAIRS, NO_INDICES, 0, List.of(), List.of(), List.of());
       return every(new ArrayList<>(sent), List.of(), listed(sent)).listed(sent);
     }
 
@@ -257,7 +267,11 @@ public final class Matching<H, S> {
           ApplyWording.keyHeldTwice(field, path, this.element, key, value)
         );
       }
-      final var matched = new ArrayList<Pair<H, S>>(sent.size());
+      // Each held element a key takes and the sent element, in the order sent, and the sent one's
+      // place, held in two arrays rather than in an object for each pair.
+      final var pairs = new Object[2 * sent.size()];
+      final var indices = new int[sent.size()];
+      var count = 0;
       // Each list below is made at its first element: a change that adds no element and refuses
       // nothing makes none of them.
       List<S> added = null;
@@ -299,9 +313,9 @@ public final class Matching<H, S> {
           );
           continue;
         }
-        @SuppressWarnings("unchecked")
-        final var holding = (H) match;
-        matched.add(new Pair<>(holding, element, index));
+        pairs[2 * count] = match;
+        pairs[2 * count + 1] = element;
+        indices[count++] = index;
       }
       // A held element a sent key took is matched; one of no key, or of a key not sent, is removed.
       List<H> removed = null;
@@ -315,7 +329,9 @@ public final class Matching<H, S> {
       // Lists no caller changes, handed over as they are.
       final var matching = new Matching<H, S>(
         collection(),
-        matched,
+        pairs,
+        indices,
+        count,
         added == null ? List.of() : added,
         addedAt == null ? List.of() : addedAt,
         removed == null ? List.of() : removed
@@ -401,6 +417,21 @@ public final class Matching<H, S> {
     };
   }
 
+  private static final Object[] NO_PAIRS = {};
+  private static final int[] NO_INDICES = {};
+
+  /** The held element of matched pair {@code i}. */
+  @SuppressWarnings("unchecked")
+  private H heldAt(final int i) {
+    return (H) pairs[2 * i];
+  }
+
+  /** The sent element of matched pair {@code i}. */
+  @SuppressWarnings("unchecked")
+  private S sentAt(final int i) {
+    return (S) pairs[2 * i + 1];
+  }
+
   /** What a key sent once stands for in the map of held elements by key. */
   private static final Object TAKEN = new Object();
 
@@ -416,20 +447,28 @@ public final class Matching<H, S> {
   // The hash of each matched element of a set telling its elements apart by the elements
   // themselves, taken before the change writes into it; null for every other collection.
   private Map<Object, Integer> hashes;
-  private final List<Pair<H, S>> matched;
+  // Each matched held element at 2i and the sent element at 2i + 1, and the sent one's place at
+  // indices[i], for i below count.
+  private final Object[] pairs;
+  private final int[] indices;
+  private final int count;
   private final List<S> added;
   private final List<Integer> addedAt;
   private final List<H> removed;
 
   private Matching(
     final String collection,
-    final List<Pair<H, S>> matched,
+    final Object[] pairs,
+    final int[] indices,
+    final int count,
     final List<S> added,
     final List<Integer> addedAt,
     final List<H> removed
   ) {
     this.collection = collection;
-    this.matched = matched;
+    this.pairs = pairs;
+    this.indices = indices;
+    this.count = count;
     this.added = added;
     this.addedAt = addedAt;
     this.removed = removed;
@@ -460,15 +499,15 @@ public final class Matching<H, S> {
     final var before = into.size();
     if (selfDeciding) {
       if (hashes == null) hashes = new IdentityHashMap<>();
-      for (final var pair : matched) hashes.put(pair.held(), pair.held().hashCode());
+      for (var i = 0; i < count; i++) hashes.put(heldAt(i), heldAt(i).hashCode());
     }
-    for (final var pair : matched) {
+    for (var i = 0; i < count; i++) {
       final var made = ContainerCopy.referencesOpen();
-      if (made != null) made.enterElement(collection, position(pair.index()));
+      if (made != null) made.enterElement(collection, position(indices[i]));
       try {
-        change.prepare(pair.held(), pair.sent(), into);
+        change.prepare(heldAt(i), sentAt(i), into);
       } catch (final RefusedValueException one) {
-        refused.add(placed(one, pair.index()));
+        refused.add(placed(one, indices[i]));
       } catch (final RuntimeException failure) {
         throw Changes.failed(refused, failure);
       } finally {
@@ -536,16 +575,15 @@ public final class Matching<H, S> {
       prepare(change, writes);
       return;
     }
-    final var values = new Object[matched.size() * slots];
+    final var values = new Object[count * slots];
     var any = false;
-    for (var i = 0; i < matched.size(); i++) {
-      final var pair = matched.get(i);
+    for (var i = 0; i < count; i++) {
       final var made = ContainerCopy.referencesOpen();
-      if (made != null) made.enterElement(collection, position(pair.index()));
+      if (made != null) made.enterElement(collection, position(indices[i]));
       try {
-        any |= check.check(pair.held(), pair.sent(), values, i * slots);
+        any |= check.check(heldAt(i), sentAt(i), values, i * slots);
       } catch (final RefusedValueException one) {
-        refused.add(placed(one, pair.index()));
+        refused.add(placed(one, indices[i]));
       } catch (final RuntimeException failure) {
         throw Changes.failed(refused, failure);
       } finally {
@@ -554,7 +592,7 @@ public final class Matching<H, S> {
     }
     writesInPlace = any;
     if (any) writes.add(() -> {
-      for (var i = 0; i < matched.size(); i++) write.write(matched.get(i).held(), values, i * slots);
+      for (var i = 0; i < count; i++) write.write(heldAt(i), values, i * slots);
       return KEPT;
     });
   }
@@ -577,8 +615,8 @@ public final class Matching<H, S> {
   @SuppressWarnings("unchecked")
   <E> List<E> inSentOrder(final List<? extends E> made) {
     if (!replacing || made.size() != added.size()) return null;
-    final var slots = new Object[matched.size() + added.size()];
-    for (final var pair : matched) slots[pair.index()] = pair.held();
+    final var slots = new Object[count + added.size()];
+    for (var i = 0; i < count; i++) slots[indices[i]] = heldAt(i);
     for (var i = 0; i < made.size(); i++) slots[addedAt.get(i)] = made.get(i);
     final var order = new ArrayList<E>(slots.length);
     for (final var slot : slots) order.add((E) slot);
@@ -693,6 +731,8 @@ public final class Matching<H, S> {
 
   /** Each held element a sent key matches, with the sent element. */
   public List<Pair<H, S>> matched() {
+    final var matched = new ArrayList<Pair<H, S>>(count);
+    for (var i = 0; i < count; i++) matched.add(new Pair<>(heldAt(i), sentAt(i), indices[i]));
     return matched;
   }
 
@@ -714,8 +754,8 @@ public final class Matching<H, S> {
    */
   public void changed(final Object owner, final String property, final Object collection, final boolean reordered) {
     if (!ContainerCopy.tracksChanges()) return;
-    final var inPlace = new ArrayList<Object>(matched.size());
-    for (final var pair : matched) inPlace.add(pair.held());
+    final var inPlace = new ArrayList<Object>(count);
+    for (var i = 0; i < count; i++) inPlace.add(heldAt(i));
     final var members =
       !added.isEmpty() || !removed.isEmpty() || (reordered && ContainerCopy.orderStored(owner, property));
     ContainerCopy.changed(owner, property, collection, members, inPlace);
