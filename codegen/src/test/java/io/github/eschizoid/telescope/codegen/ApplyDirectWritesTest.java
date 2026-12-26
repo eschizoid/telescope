@@ -112,6 +112,6 @@ class ApplyDirectWritesTest {
     final var lines = compiled.generated().get("x.M_LINES");
     assertFalse(method(lines, " update(final ").contains("held.set"), lines);
     final var matched = method(lines, " void prepareUpdate(final ");
-    assertTrue(matched.contains("M_LINE::checkUpdate, M_LINE::writeUpdate, writes);"), matched);
+    assertTrue(matched.contains("M_LINE::checkUpdate, M_LINE::writeUpdate, M_LINE.SLOTS, writes);"), matched);
   }
 }

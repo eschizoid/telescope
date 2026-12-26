@@ -920,7 +920,17 @@ final class ApplyEmitter {
           final var converted = fresh();
           final var none = update || copy.primitive() ? "null" : nullOf(copy);
           out.line(
-            "      final var " + converted + " = " + value + " == null ? " + none + " : " + converted(copy, value) + ";"
+            "      final " +
+              boxedText(copy.type()) +
+              " " +
+              converted +
+              " = " +
+              value +
+              " == null ? " +
+              none +
+              " : " +
+              converted(copy, value) +
+              ";"
           );
           written = converted;
         } else if (!update && !copy.primitive() && copy.widen() != null) {
@@ -983,6 +993,8 @@ final class ApplyEmitter {
       prepareMethod(out, top, true);
       prepareMethod(out, top, false);
       if (top && ApplyEmitter.copiesOnly(analysis, true)) {
+        out.line("  /** How many values {@code checkUpdate} and {@code checkReplace} store for one element. */");
+        out.line("  public static final int SLOTS = " + slots() + ";").blank();
         checkMethod(out, true);
         writeMethod(out, true);
         checkMethod(out, false);
@@ -1367,7 +1379,8 @@ final class ApplyEmitter {
     /**
      * The method checking an {@code update}, or a {@code replace}, of this pair as {@code prepare}
      * works it out, gathering no write: every value read and converted, every getter called and
-     * every refusal made in the same order; it answers whether the change writes anything.
+     * every refusal made in the same order, and each value it would write stored, in the order of
+     * its copies, from {@code at} on; it answers whether the change writes anything.
      */
     private void checkMethod(final Source out, final boolean update) {
       locals = 0;
@@ -1377,52 +1390,72 @@ final class ApplyEmitter {
           (update ? "an update" : "a replace") +
           " of {@code held} from {@code sent} as {@code prepare" +
           verb +
-          "} works it out, gathering no write: whether it writes anything. */"
+          "} works it out, storing what it would write: whether it writes anything. */"
       );
       out.line(
-        "  public static boolean check" + verb + "(final " + name(held) + " held, final " + name(sent) + " sent) {"
+        "  public static boolean check" +
+          verb +
+          "(final " +
+          name(held) +
+          " held, final " +
+          name(sent) +
+          " sent, final Object[] values, final int at) {"
       );
       final var refused = fresh();
       final var writes = fresh();
       out.line("    List<RefusedValueException> " + refused + " = null;");
       out.line("    var " + writes + " = false;");
       keyChecked(out);
+      var slot = 0;
       for (final var step : plan.steps()) {
-        collected(out, refused, placeOf(step), () -> checked(out, (ApplyRules.Copy<TypeMirror>) step, update, writes));
+        final var copy = (ApplyRules.Copy<TypeMirror>) step;
+        final var at = copy.key() ? -1 : slot++;
+        collected(out, refused, placeOf(step), () -> checked(out, copy, update, writes, at));
       }
       refuse(out, refused);
       out.line("    return " + writes + ";");
       out.line("  }").blank();
     }
 
+    /** How many values the check of this pair stores: one for each copy but the key's. */
+    private int slots() {
+      var slots = 0;
+      for (final var step : plan.steps()) if (!((ApplyRules.Copy<TypeMirror>) step).key()) slots++;
+      return slots;
+    }
+
     /**
      * The lines checking one copy: the value read, refused where a replace sends a null for a
-     * primitive, converted where a conversion can refuse it, and the getter called, where prepare
-     * writes it.
+     * primitive, converted where it converts, and stored at slot {@code slot}, then the getter
+     * called, where prepare writes it.
      */
     private void checked(
       final Source out,
       final ApplyRules.Copy<TypeMirror> copy,
       final boolean update,
-      final String writes
+      final String writes,
+      final int slot
     ) {
       if (copy.key()) return;
       final var value = fresh();
       out.line("    final var " + value + " = " + sentRead(copy.sent()) + ";");
       final var read = "held." + getter(held, copy.property()) + "();";
-      final var converts = copy.converts() != null ? "Changes.box(" + copied(copy, value, update) + "); " : "";
+      final var stored =
+        "values[at + " + slot + "] = " + (copy.converts() != null ? copied(copy, value, update) : value) + ";";
       if (update) {
-        out.line("    if (" + value + " != null) { " + converts + read + " " + writes + " = true; }");
+        out.line("    if (" + value + " != null) { " + stored + " " + read + " " + writes + " = true; }");
+        out.line("    else values[at + " + slot + "] = Matching.UNSENT;");
         return;
       }
       if (copy.primitive()) refuseNull(out, copy, value);
-      out.line("    " + converts + read);
+      out.line("    " + stored);
+      out.line("    " + read);
       out.line("    " + writes + " = true;");
     }
 
     /**
      * The method writing an {@code update}, or a {@code replace}, of this pair that {@code check}
-     * checked: each value read and converted again, and set.
+     * checked: each value it stored set, as prepare writes it, reading nothing sent again.
      */
     private void writeMethod(final Source out, final boolean update) {
       locals = 0;
@@ -1430,20 +1463,38 @@ final class ApplyEmitter {
       out.line(
         "  /** Writes " +
           (update ? "an update" : "a replace") +
-          " of {@code held} from {@code sent} that {@code check" +
+          " of {@code held} that {@code check" +
           verb +
-          "} checked. */"
+          "} checked, from the values it stored. */"
       );
+      out.line("  @SuppressWarnings(\"unchecked\")");
       out.line(
-        "  public static void write" + verb + "(final " + name(held) + " held, final " + name(sent) + " sent) {"
+        "  public static void write" + verb + "(final " + name(held) + " held, final Object[] values, final int at) {"
       );
+      var slot = 0;
       for (final var step : plan.steps()) {
         final var copy = (ApplyRules.Copy<TypeMirror>) step;
         if (copy.key()) continue;
+        final var stored = fresh();
         final var value = fresh();
-        out.line("    final var " + value + " = " + sentRead(copy.sent()) + ";");
-        final var write = "held." + setter(copy.property()) + "(" + copied(copy, value, update) + ");";
-        out.line("    " + (update ? "if (" + value + " != null) " : "") + write);
+        out.line("    final var " + stored + " = values[at + " + slot++ + "];");
+        final var type = copy.converts() != null ? boxedText(copy.type()) : boxedText(propertyType(sent, copy.sent()));
+        final var write =
+          (update ? "if (" + stored + " != Matching.UNSENT) " : "") +
+          "{ final " +
+          type +
+          " " +
+          value +
+          " = (" +
+          type +
+          ") " +
+          stored +
+          "; held." +
+          setter(copy.property()) +
+          "(" +
+          (copy.converts() != null ? value : copied(copy, value, update)) +
+          "); }";
+        out.line("    " + write);
       }
       out.line("  }").blank();
     }
@@ -1805,7 +1856,16 @@ final class ApplyEmitter {
           // An element whose change copies only is checked first and written by one write for them
           // all.
           final var apart = ApplyEmitter.copiesOnly(element, true)
-            ? element.simple() + "::check" + verb + ", " + element.simple() + "::write" + verb + ", "
+            ? element.simple() +
+              "::check" +
+              verb +
+              ", " +
+              element.simple() +
+              "::write" +
+              verb +
+              ", " +
+              element.simple() +
+              ".SLOTS, "
             : "";
           out.line(
             "    " +

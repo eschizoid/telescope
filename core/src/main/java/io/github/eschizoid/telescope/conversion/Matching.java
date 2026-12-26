@@ -481,7 +481,9 @@ public final class Matching<H, S> {
 
   /**
    * How a matched held element's change is checked, with no write gathered: every value read and
-   * converted, every getter called and every refusal made, as {@link Change} works it out.
+   * converted, every getter called and every refusal made, as {@link Change} works it out, each
+   * value it would write stored in {@code values} from {@code at} on, or {@link #UNSENT} where an
+   * update sends none.
    *
    * @param <H> a held element
    * @param <S> a sent element
@@ -489,37 +491,43 @@ public final class Matching<H, S> {
   @FunctionalInterface
   public interface Check<H, S> {
     /** Checks the change of {@code sent} into {@code held}: whether it writes anything. */
-    boolean check(H held, S sent);
+    boolean check(H held, S sent, Object[] values, int at);
   }
 
   /**
-   * How a matched held element's change, checked already, is written: the values worked out again
-   * and set.
+   * How a matched held element's change, checked already, is written: the values its check stored
+   * in {@code values} from {@code at} on set, reading nothing sent again.
    *
    * @param <H> a held element
-   * @param <S> a sent element
    */
   @FunctionalInterface
-  public interface Write<H, S> {
-    /** Writes the change of {@code sent} into {@code held}. */
-    void write(H held, S sent);
+  public interface Write<H> {
+    /** Writes into {@code held} the values stored from {@code at} on. */
+    void write(H held, Object[] values, int at);
   }
+
+  /**
+   * What a {@link Check} stores for a value an update does not send, which its write leaves out.
+   */
+  public static final Object UNSENT = new Object();
 
   /** What a write made for every matched element puts back: nothing, since it is never undone. */
   private static final Runnable KEPT = () -> {};
 
   /**
-   * As {@link #prepare(Change, Writes)}, for elements whose change only copies sent values, so
-   * working it out a second time gives the same values: each matched pair is checked by {@code
-   * check}, every refusal made as {@link #prepare(Change, Writes)} makes it, and one write added to
-   * {@code writes} writes every pair through {@code write}, in their order, in place of a write per
-   * property. A set telling its elements apart by the elements themselves, and writes that may be
-   * undone, are worked out by {@code change}, as there.
+   * As {@link #prepare(Change, Writes)}, for elements whose change only copies sent values: each
+   * matched pair is checked by {@code check}, which stores the {@code slots} values it would write
+   * in one array for every pair, every refusal made as {@link #prepare(Change, Writes)} makes it,
+   * and one write added to {@code writes} sets every pair's values through {@code write}, in their
+   * order, in place of a write per property. Everything sent is read before that write is made. A
+   * set telling its elements apart by the elements themselves, and writes that may be undone, are
+   * worked out by {@code change}, as there.
    */
   public void prepare(
     final Change<? super H, ? super S> change,
     final Check<? super H, ? super S> check,
-    final Write<? super H, ? super S> write,
+    final Write<? super H> write,
+    final int slots,
     final Writes writes
   ) {
     // Writes that may be undone each put back the value they replaced, which only a write per
@@ -528,12 +536,14 @@ public final class Matching<H, S> {
       prepare(change, writes);
       return;
     }
+    final var values = new Object[matched.size() * slots];
     var any = false;
-    for (final var pair : matched) {
+    for (var i = 0; i < matched.size(); i++) {
+      final var pair = matched.get(i);
       final var made = ContainerCopy.referencesOpen();
       if (made != null) made.enterElement(collection, position(pair.index()));
       try {
-        any |= check.check(pair.held(), pair.sent());
+        any |= check.check(pair.held(), pair.sent(), values, i * slots);
       } catch (final RefusedValueException one) {
         refused.add(placed(one, pair.index()));
       } catch (final RuntimeException failure) {
@@ -544,7 +554,7 @@ public final class Matching<H, S> {
     }
     writesInPlace = any;
     if (any) writes.add(() -> {
-      for (final var pair : matched) write.write(pair.held(), pair.sent());
+      for (var i = 0; i < matched.size(); i++) write.write(matched.get(i).held(), values, i * slots);
       return KEPT;
     });
   }
