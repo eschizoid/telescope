@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
@@ -19,7 +20,9 @@ import org.junit.jupiter.api.Test;
  * Shapes only tests of the older form held, each a chain compiled with the processor and without
  * it: a value whose type arguments cannot be shown to fit, refused in one wording that names a
  * nested class by its binary name; two sealed interfaces converting null to null and each case to
- * its own; and an {@code orElse} deciding null and taking the value on one call of the getter.
+ * its own; an {@code orElse} deciding null and taking the value on one call of the getter; and two
+ * sent elements whose keys convert to one held key, which {@code update} and {@code replace} refuse
+ * with nothing written.
  */
 class ChainLastLookTest {
 
@@ -125,6 +128,78 @@ class ChainLastLookTest {
     );
     final var owedDrawings = "DrawingDto[name=d, shape=null] DrawingDto[name=d, shape=SquareDto[side=1.0]]";
     assertEquals(List.of(owedDrawings, owedDrawings), drawings);
+  }
+
+  private static final String[] KEYED = {
+    "$.Line",
+    "public class Line { private Long id; private Integer quantity; public Line() {}" +
+    " public Line(Long id, Integer quantity) { this.id = id; this.quantity = quantity; }" +
+    " public Long getId() { return id; } public void setId(Long v) { id = v; }" +
+    " public Integer getQuantity() { return quantity; } public void setQuantity(Integer v) { quantity = v; }" +
+    " public String toString() { return id + \"x\" + quantity; } }",
+    "$.Order",
+    "public class Order { private java.util.List<Line> lines = new java.util.ArrayList<>(); public Order() {}" +
+    " public java.util.List<Line> getLines() { return lines; } public void setLines(java.util.List<Line> v) { lines = v; }" +
+    " public String toString() { return String.valueOf(lines); } }",
+    "$.LineSent",
+    "public record LineSent(String id, Integer quantity) {}",
+    "$.OrderSent",
+    "public record OrderSent(java.util.List<LineSent> lines) {}",
+    "$.M",
+    "import static io.github.eschizoid.telescope.Telescope.apply;\n" +
+    "import io.github.eschizoid.telescope.conversion.Updater;\n" +
+    "public interface M {\n" +
+    "  Updater<LineSent, Line> LINE = apply(LineSent.class).to(Line.class).matching(Line::getId);\n" +
+    "  Updater<OrderSent, Order> R = apply(OrderSent.class).to(Order.class).each(Order::getLines, LINE);\n" +
+    "}\n",
+  };
+
+  @Test
+  @DisplayName(
+    "two sent elements whose keys convert to one held key are refused by update and replace, nothing written"
+  )
+  @SuppressWarnings("unchecked")
+  void twoSentForOneHeldElementAreRefused() throws ReflectiveOperationException {
+    final var answers = bothColumns(PACKAGE + ".cllk", KEYED, (classes, q) -> {
+      final var updater = (Updater<Object, Object>) classes.get(q + ".M").getField("R").get(null);
+      final var out = new StringBuilder();
+      for (final var keys : List.of(List.of("1", "01"), List.of("1", "1"))) {
+        for (final var replace : List.of(false, true)) {
+          final var line = classes.get(q + ".Line").getConstructor(Long.class, Integer.class);
+          final var order = classes.get(q + ".Order").getConstructor().newInstance();
+          final var lines = (List<Object>) order.getClass().getMethod("getLines").invoke(order);
+          lines.add(line.newInstance(1L, 1));
+          lines.add(line.newInstance(2L, 2));
+          final var sentLine = classes.get(q + ".LineSent").getConstructors()[0];
+          final var sent = record(
+            classes,
+            q + ".OrderSent",
+            List.of(sentLine.newInstance(keys.get(0), 5), sentLine.newInstance(keys.get(1), 6))
+          );
+          String said;
+          try {
+            if (replace) updater.replace(order, sent);
+            else updater.update(order, sent);
+            said = "written";
+          } catch (final RuntimeException e) {
+            said = String.valueOf(e.getMessage()).lines().findFirst().orElse("");
+          }
+          out
+            .append(replace ? "replace " : "update ")
+            .append(keys)
+            .append(": ")
+            .append(said)
+            .append(" | ")
+            .append(order);
+          out.append('\n');
+        }
+      }
+      return out.toString();
+    });
+    assertEquals(answers.get(0), answers.get(1), "both paths owe one answer");
+    for (final var line : answers.get(0).strip().split("\n")) {
+      assertTrue(line.contains("nothing was written | [1x1, 2x2]"), () -> answers.get(0));
+    }
   }
 
   @Test
