@@ -4406,7 +4406,7 @@ final class FieldRows {
           t.property(),
           mapperSource,
           mapperTarget,
-          "MAPPER"
+          ChainWording.UNKNOWN
         );
         if (misfit != null) return new Refused(word, misfit);
       }

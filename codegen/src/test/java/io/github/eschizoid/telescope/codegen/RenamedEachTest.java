@@ -449,9 +449,11 @@ class RenamedEachTest {
   @DisplayName("a mapper making a whole container is refused by name, proposing the lambda Java checks")
   void aMapperOfAWholeContainerIsRefused() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG: from converts List<I> into T.lines, List<L>, through a mapper of List to List, whose classes do not" +
-      " say the type arguments of List<L>\n" +
-      "Call it in a lambda, whose result Java checks against the property: set(T::lines).from(s -> MAPPER.map(s.items()))";
+      "W.WRONG cannot check what fills T.lines: the mapper of List to List does not say the type arguments of List<L>\n" +
+      "\n" +
+      "    T.lines  List<L>\n" +
+      "\n" +
+      "    Write  .set(T::lines).from(s -> ….map(s.items()))  a lambda, whose result Java checks against the property";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -589,8 +591,11 @@ class RenamedEachTest {
   @DisplayName("a mapper taking another element than the step gives is refused by name, on both paths alike")
   void aMapperTakingAnotherElementIsRefusedByName() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG: from converts S.items, List<I>, through a mapper that takes Other\n" +
-      "Name a mapper that takes the elements of S.items";
+      "W.WRONG cannot convert items: the mapper from names takes Other, and S.items is a List<I>\n" +
+      "\n" +
+      "    S.items  List<I>\n" +
+      "\n" +
+      "    Write  .from(…, …)  a mapper that takes what S.items holds";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -605,7 +610,11 @@ class RenamedEachTest {
   @DisplayName("a raw list read through a mapper of an element is refused by name, on both paths alike")
   void aRawListIsRefusedByName() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG: from converts R.items, List, through a mapper that takes I\n" + "Name a mapper that takes List";
+      "W.WRONG cannot convert items: the mapper from names takes I, and R.items is a List\n" +
+      "\n" +
+      "    R.items  List\n" +
+      "\n" +
+      "    Write  .from(…, …)  a mapper that takes a List";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -621,8 +630,11 @@ class RenamedEachTest {
   @DisplayName("a mapper making another element class is refused by name, on both paths in the same words")
   void aMapperOfAnotherElementIsRefusedByName() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG: from converts T.lines, List<L>, through a mapper that makes Other\n" +
-      "Name a mapper that makes the elements of T.lines";
+      "W.WRONG cannot convert lines: the mapper from names makes Other, and T.lines is a List<L>\n" +
+      "\n" +
+      "    T.lines  List<L>\n" +
+      "\n" +
+      "    Write  .from(…, …)  a mapper that makes what T.lines holds";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -637,9 +649,11 @@ class RenamedEachTest {
   @DisplayName("a list of objects read under another name with no mapper is refused, proposing one named after it")
   void aRenamedListWithNoMapperProposesOne() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG: set(T::lines).from(S::items) gives a List<I>, which the lines property, a List<L>, takes by no" +
-      " conversion a property of its name would\n" +
-      "Convert each element through a mapper of I to L: set(T::lines).from(S::items, MAPPER)";
+      "W.WRONG cannot fill lines: S::items gives a List<I>, and lines is a List<L>\n" +
+      "\n" +
+      "    .set(T::lines).from(S::items)\n" +
+      "\n" +
+      "    Write  .set(T::lines).from(S::items, …)  a mapper of I to L, for each element";
     assertEquals(
       List.of(owed, owed),
       refusals("ren", "  Mapper<S, T> WRONG = map(S.class).to(T.class).set(T::lines).from(S::items);\n")
@@ -647,8 +661,9 @@ class RenamedEachTest {
   }
 
   /**
-   * The first two lines of the refusal of the field {@code WRONG} declared among {@code fields}, as
-   * the processor reports it and as the runtime path throws it.
+   * The refusal of the field {@code WRONG} declared among {@code fields}, as the processor reports
+   * it, without the indent javac adds to each line after the first, and as the runtime path throws
+   * it.
    */
   private static List<String> refusals(final String name, final String fields) throws ReflectiveOperationException {
     return refusals(name, fields, "S");
@@ -691,8 +706,8 @@ class RenamedEachTest {
     assertTrue(plain.success(), plain::errorMessages);
     final var classes = CrossPathCorpusTest.loadedApart(plain);
     return List.of(
-      firstTwo(processed.errors().getFirst().getMessage(Locale.ROOT)),
-      firstTwo(thrown(classes, q, input))
+      processed.errors().getFirst().getMessage(Locale.ROOT).replace("\n  ", "\n"),
+      thrown(classes, q, input)
     );
   }
 

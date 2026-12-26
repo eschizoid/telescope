@@ -1408,7 +1408,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
               written,
               through.mapper().sourceClass(),
               through.mapper().targetClass(),
-              "MAPPER"
+              ChainWording.UNKNOWN
             );
             if (misfit != null) throw new IllegalStateException(misfit);
           }

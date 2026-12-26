@@ -293,15 +293,20 @@ class ChainRulesTest {
     assertFalse(RULES.convertsElements(lines, List.class), "a mapper of a list takes the list whole");
     assertFalse(RULES.convertsElements(typeOf(Order.class, "number"), Line.class), "a value is no container");
     assertEquals(
-      "M.X: from converts Raw.items, List, through a mapper that takes Line\n  Name a mapper that takes List",
+      "M.X cannot convert items: the mapper from names takes Line, and Raw.items is a List\n" +
+        "\n" +
+        "    Raw.items  List\n" +
+        "\n" +
+        "    Write  .from(…, …)  a mapper that takes a List",
       RULES.wholeRefusal("M.X", Raw.class, PickList.class, "items", "lines", Line.class, PickLine.class)
     );
     // A mapper making List says nothing of what the list holds, whatever it takes.
     assertEquals(
-      "M.X: from converts List<Line> into PickList.lines, List<PickLine>, through a mapper of Object to List, whose" +
-        " classes do not say the type arguments of List<PickLine>\n" +
-        "  Call it in a lambda, whose result Java checks against the property:" +
-        " set(PickList::lines).from(s -> MAPPER.map(s.lines()))",
+      "M.X cannot check what fills PickList.lines: the mapper of Object to List does not say the type arguments of List<PickLine>\n" +
+        "\n" +
+        "    PickList.lines  List<PickLine>\n" +
+        "\n" +
+        "    Write  .set(PickList::lines).from(s -> MAPPER.map(s.lines()))  a lambda, whose result Java checks against the property",
       RULES.wholeRefusal("M.X", Order.class, PickList.class, "lines", "lines", Object.class, List.class, "MAPPER")
     );
   }

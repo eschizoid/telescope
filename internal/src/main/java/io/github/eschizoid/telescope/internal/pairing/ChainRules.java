@@ -1818,14 +1818,9 @@ public final class ChainRules<T> {
       heldView.elementType() != null &&
       buildable(heldView.elementType())
     ) {
-      return (
-        "Convert each element through a mapper of " +
-        shown(givenView.elementType()) +
-        " to " +
-        shown(heldView.elementType()) +
-        ": " +
-        open +
-        ", MAPPER)"
+      return new ChainWording.Offer(
+        open + ", " + ChainWording.UNKNOWN + ")",
+        "a mapper of " + shown(givenView.elementType()) + " to " + shown(heldView.elementType()) + ", for each element"
       );
     }
     if (buildable(held)) {

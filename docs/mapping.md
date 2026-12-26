@@ -322,7 +322,7 @@ a refused value is named where it was sent, `lines[1].quantity`. It takes a list
 and an `Optional`, and an `orElse` after it. The same list may fill several properties, each through a mapper of its
 own, `from` and `each` alike. What the mapper takes and makes is checked when the mapper is built, and a mapper of
 another class is refused by name, as
-`from converts CheckoutV2.lines, List<CartItem>, through a mapper that takes Customer`.
+`cannot convert lines: the mapper from names takes Customer, and CheckoutV2.lines is a List<CartItem>`.
 
 A mapper that makes a whole container or a generic class of your own, as a `Mapper<CartItem, List<Line>>`, names only
 `List`, which says nothing of what the list holds, so it is refused; call it in a lambda,

@@ -1071,7 +1071,10 @@ public final class ChainWording {
     )
       .side(read, gives)
       .side(written, holds)
-      .write(UNKNOWN, kinds ? "one key type on both sides" : "containers of one kind on both sides, or a list and a set")
+      .write(
+        UNKNOWN,
+        kinds ? "one key type on both sides" : "containers of one kind on both sides, or a list and a set"
+      )
       .text();
   }
 
@@ -1089,7 +1092,10 @@ public final class ChainWording {
     final String holds
   ) {
     return RefusalLayout.of(
-      field + " cannot convert each element of " + read + ": an element of no class of its own is not what a mapper takes"
+      field +
+        " cannot convert each element of " +
+        read +
+        ": an element of no class of its own is not what a mapper takes"
     )
       .side(read, gives)
       .side(written, holds)
@@ -1157,8 +1163,7 @@ public final class ChainWording {
         made +
         " does not say the type arguments of " +
         holds
-    )
-      .side(place, holds);
+    ).side(place, holds);
     return (
       step == null
         ? layout.write(UNKNOWN, "the same type arguments on both sides, or a mapper of a class that is not generic")
