@@ -338,8 +338,8 @@ class RenamedEachTest {
   @Test
   @DisplayName("a null for a primitive is refused naming the place in what was sent, items[1].quantity")
   void aRefusalNamesThePlaceSent() {
-    final var answer = sameOnBoth("refused", "items[", "lines[");
-    assertTrue(answer.split(" \\| ")[1].startsWith("items[1].quantity: "), answer);
+    final var answer = sameOnBoth("refused", "items[", "lines[", "M.RENAMED", "M.SAME");
+    assertTrue(answer.split(" \\| ")[1].contains(": items[1].quantity (a value is needed here)"), answer);
   }
 
   @Test
@@ -418,8 +418,13 @@ class RenamedEachTest {
     final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "fanned");
     assertEquals(runtime, ApplyColumns.run(columns.generated, "re.Probe", "fanned"));
     final var both = "V[lines=[L[sku=a, quantity=1], L[sku=b, quantity=2]], labels=[Label[sku=a], Label[sku=b]]]";
-    final var refused = "lines[1].quantity: a value is needed here (L.quantity is an int)";
-    assertEquals(String.join(" ", both, both, both, "V[lines=null, labels=null]", refused, refused), runtime);
+    final var refused =
+      " could not make a V: lines[1].quantity (a value is needed here)\n\n" +
+      "    check(value), in place of map(value), gives every problem at once, each with its place";
+    assertEquals(
+      String.join(" ", both, both, both, "V[lines=null, labels=null]", "M.FAN" + refused, "M.FAN_EACH_LAST" + refused),
+      runtime
+    );
   }
 
   @Test

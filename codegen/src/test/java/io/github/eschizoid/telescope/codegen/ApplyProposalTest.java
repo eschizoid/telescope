@@ -457,7 +457,7 @@ class ApplyProposalTest {
     ).replace("interface M {\n", "interface M {\n  Updater<C.LE, C.Line> LINE = apply(C.LE.class).to(C.Line.class);\n");
     final var columns = new ApplyColumns(ProcessorHarness.source("fix.C", broken));
     final var words =
-      "M.U cannot update null: M.LINE has no matching(...), so nothing says which held null a sent LE means\n" +
+      "M.U cannot update H.lines: M.LINE has no matching(...), so nothing says which held Line a sent LE means\n" +
       "\n" +
       "    Write  .matching(Line::getId)      in M.LINE\n" +
       "    or     replace in place of update  it writes every element anew";

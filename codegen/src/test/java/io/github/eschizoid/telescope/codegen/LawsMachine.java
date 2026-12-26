@@ -444,13 +444,21 @@ final class LawsMachine {
     final var field = first.substring(0, colon).replaceAll("\\[[^]]*]", "");
     // map names the target property it fills and check the source property a word reads it from,
     // where the two differ.
-    final var named = !message.startsWith("'")
-      ? // A null refused for a primitive names its place before a colon.
-        message.substring(0, Math.max(message.indexOf(": "), 0))
-      : // A refusal of text names the property holding it, and the position of an element
-        // after
-        // it.
-        message.substring(1, message.indexOf('\'', 1));
+    final var line = message.lines().findFirst().orElse("");
+    final var made = line.indexOf(" could not make ");
+    final var at = made < 0 ? -1 : line.indexOf(": ", made);
+    final var named =
+      at >= 0
+        ? // map names the place it refused after what it could not make, the reason in
+          // brackets.
+          line.substring(at + 2, Math.max(line.lastIndexOf(" ("), at + 2))
+        : !message.startsWith("'")
+          ? // A null refused for a primitive names its place before a colon.
+            message.substring(0, Math.max(message.indexOf(": "), 0))
+          : // A refusal of text names the property holding it, and the position of an element
+            // after
+            // it.
+            message.substring(1, message.indexOf('\'', 1));
     if (named.isEmpty()) return false;
     final var target = named.replaceAll("\\[[^]]*]", "");
     final var last = target.substring(target.lastIndexOf('.') + 1);

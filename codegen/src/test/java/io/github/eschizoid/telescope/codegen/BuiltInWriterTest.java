@@ -183,7 +183,9 @@ class BuiltInWriterTest {
           assertEquals(nulled, parts[0], name + ": a null on the runtime path");
           assertTrue(parts[1].startsWith("q="), name + ": a value on the runtime path, " + parts[1]);
           if (pair.bad() != null) assertTrue(
-            parts[2].startsWith("refused: Mappers.") && parts[2].endsWith(": q (not a number)"),
+            parts[2].startsWith("refused: Mappers.") &&
+              parts[2].contains(" could not make a ") &&
+              parts[2].contains(": q (not "),
             name + ": a text that is no number on the runtime path, " + parts[2]
           );
           assertEquals(runtime[line], generated[line], name + ": the generated code answers as the runtime path");

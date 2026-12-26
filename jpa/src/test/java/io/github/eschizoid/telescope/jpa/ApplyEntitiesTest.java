@@ -147,9 +147,8 @@ class ApplyEntitiesTest {
         FIELD        CHANGED BY
         number       nothing, protected
         address      OrderChanges.address, if sent
-        customer     OrderChanges.customer, as a Customer by its id, made by EntityManager with no query; \
-      no EntityManager handed over yet
-        lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update
+        customer     OrderChanges.customer, as a Customer by its id, made by EntityManager with no query; no EntityManager handed over yet
+        lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update; no Catalog handed over yet
 
         NOT CHANGED  Order.id, Order.version
         RUNS AS      generated code""";

@@ -9020,7 +9020,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     out.println("      try {");
     out.println("        return " + fn + ".forward(source);");
     out.println("      } catch (final java.lang.IllegalArgumentException refused) {");
-    out.println("        throw refusedValue(refused);");
+    final var carrier = cfg.carrierFq() == null ? "" : cfg.carrierFq().substring(cfg.carrierFq().lastIndexOf('.') + 1);
+    final var label = carrier.isEmpty() || cfg.declaringField() == null ? s : carrier + "." + cfg.declaringField();
+    out.println("        throw refusedValue(refused, \"" + label + "\");");
     out.println("      }");
     out.println("    }");
     out.println("  }");

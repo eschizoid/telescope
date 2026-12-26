@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.internal.pairing.Columns;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -6074,7 +6075,7 @@ class CrossPathCorpusTest {
           bridgedSrc(BRIDGE_TO_TGT, "String total", "new %1$sSrc(\"12x\")"),
           sampled("%1$sTgt", "java.math.BigDecimal total", "new %1$sTgt(java.math.BigDecimal.ONE)")
         ),
-        FAILS + "'total' got \"12x\", not a BigDecimal",
+        FAILS + ": total (not a number)",
         "#0(total=\"1\")",
         "#0(total=\"1\")"
       ),
@@ -6085,7 +6086,7 @@ class CrossPathCorpusTest {
           bridgedSrc(BRIDGE_TO_TGT, "java.util.List<String> ids", "new %1$sSrc(java.util.List.of(\"1\", \"x\"))"),
           sampled("%1$sTgt", "java.util.Set<Integer> ids", "new %1$sTgt(java.util.Set.of(2))")
         ),
-        FAILS + "'ids[1]' got \"x\", not an Integer",
+        FAILS + ": ids[1] (not a number)",
         "#0(ids=[\"2\"])",
         "#0(ids=[\"2\"])"
       ),
@@ -6104,7 +6105,7 @@ class CrossPathCorpusTest {
             "new %1$sTgt(java.util.List.of(java.util.List.of(2)))"
           )
         ),
-        FAILS + "'ids[1][1]' got \"x\", not an Integer",
+        FAILS + ": ids[1][1] (not a number)",
         "#0(ids=[[\"2\"]])",
         "#0(ids=[[\"2\"]])"
       ),
@@ -6142,7 +6143,7 @@ class CrossPathCorpusTest {
             "new %1$sTgt(java.util.List.of(java.util.Optional.of(2)))"
           )
         ),
-        FAILS + "'ids[1]' got \"x\", not an Integer",
+        FAILS + ": ids[1] (not a number)",
         "#0(ids=[of \"2\"])",
         "#0(ids=[of \"2\"])"
       ),
@@ -6157,7 +6158,7 @@ class CrossPathCorpusTest {
           ),
           sampled("%1$sTgt", "java.util.Map<String, Integer> ids", "new %1$sTgt(java.util.Map.of(\"k\", 2))")
         ),
-        FAILS + "'ids[k1]' got \"x\", not an Integer",
+        FAILS + ": ids[k1] (not a number)",
         "#0(ids={k=\"2\"})",
         "#0(ids={k=\"2\"})"
       ),
@@ -6176,7 +6177,7 @@ class CrossPathCorpusTest {
             "new %1$sTgt(new java.util.TreeSet<>(java.util.Set.of(2)))"
           )
         ),
-        FAILS + "'ids[2]' got \"x\", not an Integer",
+        FAILS + ": ids[2] (not a number)",
         "#0(ids=[\"2\"])",
         "#0(ids=[\"2\"])"
       ),
@@ -6190,7 +6191,7 @@ class CrossPathCorpusTest {
           bridgedSrc(BRIDGE_TO_TGT, "java.util.Collection<String> ids", "new %1$sSrc(java.util.List.of(\"1\", \"x\"))"),
           sampled("%1$sTgt", "java.util.Set<Integer> ids", "new %1$sTgt(java.util.Set.of(2))")
         ),
-        FAILS + "'ids' got \"x\", not an Integer",
+        FAILS + ": ids (not a number)",
         "#0(ids=[\"2\"])",
         "#0(ids=[\"2\"])"
       ),
@@ -6205,7 +6206,7 @@ class CrossPathCorpusTest {
           ),
           sampled("%1$sTgt", "java.util.List<Integer> ids", "new %1$sTgt(java.util.List.of(2))")
         ),
-        FAILS + "'ids' got \"x\", not an Integer",
+        FAILS + ": ids (not a number)",
         "#0(ids=[\"2\"])",
         "#0(ids=[\"2\"])"
       ),
@@ -6229,7 +6230,7 @@ class CrossPathCorpusTest {
           bridgedSrc(BRIDGE_TO_TGT, "java.util.Set<String> ids", "new %1$sSrc(java.util.Set.of(\"x\"))"),
           sampled("%1$sTgt", "java.util.Set<Integer> ids", "new %1$sTgt(java.util.Set.of(2))")
         ),
-        FAILS + "'ids' got \"x\", not an Integer",
+        FAILS + ": ids (not a number)",
         "#0(ids=[\"2\"])",
         "#0(ids=[\"2\"])"
       ),
@@ -6241,7 +6242,7 @@ class CrossPathCorpusTest {
           sampled("%1$sTgt", "%1$sStatus status", "new %1$sTgt(%1$sStatus.OPEN)"),
           enumOf("%1$sStatus", "OPEN, CLOSED")
         ),
-        FAILS + "'status' got \"open\", not a constant of %1$sStatus",
+        FAILS + ": status (not one of OPEN, CLOSED)",
         "#0(status=\"OPEN\")",
         "#0(status=\"OPEN\")"
       ),
@@ -6252,7 +6253,7 @@ class CrossPathCorpusTest {
           bridgedSrc(LENIENT_BRIDGE_TO_TGT, "String paid", "new %1$sSrc(\"yes\")"),
           sampled("%1$sTgt", "boolean paid", "new %1$sTgt(false)")
         ),
-        FAILS + "'paid' got \"yes\", not a boolean",
+        FAILS + ": paid (not true or false)",
         null,
         null
       ),
@@ -6263,7 +6264,7 @@ class CrossPathCorpusTest {
           bridgedSrc(BRIDGE_TO_TGT, "String b", "new %1$sSrc(\"300\")"),
           sampled("%1$sTgt", "byte b", "new %1$sTgt((byte) -1)")
         ),
-        FAILS + "'b' got \"300\", not a byte",
+        FAILS + ": b (not a number)",
         "#0(b=\"-1\")",
         "#0(b=\"-1\")"
       )
@@ -14223,8 +14224,23 @@ class CrossPathCorpusTest {
         failures.add(column + ": converted with no service bound");
       } catch (final IllegalStateException refused) {
         final var owed = (
-          "$Mappers.SLIP needs a bound $Fees for set($Slip::fee).fromService($Fees::fee), and none is bound. Inject the" +
-          " Mapper<$Ticket, $Slip> bean, or bind one with $Mappers.SLIP.with(#Fees)."
+          "$Mappers.SLIP cannot run: it was handed no $Fees, which set($Slip::fee).fromService($Fees::fee) calls\n\n" +
+          String.join(
+            "\n",
+            Columns.lay(
+              List.of(
+                Columns.Row.of(Columns.Mark.NONE, "Write", "$Mappers.SLIP.with(#Fees)", "for code no container runs"),
+                Columns.Row.of(
+                  Columns.Mark.NONE,
+                  "or",
+                  "inject the Mapper<$Ticket, $Slip> bean",
+                  "the container hands it over"
+                )
+              ),
+              4,
+              false
+            )
+          )
         ).replace("$", column).replace("#", Character.toLowerCase(column.charAt(0)) + column.substring(1));
         if (!refused.getMessage().equals(owed)) failures.add(column + ": refused with " + refused.getMessage());
       }

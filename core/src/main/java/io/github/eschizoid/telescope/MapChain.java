@@ -672,7 +672,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       }
       throw new IllegalStateException(ChainWording.inChainWords(label(), message), refused);
     } catch (final IllegalArgumentException refused) {
-      throw refusedValue(refused);
+      throw refusedValue(refused, label());
     }
   }
 

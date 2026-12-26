@@ -447,7 +447,14 @@ class ApplyGuaranteesTest {
     assertTrue(parts[0].startsWith("Mappers.PRICED changes a Held with a Sent\n"), runtime);
     assertTrue(parts[0].contains("the Clock service's now, asked for each Sent; no Clock handed over yet\n"), runtime);
     assertTrue(parts[1].contains("the Clock service's now, asked for each Sent\n"), runtime);
-    assertEquals(parts[0].replace("; no Clock handed over yet", ""), parts[1]);
+    assertTrue(
+      parts[0].contains("each one by LINE; lines not sent stay on update; no Catalog handed over yet\n"),
+      runtime
+    );
+    assertEquals(
+      parts[0].replace("; no Clock handed over yet", "").replace("; no Catalog handed over yet", ""),
+      parts[1]
+    );
     assertEquals(
       runtime.replace("at run time: telescope-codegen did not compile g.Mappers", "generated code"),
       generated

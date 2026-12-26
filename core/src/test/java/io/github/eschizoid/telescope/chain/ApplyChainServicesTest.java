@@ -124,8 +124,11 @@ class ApplyChainServicesTest {
     assertEquals(List.of(Catalog.class, Stamps.class), Mappers.PRICED.services());
     final var held = new Held();
     assertEquals(
-      "IllegalStateException: Mappers.PRICED needs a bound Catalog for set(Held::getPrice).fromService(Catalog::price)," +
-        " and none is bound. Inject the Updater<Sent, Held> bean, or bind one with Mappers.PRICED.with(catalog).",
+      "IllegalStateException: Mappers.PRICED cannot run: it was handed no Catalog, which" +
+        " set(Held::getPrice).fromService(Catalog::price) calls\n" +
+        "\n" +
+        "    Write  Mappers.PRICED.with(catalog, stamps)  for code no container runs\n" +
+        "    or     inject the Updater<Sent, Held> bean   the container hands it over",
       refusal("Mappers.PRICED", () -> Mappers.PRICED.update(held, new Sent("tea")))
     );
     assertEquals(null, held.getName());

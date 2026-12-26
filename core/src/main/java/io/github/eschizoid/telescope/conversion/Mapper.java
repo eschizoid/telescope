@@ -382,33 +382,18 @@ public class Mapper<A, B> implements Function<A, B> {
   public B map(final A a) {
     requireBound();
     if (a == null) return null;
-    try {
-      return forward.get(a);
-    } catch (final IllegalArgumentException refused) {
-      final var made = couldNotMake(refused);
-      if (made == null) throw refused;
-      throw made;
-    }
+    return forward.get(a);
   }
 
   /**
-   * <b>Codegen-support seam.</b> What the {@code map} a processor writes for a chain's field throws
-   * for {@code refused}: a value telescope's own conversions refuse, in the words {@link #map}
-   * gives it, or {@code refused} itself.
+   * <b>Codegen-support seam.</b> What the {@code map} of the chain {@code mapper} names, as {@code
+   * OrderMappers.RECEIPT}, throws for {@code refused}, on either path: a value telescope's own
+   * conversions refuse, in {@code check}'s words with its place, led by the mapper and what it
+   * could not make, as {@code trace} says it; {@code refused} itself for anything else, as what a
+   * step of the developer's own throws. A chain this one converts through refuses alike, and this
+   * one names the place from its own source.
    */
-  protected final RuntimeException refusedValue(final IllegalArgumentException refused) {
-    final var made = couldNotMake(refused);
-    return made == null ? refused : made;
-  }
-
-  /**
-   * {@code refused}, a value telescope's own conversions refuse, as a chain's mapper refuses it on
-   * either path: in {@code check}'s words with its place, led by the mapper and what it could not
-   * make, as {@code trace} says it; null for anything else, as what a step of the developer's own
-   * throws, which is thrown as it is, and for a mapper that is no chain. A chain this one converts
-   * through refuses alike, and this one names the place from its own source.
-   */
-  private ValueRefused couldNotMake(final IllegalArgumentException refused) {
+  protected final RuntimeException refusedValue(final IllegalArgumentException refused, final String mapper) {
     final String place;
     final String reason;
     if (refused instanceof ValueRefused value) {
@@ -418,26 +403,12 @@ public class Mapper<A, B> implements Function<A, B> {
       final var message = refused.getMessage();
       final var text =
         message == null || !message.contains(CheckWording.clientSent()) ? null : CheckWording.textRefused(message);
-      if (text == null) return null;
+      if (text == null) return refused;
       place = text.field();
       final var constants = enumOf(refused.getCause());
       reason = constants == null ? text.reason() : CheckWording.reason(constants);
     }
-    final String first;
-    try {
-      first = explain().toString().lines().findFirst().orElse("");
-    } catch (final RuntimeException __) {
-      return null;
-    }
-    final var makes = first.indexOf(" makes ");
-    if (makes < 0) return null;
-    final var made = ValueRefused.couldNotMake(
-      first.substring(0, makes),
-      targetClass.getSimpleName(),
-      place,
-      reason,
-      refused.getCause()
-    );
+    final var made = ValueRefused.couldNotMake(mapper, targetClass.getSimpleName(), place, reason, refused.getCause());
     made.setStackTrace(refused.getStackTrace());
     return made;
   }
