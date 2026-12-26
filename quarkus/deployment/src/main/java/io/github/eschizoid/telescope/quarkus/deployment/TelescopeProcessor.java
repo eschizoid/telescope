@@ -106,10 +106,6 @@ class TelescopeProcessor {
     ProxyResolver.class.getName(),
     "io.github.eschizoid.telescope.internal.ProxyClasses"
   );
-  // native-image reads every metadata file under META-INF/native-image on the class path, and
-  // nothing else reads this one, so a JVM application carries it unread.
-  private static final String LAMBDA_CAPTURING_TYPES =
-    "META-INF/native-image/io.github.eschizoid/telescope-quarkus/serialization-config.json";
   // Named rather than loaded, because an application without the persistence API cannot load the
   // exception telescope-jpa refuses a stale edit with.
   private static final String OPTIMISTIC_LOCK = "jakarta.persistence.OptimisticLockException";
@@ -122,20 +118,10 @@ class TelescopeProcessor {
   }
 
   @BuildStep
-  void serviceProviders(
-    final BuildProducer<ServiceProviderBuildItem> services,
-    final BuildProducer<LambdaCapturingClassBuildItem> lambdas
-  ) {
+  void serviceProviders(final BuildProducer<ServiceProviderBuildItem> services) {
     for (final var service : SERVICES) {
       final var found = ServiceProviderBuildItem.allProvidersFromClassPath(service);
-      if (found.providers().isEmpty()) continue;
-      services.produce(found);
-      // A @Bridge field's mapper checks that the bridge was generated from its rows by reading the
-      // method references the rows hold, which needs the declaring class's lambdas serializable.
-      if (service.equals(BridgeProvider.class.getName())) for (final var provider : found.providers()) {
-        final var declaring = declaringType(provider);
-        if (declaring != null) lambdas.produce(new LambdaCapturingClassBuildItem(declaring));
-      }
+      if (!found.providers().isEmpty()) services.produce(found);
     }
   }
 
@@ -740,48 +726,6 @@ class TelescopeProcessor {
       mappers.produce(
         new ExceptionMapperBuildItem(TelescopeRefusalMapper.class.getName(), exception, Priorities.USER, false)
       );
-    }
-  }
-
-  // A lambda written in a static initializer has no declaring method a lambda descriptor can name,
-  // and a @Bridge field's rows are written in one, so each class is registered whole, as a lambda
-  // capturing type, which registers the lambdas of every method and initializer it declares.
-  // native-image reads a serialization file of this form only when it holds both a types and a
-  // lambdaCapturingTypes array.
-  @BuildStep
-  void lambdaCapturingTypes(
-    final List<LambdaCapturingClassBuildItem> classes,
-    final BuildProducer<GeneratedResourceBuildItem> resources
-  ) {
-    if (classes.isEmpty()) return;
-    final var names = new TreeSet<String>();
-    for (final var type : classes) names.add(type.className());
-    final var json = new StringBuilder("{\n  \"types\": [],\n  \"lambdaCapturingTypes\": [");
-    var first = true;
-    for (final var name : names) {
-      json.append(first ? "\n" : ",\n").append("    { \"name\": \"").append(name).append("\" }");
-      first = false;
-    }
-    json.append("\n  ]\n}\n");
-    resources.produce(
-      new GeneratedResourceBuildItem(LAMBDA_CAPTURING_TYPES, json.toString().getBytes(StandardCharsets.UTF_8))
-    );
-  }
-
-  // The class whose @Bridge field declared the provider's bridge, or null for a bridge a class
-  // declared. A generated provider is a plain class whose methods return class literals, so making
-  // one at build time runs no application code; a hand-written provider's constructor does run
-  // here, in the build. A provider that cannot be made registers no lambdas, and a native image
-  // then refuses the first of its rows it reads, naming the class.
-  private static String declaringType(final String provider) {
-    try {
-      final var made = Class.forName(provider, false, Thread.currentThread().getContextClassLoader())
-        .getDeclaredConstructor()
-        .newInstance();
-      final var declaring = made instanceof BridgeProvider bridge ? bridge.declaringType() : null;
-      return declaring == null ? null : declaring.getName();
-    } catch (final ReflectiveOperationException | LinkageError unreadable) {
-      return null;
     }
   }
 }

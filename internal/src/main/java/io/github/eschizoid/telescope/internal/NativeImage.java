@@ -19,4 +19,39 @@ public final class NativeImage {
   public static final boolean IN_IMAGE = System.getProperty("org.graalvm.nativeimage.imagecode") != null;
 
   private NativeImage() {}
+
+  /**
+   * Refuses {@code type} inside an image where it shows no constructor, method or field, as a class
+   * the image did not register for reflection shows: every class javac compiles declares a
+   * constructor, so such a class would read as one with no properties. A class of the JDK, an
+   * interface, an array and a primitive are let through.
+   *
+   * @throws IllegalStateException naming the class and the registration that lets it be read
+   */
+  public static void requireRegistered(final Class<?> type) {
+    if (!IN_IMAGE || type.isInterface() || type.isArray() || type.isPrimitive()) return;
+    final var module = type.getModule();
+    if (module.isNamed() && (module.getName().startsWith("java.") || module.getName().startsWith("jdk."))) return;
+    if (
+      type.getDeclaredConstructors().length > 0 ||
+      type.getDeclaredMethods().length > 0 ||
+      type.getDeclaredFields().length > 0
+    ) return;
+    throw new IllegalStateException(unregistered(type.getName()));
+  }
+
+  /** Why the class {@code name} cannot be read in an image, and the registration that lets it. */
+  static String unregistered(final String name) {
+    return (
+      "Cannot read " +
+      name +
+      " in a native image: it shows no member, as a class not registered for reflection shows, so its" +
+      " properties cannot be read and it cannot be built. Register " +
+      name +
+      " for reflection, in a META-INF/native-image reflect-config.json holding [{\"name\": \"" +
+      name +
+      "\", \"allDeclaredConstructors\": true, \"allDeclaredMethods\": true, \"allDeclaredFields\": true}]." +
+      " telescope-codegen writes this for every class the chains and updaters it compiles reach."
+    );
+  }
 }

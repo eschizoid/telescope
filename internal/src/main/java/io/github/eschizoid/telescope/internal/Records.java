@@ -330,6 +330,7 @@ public final class Records {
   ) {
     static RecordInfo of(final Class<?> cls) {
       if (!cls.isRecord()) throw new IllegalArgumentException("Not a record: " + cls.getName());
+      NativeImage.requireRegistered(cls);
       final var comps = cls.getRecordComponents();
       final var paramTypes = Arrays.stream(comps).map(RecordComponent::getType).toArray(Class<?>[]::new);
       try {
