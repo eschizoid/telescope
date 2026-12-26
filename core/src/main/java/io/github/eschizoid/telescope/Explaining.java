@@ -610,9 +610,9 @@ final class Explaining {
     final var found = new LinkedHashMap<String, Back>();
     for (final var property : PROPS.properties(held)) {
       if (!(PROPS.rawType(property.member()) instanceof Class<?> owner) || owner.isPrimitive()) continue;
-      // Only a property the persistence API marks as the owning side of a relation can be the one
-      // an owner's collection names in its mappedBy; the class any other property holds is not
-      // opened.
+      // Inside a native image only a property the persistence API marks as the owning side of a
+      // relation has its class opened, since the members of a class no conversion opens are
+      // hidden there.
       if (owner.getName().startsWith("java.") || !Applying.FACTS.joins(held, property.name())) continue;
       final var collections = new ArrayList<String>();
       for (final var collection : PROPS.properties(owner)) {

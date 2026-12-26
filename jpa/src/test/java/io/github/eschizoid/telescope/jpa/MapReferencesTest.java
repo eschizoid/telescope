@@ -19,6 +19,7 @@ import io.github.eschizoid.telescope.jpa.fixtures.apply.BasketItem;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.BasketMappers;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Cart;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.CartItem;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.CartOrder;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Hamper;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.ItemByRef;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.ItemsByName;
@@ -70,6 +71,11 @@ class MapReferencesTest {
     static final Mapper<NewItem, CartItem> CART_ITEM = map(NewItem.class).to(CartItem.class);
 
     static final Mapper<NewCart, Cart> CART = map(NewCart.class).to(Cart.class).each(Cart::getItems, CART_ITEM);
+
+    static final Mapper<CartOrder, Cart> CART_ORDER = map(CartOrder.class)
+      .to(Cart.class)
+      .set(Cart::getItems)
+      .from(CartOrder::entries, CART_ITEM);
 
     static final Mapper<ItemByRef, BasketItem> ITEM_BY_REF = map(ItemByRef.class).to(BasketItem.class);
 
@@ -137,6 +143,28 @@ class MapReferencesTest {
     for (final var path : paths(BasketMappers.CART, Runtime.CART).entrySet()) {
       assertEquals(1L, queries(path.getValue(), ids, 3), path.getKey() + ": 3 items");
       assertEquals(1L, queries(path.getValue(), ids, 30), path.getKey() + ": 30 items");
+    }
+  }
+
+  @Test
+  @DisplayName(
+    "references in a list filled under another name, through a mapper of its elements, are checked in one query too"
+  )
+  void referencesInARenamedListAreCheckedOnce() {
+    final var ids = store.seedProducts(3);
+    for (final var path : paths(BasketMappers.CART_ORDER, Runtime.CART_ORDER).entrySet()) {
+      for (final var count : new int[] { 3, 30 }) {
+        final var entries = new ArrayList<NewItem>(count);
+        for (var i = 0; i < count; i++) entries.add(new NewItem(ids[1 + (i % (ids.length - 1))], 1));
+        final long queries = store.inSession(session -> {
+          store.statistics().clear();
+          final var cart = path.getValue().with(session).map(new CartOrder(entries));
+          assertEquals(count, cart.getItems().size());
+          assertEquals(0L, store.statistics().getEntityLoadCount(), "no product is loaded");
+          return store.statistics().getQueryExecutionCount();
+        });
+        assertEquals(1L, queries, path.getKey() + ": " + count + " items");
+      }
     }
   }
 

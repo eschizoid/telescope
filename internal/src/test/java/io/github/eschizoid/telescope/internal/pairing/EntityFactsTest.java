@@ -263,6 +263,8 @@ class EntityFactsTest {
 
   public record Unnamed(String label) {}
 
+  public record Stalls(List<Shop> shops) {}
+
   @Test
   @DisplayName(
     "asked of a pair, only what it converts is asked: a class handed across holds nothing made, a converted one may"
@@ -271,6 +273,7 @@ class EntityFactsTest {
     assertFalse(EntityFacts.refersBelow(PROPS, FACTS, Stall.class, Stall.class));
     assertTrue(EntityFacts.refersBelow(PROPS, FACTS, StallDraft.class, Stall.class));
     assertTrue(EntityFacts.refersBelow(PROPS, FACTS, Unnamed.class, Stall.class));
+    assertTrue(EntityFacts.refersBelow(PROPS, FACTS, Unnamed.class, Stalls.class));
   }
 
   @Test

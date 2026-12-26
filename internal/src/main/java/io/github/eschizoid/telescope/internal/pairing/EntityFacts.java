@@ -125,8 +125,8 @@ public interface EntityFacts<T> {
    * property whose source property of the same name holds another class, through the elements of a
    * container and an array's component; a property holding the same class on both sides is handed
    * across, and nothing below it is made. Unsure, it answers that it may, as {@link #refersBelow(
-   * PropertySystem, EntityFacts, Object)} does, and also for a property of a class of the
-   * application with no source property of its name, which a word fills.
+   * PropertySystem, EntityFacts, Object)} does, and also for a property with no source property of
+   * its name, which a word fills, that holds a class of the application, a list of them included.
    */
   static <T> boolean refersBelow(
     final PropertySystem<T> props,
@@ -182,13 +182,25 @@ public interface EntityFacts<T> {
         if (facts.reference(at, property.name()) != null) return true;
         final var read = sent.get(property.name());
         if (read != null) queue.add(List.of(read, property.member()));
-        else if (!props.isPrimitive(property.member())) {
-          final var held = props.rawType(property.member());
-          final var heldPkg = props.isClassType(held) ? props.packageName(held) : "";
-          if (!heldPkg.startsWith("java.") && !heldPkg.startsWith("javax.") && !props.isEnumType(held)) return true;
-        }
+        else if (namesApplication(props, property.member())) return true;
       }
     }
+    return false;
+  }
+
+  /**
+   * Whether {@code type}, or a type argument or component of it at any depth, names a class of the
+   * application other than an enum, or is left open.
+   */
+  private static <T> boolean namesApplication(final PropertySystem<T> props, final T type) {
+    if (props.isPrimitive(type)) return false;
+    if (props.isTypeVariable(type) || props.isWildcard(type)) return true;
+    if (props.isArrayType(type)) return namesApplication(props, props.componentType(type));
+    final var raw = props.rawType(type);
+    if (!props.isClassType(raw)) return true;
+    final var pkg = props.packageName(raw);
+    if (!pkg.startsWith("java.") && !pkg.startsWith("javax.")) return !props.isEnumType(raw);
+    for (final var argument : props.typeArguments(type)) if (namesApplication(props, argument)) return true;
     return false;
   }
 

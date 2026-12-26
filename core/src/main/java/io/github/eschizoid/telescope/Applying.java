@@ -12,6 +12,7 @@ import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.conversion.Writes;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
+import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.internal.Records;
 import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
@@ -51,11 +52,14 @@ final class Applying implements ApplyCode<Object, Object> {
   private static final ReflectionProps PROPS = new ReflectionProps();
 
   /**
-   * Whether {@code property} of {@code held}, on its field or its getter, carries the persistence
-   * API's {@code ManyToOne} or {@code OneToOne}, read by name, so a class without that API on its
-   * path answers false.
+   * Whether {@code property} of {@code held} may be the owning side of a relation, which a
+   * collection's {@code mappedBy} names. Outside a native image every property may, and the class
+   * it holds is opened to look. Inside one, where the members of a class no conversion opens are
+   * hidden, only a property whose field or getter carries the persistence API's {@code ManyToOne}
+   * or {@code OneToOne}, read by name, so a class without that API on its path answers false.
    */
   static boolean joins(final Class<?> held, final String property) {
+    if (!NativeImage.IN_IMAGE) return true;
     for (Class<?> at = held; at != null && at != Object.class; at = at.getSuperclass()) {
       try {
         if (relation(at.getDeclaredField(property).getAnnotations())) return true;
