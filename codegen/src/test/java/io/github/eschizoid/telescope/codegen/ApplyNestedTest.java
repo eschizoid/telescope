@@ -288,11 +288,13 @@ class ApplyNestedTest {
 
           Updater<DisplayChanges, Display> DISPLAY_ONCE = apply(DisplayChanges.class)
             .to(Display.class)
+            .protect(Display::getMade)
             .setOnce(Display::getFont)
             .from(DisplayChanges::font, FONT);
 
           Updater<SettingsChanges, Settings> SETTINGS_ONCE = apply(SettingsChanges.class)
             .to(Settings.class)
+            .protect(Settings::getSince)
             .set(Settings::getDisplay)
             .from(SettingsChanges::display, DISPLAY_ONCE);
 
