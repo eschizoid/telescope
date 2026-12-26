@@ -144,7 +144,9 @@ class FromMapperShapesTest {
   private static String answer(final Map<String, Class<?>> classes, final String q, final String field) {
     try {
       final var mapper = (Mapper<Object, Object>) classes.get(q + ".M").getField(field).get(null);
-      return String.valueOf(mapper.map(value(classes, q, field.split("_")[1])));
+      final var shape = field.split("_")[1];
+      final var source = classes.get(q + ".S_" + shape).getConstructors()[0].newInstance(value(classes, q, shape));
+      return String.valueOf(mapper.map(source));
     } catch (final InvocationTargetException | RuntimeException | ExceptionInInitializerError e) {
       Throwable cause = e;
       while (cause.getCause() != null && !(cause instanceof IllegalStateException)) cause = cause.getCause();
