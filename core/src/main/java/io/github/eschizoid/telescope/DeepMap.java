@@ -4649,16 +4649,35 @@ public final class DeepMap {
           if (s == null) return null;
           final var tgtArr = new Object[slotMaps.tgtArity()];
           var refused = false;
+          final var checking = Checks.current();
           for (final var i : order) {
             if (!fwdTakes[i]) continue;
             final var sp = slotMaps.fwdSrcPos()[i];
-            final var v = sp < 0 ? null : srcReaders[sp].apply(s);
             final var iso = slotMaps.fwdIso()[i];
-            tgtArr[i] = iso == identity ? v : iso.to(v);
-            // A null a primitive would have to take is refused where map refuses it.
-            if (tgtArr[i] == null && needed != null && needed[i] != null) {
-              Checks.current().refuse(needed[i].field(), CheckWording.valueNeeded());
-              tgtArr[i] = CheckPlaces.REFUSED;
+            // A trace records what each property was handed and given, by the property's name.
+            checking.enterTarget(tgtNames[i]);
+            try {
+              final Object v;
+              try {
+                v = sp < 0 ? null : srcReaders[sp].apply(s);
+              } catch (final RuntimeException failure) {
+                // A trace shows the getter that threw at the field it fills, and goes on.
+                if (!checking.tracing()) throw failure;
+                checking.failed(false, null, failure, true);
+                checking.threw(source.getSimpleName() + "::" + Applying.FACTS.accessor(source, srcNames[sp]), -1);
+                tgtArr[i] = CheckPlaces.REFUSED;
+                refused = true;
+                continue;
+              }
+              tgtArr[i] = iso == identity ? v : iso.to(v);
+              // A null a primitive would have to take is refused where map refuses it.
+              if (tgtArr[i] == null && needed != null && needed[i] != null) {
+                checking.refuse(needed[i].field(), CheckWording.valueNeeded());
+                tgtArr[i] = CheckPlaces.REFUSED;
+              }
+              checking.gave(sp >= 0, v, tgtArr[i], tgtArr[i] == CheckPlaces.REFUSED);
+            } finally {
+              checking.leaveTarget();
             }
             refused |= tgtArr[i] == CheckPlaces.REFUSED;
           }

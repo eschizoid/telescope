@@ -147,20 +147,22 @@ class ApplyReferencesTest {
   @DisplayName("explain() and needs() name the reference and the EntityManager it is made through, bound or not")
   void explainNamesTheReference() {
     final var said = """
-      ReferenceMappers.ITEM  ItemChanges → BasketItem
-        product        by name, a reference to Product by id through EntityManager, no EntityManager bound
-        quantity       by name
-        never written  id, basket""";
-    // The first line says how each path runs; inside a native image a chain on the runtime path
+      ReferenceMappers.ITEM changes a BasketItem with an ItemChanges
+
+        FIELD        CHANGED BY
+        product      ItemChanges.product.id, as a Product by its id, made by EntityManager with no query; \
+      no EntityManager handed over yet
+        quantity     ItemChanges.quantity, if sent
+        basket       the Basket holding it, set by Basket.items
+
+        NOT CHANGED  BasketItem.id
+      """;
+    // The last line says how each path runs; inside a native image a chain on the runtime path
     // finds no field holding it, and names itself by its words.
-    final var howItRuns = "  (generated code, |at run time: ).*";
+    final var howItRuns = "(?m)^  RUNS AS .*$";
+    assertTrue(ReferenceMappers.ITEM.explain().generated(), ReferenceMappers.ITEM.explain()::toString);
     assertTrue(
-      ReferenceMappers.ITEM.explain()
-        .toString()
-        .startsWith(
-          "ReferenceMappers.ITEM  ItemChanges → BasketItem  generated code," +
-            " io.github.eschizoid.telescope.jpa.fixtures.apply.ReferenceMappers_ITEM\n"
-        ),
+      ReferenceMappers.ITEM.explain().toString().endsWith("\n  RUNS AS      generated code"),
       ReferenceMappers.ITEM.explain()::toString
     );
     for (final var path : Map.of("generated", ReferenceMappers.ITEM, "runtime", Runtime.ITEM).entrySet()) {
@@ -183,7 +185,7 @@ class ApplyReferencesTest {
           .replace("apply(ItemChanges.class).to(BasketItem.class)", "ReferenceMappers.ITEM")
           .replaceAll(howItRuns, "")
       );
-      assertEquals(said.replace("no EntityManager bound", "EntityManager bound"), bound, path.getKey());
+      assertEquals(said.replace("; no EntityManager handed over yet", ""), bound, path.getKey());
       final var refused = assertThrows(IllegalStateException.class, () ->
         path.getValue().update(new BasketItem(), new ItemChanges(new ProductRef(1L, null), null))
       );

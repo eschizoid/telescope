@@ -910,9 +910,10 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     fn.withFunctions(steps);
     generatedFn = fn;
     final var name = field != null && caller != null ? caller.getSimpleName() + "." + field : unheldName();
-    return DeepMap.declaredForwardMapper(declaration, source, target, new MapStep[0], services ->
-      checkConversion(name, services)
-    );
+    // A chain of one enum into another checks through map: a constant has no places to check.
+    final Function<Map<Class<?>, Object>, Function<A, B>> checker =
+      source.isEnum() && target.isEnum() ? null : services -> checkConversion(name, services);
+    return DeepMap.declaredForwardMapper(declaration, source, target, new MapStep[0], checker);
   }
 
   /**

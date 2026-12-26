@@ -113,6 +113,14 @@ the same object or the same problems in the same order.
 assertEquals(new Accepted<>(MAP.map(s)), MAP.check(s)); assertEquals(field(thrown), first(MAP.check(bad)).field());
 ```
 
+**`trace` says what `check` found.** Where `check` accepts, no field of the trace is marked `✗`, and each field marked
+`✓` shows the value the object made holds there; where `check` refuses, a field is marked `✗`. A trace throws for
+neither.
+
+```java
+assertFalse(MAP.trace(s).toString().contains("✗")); assertTrue(MAP.trace(bad).toString().contains("✗"));
+```
+
 **`mapAll` reads everything.** Every property of the source, and of every class its words read through, is read by a
 word or named in `except`. This law waits for `mapAll` (branch `feat/map-all`).
 

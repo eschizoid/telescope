@@ -78,10 +78,14 @@ class MapChainRuntimePathTest {
       messages
     );
     assertEquals(
-      "Warned.PICK_LIST  Order → PickList  at run time: telescope-codegen compiled" +
+      "  RUNS AS     at run time: telescope-codegen compiled" +
         " io.github.eschizoid.telescope.chain.MapChainRuntimePathTest$Warned and generated no code for this mapper," +
         " since io.github.eschizoid.telescope.chain.MapChainRuntimePathTest.Warned is a nested class",
-      Warned.PICK_LIST.explain().toString().lines().findFirst().orElseThrow()
+      Warned.PICK_LIST.explain()
+        .toString()
+        .lines()
+        .reduce((first, second) -> second)
+        .orElseThrow()
     );
     assertFalse(Warned.PICK_LIST.explain().generated());
   }
