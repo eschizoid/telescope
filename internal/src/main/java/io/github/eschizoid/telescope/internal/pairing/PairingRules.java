@@ -437,12 +437,19 @@ public final class PairingRules<T> {
 
   /**
    * Why the type arguments of {@code srcType} and {@code tgtType} do not pair, where it is other
-   * than their being different types: one side is given none, or one of them is a wildcard, which
-   * names no one type; null where they are given and are types that differ.
+   * than their being different types: one side's class declares no type variables, one side is
+   * written with none, or one of them is a wildcard, which names no one type; null where they are
+   * given and are types that differ.
    */
   private String argumentsUnpaired(final T srcType, final T tgtType) {
-    if (props.typeArguments(srcType).isEmpty()) return "and " + props.typeName(srcType) + " is given no type arguments";
-    if (props.typeArguments(tgtType).isEmpty()) return "and " + props.typeName(tgtType) + " is given no type arguments";
+    for (final var side : List.of(srcType, tgtType)) {
+      if (!props.typeArguments(side).isEmpty()) continue;
+      return (
+        "and " +
+        props.typeName(side) +
+        (props.typeParameters(side).isEmpty() ? " declares no type variables" : " is given no type arguments")
+      );
+    }
     for (final var side : List.of(srcType, tgtType)) {
       for (final var argument : props.typeArguments(side)) {
         if (props.isWildcard(argument)) return "and a wildcard among their type arguments names no one type";

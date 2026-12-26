@@ -230,15 +230,4 @@ class TextFormatsTest {
       assertThrows(IllegalArgumentException.class, () -> TextFormats.numberFormat("#.##.0", Locale.ROOT));
     }
   }
-
-  @Test
-  @DisplayName("a formatted value's phrase takes the article its type reads with")
-  void thePhrase() {
-    assertEquals("an Instant in the format \"yyyy\"", PairingMessages.formattedPhrase("Instant", "yyyy"));
-    assertEquals("a LocalDate in the format \"dd\"", PairingMessages.formattedPhrase("LocalDate", "dd"));
-    assertEquals(
-      "'p' got \"x\", not an int in the format \"0\"",
-      PairingMessages.notAValue("p", "x", PairingMessages.formattedPhrase("int", "0"))
-    );
-  }
 }

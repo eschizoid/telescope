@@ -453,12 +453,14 @@ class GenericCasePairingTest {
 
   /**
    * Whether {@code message} refuses a pair for its type arguments, in any of the words that say
-   * why: not the same, given to one side alone, or a wildcard among them.
+   * why: not the same, given to one side alone, declared by one side alone, or a wildcard among
+   * them.
    */
   private static boolean argumentsRefused(final String message) {
     return (
       message.contains("whose type arguments are not the same") ||
       message.contains("is given no type arguments") ||
+      message.contains("declares no type variables") ||
       message.contains("a wildcard among their type arguments names no one type")
     );
   }

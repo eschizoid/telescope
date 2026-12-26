@@ -40,6 +40,68 @@ class MapChainRuntimePathTest {
     Mapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
   }
 
+  /** A chain held by a field whose from lambda captures a value a method of its class was given. */
+  static final class Captured {
+
+    static final Mapper<Order, PickList> PICK_LIST = numbered("#");
+
+    private static Mapper<Order, PickList> numbered(final String prefix) {
+      return map(Order.class)
+        .to(PickList.class)
+        .set(PickList::number)
+        .from(order -> prefix + order.getNumber());
+    }
+  }
+
+  /** The warnings telescope logs while {@code run} runs. */
+  private static List<String> warnings(final Runnable run) {
+    final var logger = Logger.getLogger(Telescope.class.getName());
+    final var records = new ArrayList<String>();
+    final var handler = new Handler() {
+      @Override
+      public void publish(final LogRecord record) {
+        if (record.getLevel() == Level.WARNING) records.add(record.getMessage());
+      }
+
+      @Override
+      public void flush() {}
+
+      @Override
+      public void close() {}
+    };
+    logger.addHandler(handler);
+    try {
+      run.run();
+    } finally {
+      logger.removeHandler(handler);
+    }
+    return records;
+  }
+
+  @Test
+  @DisplayName("a chain whose lambda captures a local value is warned on once, saying where to keep the value")
+  void capturedValueIsWarnedOn() {
+    assumeFalse(IN_IMAGE, "inside a native image the fields of a class are not read, so no field is named");
+    final var order = new Order();
+    order.setNumber("n1");
+    final var mapped = new ArrayList<PickList>();
+    final var warned = warnings(() -> {
+      mapped.add(Captured.PICK_LIST.map(order));
+      mapped.add(Captured.PICK_LIST.map(order));
+    });
+    assertEquals(
+      List.of(
+        "The mapper Captured.PICK_LIST (Order → PickList) runs on the runtime path: a lambda of its from captures a" +
+          " local value, which only the chain written where it runs holds, so telescope-codegen generates no code for" +
+          " it and it works out each conversion as it runs, which is slower. For generated code, declare the chain as" +
+          " a static field's initializer and read the value from a static field."
+      ),
+      warned
+    );
+    assertEquals("#n1", mapped.getFirst().number());
+    assertFalse(Captured.PICK_LIST.explain().generated());
+  }
+
   @Test
   @DisplayName("a chain's field on the runtime path is warned on once, naming the field and the fix")
   void warnsOnce() {

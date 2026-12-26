@@ -523,7 +523,12 @@ GENERIC_SEALED_REFUSALS: a generic record field given a generic record pair as i
     
         Write  .set($Tgt::b).from($Src::b, …)  a method of yours that makes the $BoxDto<$BoxDto<Integer>>
 GENERIC_SEALED_REFUSALS: a generic record passing its variable into a record declaring none
-    $SrcChain.CHAIN cannot fill b: it pairs io.github.eschizoid.telescope.codegen.$Box<java.lang.Integer> with io.github.eschizoid.telescope.codegen.$FixedDto, and io.github.eschizoid.telescope.codegen.$FixedDto is given no type arguments. A generic class converts as it pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'b', set(...).from(..., step).
+    $SrcChain.CHAIN cannot fill b: $FixedDto has no type variable to carry what a $Box holds
+
+        $Src.b  $Box<Integer>
+        $Tgt.b  $FixedDto
+
+        Write  .set($Tgt::b).from($Src::b, …)  a method of yours that makes the $FixedDto
 GENERIC_SEALED_REFUSALS: a generic record whose component the other fills with its variable
     $SrcChain.CHAIN cannot fill v: $BoxDto leaves it to T, and $Box fixes it to Integer
     
@@ -546,9 +551,19 @@ GENERIC_SEALED_REFUSALS: a generic record whose variables the other declares in 
     
         Write  A a  in $PairDto
 GENERIC_SEALED_REFUSALS: a record declaring no variables against a generic record passing its variable across
-    $SrcChain.CHAIN cannot fill b: it pairs io.github.eschizoid.telescope.codegen.$IntBox with io.github.eschizoid.telescope.codegen.$BoxDto<java.lang.Integer>, and io.github.eschizoid.telescope.codegen.$IntBox is given no type arguments. A generic class converts as it pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'b', set(...).from(..., step).
+    $SrcChain.CHAIN cannot fill b: $IntBox has no type variable to carry what a $BoxDto holds
+
+        $Src.b  $IntBox
+        $Tgt.b  $BoxDto<Integer>
+
+        Write  .set($Tgt::b).from($Src::b, …)  a method of yours that makes the $BoxDto<Integer>
 GENERIC_SEALED_REFUSALS: a sealed field used raw against one given type arguments
-    $SrcChain.CHAIN cannot fill r: it pairs io.github.eschizoid.telescope.codegen.$Res with io.github.eschizoid.telescope.codegen.$ResDto<java.lang.Integer>, and io.github.eschizoid.telescope.codegen.$Res is given no type arguments. A case converts as its class pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'r', set(...).from(..., step).
+    $SrcChain.CHAIN cannot fill r: $Res is written without <…>, so nothing says what it holds
+
+        $Src.r  $Res
+        $Tgt.r  $ResDto<Integer>
+
+        Write  $Res<…> r  in $Src
 GENERIC_SEALED_REFUSALS: generic beans passing their variable to a superclass's property, given different type arguments
     $SrcChain.CHAIN cannot fill b: what a $Box holds is carried across as it is
     

@@ -495,6 +495,31 @@ public final class ChainWording {
   }
 
   /**
+   * The refusal of the chain {@code field} filling {@code filled} where one side names {@code raw},
+   * a generic class, with no type arguments, met where {@code at} says or at a place not known
+   * where it is null: the class that writes it raw gives it the arguments.
+   */
+  private static String rawRefusal(final String field, final String filled, final String raw, final TypesAt at) {
+    final var layout = RefusalLayout.of(
+      field +
+        " cannot fill " +
+        filled +
+        ": " +
+        raw +
+        " is written without <" +
+        UNKNOWN +
+        ">, so nothing says what it holds"
+    );
+    final var given = raw + "<" + UNKNOWN + ">";
+    if (at == null) return layout.write(given, "where " + raw + " is written").text();
+    layout.side(at.source() + "." + at.read(), at.sourceType()).side(at.target() + "." + at.written(), at.targetType());
+    final var sourceRaw = at.sourceType().equals(raw);
+    return layout
+      .write(given + " " + (sourceRaw ? at.read() : at.written()), "in " + (sourceRaw ? at.source() : at.target()))
+      .text();
+  }
+
+  /**
    * {@code message}, a refusal of a container the chain {@code field} makes, in the chain's words,
    * met where {@code at} says or at a place not known where it is null; or null where {@code
    * message} is no refusal of a container this knows.
@@ -598,16 +623,26 @@ public final class ChainWording {
     final var generic = GENERIC_PAIR.matcher(message);
     if (generic.lookingAt()) {
       final var source = simple(generic.group(2)).replaceAll("<.*", "");
-      final var why = generic.group(3);
+      final var target = simple(generic.group(3)).replaceAll("<.*", "");
+      final var why = generic.group(4);
+      final var filled = at == null ? generic.group(1).replace("[*]", "") : at.written();
+      if (why.endsWith(" is given no type arguments")) return rawRefusal(
+        field,
+        filled,
+        simple(why.substring(4, why.indexOf(" is given"))),
+        at
+      );
       final String reason;
       if (why.startsWith("and a wildcard")) reason = "the ? does not say what " + withArticle(source) + " holds";
-      else if (why.startsWith("and ")) {
+      else if (why.endsWith(" declares no type variables")) {
+        final var fixed = simple(why.substring(4, why.indexOf(" declares")));
         reason =
-          simple(why.substring(4, why.indexOf(" is given"))).replaceAll("<.*", "") + " does not say what it holds";
+          fixed +
+          " has no type variable to carry what " +
+          withArticle(fixed.equals(source) ? target : source) +
+          " holds";
       } else reason = "what " + withArticle(source) + " holds is carried across as it is";
-      final var layout = RefusalLayout.of(
-        field + " cannot fill " + (at == null ? generic.group(1).replace("[*]", "") : at.written()) + ": " + reason
-      );
+      final var layout = RefusalLayout.of(field + " cannot fill " + filled + ": " + reason);
       if (at == null) return layout
         .write(".set(" + UNKNOWN + ").from(" + UNKNOWN + ", " + UNKNOWN + ")", "a method of yours that converts it")
         .text();
@@ -730,11 +765,13 @@ public final class ChainWording {
 
   /**
    * {@link PairingMessages#genericArgumentsDiffer} and {@link
-   * PairingMessages#sealedArgumentsDiffer}: the property, the two types and why they do not pair.
+   * PairingMessages#sealedArgumentsDiffer}: the property, the source and target types, and why they
+   * do not pair.
    */
   private static final Pattern GENERIC_PAIR = Pattern.compile(
-    "component '([^']+)' pairs (.+?) with .+?, (and [^.]+|(?:generic classes|sealed interfaces) whose type" +
-      " arguments are not the same, one by one)\\. A (?:generic class|case) converts"
+    "component '([^']+)' pairs (.+?) with (.+?), (and \\S+ is given no type arguments|and \\S+ declares no type" +
+      " variables|and a wildcard among their type arguments names no one type|(?:generic classes|sealed" +
+      " interfaces) whose type arguments are not the same, one by one)\\. A (?:generic class|case) converts"
   );
 
   /**

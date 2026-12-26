@@ -23,7 +23,6 @@ import io.github.eschizoid.telescope.internal.pairing.ContainerView;
 import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
 import io.github.eschizoid.telescope.internal.pairing.FixedFit;
 import io.github.eschizoid.telescope.internal.pairing.PairDecision;
-import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.Paired;
 import io.github.eschizoid.telescope.internal.pairing.PairedTypes;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
@@ -59,7 +58,6 @@ import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -115,9 +113,6 @@ public final class DeepMap {
   static final ReflectionProps PROPS = new ReflectionProps();
 
   static final PairingRules<Type> PAIRING = new PairingRules<>(PROPS);
-
-  /** The shared walk of the pairs a mapper visits, which the processor takes too. */
-  private static final PairWalk<Type> PAIR_WALK = new PairWalk<>(new ReflectionProps());
 
   // ---------- Package-private entries (called from MapChain) ----------
 
@@ -474,13 +469,6 @@ public final class DeepMap {
     final var inProgress = new ArrayDeque<TypePair>();
     final var trail = new ArrayList<OpticNode>();
     final var sealedCases = new SealedCases(caseRows);
-    // The pairs the mapper visits are walked before anything is built. A row keyed to the mapper's
-    // own pair is always visited, so only a row keyed below it needs the walk. A row the walk never
-    // reaches is refused once the build has refused nothing of its own, so a property the build
-    // cannot convert, or a field with no counterpart, is the refusal named.
-    final var walked = keyedBelow(overrideTable, source, target)
-      ? PAIR_WALK.walk(source, target, keyedRows(overrideTable), true, new Walking(sealedCases))
-      : null;
     // A mapper between two sealed interfaces dispatches on the case; any other pair is walked by
     // property.
     final var sealedRoot = PAIRING.decidePair(source, target, "", true) instanceof PairDecision.DispatchCases;
@@ -508,12 +496,6 @@ public final class DeepMap {
       trail,
       null
     );
-    if (walked != null) {
-      // Every pair that leaves the runtime walk open is one the build refuses, so a build that
-      // finished was walked to the end.
-      assert !walked.open() && visitsAgree(walked, cache.keySet()) : "the build visited other pairs than the walk";
-      if (walked.refusal() != null) throw new IllegalArgumentException(walked.refusal());
-    }
     sealedCases.refuseUntaken(source, target);
     final var iso = (Iso<A, B>) Objects.requireNonNull(cache.get(new TypePair(source, target)));
     final Iso<A, B> guarded = cyclicPairs.isEmpty()
@@ -525,128 +507,9 @@ public final class DeepMap {
     return new Resolution<>(guarded, List.copyOf(trail), cache);
   }
 
-  /** Whether a row is keyed to a pair other than the mapper's own. */
-  private static boolean keyedBelow(
-    final Map<TypePair, List<Mapping<?, ?>>> overrideTable,
-    final Class<?> topSource,
-    final Class<?> topTarget
-  ) {
-    for (final var pair : overrideTable.keySet()) {
-      if (pair.source != topSource || pair.target != topTarget) return true;
-    }
-    return false;
-  }
-
-  /** The rows of {@code overrideTable}, each with the pair it is keyed to, in the order given. */
-  private static List<PairWalk.KeyedRow<Type>> keyedRows(final Map<TypePair, List<Mapping<?, ?>>> overrideTable) {
-    final var rows = new ArrayList<PairWalk.KeyedRow<Type>>();
-    for (final var entry : overrideTable.entrySet()) {
-      final var pair = entry.getKey();
-      for (final var row : entry.getValue()) rows.add(keyedRow(pair, row));
-    }
-    return rows;
-  }
-
-  /** {@code row} and the pair it is keyed to, as the shared walk reads it. */
-  private static PairWalk.KeyedRow<Type> keyedRow(final TypePair pair, final Mapping<?, ?> row) {
-    final String targetPathStart = switch (row) {
-      case Constant<?, ?, ?> c -> c.targetTelescope().firstHopName();
-      case Compute<?, ?, ?> c -> c.targetTelescope().firstHopName();
-      case ComputeFromSource<?, ?, ?> c -> c.targetTelescope().firstHopName();
-      case Each<?, ?> __ -> null;
-    };
-    return new PairWalk.KeyedRow<>(
-      pair.source,
-      pair.target,
-      kindOf(row),
-      row.sourceField(),
-      row.targetField(),
-      null,
-      targetPathStart
-    );
-  }
-
-  /**
-   * The rows {@code key}'s pair applies, as the shared walk applies them: those keyed to it, then
-   * each row keyed to two sealed interfaces its classes implement that the shared rules let apply
-   * ({@link PairWalk#inherited}), in the order given, with a side given as a path started at the
-   * pair's own class. A row the pair refuses is refused by name.
-   */
+  /** The words {@code key}'s pair applies: those of a chain whose own pair it is. */
   private static List<Mapping<?, ?>> rowsAt(final Map<TypePair, List<Mapping<?, ?>>> overrides, final TypePair key) {
-    final var own = overrides.getOrDefault(key, List.of());
-    if (!inheritsRows(overrides, key)) return own;
-    final var candidates = new ArrayList<PairWalk.KeyedRow<Type>>();
-    final var rowOf = new IdentityHashMap<PairWalk.KeyedRow<Type>, Mapping<?, ?>>();
-    for (final var entry : overrides.entrySet()) {
-      final var keyed = entry.getKey();
-      if (keyed.equals(key)) continue;
-      for (final var row : entry.getValue()) {
-        final var candidate = keyedRow(keyed, row);
-        candidates.add(candidate);
-        rowOf.put(candidate, row);
-      }
-    }
-    final var ownKeyed = new ArrayList<PairWalk.KeyedRow<Type>>(own.size());
-    for (final var row : own) ownKeyed.add(keyedRow(key, row));
-    final var inherited = PAIR_WALK.inherited(candidates, ownKeyed, key.source, key.target);
-    if (!inherited.refused().isEmpty()) throw new IllegalStateException(inherited.refused().getFirst().message());
-    if (inherited.applied().isEmpty()) return own;
-    final var all = new ArrayList<Mapping<?, ?>>(own);
-    for (final var row : inherited.applied()) all.add(rootedRow(rowOf.get(row), key.source, key.target));
-    return all;
-  }
-
-  /** Whether a row keyed to two sealed interfaces the pair's classes implement applies to it. */
-  private static boolean inheritsRows(final Map<TypePair, List<Mapping<?, ?>>> overrides, final TypePair pair) {
-    for (final var keyed : overrides.keySet()) {
-      if (PAIR_WALK.inheritsRows(pair.source, pair.target, keyed.source, keyed.target)) return true;
-    }
-    return false;
-  }
-
-  /** What {@code row} does at the pair it is keyed to, as {@link #populateIso} applies it. */
-  private static PairWalk.RowKind kindOf(final Mapping<?, ?> row) {
-    return switch (row) {
-      case Each<?, ?> __ -> PairWalk.RowKind.CONVERTING;
-      case Constant<?, ?, ?> __ -> PairWalk.RowKind.PATH;
-      case Compute<?, ?, ?> __ -> PairWalk.RowKind.PATH;
-      case ComputeFromSource<?, ?, ?> __ -> PairWalk.RowKind.PATH;
-    };
-  }
-
-  /** Whether the pairs {@code walked} visited are the pairs the build converted by walking them. */
-  private static boolean visitsAgree(final PairWalk.Walk<Type> walked, final Set<TypePair> built) {
-    final var visited = new HashSet<TypePair>();
-    for (final var pair : walked.visited())
-      visited.add(new TypePair((Class<?>) pair.source(), (Class<?>) pair.target()));
-    return visited.equals(built);
-  }
-
-  /**
-   * The walk's questions, answered as the build answers them: a chain converts every pair below its
-   * own by name, through no bridge of its own, and the cases of two sealed interfaces pair as
-   * {@link SealedCases} pairs them.
-   */
-  private record Walking(SealedCases sealedCases) implements PairWalk.Decisions<Type> {
-    @Override
-    public boolean ownBridge(final Type source, final Type target, final List<PairWalk.Pair<Type>> around) {
-      return false;
-    }
-
-    @Override
-    public List<PairWalk.Pair<Type>> casePairs(final Type sourceRoot, final Type targetRoot) {
-      final List<TypePair> pairs;
-      try {
-        pairs = sealedCases.pairsOf(new TypePair((Class<?>) sourceRoot, (Class<?>) targetRoot));
-      } catch (final IllegalStateException | IllegalArgumentException refused) {
-        // The build pairs the same cases where it meets the pair and raises this refusal there,
-        // after any it raises on the way.
-        return null;
-      }
-      final var cases = new ArrayList<PairWalk.Pair<Type>>();
-      for (final var pair : pairs) cases.add(new PairWalk.Pair<>(pair.source, pair.target));
-      return cases;
-    }
+    return overrides.getOrDefault(key, List.of());
   }
 
   // ---------- Override grouping ----------
@@ -659,13 +522,12 @@ public final class DeepMap {
     // In the order each pair's first row was given, which is the order a refusal names them in.
     final var grouped = new LinkedHashMap<TypePair, List<Mapping<?, ?>>>();
     for (final var row : overrides) {
-      // A row is keyed to the classes its accessors are applied to. A side that names no class
-      // keys to the mapper's own class on that side: a word reads the chain's own source, and its
-      // target path is written on the chain's own target, started there or refused by rootedRow.
-      final Class<?> effectiveSource = row.sourceClass() == null ? topSource : row.sourceClass();
-      final Class<?> effectiveTarget = row.targetClass() == null ? topTarget : row.targetClass();
-      final var key = new TypePair(effectiveSource, effectiveTarget);
-      grouped.computeIfAbsent(key, __ -> new ArrayList<>()).add(rootedRow(row, topSource, topTarget));
+      // Every word of a chain applies at the chain's own pair: it reads the chain's own source, and
+      // its target path is written on the chain's own target, started there or refused by
+      // rootedRow, an accessor a superclass declares included.
+      grouped
+        .computeIfAbsent(new TypePair(topSource, topTarget), __ -> new ArrayList<>())
+        .add(rootedRow(row, topSource, topTarget));
     }
     return grouped;
   }
@@ -985,7 +847,7 @@ public final class DeepMap {
     if (!(srcType instanceof Class<?> srcCls) || !(tgtType instanceof Class<?> tgtCls)) return false;
     if (!(PAIRING.decidePair(srcType, tgtType, "") instanceof PairDecision.RecursePair)) return false;
     final var pair = new TypePair(srcCls, tgtCls);
-    return (overrides.getOrDefault(pair, List.of()).isEmpty() && !inheritsRows(overrides, pair));
+    return overrides.getOrDefault(pair, List.of()).isEmpty();
   }
 
   /**
@@ -2203,17 +2065,6 @@ public final class DeepMap {
     final var table = new Object[fromConstants.length];
     for (var i = 0; i < fromConstants.length; i++) table[i] = byName.get(((Enum<?>) fromConstants[i]).name());
     return table;
-  }
-
-  /**
-   * Build the per-field Iso for a primitive ↔ wrapper pair. The Iso's {@code to} (forward)
-   * substitutes the primitive default when the source value is null, so a wrapper-to-primitive
-   * write never NPEs at the setter. {@code from} (backward) is symmetric.
-   */
-  private static Iso<Object, Object> primitiveWrapperIso(final Class<?> src, final Class<?> tgt) {
-    final var fwdDefault = tgt.isPrimitive() ? Placeholders.primitiveDefault(tgt) : null;
-    final var bwdDefault = src.isPrimitive() ? Placeholders.primitiveDefault(src) : null;
-    return Iso.of(v -> v == null ? fwdDefault : v, v -> v == null ? bwdDefault : v);
   }
 
   // ---------- Iso assembly (lattice-routed) ----------

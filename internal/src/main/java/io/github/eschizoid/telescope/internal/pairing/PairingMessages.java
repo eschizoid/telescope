@@ -49,16 +49,6 @@ public final class PairingMessages {
     return message != null && message.startsWith(REQUIRE_GENERATED_REFUSAL);
   }
 
-  /** A {@code writeBean} hint targeting a record — the hint can never apply. */
-  public static String writeBeanTargetsRecord(final String binaryName) {
-    return (
-      "writeBean hint targets a record class (" +
-      binaryName +
-      "). Records are always reconstructed via the canonical constructor; the hint cannot apply. " +
-      "Remove the writeBean(...) row, or move it to the bean side of the mapping."
-    );
-  }
-
   /**
    * A constructor whose known parameter names are partly properties: binding by name would leave
    * the others without a value, and binding by position could hand one property's value to a
@@ -154,20 +144,6 @@ public final class PairingMessages {
       " native image only -parameters keeps them. Or make it in a step, " +
       STEP +
       "."
-    );
-  }
-
-  /** Two {@code writeBeans} defaults in one mapper. */
-  public static String duplicateWriteBeansDefault() {
-    return "Duplicate writeBeans(...) default — at most one default write strategy per mapper.";
-  }
-
-  /** Two {@code writeBean} hints for the same target class. */
-  public static String duplicateWriteBeanHint(final String binaryName) {
-    return (
-      "Duplicate writeBean hint for " +
-      binaryName +
-      ". Each target class may declare at most one writeBean(...) row per mapper."
     );
   }
 
@@ -306,78 +282,6 @@ public final class PairingMessages {
     final var parent = type.getSuperclass();
     if (parent != null && parent.isEnum()) return parent.getSimpleName();
     return type.getSimpleName().isEmpty() ? type.getName() : type.getSimpleName();
-  }
-
-  /**
-   * The refusal of a via row of two method references whose {@code backward} returns {@code takes},
-   * a class narrower than what the property holds: the lambda the compiler builds for {@code
-   * forward} casts each value to {@code takes}, so it cannot convert every value the property
-   * holds. Both paths refuse with these words.
-   */
-  public static String viaMethodsNarrowed(
-    final String source,
-    final String target,
-    final String property,
-    final String takes,
-    final String held
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": the via row's backward returns " +
-      takes +
-      ", so the compiler types its forward as taking only " +
-      takes +
-      ", and the source's '" +
-      property +
-      "' holds " +
-      held +
-      ", which is not one; have backward return " +
-      held +
-      ", or name the class: via(src, tgt, Hw.class)"
-    );
-  }
-
-  /**
-   * The refusal of a two-way {@code to} row converting {@code property} whose {@code backward},
-   * {@code reference}, gives {@code gives}, a class no value of which the source's {@code
-   * property}, declared {@code held}, holds: Java types the row by what both functions take and
-   * give, which lets {@code backward} be wider than the property, so the row accepts what it can
-   * never write back. Both paths refuse with these words.
-   */
-  public static String backwardGivesUnheld(
-    final String source,
-    final String target,
-    final String property,
-    final String reference,
-    final String gives,
-    final String held
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": the to(...) row converting '" +
-      property +
-      "' converts it back through " +
-      reference +
-      ", which gives " +
-      gives +
-      ", and the source's '" +
-      property +
-      "' holds " +
-      held +
-      ", which no " +
-      gives +
-      " is. Have backward give " +
-      held +
-      ", or convert '" +
-      property +
-      "' one way with toOneWay(...) in a Telescope.mapperForward(...) mapper."
-    );
   }
 
   /**
@@ -670,19 +574,6 @@ public final class PairingMessages {
     );
   }
 
-  /** Duplicate override row claiming an already-claimed source field. */
-  public static String duplicateSourceRow(final String source, final String target, final String srcField) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": duplicate override row for source field '" +
-      srcField +
-      "'. Each (source, target) type pair may declare at most one row per source field."
-    );
-  }
-
   /**
    * A source property a mapper that converts backward writes into several targets, {@code targets}
    * in the order its rows write them: backward reads each source property back from one target.
@@ -967,43 +858,6 @@ public final class PairingMessages {
   }
 
   /**
-   * A {@code via} row naming a mapper that converts one way, given to {@code Telescope.mapper},
-   * which converts both ways.
-   */
-  public static String viaOneWayInTwoWay(final String source, final String target, final String property) {
-    return (
-      "Telescope.mapper(" +
-      source +
-      ", " +
-      target +
-      ", ...) converts both ways, and the via row for '" +
-      property +
-      "' names a Mapper, which converts one way. Name a TwoWayMapper in the row, or build this mapper with" +
-      " Telescope.mapperForward."
-    );
-  }
-
-  /**
-   * The accessor at {@code position} of a {@code drop} naming several properties, which is a lambda
-   * taking {@code taken} rather than a method reference. javac writes one for each accessor when it
-   * types their class as two unrelated types at once, such as a class and an interface the class
-   * does not implement.
-   */
-  public static String severalAccessorsNotReferences(final String row, final int position, final String taken) {
-    return (
-      row +
-      "(...) names properties of one class, and its accessor " +
-      position +
-      " is a lambda taking " +
-      taken +
-      ", not a method reference. javac writes a lambda for each accessor when they name a class and an" +
-      " interface it does not implement; write a " +
-      row +
-      "(...) row for each class."
-    );
-  }
-
-  /**
    * A mapper's {@code into} handed a {@code bean} with no setter that takes {@code property}, a
    * property the mapper writes. {@code into} updates the object it is given through its setters, so
    * it cannot update that property in place.
@@ -1052,49 +906,6 @@ public final class PairingMessages {
       ", or make " +
       record +
       " a bean with a setter for each property the mapper writes."
-    );
-  }
-
-  /**
-   * The refusal of a {@code when(...)} row whose inner row is another {@code when(...)}. Both paths
-   * refuse with these words.
-   */
-  public static String whenNested() {
-    return (
-      "Mapping.when(...) does not nest. Combine predicates with Predicate#and / Predicate#or " +
-      "on a single when(...) row instead of stacking when(when(...))."
-    );
-  }
-
-  /**
-   * The refusal of a {@code when(...)} row whose inner row, of the row class {@code kind}, is not a
-   * row it gates: one reading the source property {@code sourceField} into the target property
-   * {@code targetField}, either null where the row names none. Both paths refuse with these words.
-   */
-  public static String whenWrapsOnly(final String kind, final String sourceField, final String targetField) {
-    final var alternativeHint = kind.equals("ForwardOnlyTransformTo")
-      ? "Mapping.toOneWay(src, tgt, fn) rows cannot be predicate-gated externally — fold the " +
-        "predicate into the forward function (return the source value or a default based on the " +
-        "predicate)."
-      : "For field-level predicate gating on flat accessors, use Mapping.toOrElse(src, tgt, " +
-        "defaultValue, predicate) — the source-value predicate applies the default when matched.";
-    final var fields =
-      sourceField == null && targetField == null
-        ? ""
-        : " (" +
-          (sourceField == null ? "<telescope>" : sourceField) +
-          " → " +
-          (targetField == null ? "<telescope>" : targetField) +
-          ")";
-    return (
-      "Mapping.when(...) wraps only telescope-based rows: to(srcAcc, targetTelescope), " +
-      "to(srcTelescope, tgtAcc), to(srcTelescope, tgtTelescope), zip(srcTelescope, tgtTelescope), " +
-      "constant(targetTelescope, value), compute(targetTelescope, supplier). " +
-      alternativeHint +
-      " Got inner row of kind " +
-      kind +
-      fields +
-      "."
     );
   }
 
@@ -1155,35 +966,6 @@ public final class PairingMessages {
       "' or a modifiable container, or call forward(source) for a new " +
       bean +
       "."
-    );
-  }
-
-  /**
-   * The refusal of a container write the registered container policy makes, such as a merge by
-   * identifier finding two converted elements with one identifier, for {@code reason}, a sentence
-   * the policy writes.
-   */
-  public static String intoElementsRefused(
-    final String operation,
-    final String source,
-    final String target,
-    final String bean,
-    final String property,
-    final String reason
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": " +
-      operation +
-      " cannot write '" +
-      property +
-      "' of the " +
-      bean +
-      " it is given. " +
-      reason
     );
   }
 
@@ -1344,80 +1126,6 @@ public final class PairingMessages {
   }
 
   /**
-   * A {@code backReference} row whose property is of {@code type}, which is not the class of the
-   * owner of any collection of {@code element} the mapper writes, those being {@code owners}.
-   */
-  public static String backReferenceRowNotOwner(
-    final String source,
-    final String target,
-    final String element,
-    final String property,
-    final String type,
-    final List<String> owners
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": backReference(" +
-      element +
-      "::" +
-      property +
-      ") names a property of type " +
-      type +
-      ", and the collections of " +
-      element +
-      " the mapper writes are held by " +
-      listed(owners) +
-      ". A back-reference is a property whose type is exactly its owner's class."
-    );
-  }
-
-  /** A {@code backReference} row naming a property the conversion of each element writes. */
-  public static String backReferenceRowFilled(
-    final String source,
-    final String target,
-    final String element,
-    final String property
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": backReference(" +
-      element +
-      "::" +
-      property +
-      ") names a property the conversion of each element already writes from the source. Remove" +
-      " the row, or drop the property from the element's conversion."
-    );
-  }
-
-  /** A {@code backReference} row naming a property of the element with no setter for the owner. */
-  public static String backReferenceRowUnwritable(
-    final String source,
-    final String target,
-    final String element,
-    final String property
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": backReference(" +
-      element +
-      "::" +
-      property +
-      ") names a property " +
-      element +
-      " has no public setter for, so it cannot be pointed at the owner."
-    );
-  }
-
-  /**
    * A collection {@code collection} of {@code owner} whose declaration names {@code back} as its
    * elements' back-reference, which nothing can set: {@code element} has no setter for it and the
    * owner no adder.
@@ -1455,15 +1163,6 @@ public final class PairingMessages {
       element +
       ") to " +
       owner
-    );
-  }
-
-  /** Two {@code backReference} rows for one element class. */
-  public static String duplicateBackReferenceRow(final String element) {
-    return (
-      "Duplicate backReference row for " +
-      element +
-      ". Each element class may declare at most one backReference(...) row per mapper."
     );
   }
 
@@ -1638,165 +1337,6 @@ public final class PairingMessages {
     );
   }
 
-  /**
-   * A row that reads the mapper's source through a path ({@code to} or {@code zip}) whose first
-   * component hop names a property of a class the mapper's source neither is nor extends. A source
-   * the mapper is given is not certain to be an instance of that class, and a subclass's property
-   * is read only after narrowing to the subclass.
-   */
-  public static String sourceRowOffSource(
-    final String source,
-    final String target,
-    final String row,
-    final String owner,
-    final String srcField
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": " +
-      row +
-      " row reads '" +
-      srcField +
-      "' of " +
-      owner +
-      ", which " +
-      source +
-      " neither is nor extends. Name the property through " +
-      source +
-      " or a class it extends, and narrow with as(...) first to read a property only a subclass of " +
-      source +
-      " has."
-    );
-  }
-
-  /**
-   * A row whose source path narrows the mapper's source, with {@code as(...)}, to a class the
-   * source neither is, extends, nor is extended by. The narrowing never matches a source the mapper
-   * is given, so the row would never read.
-   */
-  public static String sourcePathNarrowsOffSource(
-    final String source,
-    final String target,
-    final String row,
-    final String narrowed
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": " +
-      row +
-      " row's source path narrows to " +
-      narrowed +
-      ", which " +
-      source +
-      " neither is nor extends nor is extended by, so it never reads a " +
-      source +
-      ". Narrow to " +
-      source +
-      ", a class it extends, or a subclass of it."
-    );
-  }
-
-  /**
-   * A row whose source path starts at a class the mapper's source neither is, extends, nor is
-   * extended by, and that cannot be started again at the source because its first step off the root
-   * is not an accessor navigation: the path starts at a lens, reaches its first property through an
-   * iso or a bridge, or reads the root value itself. Such a path can never read the source.
-   */
-  public static String sourcePathNotOnSource(
-    final String source,
-    final String target,
-    final String row,
-    final String root
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": " +
-      row +
-      " row's source path starts at " +
-      root +
-      ", which " +
-      source +
-      " neither is nor extends nor is extended by, and cannot be started again at " +
-      source +
-      " because its first step off the root is not an accessor navigation such as field(...)." +
-      " Start the path at " +
-      source +
-      "."
-    );
-  }
-
-  /**
-   * A row's source path, started at a subtype of the mapper's source or at an interface a source
-   * may implement, given a source that is not an instance of that class: the path reads only that
-   * class.
-   */
-  public static String sourcePathGivenOffRoot(
-    final String source,
-    final String target,
-    final String row,
-    final String root,
-    final String givenClass
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": " +
-      row +
-      " row's source path starts at " +
-      root +
-      " and was given a " +
-      givenClass +
-      ", which is not a " +
-      root +
-      ". Give the mapper only a " +
-      root +
-      " here, or start the path at " +
-      source +
-      "."
-    );
-  }
-
-  /**
-   * A write through a row's source path, started at a supertype of the mapper's source or at a
-   * class that is not known, that returned something other than a source instance or null: a lens
-   * setter, iso or bridge that built another class in place of the source it was given.
-   */
-  public static String sourcePathWroteOffSource(
-    final String source,
-    final String target,
-    final String row,
-    final String writtenClass
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": " +
-      row +
-      " row's source path returned " +
-      writtenClass +
-      " from a write on " +
-      source +
-      ", which is not a " +
-      source +
-      ". A setter or conversion on a path started at another class must return the instance it is given, or another " +
-      source +
-      "."
-    );
-  }
-
   /** Strict-bijection failure: a target field has no same-name source and no row. */
   public static String noSameNameSource(
     final String source,
@@ -1872,48 +1412,6 @@ public final class PairingMessages {
       ". Add a rename row to(sourceAccessor, targetAccessor) that consumes '" +
       name +
       "'."
-    );
-  }
-
-  /**
-   * Strict-bijection failure: a source field no row at its pair reads, whose same-name target a row
-   * reading another field writes, named by a {@code drop} given no target class. Such a drop is
-   * keyed to the mapper's own target class, so it applies at no pair whose target is another class;
-   * the drop naming the pair's target class applies at the pair.
-   *
-   * @param dropOwner the simple name of the class the drop's accessor is applied to
-   * @param dropMethod the name of the method the drop's accessor reads
-   */
-  public static String keptFieldDroppedAtTop(
-    final String source,
-    final String target,
-    final String srcSlot,
-    final String tgtSlot,
-    final String name,
-    final String dropOwner,
-    final String dropMethod
-  ) {
-    final var accessor = dropOwner + "::" + dropMethod;
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": source " +
-      srcSlot +
-      " '" +
-      name +
-      "' has no same-name target " +
-      tgtSlot +
-      ". drop(" +
-      accessor +
-      ") applies only where the mapper's own target is written; use drop(" +
-      accessor +
-      ", " +
-      target +
-      ".class) to drop '" +
-      name +
-      "' here."
     );
   }
 
@@ -2657,15 +2155,6 @@ public final class PairingMessages {
     return "\", not " + what;
   }
 
-  /**
-   * What text a formatted row reads back has to be, with its article: {@code a LocalDate in the
-   * format "dd.MM.yyyy"}, {@code an int in the format "#,##0"}, by {@code type}, the property's
-   * type as a message names it.
-   */
-  public static String formattedPhrase(final String type, final String pattern) {
-    return article(type) + type + " in the format \"" + pattern + "\"";
-  }
-
   private static String article(final String noun) {
     return "aeiouAEIOU".indexOf(noun.charAt(0)) >= 0 ? "an " : "a ";
   }
@@ -2831,37 +2320,6 @@ public final class PairingMessages {
         : "Write each field in full, such as yyyy for the year and MM for the month, or use ") +
       row +
       "OneWay on a forward-only mapper."
-    );
-  }
-
-  /**
-   * A forward-only formatted row given to a mapper that converts both ways, which it cannot do for
-   * {@code property}.
-   */
-  public static String formatOneWayInMapper(
-    final String factory,
-    final String source,
-    final String target,
-    final String row,
-    final String property
-  ) {
-    return (
-      factory +
-      "(" +
-      source +
-      ", " +
-      target +
-      ", ...) cannot accept a Mapping." +
-      row +
-      "(...) row for '" +
-      property +
-      "': it formats forward only, and the mapper converts both ways. Use Telescope.mapperForward(" +
-      source +
-      ", " +
-      target +
-      ", ...), or Mapping." +
-      row.substring(0, row.length() - "OneWay".length()) +
-      "(...), which also parses."
     );
   }
 
@@ -3257,102 +2715,6 @@ public final class PairingMessages {
     );
   }
 
-  /**
-   * A case with a generated bridge to a case of the sealed target only under the long-form name,
-   * whose bridge does not declare its pair, which the runtime does not pair cases through.
-   */
-  public static String undeclaredCaseBridge(
-    final String source,
-    final String target,
-    final String sourceCase,
-    final String targetCase,
-    final String bridgeName
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": case " +
-      sourceCase +
-      " of " +
-      source +
-      " has a bridge to " +
-      targetCase +
-      " only as " +
-      bridgeName +
-      ", which does not declare its pair: the processor derives a bridge under that name for a pair" +
-      " another bridge reaches, with that bridge's configuration rather than the case's, and a" +
-      " bridge an older processor generated does not say whether it declares one. Give " +
-      sourceCase +
-      " a @Bridge to " +
-      targetCase +
-      " or re-run the @Bridge processor, or add a cases(" +
-      sourceCase +
-      ".class, " +
-      targetCase +
-      ".class) row."
-    );
-  }
-
-  /**
-   * A case paired through its own bridge whose conversion the mapper walks instead, for {@code
-   * reason}, and whose walk then failed with {@code refusal}.
-   */
-  public static String caseBridgePassedOver(
-    final String source,
-    final String target,
-    final String sourceCase,
-    final String targetCase,
-    final String reason,
-    final String refusal
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": case " +
-      sourceCase +
-      " pairs with " +
-      targetCase +
-      " through " +
-      sourceCase +
-      "'s own @Bridge, but the mapper passes that bridge over because " +
-      reason +
-      ", and matching " +
-      sourceCase +
-      " to " +
-      targetCase +
-      " property by property instead fails: " +
-      refusal
-    );
-  }
-
-  /** A case whose bridges reach more than one case of the sealed target. */
-  public static String ambiguousCase(
-    final String source,
-    final String target,
-    final String sourceCase,
-    final List<String> targetCases
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": case " +
-      sourceCase +
-      " has a bridge to more than one case of " +
-      target +
-      " " +
-      targetCases +
-      ". Add a cases(" +
-      sourceCase +
-      ".class, ...) row naming the one it converts to."
-    );
-  }
-
   /** Two {@code cases} rows pairing the same case of a sealed source. */
   public static String caseRowPairedTwice(final String source, final String target, final String sourceCase) {
     return (
@@ -3367,49 +2729,6 @@ public final class PairingMessages {
       " pairs with one case of " +
       target +
       "."
-    );
-  }
-
-  /** A case of the sealed target that no case of the sealed source pairs with. */
-  public static String targetCaseUnpaired(final String source, final String target, final String targetCase) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": no case of " +
-      source +
-      " pairs with case " +
-      targetCase +
-      " of " +
-      target +
-      ", which the backward direction needs. Pair a case with it through the case's @Bridge or" +
-      " a cases(...) row, or map forward only (Telescope.mapperForward)."
-    );
-  }
-
-  /** A case of the sealed target that more than one case of the sealed source pairs with. */
-  public static String targetCasePairedTwice(
-    final String source,
-    final String target,
-    final String targetCase,
-    final List<String> sourceCases
-  ) {
-    return (
-      "Deep map " +
-      source +
-      " → " +
-      target +
-      ": cases " +
-      sourceCases +
-      " of " +
-      source +
-      " all pair with case " +
-      targetCase +
-      " of " +
-      target +
-      ", so the backward direction cannot tell which to build. Pair each with a case of its own," +
-      " or map forward only (Telescope.mapperForward)."
     );
   }
 
@@ -3724,31 +3043,6 @@ public final class PairingMessages {
   ) {
     return (
       mapper + ".with(...) was handed no " + service + ", which " + row + (in == null ? "" : " in " + in) + " calls."
-    );
-  }
-
-  /**
-   * A mapper built from rows reaching the pair {@code source -> target}, whose generated bridge
-   * calls {@code service} for {@code row}: the mapper reaching it has no service of its own to hand
-   * on, so the pair's mapper is named in a {@code via} row, whose services the mapper then binds.
-   */
-  public static String serviceBridgeReached(
-    final String source,
-    final String target,
-    final String service,
-    final String row
-  ) {
-    return (
-      "The pair " +
-      source +
-      " -> " +
-      target +
-      " converts through a generated bridge whose rows call a " +
-      service +
-      ", for " +
-      row +
-      ". Name the pair's mapper in a via(...) row, so the mapper reaching the pair takes that service and" +
-      " hands it on."
     );
   }
 

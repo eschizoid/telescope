@@ -4686,10 +4686,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     Kind kind,
     String subBridgeName,
     String qualifierMethod,
-    // PRIM_WRAPPER only: the JLS-default literal to coalesce a null read to, per direction, or
-    // null
-    // when that direction writes the wrapper side (which tolerates null). Mirrors the runtime
-    // primitiveWrapperIso's fwdDefault / bwdDefault.
+    // PRIM_WRAPPER only: what a null read becomes, per direction, where that direction writes the
+    // primitive side, or null where it writes the wrapper side, which takes a null.
     String fwdNullDefault,
     String bwdNullDefault,
     // LIST/SET/MAP_VALUES only: the fully-qualified name of the concrete collection/map class to
@@ -4789,10 +4787,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       );
     }
 
-    // Primitive ↔ boxed wrapper. The direction that writes the primitive side null-coalesces a null
-    // read to that primitive's JLS default; the direction that writes the wrapper passes through
-    // (null is a legal wrapper value). Exactly one of the two defaults is non-null for any given
-    // pair. Matches the runtime DeepMap.primitiveWrapperIso.
+    // Primitive ↔ boxed wrapper. The direction that writes the primitive side handles a null read
+    // as fwdNullDefault or bwdNullDefault says; the direction that writes the wrapper passes it
+    // through, since null is a legal wrapper value.
     static FieldPlan primWrapper(final String fwdNullDefault, final String bwdNullDefault) {
       return new FieldPlan(Kind.PRIM_WRAPPER, null, null, fwdNullDefault, bwdNullDefault, null, null, false, false);
     }
@@ -5285,16 +5282,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         continue;
       }
       // (1b) Primitive ↔ its boxed wrapper (boolean↔Boolean, int↔Integer, …). No sub-bridge is
-      //      derived (the primitive isn't a declared type and the wrapper isn't
-      // telescope-recursable).
-      //      The read auto-boxes when it writes the wrapper side and auto-unboxes when it writes
-      // the
-      //      primitive side; on the unbox direction a null wrapper null-coalesces to that
-      // primitive's
-      //      JLS default instead of NPE-ing, mirroring the runtime DeepMap.primitiveWrapperIso.
-      //      forward writes the target, backward writes the source — so the default applies to
-      //      whichever of those is the primitive (primitiveDefaultLiteral is empty for the
-      // wrapper).
+      //      derived: the primitive is no declared type, and the wrapper is not one telescope
+      //      walks. The read auto-boxes where it writes the wrapper and auto-unboxes where it
+      //      writes the primitive, where a null wrapper is refused, as the runtime path refuses it.
       if (isPrimitiveWrapperPair(sf.type(), tf.type())) {
         // A chain refuses a null into a primitive, in the runtime path's words.
         final var fwdNullDefault = tf.type().getKind().isPrimitive()
@@ -9941,9 +9931,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   // True when one of {a, b} is a primitive and the other is exactly its boxed wrapper (boolean ↔
   // Boolean, int ↔ Integer, …). Order-independent. Lets field-bridge planning route such pairs
-  // through the PRIM_WRAPPER plan: the box direction passes through, the unbox direction
-  // null-defaults a null wrapper to the primitive's JLS default (parity with the runtime
-  // primitiveWrapperIso).
+  // through the PRIM_WRAPPER plan: the box direction passes through, and the unbox direction
+  // refuses a null wrapper, as the runtime path does.
   private boolean isPrimitiveWrapperPair(final TypeMirror a, final TypeMirror b) {
     return isBoxedOf(a, b) || isBoxedOf(b, a);
   }
