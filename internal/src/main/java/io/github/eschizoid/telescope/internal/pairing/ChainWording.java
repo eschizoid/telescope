@@ -276,6 +276,46 @@ public final class ChainWording {
   }
 
   /**
+   * The refusal of the chain {@code field} between two sealed interfaces, whose case {@code
+   * sourceCase} of {@code sourceRoot} becomes {@code targetCase} by name, where {@code others},
+   * each a mapper of that pair with words of its own, map it too: the words would not run.
+   */
+  public static String caseMappedElsewhere(
+    final String field,
+    final String sourceCase,
+    final String sourceRoot,
+    final String targetCase,
+    final List<String> others
+  ) {
+    final var named = String.join(" and ", others);
+    return (
+      field +
+      ": " +
+      field +
+      " maps " +
+      sourceCase +
+      " of " +
+      sourceRoot +
+      " to " +
+      targetCase +
+      " by name, and " +
+      named +
+      " maps " +
+      sourceCase +
+      " too, with words " +
+      field +
+      " does not run\n  Write a method whose switch hands each case of " +
+      sourceRoot +
+      " to its own mapper, " +
+      others.getFirst() +
+      " for " +
+      sourceCase +
+      ", or take the words off " +
+      named
+    );
+  }
+
+  /**
    * A property of {@code source} that maps {@code from} to {@code to} by name, a pair the mappers
    * {@code others} map too, which the chain does not name; {@code words} are the words naming each
    * mapper a field holds, and {@code byName} the declaration of a mapper of the pair that maps it

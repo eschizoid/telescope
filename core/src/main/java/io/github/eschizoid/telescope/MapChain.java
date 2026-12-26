@@ -11,7 +11,6 @@ import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
-import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
@@ -45,6 +44,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -719,7 +719,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     for (final var word : words) kinds.add(kind(word));
     final var declaration = DeepMap.chainDeclaration(caller, field, source, target, kinds, this::accessors);
     if (declaration.provider() != null) return null;
-    return RuntimePaths.requiredChainRefusal(caller, field, source, target, runtimeReason(field, declaration.node()));
+    return RuntimePaths.requiredChainRefusal(caller, field, source, target, declaration.node());
   }
 
   /** The mapper as a refusal names it: the field holding it, as {@code OrderMappers.NEW_LINE}. */
@@ -1328,7 +1328,6 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     ) throw new IllegalStateException(ChainWording.cannotMake(name, target.getSimpleName(), "abstract"));
     final var all = rows(name, false);
     try {
-      generatedMiss = runtimeReason(field, generatedMiss);
       final var node = RuntimePaths.onChainRuntimePath(caller, source, target, generatedMiss, field);
       ranAt(node);
       return DeepMap.resolveChainMapper(source, target, all, rows(name, true), node, name);
@@ -1446,14 +1445,46 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     }
     final var twice = RULES.filledTwice(name, target, filled);
     if (twice != null) throw new IllegalStateException(twice);
-    final var checked = RULES.check(name, source, target, keyed, (owner, property) ->
-      Beans.noWriteMember((Class<?>) owner, property)
+    final var checked = RULES.check(
+      name,
+      source,
+      target,
+      keyed,
+      (owner, property) -> Beans.noWriteMember((Class<?>) owner, property),
+      caseMappers()
     );
     if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
     refuseUnread(name, checked.byName());
     final var all = inDeclaredOrder(rows, filled);
     for (final var pair : checked.casePairs()) all.add(Cases.cases((Class<?>) pair.source(), (Class<?>) pair.target()));
     return all.toArray(MapStep[]::new);
+  }
+
+  /**
+   * The other chains of this chain's class mapping a pair of cases of its two sealed interfaces, as
+   * the shared check asks for them: each by its field, and whether it has words. Null where the
+   * chain's own pair is not two sealed interfaces: below any other pair the runtime path asks of no
+   * other chain.
+   */
+  private BiFunction<Type, Type, List<ChainRules.Declared>> caseMappers() {
+    if (caller == null || !source.isSealed() || !target.isSealed()) return null;
+    final var chains = RuntimePaths.chainsOf(caller);
+    return (from, to) -> {
+      final var found = new ArrayList<ChainRules.Declared>();
+      for (final var entry : chains.entrySet()) {
+        final var chain = entry.getValue();
+        if (chain == this || chain.source != from || chain.target != to) continue;
+        found.add(
+          new ChainRules.Declared(
+            caller.getSimpleName() + "." + entry.getKey(),
+            entry.getKey(),
+            caller.getName(),
+            chain.words.isEmpty()
+          )
+        );
+      }
+      return found;
+    };
   }
 
   /**
@@ -1534,39 +1565,6 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   private void ranAt(final OpticNode.Declared node) {
     if (runs != null) return;
     runs = Explaining.Runs.runtime(node != null ? node.why() : "no static field holds it");
-  }
-
-  /**
-   * Why this chain, held by {@code field}, runs at run time: {@code miss}, the reason its
-   * declaration found, else, where the processor compiled the class and the chain's own pair is two
-   * sealed interfaces, which get no generated class, that; null where neither says why.
-   */
-  private OpticNode.Declared runtimeReason(final String field, final OpticNode.Declared miss) {
-    if (miss != null || field == null || !target.isSealed() || !source.isSealed() || !compiled(field)) return miss;
-    return new OpticNode.Declared(
-      caller.getName(),
-      OpticNode.Runs.RUNTIME,
-      "telescope-codegen compiled " +
-        caller.getName() +
-        ", and a mapper whose own pair is two sealed interfaces converts at run time"
-    );
-  }
-
-  /** Whether the processor wrote a class for the chain {@code field} holds. */
-  private boolean compiled(final String field) {
-    if (caller == null) return false;
-    final var declaring = new ArrayList<String>();
-    for (var type = caller; type != null; type = type.getEnclosingClass()) declaring.addFirst(type.getSimpleName());
-    try {
-      Class.forName(
-        GeneratedNames.qualified(caller.getPackageName(), declaring, field),
-        false,
-        caller.getClassLoader()
-      );
-      return true;
-    } catch (final ClassNotFoundException | LinkageError e) {
-      return false;
-    }
   }
 
   /** The name of {@code constant}, a constant a chain names, as written after the enum's name. */

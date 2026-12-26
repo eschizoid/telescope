@@ -1410,6 +1410,13 @@ final class FieldRows {
     return trees.getTree(field) instanceof VariableTree variable && chainOf(variable.getInitializer()) != null;
   }
 
+  /** Whether the chain {@code field} is initialised by names no word after its {@code to}. */
+  static boolean chainWordless(final Trees trees, final VariableElement field) {
+    if (!(trees.getTree(field) instanceof VariableTree variable)) return false;
+    final var chain = chainOf(variable.getInitializer());
+    return chain != null && chain.words().isEmpty();
+  }
+
   /**
    * Why the initializer of {@code field}, declared as a mapper, starts a chain at {@code map(...)}
    * this reader cannot compile, or null where it starts none or is one it compiles.
