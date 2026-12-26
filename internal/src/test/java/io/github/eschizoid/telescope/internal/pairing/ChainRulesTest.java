@@ -230,4 +230,32 @@ class ChainRulesTest {
       ChainWording.inChainWords("M.X", "component 'a' cannot convert. Add a to(src, tgt, f, b) row.")
     );
   }
+
+  /** The type of the property {@code name} of {@code owner}, as the chain reads it. */
+  private static Type typeOf(final Class<?> owner, final String name) {
+    for (final var property : new ReflectionProps().properties(owner)) {
+      if (property.name().equals(name)) return property.member();
+    }
+    throw new IllegalArgumentException(name);
+  }
+
+  @SuppressWarnings("rawtypes")
+  record Raw(List items) {}
+
+  @Test
+  @DisplayName(
+    "a mapper named after a step converts each element where it takes an element, and the whole where it takes it"
+  )
+  void aMapperConvertsEachElementOrTheWhole() {
+    final var lines = typeOf(Order.class, "lines");
+    assertTrue(RULES.convertsElements(lines, Line.class), "a mapper of a line converts each line");
+    assertFalse(RULES.convertsElements(lines, Object.class), "a mapper of Object takes the list whole");
+    assertFalse(RULES.convertsElements(lines, List.class), "a mapper of a list takes the list whole");
+    assertFalse(RULES.convertsElements(typeOf(Order.class, "number"), Line.class), "a value is no container");
+    assertEquals(
+      "M.X: from converts Raw.items, List, through a mapper that takes Line\n  Name a mapper that takes List",
+      RULES.wholeRefusal("M.X", Raw.class, PickList.class, "items", "lines", Line.class, PickLine.class)
+    );
+    assertNull(RULES.wholeRefusal("M.X", Order.class, PickList.class, "lines", "lines", Object.class, List.class));
+  }
 }
