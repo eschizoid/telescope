@@ -9,7 +9,10 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** The README's first example: the checkout it shows becomes the receipt it shows. */
+/**
+ * The README's first screen: its words, and the checkout it shows becoming the receipt it shows
+ * through the service it shows.
+ */
 class HeroTest {
 
   private static final Checkout CHECKOUT = new Checkout(
@@ -41,12 +44,10 @@ class HeroTest {
   }
 
   @Test
-  @DisplayName("the README's checkout goes through its two calls and becomes the receipt it shows")
+  @DisplayName("the README's checkout goes through the README's service and becomes the receipt it shows")
   void theCheckoutBecomesTheReceipt() throws IOException {
-    final var catalog = new Catalog();
-    final var pricing = new Pricing();
-    final Order order = OrderMappers.ORDER.with(catalog, pricing).check(CHECKOUT).orElseThrow();
-    final Receipt receipt = OrderMappers.RECEIPT.map(order);
+    final var checkouts = new Checkouts(OrderMappers.ORDER.with(new Catalog(), new Pricing()), OrderMappers.RECEIPT);
+    final Receipt receipt = checkouts.place(CHECKOUT);
 
     final var sent = CHECKOUT.items()
       .stream()
@@ -74,16 +75,22 @@ class HeroTest {
   }
 
   @Test
-  @DisplayName("the README's two calls are the ones this test makes")
-  void theCallsAreTheOnesTheReadmeShows() throws IOException {
-    final var readme = Files.readString(ReadmeTest.ROOT.resolve("README.md"));
-    final var test = ReadmeTest.squashed(Files.readString(ReadmeTest.TESTS.resolve("HeroTest.java")));
-    for (final var line : List.of(
-      "Order order = OrderMappers.ORDER.with(catalog, pricing).check(checkout).orElseThrow();",
-      "Receipt receipt = OrderMappers.RECEIPT.map(order);"
-    )) {
-      assertThat(readme).contains(line);
-      assertThat(test).contains(ReadmeTest.squashed(line).replace("checkout", "CHECKOUT"));
-    }
+  @DisplayName("the first screen says what map, mapStrict, the services and check are, as the shop does them")
+  void theFirstScreenSaysWhatTheShopDoes() throws IOException {
+    final var readme = Files.readString(ReadmeTest.ROOT.resolve("README.md")).replaceAll("\\s+", " ");
+    assertThat(readme).contains(
+      "**Telescope maps Java objects into other Java objects: requests, entities, DTOs, events.** Fields with the same" +
+        " name match on their own. You write only what's different, and a field you forget is a compile error.",
+      "With `map`, a field of the result that nothing fills does not compile. With `mapStrict`, neither does a field of" +
+        " the source that nothing reads:",
+      "`Catalog` and `Pricing` are services of your own. Spring or Quarkus hands them to the mapper, and the mapper to" +
+        " you:",
+      "`check` is `map` for what a client sent: where `map` throws at the first bad value, `check` collects them all"
+    );
+    final var service = ReadmeTest.squashed(Files.readString(ReadmeTest.SHOP.resolve("Checkouts.java")));
+    assertThat(service).contains(
+      ReadmeTest.squashed("Order order = toOrder.check(checkout).orElseThrow();"),
+      ReadmeTest.squashed("return toReceipt.map(order);")
+    );
   }
 }

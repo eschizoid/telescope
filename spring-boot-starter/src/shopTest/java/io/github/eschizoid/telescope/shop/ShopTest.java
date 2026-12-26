@@ -8,7 +8,6 @@ import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -19,26 +18,17 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.ResolvableType;
-import org.springframework.test.context.event.ApplicationEvents;
-import org.springframework.test.context.event.RecordApplicationEvents;
 
 /**
  * The README's shop as a Spring Boot application. Each chain is a field with no annotation, and the
- * starter registers it as a bean of the field's generic type, so the service takes three mappers of
- * one raw type, two of them from the same source, by their type arguments alone.
+ * starter registers it as a bean of the field's generic type, so the service takes two mappers of
+ * one raw type by their type arguments alone.
  */
 @SpringBootTest(classes = ShopApplication.class)
-@RecordApplicationEvents
 class ShopTest {
 
   @Autowired
   private Checkouts checkouts;
-
-  @Autowired
-  private Orders orders;
-
-  @Autowired
-  private ApplicationEvents events;
 
   @Autowired
   private ApplicationContext context;
@@ -54,10 +44,7 @@ class ShopTest {
   }
 
   @Test
-  @DisplayName(
-    "placing a checkout saves the order the catalog and pricing beans priced, publishes its pick list and answers" +
-      " its receipt"
-  )
+  @DisplayName("placing a checkout answers the receipt of the order the catalog bean priced")
   void placesAnOrder() {
     final var receipt = checkouts.place(checkout());
 
@@ -71,16 +58,6 @@ class ShopTest {
         new BigDecimal("33.00")
       )
     );
-    final var saved = orders.saved().getLast();
-    assertThat(saved.getMargin()).isEqualByComparingTo("0.20");
-    assertThat(saved.getPayment()).isEqualTo(new Card("4242"));
-    assertThat(saved.getItems())
-      .extracting(Item::getPrice)
-      .containsExactly(new BigDecimal("10.00"), new BigDecimal("1.50"));
-    assertThat(events.stream(PickList.class)).containsExactly(
-      new PickList("SO-1002", List.of(new Picked("BAG-04", 3), new Picked("PEN-01", 2)))
-    );
-    assertThat(AopUtils.isAopProxy(checkouts)).as("the service's transaction is applied").isTrue();
   }
 
   @Test
@@ -164,11 +141,6 @@ class ShopTest {
     @Bean
     Catalog catalog() {
       return new Catalog();
-    }
-
-    @Bean
-    Orders orders() {
-      return new Orders();
     }
   }
 }

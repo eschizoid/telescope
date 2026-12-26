@@ -15,9 +15,11 @@
 > [its README](https://github.com/eschizoid/telescope/blob/v2.5.0/README.md).
 
 **Telescope maps Java objects into other Java objects: requests, entities, DTOs, events.** Fields with the same name
-match on their own. You write only what's different, and a field you forget stops the build.
+match on their own. You write only what's different, and a field you forget is a compile error.
 
-Take a shop. A checkout comes in, the shop prices it and stores an order, and the customer gets a receipt:
+Take a shop. A checkout comes in, the shop prices it and stores an order, and the customer gets a receipt. With `map`, a
+field of the result that nothing fills does not compile. With `mapStrict`, neither does a field of the source that
+nothing reads:
 
 <!-- prettier-ignore -->
 ```java
@@ -39,10 +41,22 @@ interface OrderMappers {
 }
 ```
 
-```java
-Order order = OrderMappers.ORDER.with(catalog, pricing).check(checkout).orElseThrow();
+`Catalog` and `Pricing` are services of your own. Spring or Quarkus hands them to the mapper, and the mapper to you:
 
-Receipt receipt = OrderMappers.RECEIPT.map(order);
+<!-- prettier-ignore -->
+```java
+@Service
+class Checkouts {
+  private final Mapper<Checkout, Order> toOrder;      // OrderMappers.ORDER
+  private final Mapper<Order, Receipt> toReceipt;     // OrderMappers.RECEIPT
+
+  // a constructor that takes both
+
+  Receipt place(Checkout checkout) {
+    Order order = toOrder.check(checkout).orElseThrow();   // the order, or every problem at once
+    return toReceipt.map(order);
+  }
+}
 ```
 
 ```text
@@ -51,14 +65,10 @@ receipt    SO-1001   walk-in       BAG-04 ×3 at 10.00     PEN-01 ×2 at 1.50   
 ```
 
 The number, the address, the items and the payment map themselves, because their names match: **a card becomes a
-`CardView`, a PayPal account a `PayPalView`, and you wrote nothing for either.** The client sends no price:
-`fromService` asks the shop's `Catalog`. The margin stays in the shop, because a receipt has no margin. A mapper never
-calls a method on null, so a checkout with no customer skips `getName`, and `orElse` fills the gap. A mapper is a
-constant, with no annotation on it; `map` is a static import from `Telescope`.
-
-`mapStrict` is a `map` that leaves nothing unread: when a checkout gains a field that no mapper reads, the build stops
-and names it. `check` is `map` for what a client sent: it gives the order, or refuses with every problem at once, which
-Spring and Quarkus answer with a 422 naming each field ([every problem at once](docs/checking.md)).
+`CardView`, a PayPal account a `PayPalView`, and you wrote nothing for either.** The margin stays in the shop, because a
+receipt has no margin. A mapper never calls a method on null, so a checkout with no customer skips `getName`, and
+`orElse` fills the gap. `check` is `map` for what a client sent: where `map` throws at the first bad value, `check`
+collects them all ([every problem at once](docs/checking.md)).
 
 ## The same three mappers in MapStruct
 
@@ -135,7 +145,7 @@ Mapper<Shipment, ShippingEmail> EMAIL = map(Shipment.class).to(ShippingEmail.cla
 ```
 
 A handful of words write any mapper: `map`, `to`, `set`, `from`, `fromService`, `each` and `orElse`. The first one runs
-it too: `RECEIPT.map(order)`. `with` hands it your objects. [The guide](docs/mapping.md) has each one in full.
+it too: `RECEIPT.map(order)`. [The guide](docs/mapping.md) has each one in full.
 
 ## Forget a field, and it doesn't compile
 
@@ -156,8 +166,10 @@ OrderMappers.RECEIPT cannot fill giftNote: Order has no giftNote
 - **Rename a field in your IDE and the mapper follows.** Mappers are method references, not strings in annotations.
 - **It generates plain Java, as you'd write it by hand.** Gradle writes it under
   `build/generated/sources/annotationProcessor`, Maven under `target/generated-sources/annotations`. The generated code
-  takes 0.91 to 1.14 times MapStruct's time in [the benchmarks](docs/perf-mapstruct-comparison.md): faster on a set of
-  100, slower on a flat record, and the same memory.
+  allocates what MapStruct allocates and takes 0.93 to 1.11 times its time on flat records and on a set or map of 100
+  (runs 51954194102, 51961239936, 51961248442). On nested and deep objects the same code swings from run to run, between
+  about MapStruct's time and 1.8 times it, and a hand-written copy of the deep code swings with it (runs 51956533745,
+  51961239936, 51961248442). [The benchmarks](docs/perf-mapstruct-comparison.md) have the method.
 
 ## The classes behind it
 
@@ -199,12 +211,14 @@ Mapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
 List<Receipt> receipts = orders.stream().map(OrderMappers.RECEIPT).toList();
 ```
 
-Spring and Quarkus hand each mapper its objects. Anywhere else, as in a test, you do it yourself:
+In a test, or anywhere without Spring or Quarkus, you hand a mapper its services yourself. `with` gives a copy of the
+mapper that holds them, matched by their class:
 
 <!-- prettier-ignore -->
 ```java
-Item item = OrderMappers.ITEM.with(new Catalog()).map(new CartItem("BAG-04", 3));
-Order order = OrderMappers.ORDER.with(new Catalog(), new Pricing()).map(checkout);
+Mapper<Checkout, Order> toOrder = OrderMappers.ORDER.with(new Catalog(), new Pricing());
+
+Order order = toOrder.map(checkout);
 ```
 
 ## Changing an object you have
@@ -312,42 +326,23 @@ On Maven, the processor goes on the compiler plugin's path:
 ### With Spring Boot or Quarkus
 
 Take `telescope-spring-boot-starter` or `telescope-quarkus` in place of `telescope-core`, and keep the processor line.
-Every mapper is then a bean, handed its `Catalog` at startup, and your service says what it does:
+Every mapper field is then a bean, handed its services at startup, as `Checkouts` above shows.
 
-<!-- prettier-ignore -->
-```java
-@Service @RequiredArgsConstructor
-class Checkouts {
-  private final Orders orders;
-  private final ApplicationEventPublisher events;
-  private final Mapper<Checkout, Order> toOrder;       // OrderMappers.ORDER
-  private final Mapper<Order, Receipt> toReceipt;      // OrderMappers.RECEIPT
-  private final Mapper<Order, PickList> toPickList;    // OrderMappers.PICK_LIST
-
-  @Transactional
-  Receipt place(Checkout checkout) {
-    final var order = orders.save(toOrder.check(checkout).orElseThrow());
-    events.publishEvent(toPickList.map(order));
-    return toReceipt.map(order);
-  }
-}
-```
-
-Without the processor the mappers still run, at 1.1 to 1.8 times MapStruct's time, and nothing is checked until one is
-first used. Each logs a warning with its full name, such as `com.example.shop.OrderMappers.RECEIPT`, and Spring and
-Quarkus register no bean for it.
+Without the processor the mappers still run, at 1.1 to 2.3 times MapStruct's time (runs 51954194102, 51961239936,
+51961248442, 51956529872, 51956533745), and nothing is checked until one is first used. Each logs a warning with its
+full name, such as `com.example.shop.OrderMappers.RECEIPT`, and Spring and Quarkus register no bean for it.
 
 Everything is on Maven Central under `io.github.eschizoid`:
 
-| Artifact                        | Add it for                                                                                              | Guide                                  |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `telescope-core`                | mappers and typed paths; the one dependency you always add                                              | [mappers](docs/mapping.md)             |
-| `telescope-codegen`             | the annotation processor that generates the mappers and checks them while you compile                   | [docs/codegen.md](docs/codegen.md)     |
-| `telescope-spring-boot-starter` | every mapper field a bean, and a 422 that names the field when telescope refuses a value, on Spring MVC | [guide](spring-boot-starter/README.md) |
-| `telescope-quarkus`             | the same on Quarkus 4 REST; it brings `telescope-quarkus-deployment`                                    | [guide](quarkus/README.md)             |
-| `telescope-jackson`             | JSON read straight into a type, and mappers as Jackson 3 converters                                     | [guide](jackson/README.md)             |
-| `telescope-jpa`                 | lazy collections, proxies and merge by `@Id` on JPA entities; both starters bring it                    | [guide](jpa/README.md)                 |
-| `telescope-lombok`              | typed paths for Lombok `@Data`, `@Value` and `@Builder` classes                                         | [guide](lombok/README.md)              |
+| Artifact                        | Add it for                                                                                                   | Guide                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| `telescope-core`                | mappers and typed paths; the one dependency you always add                                                   | [mappers](docs/mapping.md)             |
+| `telescope-codegen`             | the annotation processor that generates the mappers and checks them while you compile                        | [docs/codegen.md](docs/codegen.md)     |
+| `telescope-spring-boot-starter` | every mapper field a bean, and a 422 that names the field when telescope refuses a value, on Spring MVC      | [guide](spring-boot-starter/README.md) |
+| `telescope-quarkus`             | the same on Quarkus 4 REST; it brings `telescope-quarkus-deployment`                                         | [guide](quarkus/README.md)             |
+| `telescope-jackson`             | JSON read straight into a type, at run time or through `@FromJson`                                           | [guide](jackson/README.md)             |
+| `telescope-jpa`                 | lazy collections, proxies, references sent by id and back-references of JPA entities; both starters bring it | [guide](jpa/README.md)                 |
+| `telescope-lombok`              | typed paths for Lombok `@Data`, `@Value` and `@Builder` classes                                              | [guide](lombok/README.md)              |
 
 ## Coming from MapStruct
 
@@ -368,8 +363,10 @@ Company lowered = emails.update(company, String::toLowerCase);   // a new Compan
 ## Documentation
 
 - [Mappers](docs/mapping.md): every word, nulls, beans, and each error you may meet.
-- [Changing an object](docs/changing-an-object.md): `update`, `replace`, and what each refuses.
+- [Changing an object](docs/changing-an-object.md): `update`, `replace`, and what each refuses;
+  [changing an entity](docs/changing-an-entity.md), the same on JPA.
 - [Every problem at once](docs/checking.md): `check`, for what a client sent, names every value it cannot take.
+- [Laws](docs/laws.md): every rule of `map` and `apply`, each in one sentence and one line of Java.
 - [MapStruct comparison](docs/mapstruct-comparison.md) and [migration](docs/mapstruct-migration.md).
 - [Codegen](docs/codegen.md), [introspection](docs/introspection.md), [POJOs](docs/pojos.md) and
   [native image](docs/native-image.md).

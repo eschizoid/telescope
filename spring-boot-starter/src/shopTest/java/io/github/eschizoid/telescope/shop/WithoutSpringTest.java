@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.shop;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -29,5 +30,25 @@ class WithoutSpringTest {
     final Order order = OrderMappers.ORDER.with(new Catalog(), new Pricing()).map(checkout);
     assertThat(order.getItems()).extracting(Item::getPrice).containsExactly(new BigDecimal("1.50"));
     assertThat(order.getMargin()).isEqualByComparingTo("0.10");
+  }
+
+  @Test
+  @DisplayName("with gives a copy of the order mapper that holds its catalog and pricing, matched by their class")
+  void withGivesACopyHoldingTheServices() {
+    final var checkout = new Checkout(
+      "SO-1006",
+      null,
+      new Address("12 St James's Square", "London"),
+      List.of(new CartItem("BAG-04", 1)),
+      new Card("4242")
+    );
+    final Mapper<Checkout, Order> toOrder = OrderMappers.ORDER.with(new Catalog(), new Pricing());
+
+    final Order order = toOrder.map(checkout);
+    assertThat(order.getItems()).extracting(Item::getPrice).containsExactly(new BigDecimal("10.00"));
+    assertThat(toOrder).isNotSameAs(OrderMappers.ORDER);
+    assertThat(OrderMappers.ORDER.with(new Pricing(), new Catalog()).map(checkout).getMargin()).isEqualByComparingTo(
+      order.getMargin()
+    );
   }
 }

@@ -113,26 +113,27 @@ class ReadmeTest {
   }
 
   @Test
-  @DisplayName("the first call is the one a test runs, on one order and on a stream of them")
-  void firstCallIsTheOneATestRuns() throws IOException {
-    final var readme = readme();
-    final var test = squashed(Files.readString(TESTS.resolve("ChangingAnOrderTest.java")));
-    for (final var line : List.of(
-      "Receipt receipt = OrderMappers.RECEIPT.map(order);",
-      "List<Receipt> receipts = orders.stream().map(OrderMappers.RECEIPT).toList();"
-    )) {
-      assertThat(readme).contains(line);
-      assertThat(test).contains(squashed(line));
-    }
+  @DisplayName("the stream the README maps is the one a test runs")
+  void theStreamIsTheOneATestRuns() throws IOException {
+    final var line = "List<Receipt> receipts = orders.stream().map(OrderMappers.RECEIPT).toList();";
+    assertThat(readme()).contains(line);
+    assertThat(squashed(Files.readString(TESTS.resolve("ChangingAnOrderTest.java")))).contains(squashed(line));
   }
 
   @Test
-  @DisplayName("the service block is the shop's service, line for line in both directions")
+  @DisplayName(
+    "the service block is the shop's service, line for line in both directions, its constructor said in a comment"
+  )
   void serviceBlockIsTheShopsService() throws IOException {
-    final var block = fenceAfter(readme(), "your service says what it does");
+    final var block = fenceAfter(readme(), "and the mapper to you");
+    assertThat(block).contains("// a constructor that takes both");
     final var service = source("Checkouts");
     assertInOrder(block.lines().toList(), squashed(service), "the service block");
-    assertInOrder(ownLines(service), squashed(block), "Checkouts");
+    final var own = ownLines(service)
+      .stream()
+      .filter(line -> !line.equals("@RequiredArgsConstructor"))
+      .toList();
+    assertInOrder(own, squashed(block), "Checkouts");
   }
 
   @Test
@@ -178,6 +179,17 @@ class ReadmeTest {
   }
 
   @Test
+  @DisplayName("a checkout property no word of the strict ORDER reads fails the build, as the README says")
+  void anUnreadCheckoutPropertyStopsTheBuild() throws IOException {
+    assertThat(readme().replaceAll("\\s+", " ")).contains(
+      "With `mapStrict`, neither does a field of the source that nothing reads"
+    );
+    assertThat(
+      errors("Checkout", checkout -> replaceOnce(checkout, "Payment payment)", "Payment payment, String coupon)"))
+    ).anySatisfy(error -> assertThat(error).startsWith("OrderMappers.ORDER").contains("Checkout.coupon"));
+  }
+
+  @Test
   @DisplayName("a status nobody maps fails the build with the error the README shows")
   void aNewStatusStopsTheBuild() throws IOException {
     final var readme = readme();
@@ -218,7 +230,7 @@ class ReadmeTest {
   @DisplayName("the block that hands a mapper its objects is the test that does so without Spring")
   void handedObjectsBlockIsTheTestWithoutSpring() throws IOException {
     final var readme = readme();
-    final var block = fenceAfter(readme, "as in a test, you do it yourself");
+    final var block = fenceAfter(readme, "you hand a mapper its services yourself");
     final var test = squashed(Files.readString(TESTS.resolve("WithoutSpringTest.java")));
     assertInOrder(block.lines().toList(), test, "the test without Spring");
     assertThat(test).contains(squashed("OrderMappers.ORDER.with(new Catalog(), new Pricing())"));
@@ -261,8 +273,8 @@ class ReadmeTest {
   @DisplayName("without the processor a mapper still runs, and logs a warning naming its field with its package")
   void withoutTheProcessorAMapperWarnsNamingItsField() throws Exception {
     assertThat(readme().replaceAll("\\s+", " ")).contains(
-      "Without the processor the mappers still run, at 1.1 to 1.8 times MapStruct's time, and nothing is checked until" +
-        " one is first used." +
+      "Without the processor the mappers still run, at 1.1 to 2.3 times MapStruct's time (runs 51954194102," +
+        " 51961239936, 51961248442, 51956529872, 51956533745), and nothing is checked until one is first used." +
         " Each logs a warning with its full name"
     );
     final var messages = warningsWithoutTheProcessor();
