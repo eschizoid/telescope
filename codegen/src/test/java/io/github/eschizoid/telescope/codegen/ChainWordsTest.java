@@ -153,9 +153,12 @@ class ChainWordsTest {
       refusal(X, "record A(LocalDate d) {}\nrecord B(String d) {}")
     );
     assertEquals(
-      "M.X: d is a String in the source and a LocalDate in the target, and text holds a date or time only in a" +
-        " format you name\n  Read it with a step in from, as LocalDate::parse or a method of a DateTimeFormatter" +
-        " constant, or give both sides one type",
+      "M.X cannot fill d: a String needs a format to become a LocalDate\n" +
+        "\n" +
+        "    A.d  String\n" +
+        "    B.d  LocalDate\n" +
+        "\n" +
+        "    Write  .set(B::d).from(A::d, …)  a method that reads your format, as LocalDate::parse",
       refusal(X, "record A(String d) {}\nrecord B(LocalDate d) {}")
     );
   }
@@ -174,8 +177,12 @@ class ChainWordsTest {
     );
     refusal(X, "record C(String s) {}\nrecord A(C c) {}\nrecord B(String c) {}");
     assertEquals(
-      "M.X: q is a UUID in the source and a String in the target, and no rule turns one into the other\n  Fill the" +
-        " property with set(...).from(...) or set(...).using(...), or give both sides one type",
+      "M.X cannot fill q: nothing turns a UUID into a String\n" +
+        "\n" +
+        "    A.q  UUID\n" +
+        "    B.q  String\n" +
+        "\n" +
+        "    Write  .set(B::q).from(A::q, …)  a method of yours that takes a UUID",
       refusal(X, "record A(UUID q) {}\nrecord B(String q) {}")
     );
     refusal(

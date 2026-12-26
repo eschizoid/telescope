@@ -345,7 +345,9 @@ class ChainColumnEdgesTest {
     return write.group(1);
   }
 
-  private static final Pattern NEVER_BACK = Pattern.compile("\\n\\s*or +\\.([^\\n]+?) {2,}where the data never leads back");
+  private static final Pattern NEVER_BACK = Pattern.compile(
+    "\\n\\s*or +\\.([^\\n]+?) {2,}where the data never leads back"
+  );
 
   @Test
   @DisplayName("a refusal naming a mapper on a cycle proposes, where the data never leads back, a lambda that maps")

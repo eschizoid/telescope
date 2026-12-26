@@ -142,13 +142,25 @@ final class ChainColumn {
       "(?:, below \\w+)?: (Mapper<[^\\n]+?);(?:\\n\\s*Then write in \\w+: ([^\\n]+))?"
   );
 
+  /**
+   * The refusal of a pair on a cycle: the chain, the word naming the mapper of the pair, the word
+   * leaving the way back empty in that mapper, and the mapper.
+   */
   private static final Pattern WAY_BACK = Pattern.compile(
-    "(\\w+)\\.(\\w+): [^\\n]*? which this mapper does not name\\s+Write ([^\\n]+?) in ([\\w.$]+) to leave the way" +
-      " back empty, and name it: ([^\\n]+?),?\\n[\\s\\S]*"
+    "(\\w+)\\.(\\w+) cannot choose how to [^\\n]*? does not name (?:it|them)[\\s\\S]*?\\n\\s*Write +\\.([^\\n]+?)" +
+      "(?: {2,}[^\\n]*)?\\n\\s*with +\\.([^\\n]+?) {2,}in ([\\w.$]+), so it leads back[\\s\\S]*"
   );
-  private static final Pattern MOVE_BEFORE = Pattern.compile("\\n\\s*and move (\\w+) before (\\w+)");
+
+  /** A side of a refusal naming a mapper declared after the chain, and the chain. */
+  private static final Pattern MOVE_BEFORE = Pattern.compile("\\n\\s*(\\w+) {2,}declared after (\\w+)");
+
+  /**
+   * The refusal of a pair another mapper maps, which the chain does not name: the chain, and the
+   * word.
+   */
   private static final Pattern UNNAMED = Pattern.compile(
-    "(\\w+)\\.(\\w+): [^\\n]*? which this mapper does not name\\s+Write ([^\\n]+?) to convert it through"
+    "(\\w+)\\.(\\w+) cannot choose how to [^\\n]*? does not name (?:it|them)[\\s\\S]*?\\n\\s*Write +\\.([^\\n]+?)" +
+      "(?: {2,}[^\\n]*)?(?=\\n|$)"
   );
 
   private ChainColumn() {}
@@ -208,18 +220,18 @@ final class ChainColumn {
       // the chain then names, that mapper moved before the chain where the refusal says so.
       final var back = wayBack(processed, said);
       if (back != null) {
-        final var mapper = back.group(4).contains(".") ? back.group(4) : back.group(1) + "." + back.group(4);
-        final var emptying = back.group(3).strip();
+        final var mapper = back.group(5).contains(".") ? back.group(5) : back.group(1) + "." + back.group(5);
+        final var emptying = back.group(4).strip();
         // A property the mapper fills with a word of its own is not left empty there as well; the
         // chain names the mapper still, as the refusal's first word says.
         var next = said.writes(mapper, emptying.substring(0, emptying.indexOf(')') + 1))
           ? said
           : said.with(mapper, "\n    ." + emptying);
-        if (next != null) next = next.with(back.group(1) + "." + back.group(2), "\n    ." + back.group(5).strip());
+        if (next != null) next = next.with(back.group(1) + "." + back.group(2), "\n    ." + back.group(3).strip());
         final var move = MOVE_BEFORE.matcher(back.group());
         if (next != null && move.find()) next = next.moveBefore(back.group(1), move.group(1), move.group(2));
         if (next == null) break;
-        named.add(back.group(5).strip());
+        named.add(back.group(3).strip());
         said = next;
         continue;
       }

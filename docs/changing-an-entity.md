@@ -272,9 +272,13 @@ Someone adds `private String trackingNumber;` to `Order`. With `telescope-codege
 build stops:
 
 ```text
-error: OrderMappers.PLACE: nothing fills Order.trackingNumber from PlaceOrder
-    Add trackingNumber to PlaceOrder, or set(Order::getTrackingNumber).from(...)
-    To leave it empty on purpose: set(Order::getTrackingNumber).to(null)
+error: OrderMappers.PLACE cannot fill trackingNumber: PlaceOrder has no trackingNumber
+
+    PlaceOrder            has no trackingNumber
+    Order.trackingNumber  String
+
+    Write  .set(Order::getTrackingNumber).from(…)   the property of PlaceOrder that holds it
+    or     .set(Order::getTrackingNumber).to(null)  left empty on purpose
 ```
 
 `PLACE` builds every property of a new order, so a new one needs a decision. If clients may set it, add it to the

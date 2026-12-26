@@ -830,6 +830,7 @@ public final class ChainRules<T> {
         property,
         fromName,
         toName,
+        pairSides(props.rawType(pair.source()), props.rawType(pair.target()), property),
         other,
         word,
         missing.isEmpty(),
@@ -1024,6 +1025,7 @@ public final class ChainRules<T> {
           read.name(),
           props.simpleName(s),
           props.simpleName(t),
+          pairSides(sourceOwner, targetOwner, read.name()),
           other,
           word,
           false,
@@ -1044,6 +1046,7 @@ public final class ChainRules<T> {
         read.name(),
         props.simpleName(s),
         props.simpleName(t),
+        pairSides(sourceOwner, targetOwner, read.name()),
         other,
         said,
         byNamePasses && !below && !onCycle,
@@ -1058,6 +1061,7 @@ public final class ChainRules<T> {
       "?",
       props.simpleName(s),
       props.simpleName(t),
+      List.of(),
       other,
       null,
       false,
@@ -1082,6 +1086,7 @@ public final class ChainRules<T> {
     final String property,
     final String from,
     final String to,
+    final List<List<String>> sides,
     final List<Declared> others,
     final Function<String, String> word,
     final boolean byNamePasses,
@@ -1125,6 +1130,7 @@ public final class ChainRules<T> {
       property,
       from,
       to,
+      sides,
       labels,
       words,
       byNameDeclaration,
@@ -1258,6 +1264,7 @@ public final class ChainRules<T> {
         "?",
         props.simpleName(s),
         props.simpleName(t),
+        List.of(),
         labels,
         List.of(),
         null,
@@ -1974,8 +1981,8 @@ public final class ChainRules<T> {
       read.name(),
       props.simpleName(target),
       written.name(),
-      shown(read.declared()),
-      shown(written.declared()),
+      shown(declaredOf(source, read)),
+      shown(declaredOf(target, written)),
       read.reader(),
       ChainWording.accessor(written.name(), props.isRecordType(target), primitiveBoolean),
       props.sameType(props.rawType(source), rootSource) && props.sameType(props.rawType(target), rootTarget),
@@ -1983,8 +1990,20 @@ public final class ChainRules<T> {
     );
   }
 
+  /**
+   * The type {@code property} of {@code owner} is declared as in its class, read from the class
+   * itself: a walk may hand a property typed for the pair it met, where a type variable of a class
+   * used raw reads differently in each world.
+   */
+  private T declaredOf(final T owner, final Property<T> property) {
+    final var own = propertyOf(props.rawType(owner), property.name());
+    return own == null ? property.declared() : own.declared();
+  }
+
   /** {@code type} as a message shows it, by simple names, as {@code List<CartItem>}. */
   private String shown(final T type) {
+    // A type variable is shown by its name, as it is declared; its erasure would show its bound.
+    if (props.isTypeVariable(type)) return props.typeName(type);
     // A wildcard is shown with its bound, as it is declared; its erasure would show another type.
     if (props.isWildcard(type)) {
       final var lower = props.lowerBound(type);
@@ -2037,6 +2056,21 @@ public final class ChainRules<T> {
 
   private boolean fits(final T from, final T to) {
     return from != null && props.isAssignable(props.erasure(from), props.erasure(to));
+  }
+
+  /**
+   * The property {@code property} on each side of a pair of {@code sourceOwner} and {@code
+   * targetOwner}, as a refusal shows it: its place, as {@code Checkout.items}, and its declared
+   * type; or none where either class lacks it.
+   */
+  private List<List<String>> pairSides(final T sourceOwner, final T targetOwner, final String property) {
+    final var read = propertyOf(sourceOwner, property);
+    final var written = propertyOf(targetOwner, property);
+    if (read == null || written == null) return List.of();
+    return List.of(
+      List.of(props.simpleName(sourceOwner) + "." + property, shown(read.declared())),
+      List.of(props.simpleName(targetOwner) + "." + property, shown(written.declared()))
+    );
   }
 
   private Property<T> propertyOf(final T owner, final String name) {

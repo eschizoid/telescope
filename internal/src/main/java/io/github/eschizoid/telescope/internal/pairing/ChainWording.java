@@ -276,15 +276,17 @@ public final class ChainWording {
    * which the chain does not name. {@code words} are the words naming each mapper a field holds;
    * {@code byNameDeclaration}, where not null, declares a mapper of the pair that maps it by name,
    * which {@code byNameWord} names; {@code later} are the mappers the words name that are declared
-   * after the chain, and so are not yet set when it is. Where {@code wayBack} is not null, the pair
-   * is on a cycle through the chain's own pair: each word comes with the word leaving the way back
-   * empty in the mapper it names, and the lambda naming it where the data never leads back.
+   * after the chain, and so are not yet set when it is; {@code sides} the property on each side,
+   * each a place and its declared type, or none. Where {@code wayBack} is not null, the pair is on
+   * a cycle through the chain's own pair: each word comes with the word leaving the way back empty
+   * in the mapper it names, and the lambda naming it where the data never leads back.
    */
   public static String otherMapper(
     final String field,
     final String property,
     final String from,
     final String to,
+    final List<List<String>> sides,
     final List<String> others,
     final List<String> words,
     final String byNameDeclaration,
@@ -321,6 +323,7 @@ public final class ChainWording {
         " does not name " +
         them;
     final var layout = RefusalLayout.of(head);
+    for (final var side : sides) layout.side(side.toArray(String[]::new));
     for (final var name : later)
       layout.side(name, "declared after " + chain + ": move it above, as " + chain + " holds it when declared");
     if (words.isEmpty()) return layout
@@ -1024,7 +1027,7 @@ public final class ChainWording {
         "." + constantWord(source, target, missing),
         "the constant " + (missing.size() == 1 ? "it becomes" : "each becomes")
       )
-      .write(String.join(", ", missing), "in " + target)
+      .write("add " + listed(missing) + " to " + target, "")
       .text();
   }
 
@@ -1180,7 +1183,7 @@ public final class ChainWording {
     if (word == null) layout.side(String.join(", ", led), "in " + where);
     else layout.side(String.join(", ", led));
     layout.side(to, String.join(", ", constants));
-    if (word == null) return layout.write(String.join(", ", missing), "in " + to).text();
+    if (word == null) return layout.write("add " + listed(missing) + " to " + to, "").text();
     return layout
       .write("." + word, "")
       .with(
@@ -1198,7 +1201,7 @@ public final class ChainWording {
           constantWord(from, to, missing),
         "the constant " + (missing.size() == 1 ? "it becomes" : "each becomes")
       )
-      .write(String.join(", ", missing), "in " + to)
+      .write("add " + listed(missing) + " to " + to, "")
       .text();
   }
 
