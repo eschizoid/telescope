@@ -130,9 +130,12 @@ class ChainWordsTest {
   @DisplayName("a number that could lose its value is refused with a step to write instead")
   void narrowing() throws IOException {
     assertEquals(
-      "M.X: q is a long in the source and an int in the target, which cannot hold every value of it\n" +
-        "  Convert it with a step in from that says what happens when it does not fit, as Math::toIntExact for a" +
-        " long into an int, or give both sides one type",
+      "M.X cannot fill q: a long may not fit an int\n" +
+        "\n" +
+        "    A.q  long\n" +
+        "    B.q  int\n" +
+        "\n" +
+        "    Write  .set(B::q).from(A::q, Math::toIntExact)  throws when it does not fit",
       refusal(X, "record A(long q) {}\nrecord B(int q) {}")
     );
   }
@@ -141,9 +144,12 @@ class ChainWordsTest {
   @DisplayName("a date written as text, or text read as a date, is refused with the step that names a format")
   void dateAndText() throws IOException {
     assertEquals(
-      "M.X: d is a LocalDate in the source and a String in the target, and text holds a date or time only in a" +
-        " format you name\n  Write it with a step in from, as DAY::format on a DateTimeFormatter constant DAY, or" +
-        " give both sides one type",
+      "M.X cannot fill d: a LocalDate needs a format to become a String\n" +
+        "\n" +
+        "    A.d  LocalDate\n" +
+        "    B.d  String\n" +
+        "\n" +
+        "    Write  .set(B::d).from(A::d, …::format)  a DateTimeFormatter constant of yours",
       refusal(X, "record A(LocalDate d) {}\nrecord B(String d) {}")
     );
     assertEquals(
@@ -158,8 +164,12 @@ class ChainWordsTest {
   @DisplayName("two types no rule turns one into the other are refused by their simple names")
   void noRule() throws IOException {
     assertEquals(
-      "M.X: c is a List<String> in the source and a Map<String, String> in the target, and no rule turns one into" +
-        " the other\n  Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type",
+      "M.X cannot fill c: nothing turns a List<String> into a Map<String, String>\n" +
+        "\n" +
+        "    A.c  List<String>\n" +
+        "    B.c  Map<String, String>\n" +
+        "\n" +
+        "    Write  .set(B::c).from(A::c, …)  a method of yours that takes a List<String>",
       refusal(X, "record A(List<String> c) {}\nrecord B(Map<String, String> c) {}")
     );
     refusal(X, "record C(String s) {}\nrecord A(C c) {}\nrecord B(String c) {}");
