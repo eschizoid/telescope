@@ -281,7 +281,8 @@ class ChainSetterChoiceTest {
       REFUSED + SEVERAL
     ),
     // Arguments the getter leaves open are judged by the value the source hands the setter. A
-    // source of another type than the getter's is a pair no rule converts, refused before that.
+    // source of another type than the getter's is a pair no rule converts, refused before
+    // that.
     new Case(
       "a List<String> setter behind an Object getter, from a List<String>",
       "Object",
