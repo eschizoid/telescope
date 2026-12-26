@@ -164,8 +164,12 @@ class MapReferenceRefusalTest {
   void wrongTypeByName() {
     assertEquals(
       """
-      Mappers.M: Order.customer refers to a Customer, and Sent.customer, a String, is not its id, a Long
-        Send the id of the Customer, or set(Order::getCustomer).from(...)""",
+      Mappers.M cannot refer to a Customer for Order.customer: Sent.customer is a String, and its id is a Long
+
+          Sent.customer  String
+
+          Write  …                                  the id of the Customer, sent
+          or     set(Order::getCustomer).from(...)""",
       refused(
         "Mapper<Sent, Order> M = map(Sent.class).to(Order.class);",
         "public record Sent(String customer, String note) {}"
@@ -178,9 +182,11 @@ class MapReferenceRefusalTest {
   void wrongTypeThroughFrom() {
     assertEquals(
       """
-      Mappers.M: Order.customer refers to a Customer, and set(Order::getCustomer).from(Sent::name), a String, \
-      is not its id, a Long
-        Send the id of the Customer""",
+      Mappers.M cannot refer to a Customer for Order.customer: set(Order::getCustomer).from(Sent::name) is a String, and its id is a Long
+
+          set(Order::getCustomer).from(Sent::name)  String
+
+          Write  …  the id of the Customer, sent""",
       refused(
         "Mapper<Sent, Order> M = map(Sent.class).to(Order.class).set(Order::getCustomer).from(Sent::name);",
         "public record Sent(String name, String note) {}"

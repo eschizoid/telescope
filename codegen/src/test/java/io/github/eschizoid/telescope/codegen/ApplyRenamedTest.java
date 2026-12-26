@@ -383,8 +383,8 @@ class ApplyRenamedTest {
       .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
       .map(d -> d.getMessage(null))
       .toList();
-    assertTrue(errors.stream().anyMatch(e -> e.startsWith("Mappers.RENAMED: ")), errors::toString);
-    assertTrue(errors.stream().anyMatch(e -> e.startsWith("Mappers.BY_NAME: ")), errors::toString);
+    assertTrue(errors.stream().anyMatch(e -> e.startsWith("Mappers.RENAMED cannot ")), errors::toString);
+    assertTrue(errors.stream().anyMatch(e -> e.startsWith("Mappers.BY_NAME cannot ")), errors::toString);
   }
 
   /** Holds, for {@code scenario}, the renamed change to its twin by name, both paths agreeing. */

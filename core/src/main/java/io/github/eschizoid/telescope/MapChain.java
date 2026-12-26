@@ -663,10 +663,12 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     try {
       return mapper.map(value);
     } catch (final IllegalStateException refused) {
-      // A class a rebuild cannot call into is found when the first value is written, after the
-      // chain was built, so its refusal is led by the chain here, as the generated mapper's is.
+      // A class a rebuild cannot call into, or cannot write at all, is found when the first value
+      // is
+      // written, after the chain was built, so its refusal is led by the chain here, as the
+      // generated mapper's is.
       final var message = refused.getMessage();
-      if (message == null || !message.contains(" a rebuild can call")) {
+      if (message == null || !(message.contains(" a rebuild can call") || message.startsWith("Cannot write "))) {
         throw refused;
       }
       throw new IllegalStateException(ChainWording.inChainWords(label(), message), refused);

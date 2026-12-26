@@ -267,7 +267,7 @@ class ApplyAgainstMapTest {
       final var mapped = ApplyColumns.run(runtime, "ax.MM" + i, "run").split(" ; ");
       final var applied = ApplyColumns.run(runtime, "ax.MA" + i, "run");
       final var atCompile = refusedAtCompile.get("MA" + i);
-      final var builtRefused = applied.startsWith("IllegalStateException!MA" + i + ".U: ");
+      final var builtRefused = applied.startsWith("IllegalStateException!MA" + i + ".U ");
       if (atCompile != null) {
         if (!builtRefused || !applied.startsWith("IllegalStateException!" + atCompile + " ; ")) {
           failures.add(

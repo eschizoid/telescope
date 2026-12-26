@@ -127,8 +127,10 @@ class ApplyRefusalTest {
   void noSetterRefused() {
     assertEquals(
       """
-      Mappers.M: a change writes Order.total, and Order has no setter for it
-        Add setTotal(...) to Order, or take total out of OrderChanges""",
+      Mappers.M cannot write Order.total: Order has no setTotal
+
+          Write  public void setTotal(… total)   in Order
+          or     take total out of OrderChanges""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
           ".protect(Order::getId, Order::getGiftNote);",
@@ -143,9 +145,10 @@ class ApplyRefusalTest {
   void recordRefused() {
     assertEquals(
       """
-      Mappers.M: Point is a record, and apply(...) changes the object it is given
-        Make Point a class with a setter for each property it changes, or build a new one with \
-      map(PointChanges.class).to(Point.class)""",
+      Mappers.M cannot change a Point: it is a record
+
+          Write  …                                        a class with a setter for each property it changes, in place of Point
+          or     map(PointChanges.class).to(Point.class)  a new one""",
       refused(
         "Updater<PointChanges, Point> M = apply(PointChanges.class).to(Point.class);",
         "public record Point(int x) {}",
@@ -159,8 +162,11 @@ class ApplyRefusalTest {
   void writtenAndProtectedRefused() {
     assertEquals(
       """
-      Mappers.M: set writes Order::getNote, which protect(Order::getNote) says no change writes
-        Keep one of the two""",
+      Mappers.M cannot write Order::getNote: protect(Order::getNote) says no change writes it
+
+          .set  writes it
+
+          Write  one of the two""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).set(Order::getNote)" +
           ".to(\"x\").protect(Order::getNote, Order::getId, Order::getGiftNote);",
@@ -175,8 +181,12 @@ class ApplyRefusalTest {
   void keysNeverEqualRefused() {
     assertEquals(
       """
-      Mappers.M: matching(Order::getId) compares a Long with OrderChanges.id, a Boolean, and the two are never equal
-        Name keys of one type, as matching(Order::getId).from(...)""",
+      Mappers.M cannot match by Order::getId: it compares a Long with OrderChanges.id, a Boolean
+
+          Order::getId     Long
+          OrderChanges.id  Boolean
+
+          Write  .matching(Order::getId).from(…)  a sent key of one type with it""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId)" +
           ".protect(Order::getNote, Order::getGiftNote);",
@@ -221,8 +231,10 @@ class ApplyRefusalTest {
       ".setOnce(Order::getSpot).from(OrderChanges::spot);";
     assertEquals(
       """
-      Mappers.M: setOnce(Order::getSpot).from(...) refuses a held element another spot, and Point has no equals of its own to tell whether one sent is the same
-        Give Point an equals, or write setOnce(Order::getSpot).using(...)""",
+      Mappers.M cannot compare a spot sent again: Point has no equals of its own
+
+          Write  public boolean equals(Object other)  in Point
+          or     .setOnce(Order::getSpot).using(…)""",
       refused(
         mapper,
         order,
@@ -304,8 +316,10 @@ class ApplyRefusalTest {
   void protectGuards() {
     assertEquals(
       """
-      Mappers.M: OrderChanges.note is sent, and protect(Order::getNote) says no change writes it
-        Take note out of OrderChanges, or out of protect""",
+      Mappers.M cannot leave OrderChanges.note unread: protect(Order::getNote) says no change writes it
+
+          Write  take note out of OrderChanges
+          or     take it out of protect""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getNote);",
         ORDER,
@@ -319,9 +333,11 @@ class ApplyRefusalTest {
   void toNullRefused() {
     assertEquals(
       """
-      Mappers.M: set(Order::getGiftNote).to(null) would clear the property on every change, and a property \
-      nothing names is left as it is
-        Leave it out to keep what it holds, or clear it in your service""",
+      Mappers.M cannot write .set(Order::getGiftNote).to(null): it would clear the property on every change
+
+          Write  take .set(Order::getGiftNote).to(null) out  what nothing names is left as it is
+
+          Clear it in your service, where a change should.""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).set(Order::getGiftNote)" +
           ".to(null);",
@@ -336,8 +352,9 @@ class ApplyRefusalTest {
   void aPrimitiveSentIsRefused() {
     assertEquals(
       """
-      Mappers.M: OrderChanges.count is an int, so a change cannot leave it out
-        Make it an Integer
+      Mappers.M cannot leave OrderChanges.count out: it is an int
+
+          Write  Integer count  in place of int count
 
       Mappers.M cannot use OrderChanges.count: Order has no count
 

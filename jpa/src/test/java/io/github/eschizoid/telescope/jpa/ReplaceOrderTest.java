@@ -294,13 +294,13 @@ class ReplaceOrderTest {
       } catch (final IllegalStateException refused) {
         // Without the class file a chain is named by its two classes, not by its field.
         final var said = refused.getMessage();
-        refusal = said.substring(said.indexOf("Rack.bins"));
+        refusal = said.substring(said.indexOf(" cannot ") + 1);
       }
       out.append(path.getKey()).append(": ").append(refusal).append(" | stored ").append(stored(id, BINS)).append('\n');
     }
     final var refusal =
-      "Rack.bins is a collection a change cannot write where it is, and a persistence provider tracks it, so no new one" +
-      " replaces it; taking out a Bin needs removeBin(Bin); nothing was written | stored [a, b, c]";
+      "cannot take out a Bin in Rack.bins: the persistence provider tracks it, and it has no removeBin; nothing was" +
+      " written\n\n    Write  public void removeBin(Bin bin)  in its owner | stored [a, b, c]";
     assertEquals("generated: " + refusal + "\nruntime: " + refusal + "\n", out.toString());
   }
 

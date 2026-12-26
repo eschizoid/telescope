@@ -22731,9 +22731,7 @@ class CrossPathCorpusTest {
       )
     );
     assertTrue(
-      processed.hasError(
-        "M.LINE: its code would be M_LINE, and the code of M.line is M_line, one name to a file system that ignores case"
-      ),
+      processed.hasError("M.LINE cannot have its code generated: it would be M_LINE, and M.line's is M_line"),
       processed::errorMessages
     );
   }

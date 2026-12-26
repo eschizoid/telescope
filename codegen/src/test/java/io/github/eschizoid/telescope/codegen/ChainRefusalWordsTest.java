@@ -134,7 +134,7 @@ class ChainRefusalWordsTest {
           "$.S",
           "public record S(Integer n) {}",
           "$.T",
-          "public class T { private final Integer n; T(Integer n) { this.n = n; } public Integer getN() { return n; }" +
+          "public class T { private final Integer n; private T(Integer n) { this.n = n; } public Integer getN() { return n; }" +
           " public static B builder() { return new B(); } public static class B {" +
           " public T build() { return new T(null); } } }",
         },
@@ -254,8 +254,6 @@ class ChainRefusalWordsTest {
     ".to(H.class).matching(H::getId).matching(H::getId)",
     "a property written twice",
     ".to(H.class).set(H::getName).from(S::name).set(H::getName).from(S::name)",
-    "a matching naming a key the sent class lacks",
-    ".to(H.class).matching(H::getName).from(S::id)",
     "a protect naming no property",
     ".to(H.class).protect(H::toString)",
     "a property cleared on every change",

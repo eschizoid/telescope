@@ -487,8 +487,9 @@ class ApplyGuaranteesTest {
     assertEquals("b t", both("concreteSealed"));
     assertEquals(
       """
-      Mappers.M: Pet is sealed, and an updater changes an object of one class
-        Write an updater for each class Pet permits, and pick one in your service by the class of the object held""",
+      Mappers.M cannot change a Pet: it is sealed, and an updater changes one class
+
+          Write  …  an updater for each class Pet permits, picked in your service by the class held""",
       refused(
         "Updater<PetSent, Pet> M = apply(PetSent.class).to(Pet.class);",
         "public sealed interface Pet permits Cat { String getName(); void setName(String v); }",
@@ -533,9 +534,10 @@ class ApplyGuaranteesTest {
     assertEquals("Bolt m8x", both("abstractHeld"));
     assertEquals(
       """
-      Mappers.M: Line is abstract, so no new one can be made
-        Write an updater for each class that extends Line, or take out matching(Line::getId) so the updater only \
-      changes what is held""",
+      Mappers.M cannot make a new Line: it is abstract
+
+          Write  …                                an updater for each class that extends Line
+          or     take .matching(Line::getId) out  the updater then only changes what is held""",
       refused(
         "Updater<LineSent, Line> M = apply(LineSent.class).to(Line.class).matching(Line::getId);",
         "public abstract class Line { private Long id; private String name; public Long getId() { return id; }" +
@@ -578,9 +580,13 @@ class ApplyGuaranteesTest {
     );
     assertEquals(
       """
-      Mappers.M: H.n is an Integer and X.n a Boolean
-        Write .set(H::getN).from(X::n, …), a static method of yours that takes a Boolean and gives an Integer, or \
-      take n out of X""",
+      Mappers.M cannot write H.n: X.n is a Boolean, and H.n is an Integer
+
+          X.n  Boolean
+          H.n  Integer
+
+          Write  .set(H::getN).from(X::n, …)  a static method of yours that takes a Boolean and gives an Integer
+          or     take n out of X""",
       refused(
         "Updater<X, H> M = apply(X.class).to(H.class);",
         held,
@@ -606,8 +612,9 @@ class ApplyGuaranteesTest {
   @DisplayName("a word writing an entity's version is refused, in an updater and in a mapper alike")
   void aWordWritingTheVersionIsRefused() {
     final var inAnUpdater = """
-      Mappers.M: set(Cup::getVersion) writes Cup.version, the version the persistence provider writes
-        Take the word out, and compare the version the client read with Cup.version in your service""";
+      Mappers.M cannot write Cup.version: the persistence provider writes the version
+
+          Write  take .set(Cup::getVersion) out  compare the version the client read with Cup.version in your service""";
     assertEquals(
       inAnUpdater,
       refused(
@@ -642,8 +649,9 @@ class ApplyGuaranteesTest {
   void aSentVersionIsExcepted() {
     assertEquals(
       """
-      Mappers.M: CupSent.version is sent, and the persistence provider writes Cup.version
-        Name it in except(CupSent::version), and compare it with Cup.version in your service""",
+      Mappers.M cannot leave CupSent.version unread: the persistence provider writes Cup.version
+
+          Write  .except(CupSent::version)  compared with Cup.version in your service""",
       refused(
         "Updater<CupSent, Cup> M = apply(CupSent.class).to(Cup.class);",
         CUP,

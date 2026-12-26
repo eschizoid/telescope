@@ -441,6 +441,21 @@ public final class ChainWording {
       simple(unbuilt.group(2)),
       List.of(unbuilt.group(3).split(", "))
     );
+    final var unnamedParameters = CONSTRUCTOR_PARAMETERS.matcher(unled);
+    if (unnamedParameters.lookingAt()) {
+      final var bean = simple(unnamedParameters.group(1));
+      return RefusalLayout.of(
+        field +
+          " cannot build " +
+          bean +
+          ": its constructor's parameters " +
+          unnamedParameters.group(2) +
+          " are named after no property"
+      )
+        .write(UNKNOWN, "every parameter named after a property of " + bean)
+        .write(UNKNOWN, "setters or a builder in " + bean)
+        .text();
+    }
     final var privateOnly = ONLY_PRIVATE_FIELDS.matcher(unled);
     if (privateOnly.lookingAt()) {
       final var bean = simple(privateOnly.group(1));
@@ -734,6 +749,11 @@ public final class ChainWording {
   /** {@link PairingMessages#builderCannotCarry}: the class, its builder and what it cannot take. */
   private static final Pattern BUILDER_CANNOT_CARRY = Pattern.compile(
     "(?:field '[^']+': )?Cannot write (\\S+): its builder (\\S+) has no member that takes \\[([^\\]]*)\\]"
+  );
+
+  /** {@link PairingMessages#constructorParametersNotProperties}: the class and its parameters. */
+  private static final Pattern CONSTRUCTOR_PARAMETERS = Pattern.compile(
+    "(?:field '[^']+': )?Cannot write (\\S+) through its constructor: the parameters (\\[[^\\]]*\\])"
   );
 
   /** {@link PairingMessages#onlyPrivateFields}: the class. */

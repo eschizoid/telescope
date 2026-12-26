@@ -771,9 +771,11 @@ class ApplyNestedTest {
     );
     assertEquals(
       """
-      Mappers.M: each(Keeper::getPets, Mappers.PET) names Mappers.PET, which has a matching, and a nested object has \
-      no key
-        Take the matching out of Mappers.PET""",
+      Mappers.M cannot change a nested object through Mappers.PET: it has a matching
+
+          .each(Keeper::getPets, Mappers.PET)
+
+          Write  take .matching(...) out  in Mappers.PET; a nested object is found by its place""",
       refused(
         """
         Updater<PetChanges, Pet> PET = apply(PetChanges.class).to(Pet.class)
@@ -1099,9 +1101,11 @@ class ApplyNestedTest {
   void aMatchingIsRefused() {
     assertEquals(
       """
-      Mappers.M: set(Player::getSettings).from(..., Mappers.SETTINGS) names Mappers.SETTINGS, which has a matching, \
-      and a nested object has no key
-        Take the matching out of Mappers.SETTINGS""",
+      Mappers.M cannot change a nested object through Mappers.SETTINGS: it has a matching
+
+          .set(Player::getSettings).from(..., Mappers.SETTINGS)
+
+          Write  take .matching(...) out  in Mappers.SETTINGS; a nested object is found by its place""",
       refused(
         """
         Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)
@@ -1121,9 +1125,9 @@ class ApplyNestedTest {
   void notBuildable() {
     assertEquals(
       """
-      Mappers.M: a change builds a new Settings for Player.settings where it holds none, and Settings has no \
-      constructor taking nothing
-        Add a public constructor taking nothing to Settings""",
+      Mappers.M cannot make a new Settings for Player.settings: it has no constructor taking nothing
+
+          Write  public Settings()  in Settings""",
       refused(
         """
         Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)

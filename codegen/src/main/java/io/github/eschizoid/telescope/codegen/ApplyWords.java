@@ -20,6 +20,7 @@ import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
+import io.github.eschizoid.telescope.internal.pairing.RefusalLayout;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -324,7 +325,9 @@ final class ApplyWords {
       field,
       declaring,
       label,
-      "apply(...) and to(...) name their classes as class literals"
+      RefusalLayout.of(label + " cannot read its classes: apply(...) and to(...) take class literals")
+        .write("apply(" + RefusalLayout.UNKNOWN + ".class).to(" + RefusalLayout.UNKNOWN + ".class)", "")
+        .text()
     );
     final var heldName = held.getSimpleName().toString();
     final var rest = calls.subList(2, calls.size());
@@ -389,7 +392,12 @@ final class ApplyWords {
             field,
             declaring,
             label,
-            "each names its collection as a method reference"
+            RefusalLayout.of(label + " cannot read the collection each names: it takes a method reference")
+              .write(
+                ".each(" + RefusalLayout.UNKNOWN + ", " + RefusalLayout.UNKNOWN + ")",
+                "a method reference, then an updater"
+              )
+              .text()
           );
           if (field.equals(named) || declaredAfter(field, named)) return refused(
             field,
@@ -400,7 +408,7 @@ final class ApplyWords {
               heldName + "::" + target.getSimpleName(),
               property(target, held),
               sent.getSimpleName().toString()
-            ).substring(label.length() + 2)
+            )
           );
           if (named == null || !applyFields.contains(key(named))) {
             return leave(
@@ -452,7 +460,9 @@ final class ApplyWords {
             field,
             declaring,
             label,
-            "set names a property as a method reference"
+            RefusalLayout.of(label + " cannot read the property set names: it takes a method reference")
+              .write(".set(" + RefusalLayout.UNKNOWN + ")", "a method reference")
+              .text()
           );
           final var property = property(target, held);
           final var written = heldName + "::" + target.getSimpleName();
@@ -475,7 +485,7 @@ final class ApplyWords {
                     written,
                     args.getFirst() instanceof MemberReferenceTree ref ? ref.getName().toString() : "...",
                     sent.getSimpleName().toString()
-                  ).substring(label.length() + 2)
+                  )
                 );
                 if (!applyFields.contains(key(updater))) return leave(
                   field,
@@ -733,12 +743,27 @@ final class ApplyWords {
               kinds.add((once ? "Once" : "") + "To");
             }
             default -> {
-              return refused(field, declaring, label, "set(...) takes from, using or to next");
+              return refused(
+                field,
+                declaring,
+                label,
+                RefusalLayout.of(label + " cannot read set(...): from, using or to comes next")
+                  .write(
+                    ".set(" + RefusalLayout.UNKNOWN + ").from(" + RefusalLayout.UNKNOWN + ")",
+                    "or .using(…), or .to(…)"
+                  )
+                  .text()
+              );
             }
           }
         }
         default -> {
-          return refused(field, declaring, label, word + "(...) is not in its place in apply(...).to(...)");
+          return refused(
+            field,
+            declaring,
+            label,
+            label + " cannot read " + word + "(...): it is not in its place in apply(...).to(...)"
+          );
         }
       }
     }
@@ -791,7 +816,7 @@ final class ApplyWords {
       null,
       List.of(),
       List.of(),
-      label + ": " + why,
+      why,
       null
     );
   }

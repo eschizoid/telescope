@@ -1152,7 +1152,7 @@ class ApplyMatrixTest {
     for (final var diagnostic : processed.diagnostics()) {
       if (diagnostic.getKind() != Diagnostic.Kind.ERROR) continue;
       final var message = diagnostic.getMessage(null).replace("\n  ", "\n");
-      final var label = message.substring(0, message.indexOf(':'));
+      final var label = message.substring(0, message.indexOf(' '));
       assertTrue(label.startsWith("M") && label.endsWith(".U"), () -> "an error on a cell's field: " + message);
       refusedAtCompile.put(label.substring(1, label.length() - 2), message);
     }
@@ -1615,16 +1615,14 @@ class ApplyMatrixTest {
       // elements are made first, and the set asked what it makes of them; it takes its elements
       // again where an order or a hash moved, and a clash is put back and refused.
       assertEquals(
-        "spots: Ranked.spots is a TreeSet, which holds an element equal to a new one and would drop it; nothing was" +
-          " written | [1@1, 2@5]\n" +
+        "spots: Ranked.spots is a TreeSet, which holds an element equal to a new one and would drop it; nothing was written | [1@1, 2@5]\n" +
           "ok [null@1, 1@3, 2@5]\n" +
-          "spots: Viewed.spots is an UnmodifiableSortedSet, which holds an element equal to a new one and would drop" +
-          " it; nothing was written | [1@1, 2@5]\n" +
+          "spots: Viewed.spots is an UnmodifiableSortedSet, which holds an element equal to a new one and would drop it; nothing was written | [1@1, 2@5]\n" +
           "ok [1:C, 2:B, null:D]\n" +
-          "codes: Bin.codes is a LinkedHashSet, and this change makes two of the elements it holds one to it, which it" +
-          " would keep as one; nothing was written | [1:A, 2:B]\n" +
-          "HomeMappers.DEEP: the getter of Deep.spots gives copies of the elements it holds, so a change written into" +
-          " one would be lost; nothing was written\n  Make the getter give the elements themselves | [1@1]\n" +
+          "codes: Bin.codes is a LinkedHashSet, and this change makes two of the elements it holds one to it, which it would keep as one; nothing was written | [1:A, 2:B]\n" +
+          "HomeMappers.DEEP cannot write into Deep.spots: its getter gives copies of the elements; nothing was written\n" +
+          "\n" +
+          "    Write  …  a getter that gives the elements themselves | [1@1]\n" +
           "ok [1@1, null@3, 2@5]",
         ApplyColumns.run(loader, "structures.Structures", "selfDeciding")
       );

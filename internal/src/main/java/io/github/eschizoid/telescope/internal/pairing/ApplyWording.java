@@ -125,7 +125,7 @@ public final class ApplyWording {
     final var layout = RefusalLayout.of(field + " cannot change " + path + ": " + held + " is a record");
     return (
       other != null
-        ? layout.then(advice(other))
+        ? offered(layout, other)
         : layout.write(RefusalLayout.UNKNOWN, "a class with a setter for each property, in place of " + held)
     ).text();
   }
@@ -152,7 +152,7 @@ public final class ApplyWording {
       RefusalLayout.UNKNOWN,
       "a class with a public constructor taking nothing, for " + path
     );
-    if (other != null) layout.then(advice(other));
+    if (other != null) offered(layout, other);
     return layout.text();
   }
 
@@ -262,9 +262,7 @@ public final class ApplyWording {
     )
       .side(sentPath, sentType)
       .side(path, heldType);
-    return (
-      other == null ? layout.write(RefusalLayout.UNKNOWN, "the two of one type") : layout.then(advice(other))
-    ).text();
+    return (other == null ? layout.write(RefusalLayout.UNKNOWN, "the two of one type") : offered(layout, other)).text();
   }
 
   /** Two collections of different elements, which a change does not convert. */
@@ -276,23 +274,24 @@ public final class ApplyWording {
     final String sentElement,
     final String other
   ) {
-    return RefusalLayout.of(
-      field +
-        " cannot write " +
-        path +
-        ": " +
-        sentPath +
-        " holds " +
-        sentElement +
-        ", and " +
-        path +
-        " holds " +
-        heldElement
-    )
-      .side(sentPath, "holds " + sentElement)
-      .side(path, "holds " + heldElement)
-      .then(advice(other))
-      .text();
+    return offered(
+      RefusalLayout.of(
+        field +
+          " cannot write " +
+          path +
+          ": " +
+          sentPath +
+          " holds " +
+          sentElement +
+          ", and " +
+          path +
+          " holds " +
+          heldElement
+      )
+        .side(sentPath, "holds " + sentElement)
+        .side(path, "holds " + heldElement),
+      other
+    ).text();
   }
 
   /** A {@code protect} naming a method that is no property of its class. */
@@ -777,7 +776,7 @@ public final class ApplyWording {
     );
     return (
       line != null
-        ? layout.write("." + line, "in " + mapper)
+        ? layout.write(line.startsWith(".") ? line : "." + line, "in " + mapper)
         : layout
             .write(
               ".matching(" + RefusalLayout.UNKNOWN + ")",
@@ -895,7 +894,17 @@ public final class ApplyWording {
         method +
         "; nothing was written"
     )
-      .write("public void " + method + "(" + element + " " + RefusalLayout.UNKNOWN + ")", "in its owner")
+      .write(
+        "public void " +
+          method +
+          "(" +
+          element +
+          " " +
+          Character.toLowerCase(element.charAt(0)) +
+          element.substring(1) +
+          ")",
+        "in its owner"
+      )
       .text();
   }
 
@@ -931,6 +940,35 @@ public final class ApplyWording {
     );
     if (protect != null) layout.write(protect, "");
     return layout.text();
+  }
+
+  /**
+   * {@code layout} with {@code other}: a line to write where it reads {@code Write <line>, <note>},
+   * and a sentence of advice otherwise; a last {@code , or ...} of a line's note is a line of its
+   * own.
+   */
+  private static RefusalLayout offered(final RefusalLayout layout, final String other) {
+    if (!other.startsWith("Write ")) return layout.then(advice(other));
+    final var text = other.substring("Write ".length());
+    var depth = 0;
+    var end = -1;
+    for (var i = 0; i < text.length() && end < 0; i++) {
+      final var c = text.charAt(i);
+      if (c == '(') depth++;
+      else if (c == ')') depth--;
+      else if (depth == 0 && text.startsWith(", ", i)) end = i;
+    }
+    if (end < 0) return layout.write(dotted(text), "");
+    final var rest = text.endsWith(".") ? text.substring(end + 2, text.length() - 1) : text.substring(end + 2);
+    final var or = rest.lastIndexOf(", or ");
+    final var line = dotted(text.substring(0, end));
+    if (or < 0) return layout.write(line, rest);
+    return layout.write(line, rest.substring(0, or)).write(rest.substring(or + ", or ".length()), "");
+  }
+
+  /** {@code line}, a word of a chain written alone, led by the dot that chains it. */
+  private static String dotted(final String line) {
+    return line.matches("(?:set|setOnce|each|from|matching|protect)\\(.*") ? "." + line : line;
   }
 
   /** {@code other}, advice written as a clause or a sentence, as a sentence. */
