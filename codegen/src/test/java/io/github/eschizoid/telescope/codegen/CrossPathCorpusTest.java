@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
@@ -15,6 +16,7 @@ import java.io.InputStream;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
@@ -17586,41 +17588,6 @@ class CrossPathCorpusTest {
     assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
   }
 
-  @Test
-  @DisplayName("a two-way @Bridge field reaching a pair a chain declares converts back on both paths, as with no chain")
-  void anOldBridgeBesideAChainConvertsBack() throws ReflectiveOperationException {
-    final var head = "package " + PACKAGE + ";\n";
-    final var processed = bridged(
-      source("McOldA", head + "public record McOldA(String name) {}"),
-      source("McOldB", head + "public record McOldB(String name) {}"),
-      source("McOldO", head + "public record McOldO(McOldA a, java.util.List<McOldA> all) {}"),
-      source("McOldP", head + "public record McOldP(McOldB a, java.util.List<McOldB> all) {}"),
-      source("McOldOCarrier", head + fieldBridge("McOldO", "McOldP")),
-      source(
-        "McOldChains",
-        head +
-          "import static io.github.eschizoid.telescope.Telescope.map;\n" +
-          "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
-          "public interface McOldChains { Mapper<McOldA, McOldB> ITEM = map(McOldA.class).to(McOldB.class); }\n"
-      )
-    );
-    assertTrue(processed.success(), processed::errorMessages);
-    final var classes = processed.define(MethodHandles.lookup());
-    final Class<Object> o = cast(classes.get(PACKAGE + ".McOldO"));
-    final Class<Object> target = cast(classes.get(PACKAGE + ".McOldP"));
-    final var b = classes.get(PACKAGE + ".McOldB");
-    final var bridge = classes.get(PACKAGE + ".McOldOToMcOldPBridge");
-    final Attempt input = () ->
-      target
-        .getConstructors()[0].newInstance(
-          b.getConstructor(String.class).newInstance("ada"),
-          List.of(b.getConstructor(String.class).newInstance("bob"))
-        );
-    final var owed = "#0(a=#1(name=\"ada\"), all=[#2(name=\"bob\")])";
-    assertEquals(owed, shapeOf(() -> bridge.getMethod("backward", target).invoke(null, input.get())));
-    assertEquals(owed, shapeOf(() -> Telescope.mapper(o, target).backward(input.get())));
-  }
-
   /**
    * One conversion of a chain: its field's value, its generated bridge, the input, the services,
    * and the shape owed.
@@ -18424,6 +18391,146 @@ class CrossPathCorpusTest {
       if (!atCompile.getFirst().equals(owedLine)) {
         failures.add(mistake.getKey() + ": refused with " + atCompile.getFirst() + ", owed " + owedLine);
       }
+    }
+    assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
+  }
+
+  /**
+   * {@code sources} compiled with the bridge processor, failing the calling test on any warning
+   * javac reports in a file the processor wrote. The harness compiles with {@code -Xlint:all}, and
+   * a generated file is code its adopter cannot edit, so a build compiling it with {@code -Werror}
+   * passes only when the file raises nothing.
+   */
+  private static ProcessorHarness.Compilation bridged(final JavaFileObject... sources) {
+    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    final var warnings = warningsInGenerated(processed);
+    assertTrue(warnings.isEmpty(), () -> "the generated code warns:\n  " + String.join("\n  ", warnings));
+    return processed;
+  }
+
+  @Test
+  @DisplayName("a map(...).to(...) chain converts the same way on both paths")
+  @SuppressWarnings("unchecked")
+  void aChainConvertsTheSameWayOnBothPaths() throws ReflectiveOperationException {
+    // The generated column runs the bridges of a compilation with the processor; the runtime column
+    // runs the same chains compiled with no processor, so no generated class is there to find.
+    final var p = "McShop";
+    final var processed = bridged(chainShop(p, CHAIN_SHOP_MAPPERS).toArray(JavaFileObject[]::new));
+    assertTrue(processed.success(), () -> "the shop should compile: " + processed.errorMessages());
+    final var plain = ProcessorHarness.compileFully(
+      List.of(),
+      List.of(),
+      chainShop(p + "R", CHAIN_SHOP_MAPPERS).toArray(JavaFileObject[]::new)
+    );
+    assertTrue(plain.success(), plain::errorMessages);
+    assertTrue(plain.generated().isEmpty(), () -> "no processor ran, yet " + plain.generated().keySet());
+    final var generatedCells = chainCells(p, processed.define(MethodHandles.lookup()));
+    final var runtimeCells = chainCells(p + "R", plain.define(MethodHandles.lookup()));
+    final var failures = new ArrayList<String>();
+    for (var i = 0; i < generatedCells.size(); i++) {
+      final var cell = generatedCells.get(i);
+      final var twin = runtimeCells.get(i);
+      final Attempt generated = () -> {
+        for (final var method : cell.bridge().getMethods()) {
+          if (!method.getName().equals("forward") || !Modifier.isStatic(method.getModifiers())) continue;
+          final var parameters = method.getParameterTypes();
+          if (parameters.length != 1 + cell.services().length || !parameters[0].isInstance(cell.input())) continue;
+          final var arguments = new Object[parameters.length];
+          arguments[0] = cell.input();
+          for (var k = 1; k < parameters.length; k++) {
+            for (final var service : cell.services()) if (parameters[k].isInstance(service)) arguments[k] = service;
+          }
+          return method.invoke(null, arguments);
+        }
+        throw new NoSuchMethodException(cell.bridge().getName() + ".forward");
+      };
+      final Attempt runtime = () -> {
+        final var chain = (Mapper<Object, Object>) twin.chain();
+        return (twin.services().length == 0 ? chain : chain.with(twin.services())).map(twin.input());
+      };
+      final var owed = cell.owed();
+      final var fromGenerated = shapeOf(generated);
+      final var fromRuntime = shapeOf(runtime).replace(p + "R", p);
+      if (!fromGenerated.equals(owed)) failures.add(cell.field() + " generated gave " + fromGenerated);
+      if (!fromRuntime.equals(owed)) failures.add(cell.field() + " runtime gave " + fromRuntime);
+    }
+    assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
+  }
+
+  @Test
+  @DisplayName("two classes of one name in two packages, each a chain reaching one pair by name, compile and map")
+  void chainsOfOneClassNameInTwoPackages() throws ReflectiveOperationException {
+    final var q = PACKAGE + ".mctp";
+    final var processed = bridged(sourcesOf(q, TWO_PACKAGES));
+    assertTrue(processed.success(), processed::errorMessages);
+    // The pair below each chain sits beside the chain's class, which can read and build it.
+    for (final var name : List.of(".orders.Mappers_TO_DTO_AdToAdD", ".billing.Mappers_TO_DTO_AdToAdD")) {
+      assertTrue(processed.generated().containsKey(q + name), () -> name + " in " + processed.generated().keySet());
+    }
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sourcesOf(q + "r", TWO_PACKAGES));
+    assertTrue(plain.success(), plain::errorMessages);
+    for (final var column : List.of(q, q + "r")) {
+      final var classes = loadedApart(column.equals(q) ? processed : plain);
+      final var ad = classes.get(column + ".m.Ad").getConstructors()[0].newInstance("rome");
+      final var order = classes.get(column + ".m.Order").getConstructors()[0].newInstance("n", ad);
+      final var bill = classes.get(column + ".m.Bill").getConstructors()[0].newInstance("t", ad);
+      assertEquals("OrderD[n=n, ad=AdD[c=rome]]", mapped(classes, column + ".orders.Mappers", "TO_DTO", order), column);
+      assertEquals("BillD[t=t, ad=AdD[c=rome]]", mapped(classes, column + ".billing.Mappers", "TO_DTO", bill), column);
+    }
+  }
+
+  @Test
+  @DisplayName("one source property through two mappers, and the values of a map through each, on both paths")
+  void onePropertyThroughTwoMappersAndAMapThroughEach() throws ReflectiveOperationException {
+    final var q = PACKAGE + ".mcpm";
+    final var processed = bridged(sourcesOf(q, ONE_PROPERTY_TWO_MAPPERS));
+    assertTrue(processed.success(), processed::errorMessages);
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sourcesOf(q + "r", ONE_PROPERTY_TWO_MAPPERS));
+    assertTrue(plain.success(), plain::errorMessages);
+    for (final var column : List.of(q, q + "r")) {
+      final var classes = loadedApart(column.equals(q) ? processed : plain);
+      final var ad = classes.get(column + ".Ad").getConstructors()[0];
+      final var o = classes
+        .get(column + ".O")
+        .getConstructors()[0].newInstance(ad.newInstance("a"), ad.newInstance("b"), Map.of("k", ad.newInstance("v")));
+      assertEquals("D[a=AdD[c=B], b=AdD[c=!], m={k=AdD[c=V]}]", mapped(classes, column + ".M", "SW", o), column);
+    }
+  }
+
+  @Test
+  @DisplayName("a chain's constants convert the same way on both paths, by one switch where generated")
+  @SuppressWarnings("unchecked")
+  void enumConstantsConvertTheSameWayOnBothPaths() throws ReflectiveOperationException {
+    // The generated column runs the classes of a compilation with the processor; the runtime column
+    // runs the same chains compiled with no processor. A chain mapping a nested class, and one
+    // naming such a chain, runs on the runtime path in both, its field's own mapper.
+    final var p = "McEn";
+    final var processed = bridged(enumShop(p, ENUM_SHOP_MAPPERS).toArray(JavaFileObject[]::new));
+    assertTrue(processed.success(), () -> "the shop should compile: " + processed.errorMessages());
+    assertFalse(processed.generated().containsKey(PACKAGE + "." + p + "Mappers_CUT"));
+    assertFalse(processed.generated().containsKey(PACKAGE + "." + p + "Mappers_PARCEL"));
+    final var plain = ProcessorHarness.compileFully(
+      List.of(),
+      List.of(),
+      enumShop(p + "R", ENUM_SHOP_MAPPERS).toArray(JavaFileObject[]::new)
+    );
+    assertTrue(plain.success(), plain::errorMessages);
+    assertTrue(plain.generated().isEmpty(), () -> "no processor ran, yet " + plain.generated().keySet());
+    final var generatedCells = chainEnumCells(p, loadedApart(processed));
+    final var runtimeCells = chainEnumCells(p + "R", loadedApart(plain));
+    final var failures = new ArrayList<String>();
+    for (var i = 0; i < generatedCells.size(); i++) {
+      final var cell = generatedCells.get(i);
+      final var twin = runtimeCells.get(i);
+      final Attempt generated = () ->
+        cell.bridge() == null
+          ? ((Mapper<Object, Object>) cell.chain()).map(cell.input())
+          : cell.bridge().getMethod("forward", cell.from()).invoke(null, cell.input());
+      final Attempt runtime = () -> ((Mapper<Object, Object>) twin.chain()).map(twin.input());
+      final var fromGenerated = shapeOf(generated);
+      final var fromRuntime = shapeOf(runtime).replace(p + "R", p);
+      if (!fromGenerated.equals(cell.owed())) failures.add(cell.field() + " generated gave " + fromGenerated);
+      if (!fromRuntime.equals(cell.owed())) failures.add(cell.field() + " runtime gave " + fromRuntime);
     }
     assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
   }

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.io.IOException;
@@ -24,10 +25,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * How {@link ContainerCopy} writes a container into a target that already holds one, the decision
- * the runtime and a generated {@code into} hand it: refilled where it can change, answered as the
- * setter's to write where it cannot, refused where nothing can write it, and the registered {@link
- * ContainerCopy.Policy} consulted for every copy and refill.
+ * How {@link ContainerCopy} copies a container through the standard policy, and how the one {@link
+ * ContainerCopy.Policy} registered is found and asked for every copy.
  */
 class ContainerCopyWriteTest {
 
@@ -161,7 +160,6 @@ class ContainerCopyWriteTest {
           name.startsWith(ContainerCopy.class.getName()) ||
           name.startsWith(ContainerCopyWriteTest.class.getName() + "$RecordingPolicy") ||
           name.startsWith(ContainerCopyWriteTest.class.getName() + "$SecondPolicy") ||
-          name.startsWith(ContainerCopyWriteTest.class.getName() + "$ElementPolicy") ||
           name.startsWith(ContainerCopyWriteTest.class.getName() + "$InactivePolicy");
         if (!own) return super.loadClass(name, resolve);
         synchronized (getClassLoadingLock(name)) {
@@ -208,4 +206,67 @@ class ContainerCopyWriteTest {
     }
   }
 
+  /** A policy that records each copy it is handed and then does the standard thing. */
+  public static final class RecordingPolicy implements ContainerCopy.Policy {
+
+    public static final List<String> CALLS = new ArrayList<>();
+
+    @Override
+    public Object copy(final Object source, final Class<?> declared) {
+      CALLS.add("copy " + declared.getSimpleName());
+      return ContainerCopy.Policy.super.copy(source, declared);
+    }
+  }
+
+  @Nested
+  @DisplayName("A registered policy")
+  class RegisteredPolicy {
+
+    @Test
+    @DisplayName("is passed over when it is not active, so another active one is the only one and is asked")
+    @SuppressWarnings("unchecked")
+    void anInactivePolicyIsPassedOver() throws Exception {
+      try (final var loader = registering(InactivePolicy.class.getName(), RecordingPolicy.class.getName())) {
+        final var copy = loader.loadClass(ContainerCopy.class.getName());
+        final var calls = (List<String>) loader.loadClass(RecordingPolicy.class.getName()).getField("CALLS").get(null);
+        final var source = new ArrayList<>(List.of("a"));
+        assertEquals(source, copy.getMethod("of", Object.class, Class.class).invoke(null, source, List.class));
+        assertEquals(List.of("copy List"), calls);
+      }
+    }
+
+    @Test
+    @DisplayName("is the standard one when the only one registered is not active")
+    void onlyAnInactivePolicyLeavesTheStandardOne() throws Exception {
+      try (final var loader = registering(InactivePolicy.class.getName())) {
+        final var copy = loader.loadClass(ContainerCopy.class.getName());
+        final var source = new ArrayList<>(List.of("a"));
+        final var copied = copy.getMethod("of", Object.class, Class.class).invoke(null, source, List.class);
+        assertEquals(source, copied);
+        assertNotSame(source, copied);
+      }
+    }
+
+    @Test
+    @DisplayName("is the only one: two registered refuse the first container written, naming both")
+    void twoRegisteredAreRefused() throws Exception {
+      try (final var loader = registering(RecordingPolicy.class.getName(), SecondPolicy.class.getName())) {
+        final var copy = loader.loadClass(ContainerCopy.class.getName());
+        final var of = copy.getMethod("of", Object.class, Class.class);
+        // Initialising the class is what fails, which a reflective call reports as it is.
+        final var thrown = assertThrows(ExceptionInInitializerError.class, () ->
+          of.invoke(null, List.of(), List.class)
+        );
+        final var refusal = thrown.getCause();
+        assertEquals(
+          "ContainerCopy: more than one active ContainerCopy.Policy is registered ([" +
+            RecordingPolicy.class.getName() +
+            ", " +
+            SecondPolicy.class.getName() +
+            "]); register at most one that is active.",
+          refusal.getMessage()
+        );
+      }
+    }
+  }
 }

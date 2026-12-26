@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
-import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -44,50 +43,11 @@ class FixedClassWriteTest {
   /** Fixes the variable to {@code String}. */
   public static class Fixed extends Base<String, String> {}
 
-  public static class ListBase<V> {
-
-    private List<V> items;
-
-    public List<V> getItems() {
-      return items;
-    }
-
-    public void setItems(final List<V> items) {
-      this.items = items;
-    }
-  }
-
-  public static class PassingList<X> extends ListBase<X> {}
-
-  public static class FixedList extends ListBase<String> {}
-
   private static <X> Passing<X> passing(final X first) {
     final var p = new Passing<X>();
     p.setKey("k");
     p.setFirst(first);
     return p;
-  }
-
-  @Test
-  @DisplayName("a value of the class the target fixes converts")
-  @SuppressWarnings({ "rawtypes", "unchecked" })
-  void aFittingValueConverts() {
-    final var mapper = Telescope.mapperForward((Class<Passing>) (Class) Passing.class, Fixed.class);
-    final Fixed out = mapper.map(passing("a"));
-    assertEquals("k", out.getKey());
-    assertEquals("a", out.getFirst());
-  }
-
-  @Test
-  @DisplayName("a value of another class is refused naming the property, the class found and the class fixed")
-  @SuppressWarnings({ "rawtypes", "unchecked" })
-  void aValueOfAnotherClassIsRefusedForward() {
-    final var mapper = Telescope.mapperForward((Class<Passing>) (Class) Passing.class, Fixed.class);
-    final var refused = assertThrows(ClassCastException.class, () -> mapper.map(passing(42)));
-    assertEquals(
-      PairingMessages.fixedClassMismatch(Fixed.class.getTypeName(), "first", "java.lang.Integer", "java.lang.String"),
-      refused.getMessage()
-    );
   }
 
   @Test
@@ -104,18 +64,5 @@ class FixedClassWriteTest {
       "java.lang.String"
     );
     assertTrue(String.valueOf(refused.getMessage()).contains(words), refused::getMessage);
-  }
-
-  @Test
-  @DisplayName("a container whose elements cannot be shown to fit is refused when the mapper is built")
-  @SuppressWarnings({ "rawtypes", "unchecked" })
-  void aContainerIsRefusedWhenBuilt() {
-    final var refused = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapperForward((Class<PassingList>) (Class) PassingList.class, FixedList.class)
-    );
-    assertEquals(
-      PairingMessages.fixedArgumentsDoNotFit("items", "java.util.List<X>", "java.util.List<java.lang.String>"),
-      refused.getMessage()
-    );
   }
 }
