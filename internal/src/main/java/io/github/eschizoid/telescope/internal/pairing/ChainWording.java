@@ -60,7 +60,10 @@ public final class ChainWording {
       )
       .write("." + setWord(target, accessor) + ".to(null)", "left empty on purpose")
       .text();
-    return layout.write(declared + " " + property, "in " + source).write("take " + property + " out of " + target, "").text();
+    return layout
+      .write(declared + " " + property, "in " + source)
+      .write("take " + property + " out of " + target, "")
+      .text();
   }
 
   /**
@@ -268,51 +271,65 @@ public final class ChainWording {
   }
 
   /**
-   * A property of {@code source} that maps {@code from} to {@code to} by name, a pair the mappers
-   * {@code others} map too, which the chain does not name; {@code words} are the words naming each
-   * mapper a field holds, and {@code byName} the declaration of a mapper of the pair that maps it
-   * by name, and the word naming it, or null where no word can name one.
+   * A property {@code property} the chain {@code field} maps from {@code from} to {@code to} by
+   * name, or {@code ?} where no one property is known, a pair the mappers {@code others} map too,
+   * which the chain does not name. {@code words} are the words naming each mapper a field holds;
+   * {@code byNameDeclaration}, where not null, declares a mapper of the pair that maps it by name,
+   * which {@code byNameWord} names; {@code later} are the mappers the words name that are declared
+   * after the chain, and so are not yet set when it is.
    */
   public static String otherMapper(
     final String field,
-    final String source,
-    final String target,
     final String property,
     final String from,
     final String to,
     final List<String> others,
     final List<String> words,
-    final String byName
+    final String byNameDeclaration,
+    final String byNameWord,
+    final List<String> later
   ) {
-    final var out = new StringBuilder(field)
-      .append(": ")
-      .append(source)
-      .append('.')
-      .append(property)
-      .append(" maps ")
-      .append(from)
-      .append(" to ")
-      .append(to)
-      .append(" by name, and ")
-      .append(listed(others))
-      .append(others.size() == 1 ? " maps" : " map")
-      .append(" them too, which this mapper does not name");
-    if (words.isEmpty()) return out
-      .append("\n  Name a mapper of ")
-      .append(from)
-      .append(" to ")
-      .append(to)
-      .append(" in this mapper")
-      .toString();
+    final var chain = field.substring(field.lastIndexOf('.') + 1);
+    final var them = others.size() == 1 ? "it" : "them";
+    final var head = property.equals("?")
+      ? field +
+        " cannot choose how to map " +
+        from +
+        " to " +
+        to +
+        ": " +
+        listed(others) +
+        (others.size() == 1 ? " also maps" : " also map") +
+        " them, and " +
+        chain +
+        " does not name " +
+        them
+      : field +
+        " cannot choose how to fill " +
+        property +
+        ": " +
+        listed(others) +
+        (others.size() == 1 ? " also maps " : " also map ") +
+        from +
+        " to " +
+        to +
+        ", and " +
+        chain +
+        " does not name " +
+        them;
+    final var layout = RefusalLayout.of(head);
+    for (final var name : later)
+      layout.side(name, "declared after " + chain + ": move it above, as " + chain + " holds it when declared");
+    if (words.isEmpty()) return layout
+      .write(".set(" + UNKNOWN + ").from(" + UNKNOWN + ", " + UNKNOWN + ")", "a mapper of " + from + " to " + to)
+      .text();
     for (var i = 0; i < words.size(); i++) {
-      out
-        .append(i == 0 ? "\n  Write " : "\n  or ")
-        .append(words.get(i))
-        .append(" to convert it through ")
-        .append(others.get(i));
+      layout.write("." + words.get(i), words.size() == 1 ? "" : "through " + others.get(i));
     }
-    if (byName != null) out.append("\n  To map it by name here, declare ").append(byName);
-    return out.toString();
+    if (byNameDeclaration != null) layout
+      .write("." + byNameWord, "a second mapper that only matches names")
+      .with(byNameDeclaration, "");
+    return layout.text();
   }
 
   /**
@@ -482,8 +499,8 @@ public final class ChainWording {
    * {@code source}, read by its method {@code reader} and declared as {@code sourceType}, written
    * as the property {@code written} of {@code target}, which the chain names by {@code writer} and
    * which is declared as {@code targetType}. {@code top} where the two classes are the chain's own,
-   * so a word of it can fill the property; {@code element} where the refused types are what the
-   * two containers hold.
+   * so a word of it can fill the property; {@code element} where the refused types are what the two
+   * containers hold.
    */
   public record TypesAt(
     String source,
@@ -540,12 +557,12 @@ public final class ChainWording {
   ) {
     return typesRefused(
       field +
-      " cannot fill " +
-      filledAt(property, at) +
-      ": nothing turns " +
-      withArticle(simple(from)) +
-      " into " +
-      withArticle(simple(to)),
+        " cannot fill " +
+        filledAt(property, at) +
+        ": nothing turns " +
+        withArticle(simple(from)) +
+        " into " +
+        withArticle(simple(to)),
       at,
       null,
       "a method of yours that takes " + withArticle(simple(from))
@@ -601,12 +618,12 @@ public final class ChainWording {
     final var exact = from.equals("long") && to.equals("int");
     return typesRefused(
       field +
-      " cannot fill " +
-      filledAt(property, at) +
-      ": " +
-      withArticle(simple(from)) +
-      " may not fit " +
-      withArticle(simple(to)),
+        " cannot fill " +
+        filledAt(property, at) +
+        ": " +
+        withArticle(simple(from)) +
+        " may not fit " +
+        withArticle(simple(to)),
       at,
       exact ? "Math::toIntExact" : null,
       exact ? "throws when it does not fit" : "a method that says what happens when it does not fit"
@@ -1017,7 +1034,10 @@ public final class ChainWording {
     )
       .side(String.join(", ", led))
       .side(target, String.join(", ", constants))
-      .write("." + constantWord(source, target, missing), "the constant " + (missing.size() == 1 ? "it becomes" : "each becomes"))
+      .write(
+        "." + constantWord(source, target, missing),
+        "the constant " + (missing.size() == 1 ? "it becomes" : "each becomes")
+      )
       .write(String.join(", ", missing), "in " + target)
       .text();
   }
@@ -1179,17 +1199,17 @@ public final class ChainWording {
       .write("." + word, "")
       .with(
         "Mapper<" +
-        from +
-        ", " +
-        to +
-        "> " +
-        mapperField +
-        " = map(" +
-        from +
-        ".class).to(" +
-        to +
-        ".class)." +
-        constantWord(from, to, missing),
+          from +
+          ", " +
+          to +
+          "> " +
+          mapperField +
+          " = map(" +
+          from +
+          ".class).to(" +
+          to +
+          ".class)." +
+          constantWord(from, to, missing),
         "the constant " + (missing.size() == 1 ? "it becomes" : "each becomes")
       )
       .write(String.join(", ", missing), "in " + to)
@@ -1326,21 +1346,6 @@ public final class ChainWording {
   }
 
   /**
-   * The line after a refusal naming mappers {@code later}, fields of the chain's class declared
-   * after the chain {@code chain}: a chain holds each mapper it names when it is declared, so each
-   * is moved before it.
-   */
-  public static String declaredAfter(final List<String> later, final String chain) {
-    return (
-      "\n  and move " +
-      String.join(" and ", later) +
-      " before " +
-      chain +
-      ", since a chain holds the mappers it names when it is declared"
-    );
-  }
-
-  /**
    * The name a refusal offers for a mapper of the enum {@code simpleName}: its words in capitals,
    * joined by underscores, as {@code ORDER_STATUS} for {@code OrderStatus}.
    */
@@ -1354,9 +1359,7 @@ public final class ChainWording {
     return named.toString();
   }
 
-  /**
-   * {@code set(Target.…).from(Source.A, Source.B)}, the word sending {@code missing} somewhere.
-   */
+  /** {@code set(Target.…).from(Source.A, Source.B)}, the word sending {@code missing} somewhere. */
   private static String constantWord(final String source, final String target, final List<String> missing) {
     final var named = new StringBuilder();
     for (final var constant : missing) {
@@ -1391,7 +1394,11 @@ public final class ChainWording {
    * what the mapper cannot do.
    */
   public static boolean ledBy(final String field, final String message) {
-    return message.startsWith(field + ": ") || (message.startsWith(field + " ") && SAYS_WHAT.matcher(message).region(field.length() + 1, message.length()).lookingAt());
+    return (
+      message.startsWith(field + ": ") ||
+      (message.startsWith(field + " ") &&
+        SAYS_WHAT.matcher(message).region(field.length() + 1, message.length()).lookingAt())
+    );
   }
 
   /** How a first line goes on after the mapper it names: with what the mapper cannot do. */
@@ -1887,14 +1894,14 @@ public final class ChainWording {
   ) {
     return RefusalLayout.of(
       field +
-      " cannot read " +
-      property +
-      ": " +
-      step +
-      " takes " +
-      withArticle(taken) +
-      ", and is handed " +
-      withArticle(given)
+        " cannot read " +
+        property +
+        ": " +
+        step +
+        " takes " +
+        withArticle(taken) +
+        ", and is handed " +
+        withArticle(given)
     )
       .side(word)
       .write(write, note)
@@ -1942,17 +1949,15 @@ public final class ChainWording {
   ) {
     final var layout = RefusalLayout.of(
       field +
-      " cannot read " +
-      property +
-      ": " +
-      step +
-      " reads " +
-      withArticle(target) +
-      ", the class the mapper fills"
+        " cannot read " +
+        property +
+        ": " +
+        step +
+        " reads " +
+        withArticle(target) +
+        ", the class the mapper fills"
     ).side(word);
-    return write != null
-      ? layout.write(write, "").text()
-      : layout.write(writeUnsure, "a method of " + source).text();
+    return write != null ? layout.write(write, "").text() : layout.write(writeUnsure, "a method of " + source).text();
   }
 
   /**

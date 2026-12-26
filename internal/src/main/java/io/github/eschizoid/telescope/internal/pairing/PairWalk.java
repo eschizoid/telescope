@@ -494,6 +494,7 @@ public final class PairWalk<T> {
 
     /** The property the walk is deciding the types of, or null between properties. */
     private Site<T> site;
+
     private final List<Pair<T>> inward = around.reversed();
     private boolean open;
 

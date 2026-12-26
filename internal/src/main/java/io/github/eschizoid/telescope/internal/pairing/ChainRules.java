@@ -205,7 +205,13 @@ public final class ChainRules<T> {
       if (!named.contains(constant) && !targetConstants.contains(constant)) missing.add(constant);
     }
     if (missing.isEmpty()) return null;
-    return ChainWording.constantsUnsaid(field, props.simpleName(source), props.simpleName(target), missing, props.enumConstants(target));
+    return ChainWording.constantsUnsaid(
+      field,
+      props.simpleName(source),
+      props.simpleName(target),
+      missing,
+      props.enumConstants(target)
+    );
   }
 
   /**
@@ -1080,8 +1086,6 @@ public final class ChainRules<T> {
     final boolean byNamePasses,
     final boolean qualified
   ) {
-    // A mapper of another class is named with its class, as the chain's class reaches it.
-    final var ownClass = field.substring(0, field.indexOf('.') + 1);
     final var labels = new ArrayList<String>();
     final var words = new ArrayList<String>();
     final var taken = new HashSet<String>();
@@ -1100,39 +1104,27 @@ public final class ChainRules<T> {
       final var said = word.apply(named);
       if (said != null) words.add(said);
     }
-    String byName = null;
+    String byNameDeclaration = null;
+    String byNameWord = null;
     if (byNamePasses && word != null && !words.isEmpty()) {
       final var plain = ChainWording.mapperFieldFor(to);
       var name = plain;
       for (var i = 2; taken.contains(name) || this.taken.test(name); i++) name = plain + "_BY_NAME" + (i == 2 ? "" : i);
-      byName =
-        "Mapper<" +
-        from +
-        ", " +
-        to +
-        "> " +
-        name +
-        " = map(" +
-        from +
-        ".class).to(" +
-        to +
-        ".class)\n  and name it in " +
-        word.apply(name);
+      byNameDeclaration =
+        "Mapper<" + from + ", " + to + "> " + name + " = map(" + from + ".class).to(" + to + ".class)";
+      byNameWord = word.apply(name);
     }
-    final var refusal = ChainWording.otherMapper(
+    return ChainWording.otherMapper(
       field,
-      sourceOwner,
-      targetOwner,
       property,
       from,
       to,
       labels,
       words,
-      byName
+      byNameDeclaration,
+      byNameWord,
+      words.isEmpty() ? List.of() : declaredAfter
     );
-    return declaredAfter.isEmpty() || words.isEmpty()
-      ? refusal
-      : refusal + ChainWording.declaredAfter(declaredAfter, field.substring(ownClass.length()));
   }
 
   /**
@@ -1256,14 +1248,14 @@ public final class ChainRules<T> {
     if (named == null) {
       return ChainWording.otherMapper(
         field,
-        props.simpleName(sourceOwner),
-        props.simpleName(targetOwner),
         "?",
         props.simpleName(s),
         props.simpleName(t),
         labels,
         List.of(),
-        null
+        null,
+        null,
+        List.of()
       );
     }
     final var own = own(named, field);

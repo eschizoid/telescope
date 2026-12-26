@@ -7,11 +7,11 @@ import java.util.List;
 
 /**
  * How a refusal of a mapper while it is built is laid out, the same on the processor, the runtime
- * path and an updater: a first line that stands alone, then, each after a blank line, the two
- * sides of what is refused, one under the other, and the lines to write, the first led by {@code
- * Write}, any other by {@code or}, a declaration they need by {@code with}. Rows are four spaces
- * in, laid out by {@link Columns}. Where telescope cannot know a name, a line to write holds
- * {@code …}, and the note after it says what goes there.
+ * path and an updater: a first line that stands alone, then, each after a blank line, the two sides
+ * of what is refused, one under the other, and the lines to write, the first led by {@code Write},
+ * any other by {@code or}, a declaration they need by {@code with}. Rows are four spaces in, laid
+ * out by {@link Columns}. Where telescope cannot know a name, a line to write holds {@code …}, and
+ * the note after it says what goes there.
  */
 public final class RefusalLayout {
 
@@ -67,23 +67,5 @@ public final class RefusalLayout {
       for (final var line : Columns.lay(group, INDENT, false)) out.append('\n').append(line);
     }
     return out.toString();
-  }
-
-  /**
-   * The lines to write in {@code refusal}, a text this class laid out, that hold no {@code …}: each
-   * a line of code the reader can paste as it stands.
-   */
-  public static List<String> pasteable(final String refusal) {
-    final var lines = new ArrayList<String>();
-    for (final var line : refusal.split("\n")) {
-      final var row = line.strip();
-      final String rest;
-      if (row.startsWith("Write  ")) rest = row.substring("Write".length());
-      else if (row.startsWith("or  ")) rest = row.substring("or".length());
-      else continue;
-      final var code = rest.strip().split(" {2,}")[0];
-      if (!code.contains(UNKNOWN)) lines.add(code);
-    }
-    return lines;
   }
 }

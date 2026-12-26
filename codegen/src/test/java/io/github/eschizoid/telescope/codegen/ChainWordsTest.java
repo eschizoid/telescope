@@ -70,7 +70,7 @@ class ChainWordsTest {
       if (d.getKind() == Diagnostic.Kind.OTHER) continue;
       final var message = d.getMessage(Locale.ROOT);
       if (message.contains("auxiliary class")) continue;
-      compiled.add(message.replace("\n    ", "\n  "));
+      compiled.add(message.replace("\n  ", "\n"));
     }
     if (mappers.isEmpty()) return new Said(compiled, null, List.of());
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), ProcessorHarness.source(pkg + ".M", source));

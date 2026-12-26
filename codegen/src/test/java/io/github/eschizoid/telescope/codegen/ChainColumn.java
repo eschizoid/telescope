@@ -492,7 +492,10 @@ final class ChainColumn {
     return answer.startsWith(REFUSED) && NOTHING_FILLS.matcher(answer).find();
   }
 
-  /** How a refusal of a target property nothing fills says so: {@code cannot fill giftNote: Order has no giftNote}. */
+  /**
+   * How a refusal of a target property nothing fills says so: {@code cannot fill giftNote: Order
+   * has no giftNote}.
+   */
   private static final Pattern NOTHING_FILLS = Pattern.compile(" cannot fill ([\\w$]+): [\\w$.]+ has no \\1\\b");
 
   /** {@code said} with every {@code from} prefix written as {@code to}, for the runtime column. */
