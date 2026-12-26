@@ -4469,21 +4469,13 @@ final class FieldRows {
     ) {
       final var types = env.getTypeUtils();
       if (!(types.asElement(types.erasure(bound(typeArguments.getFirst()))) instanceof TypeElement service)) {
-        return new Refused(at, "the service this row calls is not a class the generated bridge can take");
+        return new Refused(at, "the service this step calls is not a class the generated mapper can take");
       }
       if (!reachable(service, service)) return new Refused(at, unreachable(service, "class"));
       final var variable = serviceVariable(service, env.getElementUtils());
       final var gives = bound(typeArguments.getLast());
       final var takes = arity == 1 ? bound(typeArguments.get(1)) : null;
       final var after = arity == 1 ? argument : "";
-      if (function instanceof LambdaExpressionTree) {
-        return new Refused(
-          function,
-          "an inline lambda can't be compiled into the generated bridge; write the service function as a method" +
-            " reference the bridge calls directly, such as an instance method of the service (Catalog::price), a" +
-            " static method taking the service first, or a static final field holding one"
-        );
-      }
       if (
         (function instanceof IdentifierTree || function instanceof MemberSelectTree) &&
         elementAt(unit, function) instanceof VariableElement held &&
@@ -4492,7 +4484,7 @@ final class FieldRows {
         if (!held.getModifiers().contains(Modifier.STATIC) || !held.getModifiers().contains(Modifier.FINAL)) {
           return new Refused(
             function,
-            "a @Bridge mapper calls a service function the generated bridge can name: a method reference" +
+            "a service function is one the generated mapper can name: a method reference" +
               " (Catalog::price), or a static final field holding one; " +
               held.getSimpleName() +
               " is not static and final"
@@ -4517,7 +4509,7 @@ final class FieldRows {
       if (!(function instanceof MemberReferenceTree reference)) {
         return new Refused(
           function,
-          "a @Bridge mapper compiles a service function written as a method reference (Catalog::price), or a static" +
+          "a service function is written as a method reference (Catalog::price), or a static" +
             " final field holding one; this argument is neither"
         );
       }
@@ -4559,7 +4551,7 @@ final class FieldRows {
       }
       return new Refused(
         function,
-        "a @Bridge mapper calls a service function that is an instance method of the service (Catalog::price), a" +
+        "a service function is an instance method of the service (Catalog::price), a" +
           " static method taking the service first, or a static final field holding one; this reference is none" +
           " of them"
       );
@@ -4677,17 +4669,6 @@ final class FieldRows {
     }
 
     /**
-     * A {@code to(path, accessor)} row: the target property the path's value is written into, and
-     * the properties the path steps through from the source.
-     */
-    private Refused sourcePath(final MethodInvocationTree row) {
-      final var args = row.getArguments();
-      final var path = steps(args.get(0), source);
-      if (path instanceof Refused refused) return refused;
-      return sourcePath(row, args.get(0), (List<?>) path, args.get(1));
-    }
-
-    /**
      * The target property {@code tgtArg} names, written from the path {@code hops} steps through
      * from the source, which {@code pathArg} wrote; refused at {@code row}.
      */
@@ -4745,72 +4726,6 @@ final class FieldRows {
     }
 
     /**
-     * The properties {@code arg}, a telescope path written in place from {@code Telescope.of} or
-     * {@code Telescope.ofBean}, steps through from {@code side}, each the accessor a {@code field}
-     * step reads it by; or the refusal of any other expression or step.
-     */
-    private Object steps(final ExpressionTree arg, final TypeElement side) {
-      final var calls = new ArrayList<MethodInvocationTree>();
-      ExpressionTree at = arg;
-      while (at instanceof MethodInvocationTree call) {
-        calls.addFirst(call);
-        at = call.getMethodSelect() instanceof MemberSelectTree select ? select.getExpression() : null;
-      }
-      final var written =
-        "a @Bridge mapper compiles a path written in place as Telescope.of(Type.class) or" +
-        " Telescope.ofBean(Type.class) followed by field(...) steps, as Telescope.path(...) of" +
-        " method references, or as a generated navigator's of() followed by a call per property," +
-        " each through a property";
-      if (calls.isEmpty() || !(elementAt(unit, calls.getFirst().getMethodSelect()) instanceof ExecutableElement root)) {
-        return new Refused(arg, written + "; this argument is not such a path");
-      }
-      final var navigated = navigatorChain(unit, arg);
-      if (navigated != null) return navigatorHops(navigated, side, written);
-      final var rootOwner = (TypeElement) root.getEnclosingElement();
-      final var rootName = root.getSimpleName().toString();
-      final var shorthand = rootOwner.getQualifiedName().contentEquals(TELESCOPE_FQN) && rootName.equals("path");
-      final var rooted = shorthand
-        ? pathRoot(calls.getFirst())
-        : calls.getFirst().getArguments().size() == 1
-          ? classLiteral(unit, calls.getFirst().getArguments().getFirst())
-          : null;
-      if (
-        !rootOwner.getQualifiedName().contentEquals(TELESCOPE_FQN) ||
-        !(shorthand || rootName.equals("of") || rootName.equals("ofBean")) ||
-        rooted == null
-      ) {
-        return new Refused(arg, written + "; this path starts at " + calls.getFirst().getMethodSelect() + "(...)");
-      }
-      if (!shorthand && calls.size() < 2) return new Refused(arg, written + "; this argument is not such a path");
-      // Each accessor a path(...) call takes is the step a field(...) call would take, in order.
-      // The tree a step's refusal is reported on: the field(...) call, or the accessor path(...)
-      // takes.
-      final var references = new ArrayList<ExpressionTree>();
-      final var stepsAt = new ArrayList<Tree>();
-      if (shorthand) {
-        references.addAll(calls.getFirst().getArguments());
-        stepsAt.addAll(calls.getFirst().getArguments());
-      }
-      final var elsewhere = startedElsewhere(calls.getFirst(), rooted, side);
-      if (elsewhere != null) return elsewhere;
-      for (final var step : calls.subList(1, calls.size())) {
-        final var name = selectedName(step);
-        if (!name.equals("field") || step.getArguments().size() != 1) {
-          return new Refused(
-            step,
-            name +
-              "(...) in a path has no generated form; " +
-              written +
-              ", so build this mapper without @Bridge to run it on the runtime path"
-          );
-        }
-        references.add(step.getArguments().getFirst());
-        stepsAt.add(step);
-      }
-      return hops(references, stepsAt, side);
-    }
-
-    /**
      * The properties {@code references}, method references written in order, step through from
      * {@code side}, each refused at the tree of {@code stepsAt} at its place; or the refusal.
      */
@@ -4828,7 +4743,7 @@ final class FieldRows {
         if (reference instanceof LambdaExpressionTree) {
           return new Refused(
             reference,
-            "an inline lambda in a path can't be compiled into the generated bridge; name the property with a" +
+            "an inline lambda in a path can't be compiled into the generated mapper; name the property with a" +
               " method reference, such as Customer::city, so both paths read the same accessor"
           );
         }
@@ -4848,75 +4763,6 @@ final class FieldRows {
         on = !read.primitive() && read.type() instanceof DeclaredType declared ? declared : null;
       }
       return hops;
-    }
-
-    /**
-     * The refusal, at {@code first}, of a path started at {@code rooted} where it is read from
-     * {@code side}, a class that is not {@code rooted} and does not extend it; or null when it is
-     * or does.
-     */
-    private Refused startedElsewhere(
-      final MethodInvocationTree first,
-      final TypeElement rooted,
-      final TypeElement side
-    ) {
-      final var types = env.getTypeUtils();
-      if (types.isSubtype(types.erasure(side.asType()), types.erasure(rooted.asType()))) return null;
-      return new Refused(
-        first,
-        "this path starts at " +
-          rooted.getSimpleName() +
-          ", which is not " +
-          side.getSimpleName() +
-          " or a class it extends; start it at " +
-          side.getSimpleName()
-      );
-    }
-
-    /**
-     * The properties {@code chain}, a generated navigator's chain, steps through from {@code side},
-     * read as the {@code field(...)} steps it stands for, and a {@code get()} may end the chain.
-     * The refusal of a chain started at a class {@code side} is not, of any call that reads no
-     * property, and of a chain that reads none.
-     */
-    private Object navigatorHops(final NavigatorChain chain, final TypeElement side, final String written) {
-      final var elsewhere = startedElsewhere(chain.start(), chain.root(), side);
-      if (elsewhere != null) return elsewhere;
-      final var types = env.getTypeUtils();
-      final var hops = new ArrayList<Accessor>();
-      final var steps = navigatorSteps(chain, side.asType());
-      for (var i = 0; i < steps.size(); i++) {
-        final var step = steps.get(i);
-        if (i == steps.size() - 1 && step.name().equals("get")) break;
-        if (step.accessor() == null) {
-          return new Refused(
-            step.call(),
-            step.name() +
-              "(...) in a path has no generated form; " +
-              written +
-              ", so build this mapper without @Bridge to run it on the runtime path"
-          );
-        }
-        final var read = step.read();
-        final var primitive = read.getKind().isPrimitive();
-        final var type = primitive ? types.boxedClass((PrimitiveType) read).asType() : read;
-        hops.add(new Accessor(step.name(), type, primitive, step.accessor(), step.call()));
-      }
-      if (hops.isEmpty()) return new Refused(chain.start(), written + "; this navigator steps through no property");
-      return hops;
-    }
-
-    /**
-     * The class a {@code Telescope.path(...)} call starts at: the first type argument of the {@code
-     * Telescope<A, Z>} javac gives the call, which is the class the first accessor is applied to
-     * where it is written, as the runtime reads it from that accessor's instantiation; or null when
-     * javac gives the call no such class.
-     */
-    private TypeElement pathRoot(final MethodInvocationTree call) {
-      final var typed = trees.getTypeMirror(TreePath.getPath(unit, call));
-      if (!(typed instanceof DeclaredType telescope) || telescope.getTypeArguments().isEmpty()) return null;
-      final var root = env.getTypeUtils().erasure(telescope.getTypeArguments().getFirst());
-      return env.getTypeUtils().asElement(root) instanceof TypeElement type ? type : null;
     }
 
     /** The simple name of the class {@code type} erases to. */
@@ -5013,7 +4859,7 @@ final class FieldRows {
       if (!held.getModifiers().contains(Modifier.STATIC) || !held.getModifiers().contains(Modifier.FINAL)) {
         return new Refused(
           arg,
-          "a @Bridge mapper computes a value from a function the generated bridge can name: a method" +
+          "a computed value comes from a function the generated mapper can name: a method" +
             " reference (Names::full), or a static final field holding the function; " +
             held.getSimpleName() +
             " is not static and final"
@@ -5099,12 +4945,12 @@ final class FieldRows {
       if (!Objects.equals(conversions.get(src), conversion)) {
         return new Refused(
           row,
-          "a @Bridge mapper writes one source property into several targets through one conversion;" +
+          "one source property is written into several targets through one conversion;" +
             " property '" +
             src +
             "' is converted differently for '" +
             tgt +
-            "', which the generated bridge has no form for yet"
+            "', which the generated mapper has no form for yet"
         );
       }
       // The first target written is the rename the fan-out extends, the property's own name
@@ -5130,7 +4976,7 @@ final class FieldRows {
       if (!(arg instanceof MemberReferenceTree)) {
         return new Refused(
           arg,
-          "a @Bridge mapper compiles a row whose accessors are method references (User::email); a telescope" +
+          "an accessor is written as a method reference (User::email); a telescope" +
             " path or another expression has no generated form yet"
         );
       }
@@ -5145,7 +4991,7 @@ final class FieldRows {
         if (other != null && types.isSubtype(types.erasure(other.asType()), types.erasure(declaring.asType()))) {
           return new Refused(
             arg,
-            "this row names " +
+            "this step names " +
               declaring.getSimpleName() +
               "::" +
               accessor.getSimpleName() +
@@ -5159,13 +5005,12 @@ final class FieldRows {
         }
         return new Refused(
           arg,
-          "this row reads " +
+          "this step reads " +
             declaring.getSimpleName() +
             "::" +
             accessor.getSimpleName() +
             ", which is not a property of " +
-            side.getSimpleName() +
-            "; a row keyed to a nested pair has no generated form yet"
+            side.getSimpleName()
         );
       }
       if (!propertyAccessor(accessor, declaring)) {
@@ -5176,7 +5021,7 @@ final class FieldRows {
             accessor.getSimpleName() +
             " is not the accessor of a property of " +
             side.getSimpleName() +
-            "; a row names a record component, or a bean's getX() or isX()"
+            "; a step names a record component, or a bean's getX() or isX()"
         );
       }
       // Read as a member of a class the compilation does not have yet, as one a later round writes,
@@ -5196,7 +5041,7 @@ final class FieldRows {
       if (!(arg instanceof MemberReferenceTree reference)) {
         return new Refused(
           arg,
-          "a @Bridge mapper compiles a converter or supplier written as a method reference" +
+          "a converter or supplier is written as a method reference" +
             " (Conversions::trim, String::strip, UserId::new); this argument is not one"
         );
       }

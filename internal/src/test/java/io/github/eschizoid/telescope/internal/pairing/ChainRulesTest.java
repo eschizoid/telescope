@@ -267,8 +267,8 @@ class ChainRulesTest {
   )
   void chainWordsKeepTheFirstLine() {
     assertEquals(
-      "M.X cannot be built: @Bridge source A has no constructor. Add one.",
-      ChainWording.inChainWords("M.X", "@Bridge source A has no constructor. Add one.")
+      "M.X cannot be built: the row reading A has no constructor. Add one.",
+      ChainWording.inChainWords("M.X", "the row reading A has no constructor. Add one.")
     );
     assertEquals(
       "M.X cannot fill a: it cannot convert.",
