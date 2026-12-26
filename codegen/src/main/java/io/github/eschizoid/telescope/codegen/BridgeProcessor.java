@@ -9244,7 +9244,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       reads = reads.and(chainReads(label, whole.field(), whole.narrowed(), parsed.source(), rows, props, seen));
     }
     return new ReadsAll<>(props)
-      .check(label, parsed.source().asType(), reads, mapAll.excepted(), true)
+      .check(label, parsed.source().asType(), parsed.target().asType(), reads, mapAll.excepted(), true)
       .into(label, parsed.source().getQualifiedName().toString(), parsed.target().getQualifiedName().toString());
   }
 

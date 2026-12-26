@@ -131,6 +131,24 @@ public final class CheckWording {
     return "If a client sent this value, call check in place of map: it names the field in a 422";
   }
 
+  /**
+   * What {@code map} throws for a value of {@code place} refused for {@code reason}, by the mapper
+   * {@code mapper} making a {@code made}: the words {@code trace} leads with, and a line saying
+   * that {@code check} gives every problem at once.
+   */
+  public static String couldNotMake(final String mapper, final String made, final String place, final String reason) {
+    final var article = "AEIOU".indexOf(Character.toUpperCase(made.charAt(0))) >= 0 ? "an " : "a ";
+    return (
+      mapper +
+      " could not make " +
+      article +
+      made +
+      ": " +
+      (place == null || place.isEmpty() ? reason : place + " (" + reason + ")") +
+      "\n\n    check(value), in place of map(value), gives every problem at once, each with its place"
+    );
+  }
+
   private static Class<?> boxed(final Class<?> type) {
     if (!type.isPrimitive()) return type;
     if (type == int.class) return Integer.class;

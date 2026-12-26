@@ -163,7 +163,7 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", new NE(\"x\"))"
       ),
-      "M.U cannot leave S.n unread: protect(H::getN) says no change writes it\n" +
+      "M.U cannot use S.n: protect(H::getN) says no change writes it\n" +
         "\n" +
         "    Write  take n out of S\n" +
         "    or     take it out of protect"
@@ -300,7 +300,7 @@ class ApplyProposalTest {
         "    S.cart.lines  holds LE\n" +
         "    H.cart.lines  holds Line\n" +
         "\n" +
-        "    Make the two hold one class."
+        "    Write  …  the two of one class"
     );
     works(
       program(
@@ -457,9 +457,10 @@ class ApplyProposalTest {
     ).replace("interface M {\n", "interface M {\n  Updater<C.LE, C.Line> LINE = apply(C.LE.class).to(C.Line.class);\n");
     final var columns = new ApplyColumns(ProcessorHarness.source("fix.C", broken));
     final var words =
-      "M.U cannot tell which held element each one each(H::getLines, M.LINE) sends is: M.LINE has no matching; nothing was written\n" +
+      "M.U cannot update null: M.LINE has no matching(...), so nothing says which held null a sent LE means\n" +
       "\n" +
-      "    Write  .matching(Line::getId)  in M.LINE";
+      "    Write  .matching(Line::getId)      in M.LINE\n" +
+      "    or     replace in place of update  it writes every element anew";
     assertEquals(words, ApplyColumns.run(columns.runtime, "fix.C", "update"));
     assertEquals(words, ApplyColumns.run(columns.generated, "fix.C", "update"));
     final var fixed = broken.replace(

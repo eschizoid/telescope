@@ -1326,15 +1326,17 @@ public final class ApplyRules<T> {
             sentAt,
             props.simpleName(props.erasure(sentElement)),
             top != null
-              ? "Name an updater of " +
-                props.simpleName(props.erasure(sentElement)) +
-                " to " +
-                props.simpleName(props.erasure(heldElement)) +
-                " in each(" +
+              ? "Write .each(" +
                 top +
-                ", ...), or " +
+                ", " +
+                RefusalLayout.UNKNOWN +
+                "), an updater of " +
+                props.simpleName(props.erasure(sentElement)) +
+                " into " +
+                props.simpleName(props.erasure(heldElement)) +
+                ", or " +
                 protect
-              : "Make the two hold one class"
+              : "Write " + RefusalLayout.UNKNOWN + ", the two of one class"
           )
         );
         return;
@@ -1617,7 +1619,11 @@ public final class ApplyRules<T> {
         props.simpleName(props.erasure(heldType)),
         sentAt,
         props.simpleName(props.erasure(sentType)),
-        protect == null ? null : line == null ? "Make the two of one type, or " + protect : line + ", or " + protect
+        protect == null
+          ? null
+          : line == null
+            ? "Write " + RefusalLayout.UNKNOWN + ", the two of one type, or " + protect
+            : line + ", or " + protect
       )
     );
   }

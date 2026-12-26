@@ -718,7 +718,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     if (generated != null) {
       return new Built(name, generated, null, generated.needs(), Explaining.Runs.generated(generatedName(field)));
     }
-    final var found = RuntimePaths.onChainRuntimePath(caller, sent, held, null, field);
+    final var found = RuntimePaths.onChainRuntimePath(caller, sent, held, null, field, true);
     final var runs = Explaining.Runs.runtime(found != null ? found.why() : "no static field holds it");
     final var plan = Applying.plan(name, sent, held, words);
     return new Built(name, null, plan, plan.needs(), runs);

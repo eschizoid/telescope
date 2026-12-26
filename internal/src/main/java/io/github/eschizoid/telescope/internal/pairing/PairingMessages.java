@@ -2316,39 +2316,45 @@ public final class PairingMessages {
     );
   }
 
-  /** A row's service function called on a copy bound to no service. */
+  /** A row's service function called on a copy handed no service. */
   public static String serviceRowUnbound(final String row) {
-    return row + " calls a service, and none is bound. Inject the mapper's bean, or bind one with with(...).";
+    return (
+      row + " calls a service, and none was handed over. Inject the mapper's bean, or hand one over with with(...)."
+    );
   }
 
   /**
-   * The refusal of a call on {@code mapper}, which needs {@code service} for {@code row} and is
-   * bound to none. {@code in} names the mapper the row belongs to where it is not {@code mapper}
-   * itself, and {@code type} is the mapper's declared type, which the container's bean has. Both
-   * paths refuse with these words.
+   * The refusal of a call on {@code mapper}, which needs {@code service} for {@code row} and was
+   * handed none. {@code in} names the mapper the row belongs to where it is not {@code mapper}
+   * itself, {@code type} is the mapper's declared type, which the container's bean has, and {@code
+   * services} every service the mapper and the mappers it converts through call, each of which its
+   * {@code with} takes. Both paths refuse with these words.
    */
   public static String serviceUnbound(
     final String mapper,
     final String type,
+    final List<String> services,
     final String service,
     final String row,
     final String in
   ) {
-    return (
+    final var handed = new ArrayList<String>(services.size());
+    for (final var each : services) handed.add(variable(each));
+    return RefusalLayout.of(
       mapper +
-      " needs a bound " +
-      service +
-      " for " +
-      row +
-      (in == null ? "" : " in " + in) +
-      ", and none is bound. Inject the " +
-      type +
-      " bean, or bind one with " +
-      (mapper.equals(type) ? "" : mapper + ".") +
-      "with(" +
-      variable(service) +
-      ")."
-    );
+        " cannot run: it was handed no " +
+        service +
+        ", which " +
+        row +
+        (in == null ? "" : " in " + in) +
+        " calls"
+    )
+      .write(
+        (mapper.equals(type) ? "" : mapper + ".") + "with(" + String.join(", ", handed) + ")",
+        "for code no container runs"
+      )
+      .write("inject the " + type + " bean", "the container hands it over")
+      .text();
   }
 
   /**
@@ -2520,9 +2526,9 @@ public final class PairingMessages {
       mapper +
       " references " +
       entity +
-      ", which the bound " +
+      ", which the persistence unit of the " +
       service +
-      "'s persistence unit does not manage. Bind the " +
+      " handed over does not manage. Hand over the " +
       service +
       " of the unit that manages " +
       entity +

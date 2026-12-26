@@ -316,7 +316,7 @@ class ApplyRefusalTest {
   void protectGuards() {
     assertEquals(
       """
-      Mappers.M cannot leave OrderChanges.note unread: protect(Order::getNote) says no change writes it
+      Mappers.M cannot use OrderChanges.note: protect(Order::getNote) says no change writes it
 
           Write  take note out of OrderChanges
           or     take it out of protect""",
@@ -352,7 +352,7 @@ class ApplyRefusalTest {
   void aPrimitiveSentIsRefused() {
     assertEquals(
       """
-      Mappers.M cannot leave OrderChanges.count out: it is an int
+      Mappers.M cannot tell whether OrderChanges.count was sent: an int left out arrives as 0
 
           Write  Integer count  in place of int count
 
@@ -393,7 +393,7 @@ class ApplyRefusalTest {
   void ignoringRefusals() {
     assertEquals(
       """
-      Mappers.M cannot leave out OrderChanges::note: it is read by name into Order.note
+      Mappers.M cannot ignore OrderChanges.note: it is read by name into Order.note
 
           Write  take OrderChanges::note out of ignoring(...)
           or     take it out of what is sent""",

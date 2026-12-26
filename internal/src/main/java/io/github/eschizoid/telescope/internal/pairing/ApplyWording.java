@@ -30,9 +30,9 @@ public final class ApplyWording {
     final boolean heldHas
   ) {
     final var name = path.substring(path.lastIndexOf('.') + 1);
-    final var layout = RefusalLayout.of(
-      field + " cannot use " + path + ": " + (heldHas ? "nothing reads it" : held + " has no " + name)
-    ).side(path, type);
+    final var layout = heldHas
+      ? RefusalLayout.of(field + " does not use " + path + ": no word reads it").side(path, "not used")
+      : RefusalLayout.of(field + " cannot use " + path + ": " + held + " has no " + name).side(path, type);
     if (!heldHas) layout.side(held, "has no " + name).write(type + " " + name, "in " + held + ", with its setter");
     else if (read != null) layout.write(
       ".set(" + held + "::" + RefusalLayout.UNKNOWN + ").from(" + read + ")",
@@ -49,7 +49,7 @@ public final class ApplyWording {
    * persistence provider writes, which the service compares.
    */
   public static String versionSent(final String field, final String path, final String except, final String version) {
-    return RefusalLayout.of(field + " cannot leave " + path + " unread: the persistence provider writes " + version)
+    return RefusalLayout.of(field + " cannot use " + path + ": the persistence provider writes " + version)
       .write(".ignoring(" + except + ")", "compared with " + version + " in your service")
       .text();
   }
@@ -320,9 +320,7 @@ public final class ApplyWording {
    */
   public static String protectedSent(final String field, final String path, final String protect, final String sent) {
     final var property = path.substring(path.lastIndexOf('.') + 1);
-    return RefusalLayout.of(
-      field + " cannot leave " + path + " unread: protect(" + protect + ") says no change writes it"
-    )
+    return RefusalLayout.of(field + " cannot use " + path + ": protect(" + protect + ") says no change writes it")
       .write("take " + property + " out of " + sent, "")
       .write("take it out of protect", "")
       .text();
@@ -616,12 +614,27 @@ public final class ApplyWording {
       .text();
   }
 
-  /** A primitive property of a sent class, which a change cannot leave out. */
+  /**
+   * A primitive property of a sent class, which arrives with its default where it was left out, so
+   * a change cannot tell it from one sent.
+   */
   public static String primitiveSent(final String field, final String path, final String type) {
     final var property = path.substring(path.lastIndexOf('.') + 1);
-    return RefusalLayout.of(field + " cannot leave " + path + " out: it is " + article(type))
+    return RefusalLayout.of(
+      field + " cannot tell whether " + path + " was sent: " + article(type) + " left out arrives as " + zero(type)
+    )
       .write(boxed(type) + " " + property, "in place of " + type + " " + property)
       .text();
+  }
+
+  /** The value a {@code primitive} left out arrives with: {@code 0}, {@code false} or a char. */
+  private static String zero(final String primitive) {
+    return switch (primitive) {
+      case "boolean" -> "false";
+      case "char" -> "'\\u0000'";
+      case "float", "double" -> "0.0";
+      default -> "0";
+    };
   }
 
   private static String boxed(final String primitive) {
@@ -762,28 +775,38 @@ public final class ApplyWording {
   }
 
   /**
-   * An {@code update} reaching an {@code each} whose mapper has no {@code matching}, so a sent
-   * element cannot be told from a new one; {@code line} is the word to add.
+   * An {@code update} reaching an {@code each}, writing {@code path}, whose updater {@code mapper}
+   * has no {@code matching}, so a sent {@code sentElement} cannot be told for a held {@code
+   * element}; {@code line} is the {@code matching} to add, or null where none is known.
    */
-  public static String eachUnmatched(final String field, final String word, final String mapper, final String line) {
+  public static String eachUnmatched(
+    final String field,
+    final String path,
+    final String mapper,
+    final String element,
+    final String sentElement,
+    final String line
+  ) {
     final var layout = RefusalLayout.of(
       field +
-        " cannot tell which held element each one " +
-        word +
-        " sends is: " +
+        " cannot update " +
+        path +
+        ": " +
         mapper +
-        " has no matching; nothing was written"
+        " has no matching(...), so nothing says which held " +
+        element +
+        " a sent " +
+        sentElement +
+        " means"
     );
     return (
       line != null
         ? layout.write(line.startsWith(".") ? line : "." + line, "in " + mapper)
-        : layout
-            .write(
-              ".matching(" + RefusalLayout.UNKNOWN + ")",
-              "in " + mapper + ", the property that tells two elements apart"
-            )
-            .write("replace in place of update", "it writes every element anew")
-    ).text();
+        : layout.write(
+            ".matching(" + RefusalLayout.UNKNOWN + ")",
+            "in " + mapper + ", the property that tells two of them apart"
+          )
+    ).write("replace in place of update", "it writes every element anew").text();
   }
 
   /**

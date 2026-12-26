@@ -145,7 +145,12 @@ class RenamedPairTest {
     "an orElse is taken where an empty Optional converts into nothing, and a null Optional into an int is refused"
   )
   void defaulted() {
-    assertEquals("P[u=5, s=7] | s: a value is needed here (P.s is an int)", both("defaulted"));
+    assertEquals(
+      "P[u=5, s=7] | Mappers.DEFAULTED could not make a P: s (a value is needed here)\n" +
+        "\n" +
+        "    check(value), in place of map(value), gives every problem at once, each with its place",
+      both("defaulted")
+    );
   }
 
   @Test

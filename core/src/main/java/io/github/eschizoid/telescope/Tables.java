@@ -133,11 +133,13 @@ final class Tables {
       case MAPPED -> (comes.reads().isEmpty() ? "the whole " + comes.source() : place(comes)) +
       ", by " +
       comes.mapper() +
-      orElse(comes);
+      orElse(comes) +
+      note(comes);
       case EACH -> place(comes) +
       ", each one by " +
       comes.mapper() +
-      (about.changes() ? "; " + field + " not sent stay on update" : "");
+      (about.changes() ? "; " + field + " not sent stay on update" : "") +
+      note(comes);
       case REFERENCE -> place(comes) +
       ", as " +
       article(comes.value()) +

@@ -126,7 +126,7 @@ public final class Matching<H, S> {
       if (heldKey == null) {
         // A null the client sent is refused before the program's own error is reported.
         Changes.refuse(every(new ArrayList<>(sent), List.of(), listed(sent)).refused);
-        throw new IllegalStateException(ApplyWording.eachUnmatched(field, word, mapper, line));
+        throw new IllegalStateException(ApplyWording.eachUnmatched(field, path, mapper, element, sentElement, line));
       }
       return matched(held, sent, false, listed(sent), code);
     }
