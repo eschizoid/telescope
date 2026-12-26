@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope.codegen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import javax.tools.JavaFileObject;
 import org.junit.jupiter.api.DisplayName;
@@ -11,9 +12,9 @@ import org.junit.jupiter.api.Test;
  * telescope-jpa is absent: each element a chain makes for the collection is read once the
  * collection is written, and one that points at no owner is refused, naming its place. An owner
  * whose setter points each element at itself, an element whose own conversion fills the
- * back-reference, and a change that makes no element are not refused. With telescope-jpa the module
- * answers the declaration and every element points at its owner. The build runs these tests both
- * ways, and each scenario gives one answer on both paths.
+ * back-reference from what was sent, and a change that makes no element are not refused. With
+ * telescope-jpa the module answers the declaration and every element points at its owner. The build
+ * runs these tests both ways, and each scenario gives one answer on both paths.
  */
 class UnansweredBackReferenceTest {
 
@@ -94,8 +95,6 @@ class UnansweredBackReferenceTest {
 
       static final Mapper<SlotIn, Slot> NEW_SLOT = map(SlotIn.class).to(Slot.class).set(Slot::getId).to(null).set(Slot::getRack).to(null);
       static final Mapper<RackIn, Rack> NEW_RACK = map(RackIn.class).to(Rack.class).each(Rack::getSlots, NEW_SLOT);
-      static final Mapper<SentSlot, Slot> SENT_SLOT = map(SentSlot.class).to(Slot.class).set(Slot::getId).to(null);
-      static final Mapper<SentRack, Rack> SENT_RACK = map(SentRack.class).to(Rack.class).each(Rack::getSlots, SENT_SLOT);
       static final Mapper<PegIn, Peg> NEW_PEG = map(PegIn.class).to(Peg.class).set(Peg::getTied).to(null);
       static final Mapper<TiedIn, Tied> NEW_TIED = map(TiedIn.class).to(Tied.class).each(Tied::getPegs, NEW_PEG);
       static final Updater<SlotEdit, Slot> SLOT = apply(SlotEdit.class).to(Slot.class).matching(Slot::getId).protect(Slot::getRack);
@@ -119,11 +118,6 @@ class UnansweredBackReferenceTest {
         } catch (final RuntimeException refused) {
           return refused(refused);
         }
-      }
-
-      public static String filledByTheSent() {
-        final var other = new Rack();
-        return slots(SENT_RACK.map(new SentRack(List.of(new SentSlot("a", other)))));
       }
 
       public static String tiedByTheSetter() {
@@ -169,8 +163,6 @@ class UnansweredBackReferenceTest {
       source("Peg", PEG),
       source("SlotIn", "public record SlotIn(String code) {}\n"),
       source("RackIn", "public record RackIn(List<SlotIn> slots) {}\n"),
-      source("SentSlot", "public record SentSlot(String code, Rack rack) {}\n"),
-      source("SentRack", "public record SentRack(List<SentSlot> slots) {}\n"),
       source("PegIn", "public record PegIn(String code) {}\n"),
       source("TiedIn", "public record TiedIn(List<PegIn> pegs) {}\n"),
       source("SlotEdit", "public record SlotEdit(Long id, String code) {}\n"),
@@ -203,10 +195,39 @@ class UnansweredBackReferenceTest {
     assertEquals(JPA ? "a at rack, b at rack" : refusal("slots[0]"), both("made"));
   }
 
+  /**
+   * With telescope-jpa the owner fills the back-reference, so a conversion that fills it from what
+   * was sent is refused when the mapper is built; without the module it is kept.
+   */
+  private static final String SENT = """
+    public final class Sent {
+      private Sent() {}
+
+      static final Mapper<SentSlot, Slot> SENT_SLOT = map(SentSlot.class).to(Slot.class).set(Slot::getId).to(null);
+      static final Mapper<SentRack, Rack> SENT_RACK = map(SentRack.class).to(Rack.class).each(Rack::getSlots, SENT_SLOT);
+
+      public static String filled() {
+        final var other = new Rack();
+        final var rack = SENT_RACK.map(new SentRack(List.of(new SentSlot("a", other))));
+        final var slot = rack.getSlots().get(0);
+        return slot.getCode() + (slot.getRack() == other ? " at the sent rack" : " at another");
+      }
+    }
+    """;
+
   @Test
-  @DisplayName("an element whose conversion fills the back-reference from what was sent is not refused")
+  @DisplayName("without telescope-jpa, an element whose conversion fills the back-reference from what was sent is kept")
   void anElementFilledFromTheSentIsKept() {
-    assertEquals(JPA ? "a at rack" : "a at another", both("filledByTheSent"));
+    assumeFalse(JPA, "with telescope-jpa the owner fills the back-reference, and one sent is refused");
+    final var sent = new ApplyColumns(
+      source("Rack", RACK),
+      source("Slot", SLOT),
+      source("SentSlot", "public record SentSlot(String code, Rack rack) {}\n"),
+      source("SentRack", "public record SentRack(List<SentSlot> slots) {}\n"),
+      source("Sent", SENT)
+    );
+    assertEquals("a at the sent rack", ApplyColumns.run(sent.runtime, "unans.Sent", "filled"));
+    assertEquals("a at the sent rack", ApplyColumns.run(sent.generated, "unans.Sent", "filled"));
   }
 
   @Test
