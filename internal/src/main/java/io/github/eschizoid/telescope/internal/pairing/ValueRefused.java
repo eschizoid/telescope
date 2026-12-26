@@ -15,8 +15,8 @@ import java.util.function.Function;
  *
  * <p>It is the {@link IllegalArgumentException} a caller of {@code Telescope.fromMap} or of a
  * generated {@code @FromMap} binder sees, and the one a {@code map(...).to(...)} mapper throws for
- * a null it would have to write into a primitive, its path named by the source properties and
- * positions it was read through.
+ * a null it would have to write into a primitive or for text a built-in conversion could not take,
+ * its path named by the source properties and positions it was read through.
  */
 public final class ValueRefused extends IllegalArgumentException {
 
@@ -30,6 +30,9 @@ public final class ValueRefused extends IllegalArgumentException {
 
   /** Whether it refuses a null a primitive would have to take. */
   private final boolean needed;
+
+  /** Whether it refuses text a built-in conversion could not take, which {@link #text} makes. */
+  private boolean textual;
 
   private ValueRefused(final Function<String, String> message, final Throwable cause) {
     this(message, cause, false);
@@ -93,6 +96,28 @@ public final class ValueRefused extends IllegalArgumentException {
   }
 
   /**
+   * {@code failure} as a refusal the levels around it add their place to, where it is telescope's
+   * refusal of text a built-in conversion could not take, in {@link PairingMessages#notAValue}'s
+   * words with the line {@code map} adds under them; null for anything else, as what a step of the
+   * developer's own throws. Its place opens with the property the text names, with any position in
+   * it, as {@code counts[1]}, and its message is the text's, naming the whole place.
+   */
+  public static ValueRefused text(final RuntimeException failure) {
+    if (!(failure instanceof IllegalArgumentException) || failure instanceof ValueRefused) return null;
+    final var message = failure.getMessage();
+    if (message == null || !message.contains(CheckWording.clientSent())) return null;
+    final var text = CheckWording.textRefused(message);
+    if (text == null) return null;
+    final var rest = message.substring(message.indexOf("' got "));
+    final var refused = new ValueRefused(path -> "'" + path + rest, failure.getCause());
+    refused.segments.add(text.field());
+    refused.reason = text.reason();
+    refused.textual = true;
+    refused.setStackTrace(failure.getStackTrace());
+    return refused;
+  }
+
+  /**
    * {@code refused}, a value telescope's own conversions refuse, as the chain {@code mapper} making
    * a {@code made} refuses it on either path: in {@code check}'s words with its place, led by the
    * mapper and what it could not make; null for anything else, as what a step of the developer's
@@ -103,7 +128,8 @@ public final class ValueRefused extends IllegalArgumentException {
     final String reason;
     if (refused instanceof ValueRefused value) {
       place = value.path();
-      reason = value.reason();
+      final var constants = value.textual ? enumOf(value.getCause(), made.getClassLoader()) : null;
+      reason = constants == null ? value.reason() : CheckWording.reason(constants);
     } else {
       final var message = refused.getMessage();
       final var text =
