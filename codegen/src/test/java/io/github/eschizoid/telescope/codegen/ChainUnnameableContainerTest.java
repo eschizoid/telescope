@@ -431,6 +431,72 @@ class ChainUnnameableContainerTest {
   }
 
   /**
+   * A change whose words read through a step giving a container nested in a class that is not
+   * public, which a second step then reads: a {@code set} with an {@code orElse}, a {@code
+   * setOnce}, and, in the elements an {@code each} changes, the key a {@code matching} names and a
+   * {@code set}.
+   */
+  private static final String[] STEPPED = {
+    "$.q.Hid",
+    "class Hid { public static class Bag<E> extends java.util.ArrayList<E> {" +
+    " private static final long serialVersionUID = 1L; } }",
+    "$.q.ToBag",
+    "@SuppressWarnings(\"exports\") public final class ToBag { public static Hid.Bag<String> bag(final" +
+    " java.util.List<String> in) { final var out = new Hid.Bag<String>(); out.addAll(in); return out; }" +
+    " public static int size(final Hid.Bag<String> bag) { return bag.size(); }" +
+    " public static String first(final Hid.Bag<String> bag) { return bag.get(0); } }",
+    "$.q.Part",
+    "public class Part { private String id; private int n; public Part() {} public String getId() { return id; }" +
+    " public void setId(final String id) { this.id = id; } public int getN() { return n; }" +
+    " public void setN(final int n) { this.n = n; } public String toString() { return id + \"/\" + n; } }",
+    "$.q.Held",
+    "public class Held { private int n; private int m; private java.util.List<Part> parts = new" +
+    " java.util.ArrayList<>(); public Held() {} public int getN() { return n; } public void setN(final int n)" +
+    " { this.n = n; } public int getM() { return m; } public void setM(final int m) { this.m = m; } public" +
+    " java.util.List<Part> getParts() { return parts; } public void setParts(final java.util.List<Part> parts)" +
+    " { this.parts = parts; } public String toString() { return n + \" \" + m + \" \" + parts; } }",
+    "$.p.PartSent",
+    "public record PartSent(String id, java.util.List<String> items) {}",
+    "$.p.Sent",
+    "public record Sent(java.util.List<String> items, java.util.List<String> other, java.util.List<PartSent>" +
+    " parts) {}",
+    "$.p.M",
+    "import static io.github.eschizoid.telescope.Telescope.apply;\n" +
+    "import io.github.eschizoid.telescope.conversion.Updater;\n" +
+    "public interface M {\n" +
+    "  Updater<PartSent, $.q.Part> P = apply(PartSent.class).to($.q.Part.class).matching($.q.Part::getId)" +
+    ".set($.q.Part::getId).from(PartSent::items, $.q.ToBag::bag, $.q.ToBag::first)" +
+    ".set($.q.Part::getN).from(PartSent::items, $.q.ToBag::bag, $.q.ToBag::size).orElse(0);\n" +
+    "  Updater<Sent, $.q.Held> U = apply(Sent.class).to($.q.Held.class)" +
+    ".set($.q.Held::getN).from(Sent::items, $.q.ToBag::bag, $.q.ToBag::size).orElse(0)" +
+    ".setOnce($.q.Held::getM).from(Sent::other, $.q.ToBag::bag, $.q.ToBag::size)" +
+    ".each($.q.Held::getParts, P);\n" +
+    "}",
+  };
+
+  @Test
+  @DisplayName("a change's second step reads what a first step gives that the generated class's package cannot name")
+  void aSecondStepOfAChangeReadsAnUnnameableValue() throws ReflectiveOperationException {
+    final var answers = ChainColumnEdgesTest.bothColumns(PACKAGE + ".cucw", STEPPED, (classes, column) -> {
+      final var sent = classes.get(column + ".p.Sent").getConstructors()[0];
+      final var part = classes.get(column + ".p.PartSent").getConstructors()[0];
+      final var held = classes.get(column + ".q.Held").getConstructors()[0];
+      @SuppressWarnings("unchecked")
+      final var change = (Updater<Object, Object>) classes.get(column + ".p.M").getField("U").get(null);
+      final var parts = List.of(part.newInstance("c", List.of("c", "d", "e")));
+      return (
+        change.replace(held.newInstance(), sent.newInstance(List.of("a", "b"), List.of("x"), parts)) +
+        " | " +
+        change.replace(held.newInstance(), sent.newInstance(null, null, List.of()))
+      );
+    });
+    assertTrue(
+      answers.get(0).equals(answers.get(1)) && answers.get(0).startsWith("2 ") && answers.get(0).contains("[c/3]"),
+      answers::toString
+    );
+  }
+
+  /**
    * {@code files} compiled with the processor and without it, and what the chain of the class
    * {@code M} in {@code chainPack} makes of a source of {@code srcPack} holding {@code ["a"]}, or
    * {@code [["a"]]} where {@code nested}, the generated column first.
