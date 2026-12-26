@@ -2,7 +2,8 @@
 
 **Status:** Accepted · **Date:** 2026-12-24
 
-> **Note (2026-12-26, words renamed).** `using` is now `fromService`, `except` is `ignoring` and `needs()` is `services()`. The text below keeps the words it was written with.
+> **Note (2026-12-26, words renamed).** `using` is now `fromService`, `except` is `ignoring` and `needs()` is
+> `services()`. The text below keeps the words it was written with.
 
 > **Note (2026-12-25).** `EditMapper` and `Telescope.edits(...)` are removed in 2.6.0, so the updater no longer stands
 > beside them. Decision 9's comparison with what `edits` issued for the same change is history: the statement counts are

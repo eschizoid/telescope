@@ -2567,9 +2567,7 @@ public final class PairingMessages {
     return mapper + ".with(...) was handed null in place " + position + whatItCalls(services);
   }
 
-  /**
-   * What a refusal of {@code with(...)} says to do, for a mapper calling {@code services}.
-   */
+  /** What a refusal of {@code with(...)} says to do, for a mapper calling {@code services}. */
   private static String whatItCalls(final List<String> services) {
     if (services.isEmpty()) return "\n  Nothing in it calls a bean: take out the with(...)";
     final var articled = new ArrayList<String>(services.size());
@@ -2577,10 +2575,7 @@ public final class PairingMessages {
     return "\n  Hand it what it calls: " + listed(articled);
   }
 
-  /**
-   * {@code with(...)} handed a value of {@code given}, which no service of the mapper
-   * accepts.
-   */
+  /** {@code with(...)} handed a value of {@code given}, which no service of the mapper accepts. */
   public static String serviceWithUnneeded(final String mapper, final String given, final List<String> services) {
     return (
       mapper +
@@ -2598,9 +2593,7 @@ public final class PairingMessages {
     final String first,
     final String second
   ) {
-    return (
-      mapper + ".with(...) was handed two values for its " + service + ", a " + first + " and a " + second + "."
-    );
+    return (mapper + ".with(...) was handed two values for its " + service + ", a " + first + " and a " + second + ".");
   }
 
   /** {@code with(...)} handed no {@code service}, which {@code row} needs. */
@@ -2611,13 +2604,7 @@ public final class PairingMessages {
     final String in
   ) {
     return (
-      mapper +
-      ".with(...) was handed no " +
-      service +
-      ", which " +
-      row +
-      (in == null ? "" : " in " + in) +
-      " calls."
+      mapper + ".with(...) was handed no " + service + ", which " + row + (in == null ? "" : " in " + in) + " calls."
     );
   }
 

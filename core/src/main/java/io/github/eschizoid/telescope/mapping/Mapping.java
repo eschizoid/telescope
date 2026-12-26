@@ -77,8 +77,8 @@ public sealed interface Mapping<A, B> extends MapStep permits Constant, Compute,
    * it converts through, and runs only once it is bound: in an application on a telescope starter,
    * the container registers each mapper field whose words name a service as a bean of the field's
    * own type, bound to the container's bean of each service, and a class takes that bean by
-   * injection; elsewhere {@code with(service)} returns a copy bound to the service given. A
-   * call on a mapper that is not bound is refused before it reads anything, naming the word.
+   * injection; elsewhere {@code with(service)} returns a copy bound to the service given. A call on
+   * a mapper that is not bound is refused before it reads anything, naming the word.
    *
    * <p>A service whose name has a form for each of the two shapes, as {@code Catalog} declaring
    * both {@code price()} and {@code price(LineDto)}, is ambiguous to javac; hold the one meant in a

@@ -640,10 +640,7 @@ class ApplyEntitiesTest {
         session ->
           order ->
             assertThrows(RefusedValueException.class, () ->
-              path
-                .getValue()
-                .with(CATALOG, session)
-                .update(order, new OrderChanges(999L, "2 Side St", List.of()))
+              path.getValue().with(CATALOG, session).update(order, new OrderChanges(999L, "2 Side St", List.of()))
             )
       );
       assertEquals("customer: no Customer has this id", refused.getMessage(), path.getKey());

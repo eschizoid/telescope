@@ -121,10 +121,7 @@ class MapEntitiesTest {
     place(session -> first.with(CATALOG, session).map(new NewOrder("B-0", "2 Side St", ids[5], lines)));
     for (final var path : paths().entrySet()) {
       place(session ->
-        path
-          .getValue()
-          .with(CATALOG, session)
-          .map(new NewOrder("E-" + path.getKey(), "2 Side St", ids[5], lines))
+        path.getValue().with(CATALOG, session).map(new NewOrder("E-" + path.getKey(), "2 Side St", ids[5], lines))
       );
       final var placed = place(session -> {
         final var order = path

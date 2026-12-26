@@ -2,8 +2,8 @@
 
 **Status:** Accepted · **Date:** 2026-11-26 (amended 2026-12-04 and 2026-12-25; the registry removed 2026-12-24)
 
-> **Note (2026-12-26, words renamed).** The chain's `using` is now `fromService` and
-> `needs()` is `services()`. The text below keeps the words it was written with.
+> **Note (2026-12-26, words renamed).** The chain's `using` is now `fromService` and `needs()` is `services()`. The text
+> below keeps the words it was written with.
 
 > **Note (2026-12-26, the older form removed).** The rows, `service(...)` among them, and `@Bridge` are removed in
 > 2.6.0. A chain calls a service through its own word, `set(OrderLine::getUnitPrice).using(Catalog::price)`, and every

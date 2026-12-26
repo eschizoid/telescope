@@ -194,8 +194,8 @@ lines.update(line, new LineChanges(77L, null)); // the injected bean
 
 The reference is made through an `EntityManager`, which the mapper needs as it needs a bean its words call: `services()`
 lists it, and on either starter the field's bean is injected bound to the container's `EntityManager`. With no
-container, bind it yourself: `LINE_CHANGES.with(entityManager).update(line, changes)`. A call with none bound is
-refused before anything is read or written, naming the reference. `explain()` reports
+container, bind it yourself: `LINE_CHANGES.with(entityManager).update(line, changes)`. A call with none bound is refused
+before anything is read or written, naming the reference. `explain()` reports
 `OrderLine.product: reference to Product by id, EntityManager bound`, or `no EntityManager bound`.
 
 - **Which sources are references.** A value of the entity's identifier type, boxed, is the identifier. A value of

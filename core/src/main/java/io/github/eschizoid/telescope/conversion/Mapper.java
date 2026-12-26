@@ -130,9 +130,9 @@ public class Mapper<A, B> implements Function<A, B> {
   /**
    * <b>Module-internal seam — NOT public API.</b> The mapper a chain declared by {@code
    * Telescope.map(...)} is: every method answers as {@code built} does, the mapper of the chain's
-   * words, built the first time a conversion, {@link #services()} or {@link #with} needs
-   * it, and refused then; {@link #explain()} answers what {@code explained} gives, and on a copy
-   * {@link #with} binds what {@code explainedBound} gives.
+   * words, built the first time a conversion, {@link #services()} or {@link #with} needs it, and
+   * refused then; {@link #explain()} answers what {@code explained} gives, and on a copy {@link
+   * #with} binds what {@code explainedBound} gives.
    *
    * @throws IllegalArgumentException for any class but the chain's own
    */

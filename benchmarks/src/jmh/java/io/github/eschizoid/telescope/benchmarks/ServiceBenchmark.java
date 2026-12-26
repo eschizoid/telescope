@@ -17,10 +17,9 @@ import org.openjdk.jmh.annotations.State;
  * allocation: {@code with} binds the bean once, and a call hands it to the method it calls.
  *
  * <p>The {@code _generated} rows run the classes telescope-codegen writes for {@link SrvMappers},
- * the served one bound with {@code with(namer)}, and the {@code _runtime} rows the same
- * chains on the runtime path. {@code served_handwritten} builds the target with the getters and the
- * bean's call written out; no change to telescope moves it, so it is the control a run is read
- * against.
+ * the served one bound with {@code with(namer)}, and the {@code _runtime} rows the same chains on
+ * the runtime path. {@code served_handwritten} builds the target with the getters and the bean's
+ * call written out; no change to telescope moves it, so it is the control a run is read against.
  *
  * <pre>{@code
  * ./gradlew :benchmarks:jmh -Pjmh.includes=ServiceBenchmark -Pjmh.profilers=gc

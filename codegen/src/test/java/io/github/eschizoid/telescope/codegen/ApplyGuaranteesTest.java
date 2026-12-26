@@ -15,9 +15,9 @@ import org.junit.jupiter.api.Test;
  * What a mapper of {@code apply(...).to(...)} guarantees about the object it is handed and the
  * mapper itself, on both paths: a held subclass is written through its own setters, a removed
  * element keeps a pointer nothing declares a back-reference, a refusal names where its value was
- * sent, {@code with} refuses by name, {@code explain()} says what the updater runs and
- * calls, and an {@code each} naming an updater not set yet, a sealed held class and a word writing
- * a version are refused alike.
+ * sent, {@code with} refuses by name, {@code explain()} says what the updater runs and calls, and
+ * an {@code each} naming an updater not set yet, a sealed held class and a word writing a version
+ * are refused alike.
  */
 class ApplyGuaranteesTest {
 
@@ -402,9 +402,7 @@ class ApplyGuaranteesTest {
   }
 
   @Test
-  @DisplayName(
-    "with(...) refuses a null, a value nothing calls, two values for one service and a service not given"
-  )
+  @DisplayName("with(...) refuses a null, a value nothing calls, two values for one service and a service not given")
   void withRefusesByName() {
     assertEquals(
       """

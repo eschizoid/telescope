@@ -44,8 +44,8 @@ public abstract class Updater<P, E> {
 
   /**
    * <b>Module-internal seam — NOT public API.</b> The state of the updater a chain started by
-   * {@code Telescope.apply(...)} is: {@link #services()} and {@link #with} answer through
-   * {@code services}, and {@link #explain()} answers what {@code explained} gives.
+   * {@code Telescope.apply(...)} is: {@link #services()} and {@link #with} answer through {@code
+   * services}, and {@link #explain()} answers what {@code explained} gives.
    *
    * @throws IllegalArgumentException for any class but the chain's own
    */
@@ -98,8 +98,8 @@ public abstract class Updater<P, E> {
 
   /**
    * The classes of the objects this updater's {@code fromService} words call, then those of each
-   * updater an {@code each} names, each class once, which {@link #with} hands it. Empty for
-   * an updater calling none.
+   * updater an {@code each} names, each class once, which {@link #with} hands it. Empty for an
+   * updater calling none.
    */
   public final List<Class<?>> services() {
     return services.classes();

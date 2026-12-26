@@ -17,9 +17,9 @@ import java.util.function.Supplier;
  * other ones is built. A mapper whose rows call no service holds none.
  *
  * <p>An unbound mapper refuses every operation before it reads anything, naming the first row that
- * calls a service; {@code with(...)} returns a copy bound to the services given, refusing a
- * null, a value no service accepts, two values for one service, a service not given, and a service
- * a reference to another entity is made through that does not manage that entity.
+ * calls a service; {@code with(...)} returns a copy bound to the services given, refusing a null, a
+ * value no service accepts, two values for one service, a service not given, and a service a
+ * reference to another entity is made through that does not manage that entity.
  */
 public final class ServiceNeeds {
 
@@ -282,8 +282,8 @@ public final class ServiceNeeds {
   }
 
   /**
-   * Refuses {@code values} handed to {@code with(...)} on {@code who}, a mapper whose rows
-   * call no service: a null and any other value alike.
+   * Refuses {@code values} handed to {@code with(...)} on {@code who}, a mapper whose rows call no
+   * service: a null and any other value alike.
    *
    * @throws IllegalArgumentException for the first value
    */
@@ -327,8 +327,7 @@ public final class ServiceNeeds {
    * {@code mapper}, a {@code Mapper} or {@code Updater}, bound to {@code values} through its {@code
    * with}, which a container integration calls with its beans.
    *
-   * @throws IllegalArgumentException as {@code with} refuses, or for a value that is not a
-   *     mapper
+   * @throws IllegalArgumentException as {@code with} refuses, or for a value that is not a mapper
    */
   public static Object withServices(final Object mapper, final Object... values) {
     return switch (mapper) {

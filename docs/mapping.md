@@ -375,8 +375,7 @@ When the application has no bean of a class a mapper asks for, it does not start
 The mapper OrderMappers.ORDER needs a bean of Pricing, for set(Order::getMargin).fromService(Pricing::margin), and the application declares none. Declare a bean of com.example.shop.Pricing.
 ```
 
-Without a container, as in a unit test, `with` hands a mapper its beans and gives back a new `Mapper` that has
-them:
+Without a container, as in a unit test, `with` hands a mapper its beans and gives back a new `Mapper` that has them:
 
 ```java
 // in a test, without Spring

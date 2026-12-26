@@ -13,8 +13,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Binding the services of an {@code apply} chain on the runtime path: {@code with(...)}
- * refuses each value it cannot place by name, and a mapper calling no service refuses any value.
+ * Binding the services of an {@code apply} chain on the runtime path: {@code with(...)} refuses
+ * each value it cannot place by name, and a mapper calling no service refuses any value.
  */
 class ApplyChainServicesTest {
 
