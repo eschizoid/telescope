@@ -891,14 +891,14 @@ final class ApplyEmitter {
      * it replaces, so a set's refusal made after it can put that value back.
      */
     private String setTo(final String property, final String value) {
+      // A lambda calling the setter on the object it is handed, which a static method of the same
+      // name taking the object and the value cannot make ambiguous, as it makes a method reference.
       return (
         "writes.set(held, " +
         value +
-        ", " +
-        name(held) +
-        "::" +
+        ", (__owner, __value) -> __owner." +
         setter(property) +
-        ", held." +
+        "(__value), held." +
         getter(held, property) +
         "());"
       );

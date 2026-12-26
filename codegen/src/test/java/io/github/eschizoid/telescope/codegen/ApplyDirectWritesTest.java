@@ -112,4 +112,65 @@ class ApplyDirectWritesTest {
     final var matched = method(lines, " void prepareUpdate(final ");
     assertTrue(matched.contains("M_LINE::checkUpdate, M_LINE::writeUpdate, M_LINE.SLOTS, writes);"), matched);
   }
+
+  @Test
+  @DisplayName("a held class with a static method of a setter's name, taking the object and the value, compiles")
+  void staticNamesakeOfASetterCompiles() {
+    final var compiled = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      ProcessorHarness.source(
+        "x.C",
+        """
+        package x;
+
+        import static io.github.eschizoid.telescope.Telescope.apply;
+
+        import io.github.eschizoid.telescope.conversion.Updater;
+        import java.util.ArrayList;
+        import java.util.List;
+
+        public class C {
+          public record S(String name) {}
+
+          public record LineSent(Long id, String name) {}
+
+          public record Lines(List<LineSent> lines) {}
+
+          public static class H {
+            private String name;
+            public String getName() { return name; }
+            public void setName(final String v) { name = v; }
+            public static void setName(final H h, final String v) {}
+          }
+
+          public static class Line {
+            private Long id;
+            private String name;
+            public Long getId() { return id; }
+            public void setId(final Long v) { id = v; }
+            public String getName() { return name; }
+            public void setName(final String v) { name = v; }
+            public static void setName(final Line l, final String v) {}
+          }
+
+          public static class Order {
+            private List<Line> lines = new ArrayList<>();
+            public List<Line> getLines() { return lines; }
+            public void setLines(final List<Line> v) { lines = v; }
+          }
+        }
+
+        interface M {
+          Updater<C.S, C.H> R = apply(C.S.class).to(C.H.class);
+
+          Updater<C.LineSent, C.Line> LINE = apply(C.LineSent.class).to(C.Line.class).matching(C.Line::getId);
+
+          Updater<C.Lines, C.Order> LINES = apply(C.Lines.class).to(C.Order.class).each(C.Order::getLines, LINE);
+        }
+        """
+      )
+    );
+    assertTrue(compiled.success(), compiled::errorMessages);
+  }
 }
