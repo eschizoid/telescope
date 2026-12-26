@@ -21,7 +21,7 @@ class UnindexedServiceMissingRefusedTest {
     .withApplicationRoot(jar -> jar.addClasses(NeedsRacks.class))
     .assertException(
       refusedWith(
-        "The bean of the @Bridge field RackMappers.RACK needs a bean of" +
+        "The bean of the field RackMappers.RACK needs a bean of" +
           " io.github.eschizoid.telescope.quarkus.unindexed.stock.RackPricer for" +
           " set(Rack::getPrice).using(RackPricer::price), and the application declares none. Declare one, or, if" +
           " only a mapper built at run time looks it up, mark it @Unremovable."

@@ -293,7 +293,15 @@ final class ApplyEmitter {
       error(field, read.error());
       return;
     }
-    metadata.chain(field, read.sent().asType(), read.held().asType());
+    final var readFrom = new HashMap<String, String>();
+    for (final var word : read.words()) {
+      if (word.reads() != null && !word.reads().equals(word.property())) readFrom.put(word.property(), word.reads());
+      if (word.elementSent() != null && word.elementHeld() != null) {
+        metadata.pair(word.elementSent().asType(), word.elementHeld().asType(), Map.of());
+      }
+    }
+    metadata.chain(field, read.sent().asType(), read.held().asType(), readFrom);
+    metadata.held(read.held().asType());
     if (read.runtime() != null) {
       warn(
         field,

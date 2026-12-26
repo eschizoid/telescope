@@ -19,7 +19,7 @@ The output ends like this, one line per step:
 PASS  the public view hides what only the shop sees, through OrderMappers.DTO
 PASS  a PATCH changes only what it sends, written into the entity in place
 ...
-ALL 26 STEPS PASSED
+ALL 30 STEPS PASSED
 ```
 
 This module compiles the [order-service demo](../README.md) to a GraalVM native image. It is a command, not a server, so
@@ -49,28 +49,31 @@ hop:
 
 The second part covers shapes the native-image gate has to carry that the service itself does not use, each over a small
 type of this module: a record path that capitalises a city, record-to-record, record-to-bean and record-to-builder
-mappers built at run time, a class-level `@Bridge` constant, a pick list cleaned by navigator paths alone, a webhook
-envelope read as the class its type argument names, and a restocking batch converted through a runtime `via` row naming
-a class. These are the capabilities the earlier native verifier checked, kept so the gate keeps checking them.
+mappers built at run time, a parcel through its generated mapper, a pick list cleaned by navigator paths alone, a
+webhook envelope read as the class its type argument names, a restocking batch whose renamed list a step converts at run
+time, `check` naming two values it refuses and converting a renamed enum, an updater changing the slot a change names by
+its id, `explain` and `trace`, and a class registered nowhere, refused by name.
 
 ## What the image needs
 
-The generated mappers and binders are plain method calls and need nothing. The steps on the runtime path read types by
-reflection, though, so they need the reachability metadata any GraalVM application ships for its own types, in
+telescope-codegen writes the reachability metadata of every chain and updater it compiles, in this module and in the
+demo's shared domain: what their conversions open, the classes their words name, and the classes declaring them for
+lambda serialization. So the generated mappers and updaters need nothing of the application's own, and neither do
+`check`, `trace` and `explain()` on them, which read their classes reflectively.
+
+The chains `OrderRun` builds in its methods run on the runtime path, which the processor does not see, so this module
+registers what they need by hand, in
 [`reflect-config.json`](src/main/resources/META-INF/native-image/io.github.eschizoid/telescope-demo-native/reflect-config.json)
 and
 [`serialization-config.json`](src/main/resources/META-INF/native-image/io.github.eschizoid/telescope-demo-native/serialization-config.json):
 
-- the entities and the DTOs that a `path`, `compute` or `ofBean` row reads through at run time;
-- the records the runtime mappers read and build, the builder class included;
-- `ItemsV2` with its declared methods, which the runtime `via` row chooses from;
-- the classes a row typed by a type argument loads by name, `String` among them;
-- in `serialization-config.json`, every class that holds a method reference read back at run time: `OrderRun`,
-  `OrderMappers` and the generated navigators.
+- the records and beans those chains read and build that no compiled chain opens, the builder class included;
+- a class whose method one of those chains' steps names and no compiled chain names;
+- in `serialization-config.json`, `OrderRun`, which writes those chains' method references, and the generated
+  navigators.
 
-Two steps run over types neither file names. The version 2 request and its items are converted only by the code
-generated for `RequestMappers.V2` and the mapper back, whose words are never read back. The pick list is rebuilt only
-through the setters the navigators generate. A mapper that fell back to the runtime path would fail those steps.
+One step builds a chain over a class registered nowhere, which the image refuses by name rather than read as a class
+with no properties. The pick list is rebuilt only through the setters the navigators generate.
 [docs/native-image.md](../../docs/native-image.md) explains each requirement.
 
 ## Tests

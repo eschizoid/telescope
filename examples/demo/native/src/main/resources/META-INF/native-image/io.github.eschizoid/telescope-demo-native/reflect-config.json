@@ -1,75 +1,5 @@
 [
   {
-    "name": "io.github.eschizoid.telescope.demo.order.Order",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.order.Customer",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.order.OrderLine",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.OrderDto",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.OrderSummary",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.OrderRow",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.OrderV2Dto",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.ImportedOrder",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.ImportedLine",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.api.ItemsV2",
-    "allDeclaredMethods": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.nativeimage.ShelfCount",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
-    "name": "io.github.eschizoid.telescope.demo.nativeimage.ShelfTag",
-    "allDeclaredConstructors": true,
-    "allDeclaredMethods": true,
-    "allDeclaredFields": true
-  },
-  {
     "name": "io.github.eschizoid.telescope.demo.nativeimage.Address",
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true,
@@ -130,9 +60,9 @@
     "allDeclaredFields": true
   },
   {
-    "name": "io.github.eschizoid.telescope.demo.nativeimage.TrackingCode"
-  },
-  {
-    "name": "java.lang.String"
+    "name": "io.github.eschizoid.telescope.demo.api.ItemsV2",
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allDeclaredFields": true
   }
 ]

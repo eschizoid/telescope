@@ -42,10 +42,10 @@ public final class EndpointMappers {
   }
 
   /**
-   * The refusal of the bean of the {@code @Bridge} field {@code field}, whose {@code row}, in the
-   * mapper {@code in} where that is not the field's own, calls the service {@code service}, a
-   * binary name, of which the application declares no bean. {@code quarkus} adds that a bean only
-   * something built at run time looks up is one Quarkus removes unless it is marked unremovable.
+   * The refusal of the bean of the field {@code field}, whose {@code row}, in the mapper {@code in}
+   * where that is not the field's own, calls the service {@code service}, a binary name, of which
+   * the application declares no bean. {@code quarkus} adds that a bean only something built at run
+   * time looks up is one Quarkus removes unless it is marked unremovable.
    */
   public static String serviceBeanMissing(
     final String field,
@@ -55,7 +55,7 @@ public final class EndpointMappers {
     final boolean quarkus
   ) {
     return (
-      "The bean of the @Bridge field " +
+      "The bean of the field " +
       field +
       " needs a bean of " +
       service +
@@ -66,9 +66,8 @@ public final class EndpointMappers {
   }
 
   /**
-   * The refusal of the bean of the {@code @Bridge} field {@code field}, whose {@code row} calls the
-   * service {@code service}, of which the application declares the beans {@code names} and none is
-   * primary.
+   * The refusal of the bean of the field {@code field}, whose {@code row} calls the service {@code
+   * service}, of which the application declares the beans {@code names} and none is primary.
    */
   public static String serviceBeansAmbiguous(
     final String field,
@@ -78,7 +77,7 @@ public final class EndpointMappers {
     final List<String> names
   ) {
     return (
-      "The bean of the @Bridge field " +
+      "The bean of the field " +
       field +
       " needs one bean of " +
       service +
