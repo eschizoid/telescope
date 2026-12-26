@@ -128,21 +128,17 @@ class SealedRootChainTest {
     "  static final Mapper<Payment, PaymentView> VIEW = map(Payment.class).to(PaymentView.class);";
 
   @Test
-  @DisplayName("records, a bean and a case of a case, each converted as its own pair, null as null")
+  @DisplayName("records and a bean, each converted as its own pair, null as null")
   void cases() {
     assertEquals(
-      "CardView:CardView[number=4242, holder=ann] | CashView:cash 3 | GiftView:GiftView[code=g1] | " +
-        "PromoView:PromoView[code=p1, off=5] | null | CardView:CardView[number=4242, holder=ann]",
+      "CardView:CardView[number=4242, holder=ann] | CashView:cash 3 | null | CardView:CardView[number=4242, holder=ann]",
       both(
         model(
           MAPPER,
-          PAYMENTS,
+          "public sealed interface Payment permits Card, Cash {}",
           "public record Card(String number, String holder) implements Payment {}",
           "public record Cash(int amount) implements Payment {}",
-          "public sealed interface Voucher extends Payment permits Gift, Promo { String getCode(); }",
-          "public record Gift(String code) implements Voucher { public String getCode() { return code; } }",
-          "public record Promo(String code, int off) implements Voucher { public String getCode() { return code; } }",
-          "public sealed interface PaymentView permits CardView, CashView, VoucherView {}",
+          "public sealed interface PaymentView permits CardView, CashView {}",
           "public record CardView(String number, String holder) implements PaymentView {}",
           """
           public final class CashView implements PaymentView {
@@ -152,13 +148,44 @@ class SealedRootChainTest {
             @Override public String toString() { return "cash " + amount; }
           }
           """,
-          "public sealed interface VoucherView extends PaymentView permits GiftView, PromoView { String getCode(); }",
-          "public record GiftView(String code) implements VoucherView { public String getCode() { return code; } }",
-          "public record PromoView(String code, int off) implements VoucherView { public String getCode() { return code; } }",
           """
           public final class Samples {
             private Samples() {}
-            static final List<Payment> SENT = List.of(new Card("4242", "ann"), new Cash(3), new Gift("g1"), new Promo("p1", 5));
+            static final List<Payment> SENT = List.of(new Card("4242", "ann"), new Cash(3));
+          }
+          """
+        )
+      )
+    );
+  }
+
+  @Test
+  @DisplayName(
+    "a case of a case among the target's cases has no property, so every case could become it, refused on both paths"
+  )
+  void caseOfACase() {
+    assertEquals(
+      "REFUSED Mappers.VIEW: Card of Payment could become CardView or VoucherView of PaymentView, since Card has" +
+        " every property of each\n  Give VoucherView a property Card lacks, so Card becomes CardView",
+      both(
+        model(
+          MAPPER,
+          PAYMENTS,
+          "public record Card(String number, String holder) implements Payment {}",
+          "public record Cash(int amount) implements Payment {}",
+          "public sealed interface Voucher extends Payment permits Gift, Promo {}",
+          "public record Gift(String code) implements Voucher {}",
+          "public record Promo(String code, int off) implements Voucher {}",
+          "public sealed interface PaymentView permits CardView, CashView, VoucherView {}",
+          "public record CardView(String number, String holder) implements PaymentView {}",
+          "public record CashView(int amount) implements PaymentView {}",
+          "public sealed interface VoucherView extends PaymentView permits GiftView, PromoView {}",
+          "public record GiftView(String code) implements VoucherView {}",
+          "public record PromoView(String code, int off) implements VoucherView {}",
+          """
+          public final class Samples {
+            private Samples() {}
+            static final List<Payment> SENT = List.of(new Card("4242", "ann"), new Gift("g1"));
           }
           """
         )
