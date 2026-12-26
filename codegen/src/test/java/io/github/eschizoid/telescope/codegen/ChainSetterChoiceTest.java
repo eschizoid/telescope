@@ -35,7 +35,7 @@ class ChainSetterChoiceTest {
   private static final String CANNOT_TAKE = "so a value of the property's type cannot be written through it";
 
   /** Words of the refusal of a pair of property types no rule converts. */
-  private static final String NO_RULE = "no rule turns one into the other";
+  private static final String NO_RULE = "cannot fill count: nothing turns";
 
   /** Words of the refusal for setters no single one of which Java binds the value to. */
   private static final String SEVERAL = "has several setters";

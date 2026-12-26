@@ -81,6 +81,29 @@ public final class Changes {
   }
 
   /**
+   * {@code value}, a value generated code worked out and stored, as the type of {@code type}, an
+   * expression the code never evaluates, which names that type where no package of the
+   * application's could write it.
+   */
+  @SuppressWarnings("unchecked")
+  public static <T> T stored(final Object value, final T type) {
+    return (T) value;
+  }
+
+  /**
+   * {@code refused} with {@code one} added, a new list where {@code refused} is null: generated
+   * code holds no list of refusals until its first, so a change nothing refuses allocates none.
+   */
+  public static List<RefusedValueException> refused(
+    final List<RefusedValueException> refused,
+    final RefusedValueException one
+  ) {
+    final var list = refused != null ? refused : new ArrayList<RefusedValueException>();
+    list.add(one);
+    return list;
+  }
+
+  /**
    * Throws the values of {@code refused}, where there are any, as one refusal holding each problem
    * in the order found; a value refused twice in one place counts once, and a single refusal is
    * thrown as it was made.
@@ -88,7 +111,7 @@ public final class Changes {
    * @throws RefusedValueException where {@code refused} holds any
    */
   public static void refuse(final List<RefusedValueException> refused) {
-    if (!refused.isEmpty()) throw combined(refused);
+    if (refused != null && !refused.isEmpty()) throw combined(refused);
   }
 
   /**
@@ -100,7 +123,7 @@ public final class Changes {
    * @throws RefusedValueException where {@code refused} holds any
    */
   public static void refuse(final List<RefusedValueException> refused, final List<String> declared) {
-    if (refused.isEmpty()) return;
+    if (refused == null || refused.isEmpty()) return;
     refused.sort(Comparator.comparingInt(one -> rank(one, declared)));
     throw combined(refused);
   }
@@ -127,7 +150,7 @@ public final class Changes {
    * does not hide, with {@code failure} suppressed.
    */
   public static RuntimeException failed(final List<RefusedValueException> refused, final RuntimeException failure) {
-    if (refused.isEmpty()) return failure;
+    if (refused == null || refused.isEmpty()) return failure;
     final var thrown = combined(refused);
     // Kept as check keeps one: its class, stack and where the mapper was, never its message.
     // While a check runs, the check logs it once, with the place the change was made at.

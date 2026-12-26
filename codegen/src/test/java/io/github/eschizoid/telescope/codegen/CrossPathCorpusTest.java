@@ -23250,8 +23250,8 @@ class CrossPathCorpusTest {
 
   /** The first line each chain mistake below is refused with, its classes led by {@code $}. */
   private static final Map<String, String> CHAIN_REFUSALS = Map.ofEntries(
-    Map.entry("GIFT", "$Mappers.GIFT: nothing fills $Gift.giftNote from $Order"),
-    Map.entry("BOXED", "$Mappers.BOXED: nothing fills $Box.bin from $Item"),
+    Map.entry("GIFT", "$Mappers.GIFT cannot fill giftNote: $Order has no giftNote"),
+    Map.entry("BOXED", "$Mappers.BOXED cannot fill bin: $Item has no bin"),
     Map.entry(
       "AMBIGUOUS",
       "$Mappers.AMBIGUOUS: $Card of $Payment could become $Masked or $Plain of $Twice, since $Card has every property" +
@@ -23261,7 +23261,7 @@ class CrossPathCorpusTest {
       "UNPAIRED",
       "$Mappers.UNPAIRED: no case of $Elsewhere can take $Card of $Payment, since each has a property $Card lacks"
     ),
-    Map.entry("TWICE", "$Mappers.TWICE: $Labelled.label is filled twice"),
+    Map.entry("TWICE", "$Mappers.TWICE fills label twice"),
     Map.entry(
       "EACH",
       "$Mappers.EACH: each converts $Checkout.items, List<$CartItem>, through a mapper that takes $Item"
@@ -23286,19 +23286,11 @@ class CrossPathCorpusTest {
       "$Mappers.FORMAT: from for $Labelled::label calls format, a method of a DecimalFormat, which keeps state while" +
         " it formats and is not safe across threads"
     ),
-    Map.entry("NOT_SET", "$Mappers.NOT_SET: set($Inner::shout) names $Inner::shout, which is no property of $Inner"),
-    Map.entry("NOT_FROM", "$Mappers.NOT_FROM: from($Src::first, ...) names $Src::first, which is no property of $Src"),
-    Map.entry(
-      "TYPES",
-      "$Mappers.TYPES: day is a LocalDate in the source and a String in the target, and text holds a date or time" +
-        " only in a format you name"
-    ),
-    Map.entry(
-      "SHAPES",
-      "$Mappers.SHAPES: customer is a $Customer in the source and a String in the target, and no rule turns one into" +
-        " the other"
-    ),
-    Map.entry("ENUMS", "$Mappers.SPEED: nothing says what $Delivery.EXPRESS becomes")
+    Map.entry("NOT_SET", "$Mappers.NOT_SET cannot set shout: it is no property of $Inner"),
+    Map.entry("NOT_FROM", "$Mappers.NOT_FROM cannot read first: it is no property of $Src"),
+    Map.entry("TYPES", "$Mappers.TYPES cannot fill day: a LocalDate needs a format to become a String"),
+    Map.entry("SHAPES", "$Mappers.SHAPES cannot fill customer: nothing turns a $Customer into a String"),
+    Map.entry("ENUMS", "$Mappers.SPEED cannot map $Delivery.EXPRESS: $Speed has no EXPRESS")
   );
 
   @Test
@@ -23396,9 +23388,11 @@ class CrossPathCorpusTest {
       } catch (final IllegalStateException refused) {
         runtime = refused.getMessage();
       }
-      // javac indents each line of a diagnostic after the first further than the message does.
-      final var atCompile = compiled.lines().map(String::strip).toList();
-      final var atFirstUse = runtime.replace(p + "R", p).lines().map(String::strip).toList();
+      // javac indents each line of a diagnostic after the first further than the message does, and
+      // the runtime column's classes, one letter longer, widen the columns a refusal lays out: each
+      // line is read stripped, its runs of blanks as one gap.
+      final var atCompile = compiled.lines().map(CrossPathCorpusTest::gapped).toList();
+      final var atFirstUse = runtime.replace(p + "R", p).lines().map(CrossPathCorpusTest::gapped).toList();
       final var same = mistake.getKey().equals("LAMBDA")
         ? atCompile.getFirst().equals(atFirstUse.getFirst())
         : atCompile.equals(atFirstUse);
@@ -23491,6 +23485,11 @@ class CrossPathCorpusTest {
     final var loaded = new LinkedHashMap<String, Class<?>>();
     for (final var name : compilation.classes().keySet()) loaded.put(name, loader.loadClass(name));
     return loaded;
+  }
+
+  /** {@code line} stripped, each run of blanks in it read as one gap of two. */
+  private static String gapped(final String line) {
+    return line.strip().replaceAll(" {2,}", "  ");
   }
 
   /** The enum shop's chains, as the owner writes them. */
@@ -23707,7 +23706,7 @@ class CrossPathCorpusTest {
    */
   private static final Map<String, String> CHAIN_ENUM_REFUSALS = Map.of(
     "MISSING",
-    "$Mappers.MISSING: nothing says what $Status.ARCHIVED and $Status.DELETED become",
+    "$Mappers.MISSING cannot map $Status.ARCHIVED and $Status.DELETED: $StatusView has no ARCHIVED or DELETED",
     "TWICE",
     "$Mappers.TWICE: $Status.ARCHIVED is named twice",
     "OFF_ENUM",
@@ -23717,14 +23716,11 @@ class CrossPathCorpusTest {
     "PROPERTY",
     "$Mappers.PROPERTY: $StatusView is an enum, so set($StatusView::name) has no property to fill",
     "INSIDE",
-    "$Mappers.INSIDE: $Line.status maps $Status to $StatusView by name, and nothing says what $Status.ARCHIVED and" +
-      " $Status.DELETED become",
+    "$Mappers.INSIDE cannot map $Status.ARCHIVED and $Status.DELETED: $StatusView has no ARCHIVED or DELETED",
     "MANY",
-    "$Mappers.MANY: $Batch.history maps $Status to $StatusView by name, and nothing says what $Status.ARCHIVED and" +
-      " $Status.DELETED become",
+    "$Mappers.MANY cannot map $Status.ARCHIVED and $Status.DELETED: $StatusView has no ARCHIVED or DELETED",
     "MAYBE",
-    "$Mappers.MAYBE: $Maybe.status maps $Status to $StatusView by name, and nothing says what $Status.ARCHIVED and" +
-      " $Status.DELETED become",
+    "$Mappers.MAYBE cannot map $Status.ARCHIVED and $Status.DELETED: $StatusView has no ARCHIVED or DELETED",
     "KEYS",
     "$Mappers.KEYS: $Kept.notes is keyed by $Status and $KeptView.notes by $StatusView, and a mapper carries the keys" +
       " of a map across unchanged"
@@ -23790,15 +23786,17 @@ class CrossPathCorpusTest {
       } catch (final IllegalStateException refused) {
         runtime = refused.getMessage();
       }
-      // javac indents each line of a diagnostic after the first further than the message does.
-      final var atCompile = compiled.lines().map(String::strip).toList();
+      // javac indents each line of a diagnostic after the first further than the message does, and
+      // the runtime column's classes, one letter longer, widen the columns a refusal lays out: each
+      // line is read stripped, its runs of blanks as one gap.
+      final var atCompile = compiled.lines().map(CrossPathCorpusTest::gapped).toList();
       // The name a refusal offers for a mapper to declare is the enum's own in capitals, prefix
       // included.
       final var atFirstUse = runtime
         .replace(p + "R", p)
         .replace("_RSTATUS", "_STATUS")
         .lines()
-        .map(String::strip)
+        .map(CrossPathCorpusTest::gapped)
         .toList();
       if (!atCompile.equals(atFirstUse)) {
         failures.add(mistake.getKey() + ":\n    compile time: " + compiled + "\n    first use:    " + runtime);

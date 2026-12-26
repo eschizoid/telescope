@@ -76,7 +76,7 @@ class FromRefusalsTest {
       .diagnostics()
       .stream()
       .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
-      .map(d -> d.getMessage(Locale.ROOT).replace("\n    ", "\n  "))
+      .map(d -> d.getMessage(Locale.ROOT).replace("\n  ", "\n"))
       .toList();
     assertEquals(1, errors.size(), () -> "one error: " + errors);
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
@@ -257,14 +257,8 @@ class FromRefusalsTest {
       warehouse,
       taken
     );
-    assertTrue(
-      refused
-        .errorMessages()
-        .contains(
-          "declare Mapper<Item, Line> LINE_BY_NAME = map(Item.class).to(Line.class)\n    and name it in" +
-            " each(Receipt::items, LINE_BY_NAME)"
-        ),
-      refused::errorMessages
-    );
+    final var said = refused.errorMessages().toString();
+    assertTrue(said.contains(".each(Receipt::items, LINE_BY_NAME)"), said);
+    assertTrue(said.contains("with   Mapper<Item, Line> LINE_BY_NAME = map(Item.class).to(Line.class)"), said);
   }
 }

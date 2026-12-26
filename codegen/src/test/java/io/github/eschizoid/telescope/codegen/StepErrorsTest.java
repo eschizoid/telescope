@@ -67,33 +67,49 @@ class StepErrorsTest {
       Arguments.of(
         "a forgotten step, one property leading to it",
         ".set(ExportRow::zip).from(Customer::contact, Address::zip)",
-        "M.EXPORT: Address::zip does not take what Customer::contact gives, a Contact\n" +
-          "  Write from(Customer::contact, Contact::address, Address::zip)"
+        "M.EXPORT cannot read zip: Address::zip takes an Address, and is handed a Contact\n" +
+          "\n" +
+          "    .set(ExportRow::zip).from(Customer::contact, Address::zip)\n" +
+          "\n" +
+          "    Write  .set(ExportRow::zip).from(Customer::contact, Contact::address, Address::zip)"
       ),
       Arguments.of(
         "a forgotten step, two properties leading to it",
         ".set(ExportRow::zip).from(Customer::route, Address::zip)",
-        "M.EXPORT: Address::zip does not take what Customer::route gives, a Route\n" +
-          "  Address::zip takes an Address, which Route holds as billing and shipping: write the step for the one you" +
-          " mean before it"
+        "M.EXPORT cannot read zip: Address::zip takes an Address, and is handed a Route\n" +
+          "\n" +
+          "    .set(ExportRow::zip).from(Customer::route, Address::zip)\n" +
+          "\n" +
+          "    Write  .set(ExportRow::zip).from(Customer::route, Route::…, Address::zip)  the property of Route that" +
+          " holds an Address: billing or shipping"
       ),
       Arguments.of(
         "a step of the wrong type",
         ".set(ExportRow::zip).from(Customer::contact, Contact::email, Address::zip)",
-        "M.EXPORT: Address::zip does not take what Contact::email gives, a String\n" +
-          "  Address::zip takes an Address: write the step that turns a String into one before it"
+        "M.EXPORT cannot read zip: Address::zip takes an Address, and is handed a String\n" +
+          "\n" +
+          "    .set(ExportRow::zip).from(Customer::contact, Contact::email, Address::zip)\n" +
+          "\n" +
+          "    Write  .set(ExportRow::zip).from(Customer::contact, Contact::email, …, Address::zip)  a step that turns" +
+          " a String into an Address"
       ),
       Arguments.of(
         "a first step of the target",
         ".set(ExportRow::zip).from(ExportRow::number)",
-        "M.EXPORT: from(ExportRow::number) reads ExportRow, the class the mapper fills; a from reads Customer\n" +
-          "  Write from(Customer::number)"
+        "M.EXPORT cannot read zip: ExportRow::number reads an ExportRow, the class the mapper fills\n" +
+          "\n" +
+          "    .set(ExportRow::zip).from(ExportRow::number)\n" +
+          "\n" +
+          "    Write  .set(ExportRow::zip).from(Customer::number)"
       ),
       Arguments.of(
         "a first step that does not take the source",
         ".set(ExportRow::zip).from(Contact::email)",
-        "M.EXPORT: Contact::email does not take what the mapper reads, a Customer\n" +
-          "  Write from(Customer::contact, Contact::email)"
+        "M.EXPORT cannot read zip: Contact::email takes a Contact, and is handed a Customer\n" +
+          "\n" +
+          "    .set(ExportRow::zip).from(Contact::email)\n" +
+          "\n" +
+          "    Write  .set(ExportRow::zip).from(Customer::contact, Contact::email)"
       ),
       Arguments.of(
         "a method its class does not have, a property near the name",
@@ -110,7 +126,12 @@ class StepErrorsTest {
       Arguments.of(
         "an orElse the property cannot hold",
         ".set(ExportRow::zip).from(Customer::contact, Contact::address, Address::zip).orElse(5)",
-        "M.EXPORT: orElse(5) gives an int, which the zip property, a String, cannot hold\n  Give orElse a String"
+        "M.EXPORT cannot use orElse(5) for zip: it is a String\n" +
+          "\n" +
+          "    ExportRow.zip  String\n" +
+          "    orElse(5)      int\n" +
+          "\n" +
+          "    Write  .orElse(…)  a String"
       )
     );
   }
@@ -124,7 +145,7 @@ class StepErrorsTest {
       .diagnostics()
       .stream()
       .filter(d -> d.getKind() == Diagnostic.Kind.ERROR || d.getKind() == Diagnostic.Kind.WARNING)
-      .map(d -> d.getMessage(Locale.ROOT).replace("\n    ", "\n  "))
+      .map(d -> d.getMessage(Locale.ROOT).replace("\n  ", "\n"))
       .toList();
     assertEquals(List.of(error), reported, mistake);
   }
@@ -213,7 +234,7 @@ class StepErrorsTest {
       )
     );
     assertTrue(
-      compiled.errorMessages().toString().contains("takes an Ad: write the step that turns an S into one"),
+      compiled.errorMessages().toString().contains("takes an Ad, and is handed an S"),
       compiled::errorMessages
     );
   }

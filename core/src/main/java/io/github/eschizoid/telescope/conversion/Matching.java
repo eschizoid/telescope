@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -115,9 +114,11 @@ public final class Matching<H, S> {
       final Collection<? extends S> sent,
       final ApplyCode<? super S, ?> code
     ) {
-      if (sent == null || sent.stream().allMatch(element -> nothing(element, code))) return new Matching<>(
+      if (sent == null || sendsNothing(sent, code)) return new Matching<>(
         collection(),
-        List.of(),
+        NO_PAIRS,
+        NO_INDICES,
+        0,
         List.of(),
         List.of(),
         List.of()
@@ -128,6 +129,15 @@ public final class Matching<H, S> {
         throw new IllegalStateException(ApplyWording.eachUnmatched(field, word, mapper, line));
       }
       return matched(held, sent, false, listed(sent), code);
+    }
+
+    /**
+     * Whether every element of {@code sent}, sent on an {@code update}, has no key and sends
+     * nothing.
+     */
+    private static <S> boolean sendsNothing(final Collection<? extends S> sent, final ApplyCode<? super S, ?> code) {
+      for (final var element : sent) if (!nothing(element, code)) return false;
+      return true;
     }
 
     /**
@@ -188,7 +198,15 @@ public final class Matching<H, S> {
           at.add(i);
         }
       }
-      final var every = new Matching<H, S>(collection(), List.of(), List.copyOf(added), List.copyOf(at), holding);
+      final var every = new Matching<H, S>(
+        collection(),
+        NO_PAIRS,
+        NO_INDICES,
+        0,
+        List.copyOf(added),
+        List.copyOf(at),
+        holding
+      );
       every.refused.addAll(refused);
       return every;
     }
@@ -200,7 +218,7 @@ public final class Matching<H, S> {
      * @throws RefusedValueException for a null element
      */
     public Matching<H, S> all(final Collection<? extends S> sent) {
-      if (sent == null) return new Matching<>(collection(), List.of(), List.of(), List.of(), List.of());
+      if (sent == null) return new Matching<>(collection(), NO_PAIRS, NO_INDICES, 0, List.of(), List.of(), List.of());
       return every(new ArrayList<>(sent), List.of(), listed(sent)).listed(sent);
     }
 
@@ -236,27 +254,37 @@ public final class Matching<H, S> {
       final boolean listed,
       final ApplyCode<? super S, ?> code
     ) {
-      final var byKey = new HashMap<Object, H>();
+      // Each held element by its key, and each key sent once taken: the map then says both which
+      // held element a key names and whether the key was sent before.
+      final var byKey = HashMap.<Object, Object>newHashMap(held == null ? 0 : held.size());
+      // A replace takes out the held elements no sent key took, by the keys read here, once each.
+      final var heldKeys = removing && held != null ? new Object[held.size()] : null;
+      var at = 0;
       if (held != null) for (final var element : held) {
         final var value = named(heldKey.apply(element));
+        if (heldKeys != null) heldKeys[at++] = value;
         if (value != null && byKey.putIfAbsent(value, element) != null) throw new IllegalStateException(
           ApplyWording.keyHeldTwice(field, path, this.element, key, value)
         );
       }
-      final var matched = new ArrayList<Pair<H, S>>();
-      final var added = new ArrayList<S>();
-      final var addedAt = new ArrayList<Integer>();
-      final var seen = new HashSet<Object>();
-      final var taken = new IdentityHashMap<H, Boolean>();
+      // Each held element a key takes and the sent element, in the order sent, and the sent one's
+      // place, held in two arrays rather than in an object for each pair.
+      final var pairs = new Object[2 * sent.size()];
+      final var indices = new int[sent.size()];
+      var count = 0;
+      // Each list below is made at its first element: a change that adds no element and refuses
+      // nothing makes none of them.
+      List<S> added = null;
+      List<Integer> addedAt = null;
       // A null element, a key sent twice and a key naming no held element are each refused, and the
       // other elements go on, so every refusal of the change is found.
-      final var nulls = new ArrayList<RefusedValueException>();
-      final var keys = new ArrayList<RefusedValueException>();
+      List<RefusedValueException> nulls = null;
+      List<RefusedValueException> keys = null;
       var index = -1;
       for (final var element : sent) {
         index++;
         if (element == null) {
-          nulls.add(nullAt(index, listed));
+          nulls = with(nulls, nullAt(index, listed));
           continue;
         }
         if (code != null && nothing(element, code)) continue;
@@ -265,39 +293,59 @@ public final class Matching<H, S> {
         try {
           value = named(sentKey.apply(element));
         } catch (final RefusedValueException refused) {
-          keys.add(new RefusedValueException(at(index, listed), refused.getReason()));
+          keys = with(keys, new RefusedValueException(at(index, listed), refused.getReason()));
           continue;
         }
         if (value == null) {
-          added.add(element);
-          addedAt.add(index);
+          added = with(added, element);
+          addedAt = with(addedAt, index);
           continue;
         }
-        if (!seen.add(value)) {
-          keys.add(new RefusedValueException(at(index, listed), ApplyWording.keySentTwice(sentName)));
+        final var match = byKey.put(value, TAKEN);
+        if (match == TAKEN) {
+          keys = with(keys, new RefusedValueException(at(index, listed), ApplyWording.keySentTwice(sentName)));
           continue;
         }
-        final var match = byKey.get(value);
         if (match == null) {
-          keys.add(new RefusedValueException(at(index, listed), ApplyWording.keyUnknown(path, this.element, key)));
+          keys = with(
+            keys,
+            new RefusedValueException(at(index, listed), ApplyWording.keyUnknown(path, this.element, key))
+          );
           continue;
         }
-        taken.put(match, Boolean.TRUE);
-        matched.add(new Pair<>(match, element, index));
+        pairs[2 * count] = match;
+        pairs[2 * count + 1] = element;
+        indices[count++] = index;
       }
-      final var removed = new ArrayList<H>();
-      if (removing && held != null) for (final var element : held)
-        if (!taken.containsKey(element)) removed.add(element);
+      // A held element a sent key took is matched; one of no key, or of a key not sent, is removed.
+      List<H> removed = null;
+      if (heldKeys != null) {
+        var place = 0;
+        for (final var element : held) {
+          final var value = heldKeys[place++];
+          if (value == null || byKey.get(value) != TAKEN) removed = with(removed, element);
+        }
+      }
+      // Lists no caller changes, handed over as they are.
       final var matching = new Matching<H, S>(
         collection(),
-        List.copyOf(matched),
-        List.copyOf(added),
-        List.copyOf(addedAt),
-        List.copyOf(removed)
+        pairs,
+        indices,
+        count,
+        added == null ? List.of() : added,
+        addedAt == null ? List.of() : addedAt,
+        removed == null ? List.of() : removed
       );
-      matching.refused.addAll(nulls);
-      matching.refused.addAll(keys);
+      if (nulls != null) matching.refused.addAll(nulls);
+      if (keys != null) matching.refused.addAll(keys);
       return matching;
+    }
+
+    /** {@code list} with {@code element} added, a new list where {@code list} is null. */
+    private static <T> List<T> with(final List<T> list, final T element) {
+      final var into = list != null ? list : new ArrayList<T>();
+      into.add(element);
+      return into;
     }
   }
 
@@ -369,6 +417,24 @@ public final class Matching<H, S> {
     };
   }
 
+  private static final Object[] NO_PAIRS = {};
+  private static final int[] NO_INDICES = {};
+
+  /** The held element of matched pair {@code i}. */
+  @SuppressWarnings("unchecked")
+  private H heldAt(final int i) {
+    return (H) pairs[2 * i];
+  }
+
+  /** The sent element of matched pair {@code i}. */
+  @SuppressWarnings("unchecked")
+  private S sentAt(final int i) {
+    return (S) pairs[2 * i + 1];
+  }
+
+  /** What a key sent once stands for in the map of held elements by key. */
+  private static final Object TAKEN = new Object();
+
   private final String collection;
   private boolean listed = true;
   // The values refused so far, each named inside the sent collection, which build throws together.
@@ -378,21 +444,31 @@ public final class Matching<H, S> {
   private boolean writesInPlace;
   private boolean selfDeciding;
   private Writes early;
-  private final Map<Object, Integer> hashes = new IdentityHashMap<>();
-  private final List<Pair<H, S>> matched;
+  // The hash of each matched element of a set telling its elements apart by the elements
+  // themselves, taken before the change writes into it; null for every other collection.
+  private Map<Object, Integer> hashes;
+  // Each matched held element at 2i and the sent element at 2i + 1, and the sent one's place at
+  // indices[i], for i below count.
+  private final Object[] pairs;
+  private final int[] indices;
+  private final int count;
   private final List<S> added;
   private final List<Integer> addedAt;
   private final List<H> removed;
 
   private Matching(
     final String collection,
-    final List<Pair<H, S>> matched,
+    final Object[] pairs,
+    final int[] indices,
+    final int count,
     final List<S> added,
     final List<Integer> addedAt,
     final List<H> removed
   ) {
     this.collection = collection;
-    this.matched = matched;
+    this.pairs = pairs;
+    this.indices = indices;
+    this.count = count;
     this.added = added;
     this.addedAt = addedAt;
     this.removed = removed;
@@ -419,16 +495,19 @@ public final class Matching<H, S> {
    * before every other write, so the set can be asked what it makes of them.
    */
   public void prepare(final Change<? super H, ? super S> change, final Writes writes) {
-    final var into = selfDeciding ? new Writes() : writes;
+    final var into = selfDeciding ? Writes.undoable() : writes;
     final var before = into.size();
-    if (selfDeciding) for (final var pair : matched) hashes.put(pair.held(), pair.held().hashCode());
-    for (final var pair : matched) {
+    if (selfDeciding) {
+      if (hashes == null) hashes = new IdentityHashMap<>();
+      for (var i = 0; i < count; i++) hashes.put(heldAt(i), heldAt(i).hashCode());
+    }
+    for (var i = 0; i < count; i++) {
       final var made = ContainerCopy.referencesOpen();
-      if (made != null) made.enterElement(collection, position(pair.index()));
+      if (made != null) made.enterElement(collection, position(indices[i]));
       try {
-        change.prepare(pair.held(), pair.sent(), into);
+        change.prepare(heldAt(i), sentAt(i), into);
       } catch (final RefusedValueException one) {
-        refused.add(placed(one, pair.index()));
+        refused.add(placed(one, indices[i]));
       } catch (final RuntimeException failure) {
         throw Changes.failed(refused, failure);
       } finally {
@@ -437,6 +516,89 @@ public final class Matching<H, S> {
     }
     writesInPlace = into.size() > before || into.madeAny();
     if (selfDeciding && writesInPlace) early = into;
+  }
+
+  /**
+   * How a matched held element's change is checked, with no write gathered: every value read and
+   * converted, every getter called and every refusal made, as {@link Change} works it out, each
+   * value it would write stored in {@code values} from {@code at} on, or {@link #UNSENT} where an
+   * update sends none.
+   *
+   * @param <H> a held element
+   * @param <S> a sent element
+   */
+  @FunctionalInterface
+  public interface Check<H, S> {
+    /** Checks the change of {@code sent} into {@code held}: whether it writes anything. */
+    boolean check(H held, S sent, Object[] values, int at);
+  }
+
+  /**
+   * How a matched held element's change, checked already, is written: the values its check stored
+   * in {@code values} from {@code at} on set, reading nothing sent again.
+   *
+   * @param <H> a held element
+   * @param <S> a sent element
+   */
+  @FunctionalInterface
+  public interface Write<H, S> {
+    /**
+     * Writes into {@code held} the values stored from {@code at} on; {@code sent}, the element they
+     * were worked out of, gives the generated code the types of those values, and is not read.
+     */
+    void write(H held, S sent, Object[] values, int at);
+  }
+
+  /**
+   * What a {@link Check} stores for a value an update does not send, which its write leaves out.
+   */
+  public static final Object UNSENT = new Object();
+
+  /** What a write made for every matched element puts back: nothing, since it is never undone. */
+  private static final Runnable KEPT = () -> {};
+
+  /**
+   * As {@link #prepare(Change, Writes)}, for elements whose change only copies sent values: each
+   * matched pair is checked by {@code check}, which stores the {@code slots} values it would write
+   * in one array for every pair, every refusal made as {@link #prepare(Change, Writes)} makes it,
+   * and one write added to {@code writes} sets every pair's values through {@code write}, in their
+   * order, in place of a write per property. Everything sent is read before that write is made. A
+   * set telling its elements apart by the elements themselves, and writes that may be undone, are
+   * worked out by {@code change}, as there.
+   */
+  public void prepare(
+    final Change<? super H, ? super S> change,
+    final Check<? super H, ? super S> check,
+    final Write<? super H, ? super S> write,
+    final int slots,
+    final Writes writes
+  ) {
+    // Writes that may be undone each put back the value they replaced, which only a write per
+    // property remembers.
+    if (selfDeciding || writes.isUndoable()) {
+      prepare(change, writes);
+      return;
+    }
+    final var values = new Object[count * slots];
+    var any = false;
+    for (var i = 0; i < count; i++) {
+      final var made = ContainerCopy.referencesOpen();
+      if (made != null) made.enterElement(collection, position(indices[i]));
+      try {
+        any |= check.check(heldAt(i), sentAt(i), values, i * slots);
+      } catch (final RefusedValueException one) {
+        refused.add(placed(one, indices[i]));
+      } catch (final RuntimeException failure) {
+        throw Changes.failed(refused, failure);
+      } finally {
+        if (made != null) made.leaveElement();
+      }
+    }
+    writesInPlace = any;
+    if (any) writes.add(() -> {
+      for (var i = 0; i < count; i++) write.write(heldAt(i), sentAt(i), values, i * slots);
+      return KEPT;
+    });
   }
 
   /** Whether a {@code replace} made this matching. */
@@ -457,8 +619,8 @@ public final class Matching<H, S> {
   @SuppressWarnings("unchecked")
   <E> List<E> inSentOrder(final List<? extends E> made) {
     if (!replacing || made.size() != added.size()) return null;
-    final var slots = new Object[matched.size() + added.size()];
-    for (final var pair : matched) slots[pair.index()] = pair.held();
+    final var slots = new Object[count + added.size()];
+    for (var i = 0; i < count; i++) slots[indices[i]] = heldAt(i);
     for (var i = 0; i < made.size(); i++) slots[addedAt.get(i)] = made.get(i);
     final var order = new ArrayList<E>(slots.length);
     for (final var slot : slots) order.add((E) slot);
@@ -484,7 +646,9 @@ public final class Matching<H, S> {
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   boolean moved(final Collection<?> held) {
-    for (final var entry : hashes.entrySet()) if (entry.getKey().hashCode() != entry.getValue()) return true;
+    if (hashes != null) for (final var entry : hashes.entrySet()) {
+      if (entry.getKey().hashCode() != entry.getValue()) return true;
+    }
     if (!(held instanceof SortedSet<?> sorted)) return false;
     final var order = (Comparator<Object>) (sorted.comparator() != null
       ? sorted.comparator()
@@ -571,6 +735,8 @@ public final class Matching<H, S> {
 
   /** Each held element a sent key matches, with the sent element. */
   public List<Pair<H, S>> matched() {
+    final var matched = new ArrayList<Pair<H, S>>(count);
+    for (var i = 0; i < count; i++) matched.add(new Pair<>(heldAt(i), sentAt(i), indices[i]));
     return matched;
   }
 
@@ -591,8 +757,9 @@ public final class Matching<H, S> {
    * into, so a persistence module can increment the owner's version.
    */
   public void changed(final Object owner, final String property, final Object collection, final boolean reordered) {
-    final var inPlace = new ArrayList<Object>(matched.size());
-    for (final var pair : matched) inPlace.add(pair.held());
+    if (!ContainerCopy.tracksChanges()) return;
+    final var inPlace = new ArrayList<Object>(count);
+    for (var i = 0; i < count; i++) inPlace.add(heldAt(i));
     final var members =
       !added.isEmpty() || !removed.isEmpty() || (reordered && ContainerCopy.orderStored(owner, property));
     ContainerCopy.changed(owner, property, collection, members, inPlace);

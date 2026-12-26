@@ -142,9 +142,13 @@ too: `RECEIPT.map(order)`. `with` hands it your objects. [The guide](docs/mappin
 Telescope checks every mapper while your code compiles. Next month someone adds `giftNote` to the receipt:
 
 ```text
-OrderMappers.RECEIPT: nothing fills Receipt.giftNote from Order
-    Add giftNote to Order, or set(Receipt::giftNote).from(...)
-    To leave it empty on purpose: set(Receipt::giftNote).to(null)
+OrderMappers.RECEIPT cannot fill giftNote: Order has no giftNote
+
+    Order             has no giftNote
+    Receipt.giftNote  String
+
+    Write  .set(Receipt::giftNote).from(…)   the property of Order that holds it
+    or     .set(Receipt::giftNote).to(null)  left empty on purpose
 ```
 
 - **Two payment cases it cannot tell apart stop the build too.** Give `Card` an `email` and it fits both `CardView` and
@@ -249,8 +253,13 @@ Mapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
 nobody maps it, the build stops:
 
 ```text
-OrderMappers.STATUS: nothing says what Status.REFUNDED becomes
-    Add REFUNDED to StatusView, or set(StatusView....).from(Status.REFUNDED)
+OrderMappers.STATUS cannot map Status.REFUNDED: StatusView has no REFUNDED
+
+    Status.REFUNDED
+    StatusView       NEW, PAID, CLOSED
+
+    Write  .set(StatusView.…).from(Status.REFUNDED)  the constant it becomes
+    or     add REFUNDED to StatusView
 ```
 
 Like every mapper, `STATUS` is used only where you name it: as the last step of a `from` for one value, as `RECEIPT` is

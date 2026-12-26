@@ -65,7 +65,7 @@ class SameClassUnnamedTest {
     );
     return compiled.success()
       ? "compiled"
-      : compiled.errors().getFirst().getMessage(Locale.ROOT).replace(q + ".", "").replace("\n    ", "\n  ");
+      : compiled.errors().getFirst().getMessage(Locale.ROOT).replace(q + ".", "").replace("\n  ", "\n");
   }
 
   @Test

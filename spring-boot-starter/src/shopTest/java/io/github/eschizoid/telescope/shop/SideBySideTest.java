@@ -202,7 +202,7 @@ class SideBySideTest {
       "Unmapped target property: \"giftNote\"."
     );
     assertThat(telescopeErrors(Map.of("Receipt", giftNote), List.of())).anySatisfy(error ->
-      assertThat(error).contains("nothing fills Receipt.giftNote from Order")
+      assertThat(error).contains("RECEIPT cannot fill giftNote: Order has no giftNote")
     );
     final var cash = List.of(ProcessorHarness.source(PACKAGE + ".Cash", CASH));
     assertThat(

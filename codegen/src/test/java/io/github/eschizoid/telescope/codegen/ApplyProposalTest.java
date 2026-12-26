@@ -78,7 +78,7 @@ class ApplyProposalTest {
       .diagnostics()
       .stream()
       .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
-      .map(d -> d.getMessage(null).replace("\n    ", "\n  "))
+      .map(d -> d.getMessage(null).replace("\n  ", "\n"))
       .collect(Collectors.joining("\n"));
     assertEquals(words, errors);
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), ProcessorHarness.source("fix.C", broken));
