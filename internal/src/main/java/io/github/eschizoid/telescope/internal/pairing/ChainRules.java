@@ -388,18 +388,14 @@ public final class ChainRules<T> {
           if (
             props.sameType(props.rawType(s), rootSource) && props.sameType(props.rawType(t), rootTarget)
           ) return false;
-          // A case of the chain's own sealed source converts by name, through no property
-          // a
-          // word could name a mapper on: another mapper of the pair in the chain's own
-          // class with
-          // words of its own is refused, as its words would not run, and one with none
-          // converts it
-          // as by name does.
+          // A case of the chain's own sealed source converts by name, through no
+          // property a word could name a mapper on: another mapper of the pair the
+          // world knows of with words of its own is refused, as its words would not
+          // run, and one with none converts it as by name does.
           if (around.size() == 1 && props.isSealedType(rootSource) && props.isSealedType(rootTarget)) {
             final var worded = new ArrayList<String>();
             final var others = declaredBy.apply(s, t);
-            if (others != null) for (final var each : others)
-              if (!each.wordless() && own(each, field)) worded.add(each.label());
+            if (others != null) for (final var each : others) if (!each.wordless()) worded.add(each.label());
             if (worded.isEmpty()) return false;
             if (refusedPairs.add(key(s, t))) otherRefusals.add(
               ChainWording.caseMappedElsewhere(

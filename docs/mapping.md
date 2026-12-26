@@ -540,7 +540,9 @@ OrderMappers.RECEIPT: no case of PaymentView can take PayPal of Payment, since e
 `CARD = map(Card.class).to(CardView.class).set(CardView::last4).from(Card::number, Masks::lastFour)` beside
 `PAYMENT = map(Payment.class).to(PaymentView.class)` would never run its words. The build refuses `PAYMENT`, naming both
 mappers: write a method of your own whose `switch` hands each case to its mapper, `case Card card -> CARD.map(card)`, or
-take the words off `CARD`. A mapper of the case with no words converts it as by name does, and is no mistake.
+take the words off `CARD`. A mapper of the case with no words, or with an `except` alone, converts it as by name does,
+and is no mistake. The processor finds such a mapper anywhere in the compilation; without it, the running program finds
+one in the mapper's class, the classes nested in it and the interfaces it extends, and none elsewhere.
 
 **A field filled twice:**
 

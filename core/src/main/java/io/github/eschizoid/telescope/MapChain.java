@@ -36,6 +36,7 @@ import java.text.Format;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -1504,30 +1505,47 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /**
-   * The other chains of this chain's class mapping a pair of cases of its two sealed interfaces, as
-   * the shared check asks for them: each by its field, and whether it has words. Null where the
-   * chain's own pair is not two sealed interfaces: below any other pair the runtime path asks of no
-   * other chain.
+   * The other chains mapping a pair of cases of this chain's two sealed interfaces, as the shared
+   * check asks for them, each by its field and whether it has words: those of the chain's class, of
+   * the classes nested in it and of the interfaces it extends, which is what the running program
+   * can know of. Null where the chain's own pair is not two sealed interfaces: below any other pair
+   * the runtime path asks of no other chain.
    */
   private BiFunction<Type, Type, List<ChainRules.Declared>> caseMappers() {
     if (caller == null || !source.isSealed() || !target.isSealed()) return null;
-    final var chains = RuntimePaths.chainsOf(caller);
+    final var classes = new LinkedHashSet<Class<?>>();
+    reachedFrom(caller, classes);
     return (from, to) -> {
       final var found = new ArrayList<ChainRules.Declared>();
-      for (final var entry : chains.entrySet()) {
-        final var chain = entry.getValue();
-        if (chain == this || chain.source != from || chain.target != to) continue;
-        found.add(
-          new ChainRules.Declared(
-            caller.getSimpleName() + "." + entry.getKey(),
-            entry.getKey(),
-            caller.getName(),
-            chain.words.isEmpty()
-          )
-        );
+      for (final var type : classes) {
+        for (final var entry : RuntimePaths.chainsOf(type).entrySet()) {
+          final var chain = entry.getValue();
+          if (chain == this || chain.source != from || chain.target != to) continue;
+          found.add(
+            new ChainRules.Declared(
+              type.getSimpleName() + "." + entry.getKey(),
+              entry.getKey(),
+              type.getName(),
+              chain.words.isEmpty()
+            )
+          );
+        }
       }
       return found;
     };
+  }
+
+  /**
+   * {@code type}, every class nested in it and every interface it extends, added to {@code into}.
+   */
+  private static void reachedFrom(final Class<?> type, final Set<Class<?>> into) {
+    if (!into.add(type)) return;
+    try {
+      for (final var nested : type.getDeclaredClasses()) reachedFrom(nested, into);
+    } catch (final SecurityException | LinkageError e) {
+      // Nested classes the program cannot list are left out.
+    }
+    for (final var parent : type.getInterfaces()) reachedFrom(parent, into);
   }
 
   /**
