@@ -791,6 +791,9 @@ public final class ApplyRules<T> {
     final var sentProperty = word.reads() == null ? null : sentProps.get(word.reads());
     if (
       !props.isAssignable(props.erasure(word.elementHeld()), props.erasure(property.member())) ||
+      // An updater changes only an object of its class: one of a subclass cannot change what the
+      // property may hold.
+      !props.isAssignable(props.erasure(property.member()), props.erasure(word.elementHeld())) ||
       (sentProperty != null &&
         !props.isAssignable(props.erasure(sentProperty.member()), props.erasure(word.elementSent())))
     ) {
@@ -985,7 +988,7 @@ public final class ApplyRules<T> {
     }
     read.add(sentAs);
     final var heldElement = element(heldType);
-    final var sentElement = element(sentProperty.member());
+    final var sentElement = sentElement(sentProperty.member());
     if (!container(sentProperty.member())) {
       refusals.add(
         ApplyWording.eachSentNoContainer(
@@ -1003,6 +1006,7 @@ public final class ApplyRules<T> {
       heldElement == null ||
       sentElement == null ||
       !props.isAssignable(word.elementHeld(), heldElement) ||
+      !props.isAssignable(props.erasure(heldElement), props.erasure(word.elementHeld())) ||
       !props.isAssignable(sentElement, word.elementSent())
     ) {
       refusals.add(
@@ -1657,6 +1661,20 @@ public final class ApplyRules<T> {
       props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.COLLECTION) ||
       props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.MAP)
     );
+  }
+
+  /**
+   * The element type of the sent collection {@code type}: as {@link #element}, a wildcard extending
+   * a class read as that class, which every element sent is.
+   */
+  private T sentElement(final T type) {
+    if (!props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.COLLECTION)) return null;
+    final var arguments = props.typeArgumentsAs(type, PropertySystem.WellKnown.COLLECTION);
+    if (arguments.size() != 1) return null;
+    final var argument = arguments.getFirst();
+    if (!props.isWildcard(argument)) return argument;
+    final var upper = props.upperBound(argument);
+    return upper == null || props.lowerBound(argument) != null ? null : upper;
   }
 
   /** The element of a collection type, or null. */

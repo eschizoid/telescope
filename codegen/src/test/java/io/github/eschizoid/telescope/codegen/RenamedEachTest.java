@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -116,6 +117,7 @@ class RenamedEachTest {
       source("VL", "public record VL(List<L> lines) {}"),
       source("ES", "public record ES(List<? extends I> lines) {}"),
       source("OneI", "public record OneI(I item) {}"),
+      source("WC", "public record WC(List<? extends Edit> items) {}"),
       source(
         "Makers",
         "@SuppressWarnings({\"unchecked\", \"rawtypes\"})\n" +
@@ -159,6 +161,7 @@ class RenamedEachTest {
           "  Updater<NewC, Cart> CART_RENAMED = apply(NewC.class).to(Cart.class).set(Cart::getLines).from(NewC::items, EDIT);\n" +
           "  Mapper<I, Label> LABEL = map(I.class).to(Label.class);\n" +
           "  Mapper<OneI, VL> STEPPED = map(OneI.class).to(VL.class).set(VL::lines).from(o -> Makers.LINES.map(o.item()));\n" +
+          "  Updater<WC, Cart> CART_WILD = apply(WC.class).to(Cart.class).set(Cart::getLines).from(WC::items, EDIT);\n" +
           "  Mapper<ES, VL> EXTENDED = map(ES.class).to(VL.class).each(VL::lines, LINE);\n" +
           "  Mapper<Over, VL> OVERLOADED = map(Over.class).to(VL.class).set(VL::lines).from(Over::getItems, LINE);\n" +
           "  Mapper<Sub, VL> INHERITED = map(Sub.class).to(VL.class).set(VL::lines).from(Sub::getItems, LINE);\n" +
@@ -245,6 +248,10 @@ class RenamedEachTest {
           "  }\n" +
           "  public static String stepped() {\n" +
           "    return of(M.STEPPED.map(new OneI(i(\"a\", 1)))) + \" \" + of(M.STEPPED.map(new OneI(null)));\n" +
+          "  }\n" +
+          "  public static String wild() {\n" +
+          "    final var edits = List.of(new Edit(2L, null, 9), new Edit(null, \"h\", 1));\n" +
+          "    return of(M.CART_WILD.update(cart(), new WC(edits)).getLines());\n" +
           "  }\n" +
           "  public static String extended() {\n" +
           "    return of(M.EXTENDED.map(new ES(List.of(i(\"a\", 1)))));\n" +
@@ -455,6 +462,68 @@ class RenamedEachTest {
           "  Mapper<S, T> WRONG = map(S.class).to(T.class).set(T::lines).from(S::items, WHOLE);\n"
       )
     );
+  }
+
+  @Test
+  @DisplayName("an updater named after a step takes a sent list of a wildcard extending its class, as map does")
+  void anUpdaterTakesAWildcardList() {
+    final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "wild");
+    assertEquals(runtime, ApplyColumns.run(columns.generated, "re.Probe", "wild"));
+    assertEquals("[1 s1 x1, 2 s2 x9, 3 s3 x3, null h x1]", runtime);
+  }
+
+  @Test
+  @DisplayName("an updater of a subclass named for a property held as its superclass is refused, naming both")
+  @SuppressWarnings("unchecked")
+  void anUpdaterOfASubclassIsRefused() throws ReflectiveOperationException {
+    final var files = new String[] {
+      "$.Part",
+      "public class Part { private String name; public Part() {}" +
+      " public String getName() { return name; } public void setName(final String v) { name = v; } }",
+      "$.SubPart",
+      "public class SubPart extends Part { public SubPart() {} }",
+      "$.Holder",
+      "public class Holder { private Part part; public Holder() {}" +
+      " public Part getPart() { return part; } public void setPart(final Part v) { part = v; } }",
+      "$.PartEdit",
+      "public record PartEdit(String name) {}",
+      "$.HolderEdit",
+      "public record HolderEdit(PartEdit part) {}",
+      "$.W",
+      "import static io.github.eschizoid.telescope.Telescope.apply;\n" +
+      "import io.github.eschizoid.telescope.conversion.Updater;\n" +
+      "public interface W {\n" +
+      "  Updater<PartEdit, SubPart> SUB = apply(PartEdit.class).to(SubPart.class);\n" +
+      "  Updater<HolderEdit, Holder> WRONG = apply(HolderEdit.class).to(Holder.class)\n" +
+      "    .set(Holder::getPart).from(HolderEdit::part, SUB);\n" +
+      "}\n",
+    };
+    final var q = CrossPathCorpusTest.PACKAGE + ".resub";
+    final var processed = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      CrossPathCorpusTest.sourcesOf(q, files)
+    );
+    assertFalse(processed.success(), "the processor refuses an updater of a subclass");
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), CrossPathCorpusTest.sourcesOf(q, files));
+    assertTrue(plain.success(), plain::errorMessages);
+    final var classes = CrossPathCorpusTest.loadedApart(plain);
+    final var updater = (Updater<Object, Object>) classes.get(q + ".W").getField("WRONG").get(null);
+    String thrown;
+    try {
+      updater.update(
+        classes.get(q + ".Holder").getConstructor().newInstance(),
+        classes
+          .get(q + ".HolderEdit")
+          .getConstructors()[0].newInstance(classes.get(q + ".PartEdit").getConstructors()[0].newInstance("a"))
+      );
+      thrown = "accepted";
+    } catch (final IllegalStateException refused) {
+      thrown = refused.getMessage();
+    }
+    final var compiled = firstTwo(processed.errors().getFirst().getMessage(Locale.ROOT));
+    assertEquals(compiled, firstTwo(thrown));
+    assertTrue(compiled.contains("which changes SubPart") && compiled.contains("holds Part"), compiled);
   }
 
   @Test

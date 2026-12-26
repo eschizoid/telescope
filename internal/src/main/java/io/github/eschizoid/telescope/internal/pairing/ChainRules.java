@@ -2052,8 +2052,26 @@ public final class ChainRules<T> {
     final String step
   ) {
     final var made = props.erasure(mapperTarget);
-    if (props.typeParameters(made).isEmpty() || !namesArguments(holds)) return null;
+    if (!namesArguments(holds)) return null;
     final var taken = props.erasure(mapperSource);
+    // A class fixing the held class's arguments through its supertypes says them: they agree with
+    // the property's, or what the mapper makes is another value.
+    final var fixed = props.declaredArgumentsAs(made, props.erasure(holds));
+    if (!fixed.isEmpty() && fixed.stream().noneMatch(props::mentionsTypeVariable)) {
+      if (agree(fixed, props.typeArguments(holds))) return null;
+      final var shownFixed = new ArrayList<String>(fixed.size());
+      for (final var argument : fixed) shownFixed.add(shown(argument));
+      return ChainWording.otherArguments(
+        field,
+        word,
+        place,
+        shown(holds),
+        props.simpleName(taken),
+        props.simpleName(made),
+        props.simpleName(props.erasure(holds)) + "<" + String.join(", ", shownFixed) + ">"
+      );
+    }
+    if (props.typeParameters(made).isEmpty()) return null;
     if (
       !props.typeParameters(taken).isEmpty() &&
       namesArguments(gives) &&
@@ -2075,6 +2093,24 @@ public final class ChainRules<T> {
       props.simpleName(made),
       props.typeParameters(taken).isEmpty() || rules.containerViewOf(gives) != null ? step : null
     );
+  }
+
+  /**
+   * Whether the arguments {@code fixed} a class gives agree with {@code held}, the arguments a
+   * property declares: the same type, or within a wildcard's bounds.
+   */
+  private boolean agree(final List<T> fixed, final List<T> held) {
+    if (fixed.size() != held.size()) return false;
+    for (var i = 0; i < fixed.size(); i++) {
+      final var argument = held.get(i);
+      if (props.isWildcard(argument)) {
+        final var upper = props.upperBound(argument);
+        if (upper != null && !props.isAssignable(props.erasure(fixed.get(i)), props.erasure(upper))) return false;
+        continue;
+      }
+      if (!props.sameType(fixed.get(i), argument)) return false;
+    }
+    return true;
   }
 
   /** Whether {@code type} gives a type argument that is no wildcard. */

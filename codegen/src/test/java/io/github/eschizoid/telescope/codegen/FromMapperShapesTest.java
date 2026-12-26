@@ -18,13 +18,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@code from(step, MAPPER)} over every pairing of a source property and a target property, each of
- * an object, a generic object, a list, a set, a map, an {@code Optional} or a raw list, with a
- * mapper of an element, a mapper of a generic class and a mapper taking another class. The word's
- * signature names no types, so what javac checked once is decided when the mapper is built, by one
- * rule for both paths: each cell gives the same answer on the runtime path and as generated code,
- * no cell throws a {@code ClassCastException}, and the cells that convert are the ones the rule
- * accepts.
+ * {@code from(step, MAPPER)} over every pairing of a source property, a target property and a
+ * mapper. The word's signature names no types, so what javac checked once is decided when the
+ * mapper is built, by one rule for both paths: each cell gives the same answer on the runtime path
+ * and as generated code, no cell throws a {@code ClassCastException}, and the cells that convert
+ * are the ones the rule accepts. One table pairs the shapes a property takes, an object, a generic
+ * object, a list, a set, a map, an {@code Optional}, a raw list and a wildcard list; the other a
+ * class hierarchy, a generic class, a subclass fixing its argument and one passing it through, on
+ * the source, the target and the mapper.
  */
 class FromMapperShapesTest {
 
@@ -33,34 +34,127 @@ class FromMapperShapesTest {
     "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
     "import java.util.*;\n";
 
-  /** Each source shape: its name, the type of its property, and the value a cell maps. */
-  private static final Map<String, String> SOURCES = new LinkedHashMap<>();
+  /**
+   * A table: the type of each source and each target property by name, each mapper's declaration by
+   * field, and the cells that convert, each with its value, in the order the table walks them.
+   */
+  private record Table(
+    String pkg,
+    Map<String, String> sources,
+    Map<String, String> targets,
+    Map<String, String> mappers,
+    List<String> converts
+  ) {}
 
-  /** Each target shape: its name and the type of its property. */
-  private static final Map<String, String> TARGETS = new LinkedHashMap<>();
+  /** The classes both tables read. */
+  private static final String[] CLASSES = {
+    "$.X",
+    "public record X(String v) {}",
+    "$.Y",
+    "public record Y(String v) {}",
+    "$.Z",
+    "public record Z(String v) {}",
+    "$.Bx",
+    "public record Bx<T>(T q) {}",
+    "$.By",
+    "public record By<T>(T q) {}",
+    "$.Base",
+    "public class Base<T> {\n" +
+    "  private T v;\n" +
+    "  public Base() {}\n" +
+    "  public T getV() { return v; }\n" +
+    "  public void setV(final T v) { this.v = v; }\n" +
+    "  public String toString() { return getClass().getSimpleName() + \"[\" + v + \"]\"; }\n" +
+    "}",
+    "$.StrBase",
+    "public class StrBase extends Base<String> {\n  public StrBase() {}\n}",
+    "$.PassBase",
+    "public class PassBase<T> extends Base<T> {\n  public PassBase() {}\n}",
+  };
 
-  /** Each mapper a cell names: its field and its declaration. */
-  private static final Map<String, String> MAPPERS = new LinkedHashMap<>();
+  private static Table shapes() {
+    final var sources = new LinkedHashMap<String, String>();
+    sources.put("obj", "X");
+    sources.put("gen", "Bx<String>");
+    sources.put("list", "List<X>");
+    sources.put("set", "Set<X>");
+    sources.put("map", "Map<String, X>");
+    sources.put("opt", "Optional<X>");
+    sources.put("raw", "List");
+    sources.put("ext", "List<? extends X>");
+    final var targets = new LinkedHashMap<String, String>();
+    targets.put("obj", "Y");
+    targets.put("gen", "By<String>");
+    targets.put("geni", "By<Integer>");
+    targets.put("list", "List<Y>");
+    targets.put("set", "Set<Y>");
+    targets.put("map", "Map<String, Y>");
+    targets.put("opt", "Optional<Y>");
+    final var mappers = new LinkedHashMap<String, String>();
+    mappers.put("LINE", "Mapper<X, Y> LINE = map(X.class).to(Y.class);");
+    mappers.put("GEN", "@SuppressWarnings(\"rawtypes\") Mapper<Bx, By> GEN = map(Bx.class).to(By.class);");
+    mappers.put("OTHER", "Mapper<Z, Y> OTHER = map(Z.class).to(Y.class);");
+    return new Table(
+      "fms",
+      sources,
+      targets,
+      mappers,
+      List.of(
+        "F_obj_obj_LINE T_obj[p=Y[v=a]]",
+        "F_gen_gen_GEN T_gen[p=By[q=a]]",
+        "F_list_list_LINE T_list[p=[Y[v=a]]]",
+        "F_list_set_LINE T_set[p=[Y[v=a]]]",
+        "F_set_list_LINE T_list[p=[Y[v=a]]]",
+        "F_set_set_LINE T_set[p=[Y[v=a]]]",
+        "F_map_map_LINE T_map[p={k=Y[v=a]}]",
+        "F_opt_opt_LINE T_opt[p=Optional[Y[v=a]]]",
+        "F_ext_list_LINE T_list[p=[Y[v=a]]]",
+        "F_ext_set_LINE T_set[p=[Y[v=a]]]"
+      )
+    );
+  }
 
-  static {
-    SOURCES.put("obj", "X");
-    SOURCES.put("gen", "Bx<String>");
-    SOURCES.put("list", "List<X>");
-    SOURCES.put("set", "Set<X>");
-    SOURCES.put("map", "Map<String, X>");
-    SOURCES.put("opt", "Optional<X>");
-    SOURCES.put("raw", "List");
-    SOURCES.put("ext", "List<? extends X>");
-    TARGETS.put("obj", "Y");
-    TARGETS.put("gen", "By<String>");
-    TARGETS.put("geni", "By<Integer>");
-    TARGETS.put("list", "List<Y>");
-    TARGETS.put("set", "Set<Y>");
-    TARGETS.put("map", "Map<String, Y>");
-    TARGETS.put("opt", "Optional<Y>");
-    MAPPERS.put("LINE", "Mapper<X, Y> LINE = map(X.class).to(Y.class);");
-    MAPPERS.put("GEN", "@SuppressWarnings(\"rawtypes\") Mapper<Bx, By> GEN = map(Bx.class).to(By.class);");
-    MAPPERS.put("OTHER", "Mapper<Z, Y> OTHER = map(Z.class).to(Y.class);");
+  private static Table hierarchy() {
+    final var sources = new LinkedHashMap<String, String>();
+    sources.put("obj", "X");
+    sources.put("list", "List<X>");
+    sources.put("sb", "StrBase");
+    sources.put("bs", "Base<String>");
+    sources.put("lbs", "List<Base<String>>");
+    sources.put("lsb", "List<StrBase>");
+    final var targets = new LinkedHashMap<String, String>();
+    targets.put("obj", "Y");
+    targets.put("tbs", "Base<String>");
+    targets.put("tbi", "Base<Integer>");
+    targets.put("tsb", "StrBase");
+    targets.put("list", "List<Y>");
+    targets.put("tlbs", "List<Base<String>>");
+    targets.put("tlbi", "List<Base<Integer>>");
+    final var mappers = new LinkedHashMap<String, String>();
+    mappers.put("LINE", "Mapper<X, Y> LINE = map(X.class).to(Y.class);");
+    mappers.put("XSB", "Mapper<X, StrBase> XSB = map(X.class).to(StrBase.class);");
+    mappers.put("XPB", "@SuppressWarnings(\"rawtypes\") Mapper<X, PassBase> XPB = map(X.class).to(PassBase.class);");
+    mappers.put("SBY", "Mapper<StrBase, Y> SBY = map(StrBase.class).to(Y.class);");
+    mappers.put("BY", "@SuppressWarnings(\"rawtypes\") Mapper<Base, Y> BY = map(Base.class).to(Y.class);");
+    return new Table(
+      "fmh",
+      sources,
+      targets,
+      mappers,
+      List.of(
+        "F_obj_obj_LINE T_obj[p=Y[v=a]]",
+        "F_obj_tbs_XSB T_tbs[p=StrBase[a]]",
+        "F_obj_tsb_XSB T_tsb[p=StrBase[a]]",
+        "F_list_list_LINE T_list[p=[Y[v=a]]]",
+        "F_list_tlbs_XSB T_tlbs[p=[StrBase[a]]]",
+        "F_sb_obj_SBY T_obj[p=Y[v=a]]",
+        "F_sb_obj_BY T_obj[p=Y[v=a]]",
+        "F_bs_obj_BY T_obj[p=Y[v=a]]",
+        "F_lbs_list_BY T_list[p=[Y[v=a]]]",
+        "F_lsb_list_SBY T_list[p=[Y[v=a]]]",
+        "F_lsb_list_BY T_list[p=[Y[v=a]]]"
+      )
+    );
   }
 
   /** The value a source of {@code shape} holds in a cell. */
@@ -74,28 +168,26 @@ class FromMapperShapesTest {
       case "set" -> Set.of(x);
       case "map" -> Map.of("k", x);
       case "opt" -> Optional.of(x);
+      case "sb" -> base(classes, q, "StrBase");
+      case "bs" -> base(classes, q, "Base");
+      case "lbs" -> List.of(base(classes, q, "Base"));
+      case "lsb" -> List.of(base(classes, q, "StrBase"));
       default -> throw new IllegalArgumentException(shape);
     };
   }
 
-  private static String field(final String source, final String target, final String mapper) {
-    return "F_" + source + "_" + target + "_" + mapper;
+  /** A {@code name}, a class of the hierarchy, holding {@code "a"}. */
+  private static Object base(final Map<String, Class<?>> classes, final String q, final String name)
+    throws ReflectiveOperationException {
+    final var made = classes.get(q + "." + name).getConstructor().newInstance();
+    made.getClass().getMethod("setV", Object.class).invoke(made, "a");
+    return made;
   }
 
-  /** The sources of the table, the holder of the cells holding only {@code cells}. */
-  private static List<JavaFileObject> sources(final String q, final List<String> cells) {
-    final var files = new ArrayList<String>();
-    files.add("$.X");
-    files.add("public record X(String v) {}");
-    files.add("$.Y");
-    files.add("public record Y(String v) {}");
-    files.add("$.Z");
-    files.add("public record Z(String v) {}");
-    files.add("$.Bx");
-    files.add("public record Bx<T>(T q) {}");
-    files.add("$.By");
-    files.add("public record By<T>(T q) {}");
-    for (final var source : SOURCES.entrySet()) {
+  /** The sources of {@code table}, the holder of the cells holding only {@code cells}. */
+  private static JavaFileObject[] sources(final Table table, final String q, final List<String> cells) {
+    final var files = new ArrayList<>(List.of(CLASSES));
+    for (final var source : table.sources().entrySet()) {
       files.add("$.S_" + source.getKey());
       files.add(
         "import java.util.*;\n@SuppressWarnings(\"rawtypes\") public record S_" +
@@ -105,12 +197,12 @@ class FromMapperShapesTest {
           " p) {}"
       );
     }
-    for (final var target : TARGETS.entrySet()) {
+    for (final var target : table.targets().entrySet()) {
       files.add("$.T_" + target.getKey());
       files.add("import java.util.*;\npublic record T_" + target.getKey() + "(" + target.getValue() + " p) {}");
     }
     final var body = new StringBuilder(HEAD + "public interface M {\n");
-    for (final var mapper : MAPPERS.values()) body.append("  ").append(mapper).append('\n');
+    for (final var mapper : table.mappers().values()) body.append("  ").append(mapper).append('\n');
     for (final var cell : cells) {
       final var parts = cell.split("_");
       body
@@ -134,7 +226,7 @@ class FromMapperShapesTest {
     }
     files.add("$.M");
     files.add(body.append("}\n").toString());
-    return List.of(CrossPathCorpusTest.sourcesOf(q, files.toArray(String[]::new)));
+    return CrossPathCorpusTest.sourcesOf(q, files.toArray(String[]::new));
   }
 
   /**
@@ -157,14 +249,13 @@ class FromMapperShapesTest {
     }
   }
 
-  @Test
-  @DisplayName("every pairing of shapes and mappers gives one answer on both paths, and no ClassCastException")
-  void everyShapeGivesOneAnswer() {
-    final var q = CrossPathCorpusTest.PACKAGE + ".fms";
+  /** Holds every cell of {@code table} to one answer on both paths and its cells that convert. */
+  private static void holds(final Table table) {
+    final var q = CrossPathCorpusTest.PACKAGE + "." + table.pkg();
     final var cells = new ArrayList<String>();
-    for (final var source : SOURCES.keySet()) {
-      for (final var target : TARGETS.keySet()) {
-        for (final var mapper : MAPPERS.keySet()) cells.add(field(source, target, mapper));
+    for (final var source : table.sources().keySet()) {
+      for (final var target : table.targets().keySet()) {
+        for (final var mapper : table.mappers().keySet()) cells.add("F_" + source + "_" + target + "_" + mapper);
       }
     }
     // The processor refuses some cells; each refusal names its cell, and the rest are generated.
@@ -172,7 +263,7 @@ class FromMapperShapesTest {
     final var all = ProcessorHarness.compileFully(
       List.of(new BridgeProcessor()),
       List.of("-Xmaxerrs", "100000"),
-      sources(q, cells).toArray(JavaFileObject[]::new)
+      sources(table, q, cells)
     );
     for (final var error : all.errors()) {
       final var message = error.getMessage(Locale.ROOT);
@@ -187,14 +278,10 @@ class FromMapperShapesTest {
     final var generated = ProcessorHarness.compileFully(
       List.of(new BridgeProcessor()),
       List.of(),
-      sources(q, accepted).toArray(JavaFileObject[]::new)
+      sources(table, q, accepted)
     );
     assertTrue(generated.success(), generated::errorMessages);
-    final var plain = ProcessorHarness.compileFully(
-      List.of(),
-      List.of(),
-      sources(q, cells).toArray(JavaFileObject[]::new)
-    );
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources(table, q, cells));
     assertTrue(plain.success(), plain::errorMessages);
     final Map<String, Class<?>> generatedClasses;
     final Map<String, Class<?>> runtimeClasses;
@@ -217,20 +304,18 @@ class FromMapperShapesTest {
       if (!onRuntime.startsWith("refused")) converts.add(cell + " " + onRuntime);
     }
     assertTrue(differ.isEmpty(), () -> differ.size() + " cells differ:\n  " + String.join("\n  ", differ));
-    assertEquals(
-      List.of(
-        "F_obj_obj_LINE T_obj[p=Y[v=a]]",
-        "F_gen_gen_GEN T_gen[p=By[q=a]]",
-        "F_list_list_LINE T_list[p=[Y[v=a]]]",
-        "F_list_set_LINE T_set[p=[Y[v=a]]]",
-        "F_set_list_LINE T_list[p=[Y[v=a]]]",
-        "F_set_set_LINE T_set[p=[Y[v=a]]]",
-        "F_map_map_LINE T_map[p={k=Y[v=a]}]",
-        "F_opt_opt_LINE T_opt[p=Optional[Y[v=a]]]",
-        "F_ext_list_LINE T_list[p=[Y[v=a]]]",
-        "F_ext_set_LINE T_set[p=[Y[v=a]]]"
-      ),
-      converts
-    );
+    assertEquals(table.converts(), converts);
+  }
+
+  @Test
+  @DisplayName("every pairing of shapes and mappers gives one answer on both paths, and no ClassCastException")
+  void everyShapeGivesOneAnswer() {
+    holds(shapes());
+  }
+
+  @Test
+  @DisplayName("a class, a subclass fixing its argument and one passing it through, on every side, give one answer")
+  void everyHierarchyGivesOneAnswer() {
+    holds(hierarchy());
   }
 }

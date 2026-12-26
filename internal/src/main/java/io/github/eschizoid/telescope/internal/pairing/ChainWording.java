@@ -739,6 +739,38 @@ public final class ChainWording {
   }
 
   /**
+   * {@code word} filling {@code place}, of {@code holds}, through a mapper of {@code taken} to
+   * {@code made}, a class that gives the held class other type arguments, as {@code madeAs}.
+   */
+  public static String otherArguments(
+    final String field,
+    final String word,
+    final String place,
+    final String holds,
+    final String taken,
+    final String made,
+    final String madeAs
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " fills " +
+      place +
+      ", " +
+      holds +
+      ", through a mapper of " +
+      taken +
+      " to " +
+      made +
+      ", which is a " +
+      madeAs +
+      "\n  Name a mapper that makes " +
+      holds
+    );
+  }
+
+  /**
    * {@code word} converting a value of {@code gives} into {@code place}, of {@code holds}, through
    * a mapper of {@code taken} to {@code made}, whose classes do not say the type arguments {@code
    * holds} gives; {@code step} is the word calling the mapper's {@code map} in a lambda, or null
