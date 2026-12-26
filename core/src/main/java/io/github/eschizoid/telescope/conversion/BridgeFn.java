@@ -11,12 +11,12 @@ import java.util.List;
  * method that undo each other: {@code backward(forward(a)).equals(a)} and {@code
  * forward(backward(b)).equals(b)} for the components involved.
  *
- * <p><b>Purpose — monomorphic dispatch.</b> {@code BridgeFn} exists so {@code @Bridge}-generated
- * code can hand telescope a concrete typed pair instead of two raw {@link
- * java.util.function.Function Function} values. The generated bridge class declares its own
- * implementing class (one per {@code @Bridge}-annotated type), so the dispatch site inside the
- * resulting {@link Telescope} sees a single concrete implementation per bridge constant — no
- * megamorphic {@code Function::apply} hop shared across every bridge ever loaded into the JVM.
+ * <p><b>Purpose — monomorphic dispatch.</b> {@code BridgeFn} exists so generated code can hand
+ * telescope a concrete typed pair instead of two raw {@link java.util.function.Function Function}
+ * values. The class generated for a chain declares its own implementing class, so the dispatch site
+ * inside the resulting {@link Telescope} sees a single concrete implementation per generated
+ * constant — no megamorphic {@code Function::apply} hop shared across every one loaded into the
+ * JVM. A chain converts one way, so its {@code backward} refuses.
  *
  * <p>Hand-written callers can implement this directly too: usually a {@code record} with two
  * method-reference returns is enough.

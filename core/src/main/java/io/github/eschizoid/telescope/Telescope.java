@@ -23,7 +23,6 @@ import io.github.eschizoid.telescope.introspection.OpticReport;
 import io.github.eschizoid.telescope.introspection.Trace;
 import io.github.eschizoid.telescope.introspection.TraceLimits;
 import io.github.eschizoid.telescope.mapping.MapExtractStep;
-import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.runtime.instances.CompletableFutureK;
 import io.github.eschizoid.telescope.runtime.instances.EitherK;
 import io.github.eschizoid.telescope.runtime.instances.OptionalK;
@@ -120,9 +119,8 @@ public sealed class Telescope<
   @FunctionalInterface
   public interface MapAccessor<A, V> extends Accessor<A, Map<?, V>> {}
 
-  // Package-private — read by the conversion-builder classes in this same package (e.g.
-  // BeanTo's iso-unwrap check, TwoWayMapper's asTelescope) AND by the holder-extraction helpers
-  // below
+  // Package-private — read by the conversion classes in this same package AND by the
+  // holder-extraction helpers below
   // (singleHolderLens, holderReadersFor) which unwrap codegen-emitted Telescope constants to
   // their underlying Lens. The cast site lives here in :core because Telescope is a :core type;
   // :internal sees the constants only as raw Object — no callback, no global state, no
@@ -170,7 +168,7 @@ public sealed class Telescope<
   // package.
   final Class<?> rootClass;
 
-  // Package-private so that the conversion classes (TwoWayMapper, …) — extracted to
+  // Package-private so that the conversion classes — extracted to
   // sibling files to keep Telescope.java navigable — can construct Telescope instances without
   // needing us to expose internals through the JPMS export.
   // The one shared identity chain: a Telescope whose chain IS this reference carries no pending
@@ -650,8 +648,8 @@ public sealed class Telescope<
    * path to the changed field) and shares references to untouched off-path subtrees. With records
    * that is always safe; with mutable POJOs the new and old object share those sub-objects, so
    * treat the shared parts as effectively immutable (don't mutate them afterward). For
-   * POJO&harr;record or POJO&harr;POJO <em>conversion</em>, use {@link #mapper(Class, Class,
-   * MapStep...)} — the same deep recursive factory handles both kinds and any cross-paradigm mix.
+   * POJO&harr;record or POJO&harr;POJO <em>conversion</em>, use {@link #map(Class)} — the same deep
+   * conversion handles both kinds and any cross-paradigm mix.
    */
   public static <P> Telescope<P, P> ofBean(final Class<P> pojoClass) {
     return new Telescope<>(
@@ -673,20 +671,14 @@ public sealed class Telescope<
    * the two forms fuse with each other.
    *
    * <pre>{@code
-   * // in a mapper row
-   * to(path(Invoice::customer, Customer::email), InvoiceDto::billTo)
-   *
-   * // on its own
    * final Telescope<Invoice, String> email = path(Invoice::customer, Customer::email);
    * final Invoice lower = email.update(invoice, String::toLowerCase);
    * }</pre>
    *
    * <p>The class the path starts at is the one the first accessor is applied to where it is
    * written, which its {@code SerializedLambda} records: {@code path(Sub::getCustomer, ...)} starts
-   * at {@code Sub} even when {@code getCustomer} is declared by a superclass of it. A path takes
-   * any row a telescope path does, as a source or as a target, and a {@code @Bridge} field compiles
-   * it wherever it compiles the {@code field} chain it stands for, into the same generated code.
-   * Overloads take three, four and five accessors.
+   * at {@code Sub} even when {@code getCustomer} is declared by a superclass of it. Overloads take
+   * three, four and five accessors.
    *
    * <p>Each accessor is a method reference, as {@link #field(Accessor)} takes one. A path needs the
    * class it starts at, so a first accessor that is a lambda, or a class implementing {@link
@@ -1888,11 +1880,6 @@ public sealed class Telescope<
    * override {@code required()} is refused, naming the target, when some slot reads its own
    * component's name, since the provider cannot say which keys are required.
    *
-   * <p>That is not the table behind {@code NullHint.NullStrategy#DEFAULT}, which substitutes {@code
-   * ""} for a {@code String} and {@code ZERO} for the two big numeric types. Standing in for a
-   * {@code null} the mapping engine met is a different question from filling a component the map
-   * never carried, and {@link #mapperForward(Class, Class, MapStep...)} answers the first.
-   *
    * <p>A converter receives a value or is not called. Unless a requirement applies (below, or a
    * declared {@code @FromMap(required = ...)} as above), a key that is absent, or present with a
    * {@code null} value, leaves its component at its type default, so a converter never has to say
@@ -2398,7 +2385,7 @@ public sealed class Telescope<
    * in sequence and never merges it with another.
    *
    * <p>To convert one record or bean into another property by property, build a mapper with {@link
-   * #mapper(Class, Class, MapStep...)} and step through it with {@link TwoWayMapper#asTelescope()}.
+   * #map(Class)}.
    *
    * @param there converts the current value to the new type
    * @param back converts a value of the new type back
@@ -2474,11 +2461,9 @@ public sealed class Telescope<
    * Compose a post-read hook onto the path: every value flowing OUT of this telescope (via {@link
    * #read}, {@link #find}, {@link #toList}, {@link #count}, {@link #exists}, the {@link #update}
    * family's pre-hook leaf, or downstream {@link #then} composition) is passed through {@code hook}
-   * before reaching the caller / next stage. The path-level equivalent of {@link
-   * io.github.eschizoid.telescope.conversion.TwoWayMapper#afterForward(java.util.function.Function)
-   * TwoWayMapper.afterForward}, but applied at the path level — composes through {@code
-   * .then(...)}, {@link Edit#over Edit.over}, {@link #updateAsync}, and codegen-generated
-   * navigators. MapStruct cannot reach this; its annotations bind to mapper methods, not paths.
+   * before reaching the caller / next stage. It composes through {@code .then(...)}, {@link
+   * Edit#over Edit.over}, {@link #updateAsync}, and codegen-generated navigators. MapStruct cannot
+   * reach this; its annotations bind to mapper methods, not paths.
    *
    * <p>Writes pass through unchanged — only the read side gets the hook. For symmetric write
    * transformation, see {@link #before(Function)}.
@@ -2492,7 +2477,7 @@ public sealed class Telescope<
     // A one-sided Iso: hook on the read side, identity on the write side, so it does not satisfy
     // the round-trip law unless hook is identity. Lens.then(Iso) routes reads and writes through
     // separate legs and never round-trips one value through both, so the path stays correct; the
-    // Iso alone is not lawful. before, Mapping.toOneWay and Mapping.toOrElse share the shape.
+    // Iso alone is not lawful. before shares the shape.
     return then(wrap(Iso.of(hook, a -> a)));
   }
 
@@ -2500,9 +2485,7 @@ public sealed class Telescope<
    * Compose a pre-write hook onto the path: every value flowing IN to this telescope (via {@link
    * #set}, {@link #update}, {@link #updateAsync}, {@link Edit#over Edit.over}'s write-leaf, or
    * downstream {@link #then} composition) is passed through {@code hook} before reaching the
-   * underlying writer. The path-level equivalent of {@link
-   * io.github.eschizoid.telescope.conversion.TwoWayMapper#beforeBackward(java.util.function.Function)
-   * TwoWayMapper.beforeBackward}, applied at the path level.
+   * underlying writer.
    *
    * <p>Reads pass through unchanged — only the write side gets the hook. For symmetric read
    * transformation, see {@link #after(Function)}.
@@ -2520,9 +2503,7 @@ public sealed class Telescope<
 
   /**
    * Continue this path with another that starts where this one ends. Lets you build a path in
-   * pieces and stitch them together, and is how a reusable path, or a mapper's conversion through
-   * {@link io.github.eschizoid.telescope.conversion.TwoWayMapper#asTelescope()}, joins a longer
-   * path.
+   * pieces and stitch them together, and is how a reusable path joins a longer one.
    *
    * <pre>{@code
    * final var userEmail = Telescope.of(User.class).field(User::email);   // reusable tail
@@ -2585,10 +2566,8 @@ public sealed class Telescope<
    * Describe what this telescope does, as a queryable {@link OpticReport}. For a navigation path
    * ({@code of(…).each(…).field(…)}) the report is the ordered hop trail. A bare {@code
    * Telescope.of(…)} — or any path whose steps record no node, a conversion through {@link
-   * #as(Function, Function)} or a mapper's {@link
-   * io.github.eschizoid.telescope.conversion.TwoWayMapper#asTelescope()} included — yields the
-   * {@link OpticReport#isEmpty() empty} report; a mapper reports its rows through its own {@link
-   * io.github.eschizoid.telescope.conversion.TwoWayMapper#explain()}. Never throws.
+   * #as(Function, Function)} included — yields the {@link OpticReport#isEmpty() empty} report; a
+   * mapper reports its words through its own {@link Mapper#explain()}. Never throws.
    *
    * <p>The trail is captured at build time from the same steps that compose the optic, so the
    * report cannot drift from what the telescope actually does.
@@ -2892,14 +2871,13 @@ public sealed class Telescope<
 
   /**
    * Project this Telescope as a {@link Mapper} from the root type {@code S} to the focused type
-   * {@code A}, exposing the read direction. Useful when a {@code @Bridge}-generated Telescope
-   * constant needs to surface as a forward-only mapper bean (CDI, Spring controller, audit
-   * projection) without manually wrapping with {@link Mapper#create}.
+   * {@code A}, exposing the read direction. Useful when a path needs to surface as a mapper bean
+   * (CDI, Spring controller, audit projection) without manually wrapping with {@link
+   * Mapper#create}.
    *
    * <pre>{@code
-   * // @Bridge emits a Telescope<UserEntity, UserDto> constant
-   * Telescope<UserEntity, UserDto> bridge = UserEntityBridge.BRIDGE;
-   * Mapper<UserEntity, UserDto> mapper = bridge.asForwardMapper(UserEntity.class, UserDto.class);
+   * Telescope<Order, String> email = path(Order::customer, Customer::email);
+   * Mapper<Order, String> mapper = email.asForwardMapper(Order.class, String.class);
    * }</pre>
    *
    * <p>The source / target classes are required because {@code Telescope<S, A>}'s type parameters
@@ -3842,8 +3820,8 @@ public sealed class Telescope<
   /**
    * The class whose static initialiser called the mapper factory that calls this, with no frame in
    * between, or null when the call came from anywhere else. Only a static initialiser initialises a
-   * {@code @Bridge} field, so a mapper built in a method, a lambda, through a method reference or
-   * by reflection is never handed a field's bridge. Read once per mapper built.
+   * mapper field, so a mapper built in a method, a lambda, through a method reference or by
+   * reflection is never handed a field's generated code. Read once per mapper built.
    */
   private static Class<?> initialisingCaller() {
     return CALLER.walk(frames ->
@@ -3864,7 +3842,7 @@ public sealed class Telescope<
     return bridge instanceof BridgeTelescope<?, ?> generated ? generated.fn : null;
   }
 
-  // Specialised Telescope for @Bridge-emitted constants. The parent's read/set terminals walk
+  // Specialised Telescope for generated constants. The parent's read/set terminals walk
   // optic instanceof Lens → Iso.get default → anonymous Iso.to → BridgeFn.forward — three virtual
   // hops to reach a static call. Holding the BridgeFn directly lets read/set fire fn.forward /
   // fn.backward in one virtual hop. The Iso is still the underlying optic — composition (.then,

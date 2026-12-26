@@ -13,25 +13,15 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 import java.util.Set;
 
 /**
- * Package-agnostic lookup of a {@code @Bridge}-generated converter by its {@code (source, target)}
- * pair, over the {@link BridgeProvider} {@link ServiceLoader} registry. Used by {@link
- * io.github.eschizoid.telescope.Telescope#mapperForward(Class, Class,
- * io.github.eschizoid.telescope.mapping.MapStep...)} as the discovery path for carrier-form
- * bridges, which the name-derived sibling probe can't reach (they live in the carrier's package,
- * not the source's), and by every runtime mapper to find the bridge a nested pair's carrier
- * declared.
- *
- * <p>Discovery is loud on malformed input, never silent: a provider whose {@code bridge()} is null,
- * or two providers claiming the same pair, throw {@link IllegalStateException} rather than
- * degrading to the lenient same-name fallback that would drop the bridge's renames. A pair with no
- * provider returns {@link Optional#empty()} — that is the legitimate "no bridge declared" case,
- * where the lenient default is intended.
+ * Package-agnostic lookup of the code generated for a mapper field, over the {@link BridgeProvider}
+ * {@link ServiceLoader} registry: by the class declaring the field, its name, or its pair. A
+ * registration that cannot be loaded is reported and passed over, and every other provider is still
+ * read.
  */
 public final class BridgeRegistry {
 
@@ -41,13 +31,11 @@ public final class BridgeRegistry {
 
   /**
    * The system property that, set to {@code true} on the JVM, refuses every mapper field that would
-   * run on the runtime path: a {@code static} field whose own initializer calls {@code
-   * Telescope.mapper} or {@code mapperForward} and for which no bridge generated from its rows is
-   * found, with or without {@code @Bridge}. The field's class then fails to initialise with an
-   * {@link IllegalStateException} naming the field, the pair and the fix. A mapper built in a
-   * method, or a field filled through a helper method, is not seen and never refused. Inside a
-   * native image a field is refused only when the processor's record names its pair and no provider
-   * is found for it.
+   * run on the runtime path: a {@code static} field holding a chain for which no generated code is
+   * found. Its first use then fails with an {@link IllegalStateException} naming the field, the
+   * pair and the fix. A mapper built in a method, or a field filled through a helper method, is not
+   * seen and never refused. Inside a native image a field is refused only when the processor's
+   * record names its pair and no provider is found for it.
    */
   public static final String REQUIRE_GENERATED = PairingMessages.REQUIRE_GENERATED;
 
@@ -82,10 +70,10 @@ public final class BridgeRegistry {
    * Codegen-support seam: when {@link #REQUIRE_GENERATED} is set, initialises each of the {@link
    * #recordedClasses} of {@code loader}, so a container fails startup on a field there that would
    * run on the runtime path, rather than the first request that reaches it. A class the processor
-   * never ran on is not among them and is refused when it is first initialised, as is a plain
-   * mapper field without {@code @Bridge} in another class. When the property is not set, it does
-   * nothing. A listed class {@code loader} cannot find says nothing of the others and is passed
-   * over; a class whose initialisation already failed is not, and is answered as that failure was.
+   * never ran on is not among them and is refused when it is first initialised. When the property
+   * is not set, it does nothing. A listed class {@code loader} cannot find says nothing of the
+   * others and is passed over; a class whose initialisation already failed is not, and is answered
+   * as that failure was.
    *
    * @throws IllegalStateException telescope's refusal of the first field on the runtime path,
    *     naming it, with the error its class failed with as the cause, whether the class failed now
@@ -147,9 +135,9 @@ public final class BridgeRegistry {
   }
 
   /**
-   * The providers registered for bridges that {@code @Bridge} fields of a class declare, by that
-   * class, read once per class: a class's mapper fields are initialised together, so its first
-   * factory call reads the registry for the rest.
+   * The providers registered for the mapper fields of a class, by that class, read once per class:
+   * a class's mapper fields are initialised together, so its first chain reads the registry for the
+   * rest.
    */
   private static final ClassValue<List<BridgeProvider>> DECLARED = new ClassValue<>() {
     @Override
@@ -188,36 +176,9 @@ public final class BridgeRegistry {
   }
 
   /**
-   * The provider of the bridge a {@code @Bridge} field of {@code declaring} declares for {@code
-   * (source, target)}, or {@link Optional#empty()} when there is none, as when the processor did
-   * not run on that class.
+   * The mapper a field's chain returns: what {@code provider} makes of {@code built} where {@code
+   * ServiceLoader} registered it for the class declaring the field, and {@code built} otherwise.
    */
-  public static Optional<BridgeProvider> declaredBy(
-    final Class<?> declaring,
-    final Class<?> source,
-    final Class<?> target
-  ) {
-    return declaredBy(declaring, source, target, false);
-  }
-
-  /**
-   * As {@link #declaredBy(Class, Class, Class)}, among the bridges generated from chains where
-   * {@code chain}, and among the others where not: the two never stand in for each other.
-   */
-  public static Optional<BridgeProvider> declaredBy(
-    final Class<?> declaring,
-    final Class<?> source,
-    final Class<?> target,
-    final boolean chain
-  ) {
-    for (final var provider : DECLARED.get(declaring)) {
-      if (provider.chain() != chain || provider.apply()) continue;
-      if (provider.sourceType() == source && provider.targetType() == target) return Optional.of(provider);
-    }
-    return Optional.empty();
-  }
-
-  /** As {@link #specialise(BridgeProvider, TwoWayMapper)}, for a forward mapper. */
   public static Mapper<?, ?> specialise(final BridgeProvider provider, final Mapper<?, ?> built) {
     return registered(provider) ? provider.forwardMapper(built, BridgeGrant.INSTANCE) : built;
   }
@@ -231,10 +192,10 @@ public final class BridgeRegistry {
   }
 
   /**
-   * Codegen-support seam: the providers {@code loader} lists for the {@code @Bridge} fields a
-   * container integration registers as beans, every field the processor compiled other than a
-   * private one, which no provider can read. A registration that cannot be loaded says nothing of
-   * these fields and is passed over. Reading them initialises no declaring class.
+   * Codegen-support seam: the providers {@code loader} lists for the mapper fields a container
+   * integration registers as beans, every field the processor compiled other than a private one,
+   * which no provider can read. A registration that cannot be loaded says nothing of these fields
+   * and is passed over. Reading them initialises no declaring class.
    */
   public static List<BridgeProvider> fields(final ClassLoader loader) {
     final var found = new ArrayList<BridgeProvider>();
@@ -297,64 +258,11 @@ public final class BridgeRegistry {
   }
 
   /**
-   * Codegen-support seam: the provider of the {@code @Bridge} field {@code fieldName} of {@code
-   * declaring}, read through the loader of {@code declaring}, or null where the processor recorded
-   * none.
+   * Codegen-support seam: the provider of the mapper field {@code fieldName} of {@code declaring},
+   * read through the loader of {@code declaring}, or null where the processor recorded none.
    */
   public static BridgeProvider field(final Class<?> declaring, final String fieldName) {
     for (final var provider : DECLARED.get(declaring)) if (fieldName.equals(provider.fieldName())) return provider;
     return null;
-  }
-
-  /**
-   * The {@code bridge()} value of the unique {@link BridgeProvider} registered for {@code (source,
-   * target)} on {@code loader}, or {@link Optional#empty()} when none is registered.
-   *
-   * @throws IllegalStateException if the matching provider's bridge constant is null, or if more
-   *     than one provider claims the pair
-   */
-  public static Optional<Object> find(final Class<?> source, final Class<?> target, final ClassLoader loader) {
-    return provider(source, target, loader).map(provider -> {
-      final var bridge = provider.bridge();
-      if (bridge == null) throw new IllegalStateException(
-        "@Bridge provider " +
-          provider.getClass().getName() +
-          " for (" +
-          source.getName() +
-          ", " +
-          target.getName() +
-          ") has a null bridge constant. Re-run the @Bridge processor — the generated class is malformed."
-      );
-      return bridge;
-    });
-  }
-
-  /**
-   * The unique {@link BridgeProvider} registered for {@code (source, target)} on {@code loader}, or
-   * {@link Optional#empty()} when none is registered.
-   *
-   * @throws IllegalStateException if more than one provider claims the pair
-   */
-  public static Optional<BridgeProvider> provider(
-    final Class<?> source,
-    final Class<?> target,
-    final ClassLoader loader
-  ) {
-    BridgeProvider match = null;
-    for (final var provider : providers(loader)) {
-      // A chain's bridge is its chain's alone, never the bridge of its pair.
-      if (provider.chain()) continue;
-      if (provider.sourceType() != source || provider.targetType() != target) continue;
-      if (match != null) throw new IllegalStateException(
-        "Ambiguous @Bridge providers for (" +
-          source.getName() +
-          ", " +
-          target.getName() +
-          ") — two carrier @Bridge declarations target the same pair. Remove one, or use one bridge's " +
-          "BRIDGE constant directly."
-      );
-      match = provider;
-    }
-    return Optional.ofNullable(match);
   }
 }

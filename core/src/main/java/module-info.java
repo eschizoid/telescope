@@ -1,12 +1,12 @@
 /**
  * Telescope — an optics-based DSL for Java records and POJOs. One type ({@link
  * io.github.eschizoid.telescope.Telescope Telescope&lt;S, A&gt;}) drives deep navigation, immutable
- * update, effectful update, bidirectional mapping between record-shaped and bean-shaped graphs, and
- * sealed-type narrowing. Optional compile-time codegen ({@code @Focus} / {@code @BeanFocus} /
- * {@code @Bridge}) eliminates per-call reflection on hot paths without changing the API users
- * write.
+ * update, effectful update, mapping between record-shaped and bean-shaped graphs, and sealed-type
+ * narrowing. Optional compile-time codegen ({@code @Focus} / {@code @BeanFocus}, and every mapper a
+ * {@code static final} field holds) eliminates per-call reflection on hot paths without changing
+ * the API users write.
  *
- * <p>Five packages are exported:
+ * <p>Six packages are exported:
  *
  * <ul>
  *   <li>{@link io.github.eschizoid.telescope} — the root DSL surface. {@link
@@ -14,33 +14,20 @@
  *       mapping factory), {@link io.github.eschizoid.telescope.Indexed} for indexed traversals, and
  *       the multi-edit primitive {@link io.github.eschizoid.telescope.Edit}.
  *   <li>{@link io.github.eschizoid.telescope.conversion} — {@link
- *       io.github.eschizoid.telescope.conversion.TwoWayMapper} (bidirectional graph mapper with
- *       {@code forward} / {@code backward} / {@code patch} / {@code asTelescope} / container-lift
- *       surface).
- *   <li>{@link io.github.eschizoid.telescope.mapping} — the row-builder DSL that the deep-mapping
- *       factory accepts as varargs: {@link io.github.eschizoid.telescope.mapping.Mapping#to to},
- *       {@link io.github.eschizoid.telescope.mapping.Mapping#via via}, {@link
- *       io.github.eschizoid.telescope.mapping.Mapping#drop drop}, {@link
- *       io.github.eschizoid.telescope.mapping.Mapping#toOneWay toOneWay}, {@link
- *       io.github.eschizoid.telescope.mapping.Mapping#constant constant}, {@link
- *       io.github.eschizoid.telescope.mapping.Mapping#compute compute}, {@link
- *       io.github.eschizoid.telescope.mapping.Mapping#when when}, {@link
- *       io.github.eschizoid.telescope.mapping.Mapping#toOrElse toOrElse}, {@link
- *       io.github.eschizoid.telescope.mapping.Mapping#zip zip} (full set on {@link
- *       io.github.eschizoid.telescope.mapping.Mapping}); sealed {@link
- *       io.github.eschizoid.telescope.mapping.MapExtractStep} backing {@link
- *       io.github.eschizoid.telescope.Telescope#fromMap} for untyped sources; {@link
- *       io.github.eschizoid.telescope.mapping.WriteHint} / {@link
- *       io.github.eschizoid.telescope.mapping.NullHint} hints.
+ *       io.github.eschizoid.telescope.conversion.Mapper} (one direction, built by {@code
+ *       map(A.class).to(B.class)}) and {@link io.github.eschizoid.telescope.conversion.Updater}
+ *       (writes into a held object, built by {@code apply(Sent.class).to(Held.class)}).
+ *   <li>{@link io.github.eschizoid.telescope.mapping} — the words a chain hands the engine, and
+ *       sealed {@link io.github.eschizoid.telescope.mapping.MapExtractStep} backing {@link
+ *       io.github.eschizoid.telescope.Telescope#fromMap} for untyped sources.
  *   <li>{@link io.github.eschizoid.telescope.effects} — {@link
  *       io.github.eschizoid.telescope.effects.Either} / {@link
  *       io.github.eschizoid.telescope.effects.Validated} sealed effect types backing {@code
  *       updateEither} and {@code updateValidated}.
  *   <li>{@link io.github.eschizoid.telescope.annotations} — compile-time markers for the codegen
  *       processors: {@code @Focus} (records), {@code @BeanFocus} (POJOs, also for Lombok-annotated
- *       classes via the {@code telescope-lombok} module), {@code @Bridge} (compile-checked
- *       cross-paradigm conversion — records or classes, model-anchored or carrier form, with {@code
- *       lenient = true} for small-DTO → large-entity, or a mapper field whose rows it compiles).
+ *       classes via the {@code telescope-lombok} module), {@code @FromMap} (a reflection-free
+ *       binder for {@code fromMap}).
  * </ul>
  *
  * <p>The {@code io.github.eschizoid.telescope.internal} packages are deliberately not exported.
@@ -50,7 +37,7 @@
  * EitherK}, {@code ValidatedK}, {@code CompletableFutureK}), plus the reflection helpers ({@code
  * Records}, {@code Beans}, {@code Reflective}, {@code LambdaIntrospection}, {@code
  * MetadataHolderProbe}, {@code NullDefaults}). Users never type these names — the public API
- * surfaces them as plain method calls on {@code Telescope} and {@code TwoWayMapper}.
+ * surfaces them as plain method calls on {@code Telescope} and {@code Mapper}.
  *
  * <p>Promoting any internal type to public API in a future version is one {@code exports} line
  * away; until then, encapsulation is enforced at the JPMS level.
@@ -65,8 +52,8 @@ module io.github.eschizoid.telescope {
   exports io.github.eschizoid.telescope.introspection;
   exports io.github.eschizoid.telescope.mapping;
 
-  // Carrier-form @Bridge converters register themselves through this SPI so mapperForward can
-  // discover them by (source, target) regardless of the package they were emitted in.
+  // The code generated for a mapper field registers itself through this SPI, so the field's chain
+  // finds it by its class and pair, regardless of the package it was emitted in.
   uses io.github.eschizoid.telescope.conversion.BridgeProvider;
 
   // A generated @FromMap binder registers itself through this SPI, so fromMap can tell a type with

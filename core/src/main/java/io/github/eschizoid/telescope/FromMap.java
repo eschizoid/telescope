@@ -28,8 +28,8 @@ import java.util.function.Function;
 
 /**
  * The engine behind {@link Telescope#fromMap(Class, MapExtractStep...)} — the untyped {@code
- * Map<String, Object> → T} boundary factory. Sibling of {@link Merge}: the {@code Telescope} facade
- * validates nothing and delegates here, keeping the factories-delegate-to-engines shape.
+ * Map<String, Object> → T} boundary factory. The {@code Telescope} facade validates nothing and
+ * delegates here, keeping the factories-delegate-to-engines shape.
  *
  * <p>Every component / property is resolved once at build time to a slot: the map key it reads, the
  * conversion it applies and whether the key is required. A row decides the slot it names. Every

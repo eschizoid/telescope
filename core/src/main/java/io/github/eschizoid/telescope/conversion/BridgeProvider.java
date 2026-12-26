@@ -3,28 +3,22 @@ package io.github.eschizoid.telescope.conversion;
 import java.util.List;
 
 /**
- * Service-provider interface for runtime discovery of a {@code @Bridge}-generated converter by its
- * {@code (source, target)} pair. The {@code @Bridge} processor emits one implementation per
- * carrier-form bridge and registers it through {@link java.util.ServiceLoader} ({@code
- * META-INF/services}), so {@link io.github.eschizoid.telescope.Telescope#mapperForward(Class,
- * Class, io.github.eschizoid.telescope.mapping.MapStep...)} can locate the bridge without knowing
- * the package or class name it was emitted under.
- *
- * <p>This closes the gap left by the name-derived sibling probe: a carrier-form {@code @Bridge}
- * lives in the carrier's package (a third module that sees both source and target), which a probe
- * keyed off the source class's package can't reach. Locating by {@code (source, target)} through
- * this SPI is package-agnostic and works across the module path (each generated provider declares
- * itself with {@code provides … with …}) and the class path ({@code META-INF/services}).
+ * Service-provider interface for runtime discovery of the code generated for a mapper field by its
+ * class and {@code (source, target)} pair. The processor emits one implementation per field and
+ * registers it through {@link java.util.ServiceLoader} ({@code META-INF/services}), so the field's
+ * chain can locate its generated code without knowing the package or class name it was emitted
+ * under. This works across the module path (each generated provider declares itself with {@code
+ * provides … with …}) and the class path ({@code META-INF/services}).
  *
  * <p>{@link #bridge()} is typed as {@link Object} because the {@code Telescope<Source, Target>}
- * optic type is the consumer's to know; the runtime factory casts it back. Implementations must
- * expose a public no-argument constructor for {@code ServiceLoader} instantiation.
+ * optic type is the consumer's to know; the runtime casts it back. Implementations must expose a
+ * public no-argument constructor for {@code ServiceLoader} instantiation.
  */
 public interface BridgeProvider {
   /**
    * The resource path, followed by a class's binary name, under which the processor lists the pairs
-   * of the class's {@code @Bridge} fields, one {@code source -> target} line each, when it compiled
-   * the class without the javac tree API and so compiled none of their rows.
+   * of the class's mapper fields, one {@code source -> target} line each, when it compiled the
+   * class without the javac tree API and so compiled none of their words.
    */
   String UNREAD_ROWS_PREFIX = "META-INF/telescope/unread-bridge-fields/";
 
@@ -36,8 +30,8 @@ public interface BridgeProvider {
 
   /**
    * The resource path, followed by a class's binary name, under which the processor lists the
-   * {@code @Bridge} fields of the class it generated a bridge for, one {@code FIELD source ->
-   * target provider} line each, with the binary names of the pair and of the provider.
+   * mapper fields of the class it generated code for, one {@code FIELD source -> target provider}
+   * line each, with the binary names of the pair and of the provider.
    */
   String BRIDGE_FIELDS_PREFIX = "META-INF/telescope/bridge-fields/";
 
@@ -58,9 +52,8 @@ public interface BridgeProvider {
   Object bridge();
 
   /**
-   * The class whose {@code @Bridge} field declared this bridge, or null for a bridge a
-   * {@code @Bridge} on a class declared. A mapper factory called from that class for this pair
-   * returns a mapper over the bridge.
+   * The class whose field declared this mapper. A chain built in that class's static initialiser
+   * for this pair returns a mapper over the generated code.
    */
   default Class<?> declaringType() {
     return null;
@@ -103,9 +96,9 @@ public interface BridgeProvider {
   }
 
   /**
-   * For a bridge a field declared, the field's raw type, {@code TwoWayMapper}, {@code Mapper} or
-   * {@code Updater}, whose type arguments are {@link #sourceType()} and {@link #targetType()}; null
-   * where {@link #fieldName()} is.
+   * For a bridge a field declared, the field's raw type, {@code Mapper}, {@code MapChain} or {@code
+   * Updater}, whose type arguments are {@link #sourceType()} and {@link #targetType()}; null where
+   * {@link #fieldName()} is.
    */
   default Class<?> fieldType() {
     return null;
@@ -139,7 +132,10 @@ public interface BridgeProvider {
     return List.of();
   }
 
-  /** As {@link #mapper}, for a {@code Telescope.mapperForward} call and its forward mapper. */
+  /**
+   * The mapper a field's chain returns: {@code built}, the runtime mapper over the generated code,
+   * or the generated class extending it, which {@code grant} lets it construct.
+   */
   default Mapper<?, ?> forwardMapper(final Mapper<?, ?> built, final BridgeGrant grant) {
     return built;
   }

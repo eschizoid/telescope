@@ -324,8 +324,8 @@ public final class ServiceNeeds {
   }
 
   /**
-   * {@code mapper}, a {@code TwoWayMapper}, {@code Mapper} or {@code Updater}, bound to {@code
-   * values} through its {@code with}, which a container integration calls with its beans.
+   * {@code mapper}, a {@code Mapper} or {@code Updater}, bound to {@code values} through its {@code
+   * with}, which a container integration calls with its beans.
    *
    * @throws IllegalArgumentException as {@code with} refuses, or for a value that is not a mapper
    */

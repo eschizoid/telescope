@@ -98,19 +98,19 @@ public class Mapper<A, B> implements Function<A, B> {
   }
 
   /**
-   * Codegen-support seam: the state of {@code built}, a mapper {@link #ofGenerated} built over a
-   * generated bridge, for the class the {@code @Bridge} processor generates for a field. That class
-   * overrides {@link #map} with one static call into the field's bridge, so a call through the
-   * field's constant is a call the JIT resolves to the bridge and inlines; every other method is
-   * this class's own, and final. {@code grant} is as for the matching {@link TwoWayMapper}
-   * constructor.
+   * Codegen-support seam: the state of {@code built}, a mapper {@link #ofGenerated} built over
+   * generated code, for the class the processor generates for a mapper field. That class overrides
+   * {@link #map} with one static call into the field's generated code, so a call through the
+   * field's constant is a call the JIT resolves to that code and inlines; every other method is
+   * this class's own, and final. {@code grant} is the one {@link BridgeRegistry#specialise} hands
+   * the field's provider.
    *
    * @throws IllegalArgumentException if {@code grant} is not the one core hands out, or {@code
    *     built} is not a mapper over a generated bridge
    */
   protected Mapper(final Mapper<A, B> built, final BridgeGrant grant) {
     if (grant != BridgeGrant.INSTANCE) throw new IllegalArgumentException(
-      "Only the class generated for a @Bridge field extends Mapper, with the grant its provider is handed"
+      "Only the class generated for a mapper field extends Mapper, with the grant its provider is handed"
     );
     if (!built.generated) throw new IllegalArgumentException(
       "Only a mapper over a generated bridge is specialised by a generated class"
@@ -343,8 +343,8 @@ public class Mapper<A, B> implements Function<A, B> {
    * #explain()} lists, the value it got and where it came from, or why it got nothing: the source
    * value that was refused or that a step failed on, or the source place that was missing. It goes
    * on after a field that fails, and throws for neither; it logs nothing and keeps nothing after
-   * the call. A mapper of {@code mapperForward}, {@code merge} or {@code fromMap} shows what its
-   * report names, property by property, and throws where {@link #map} throws.
+   * the call. A mapper of {@code fromMap} shows what its report names, property by property, and
+   * throws where {@link #map} throws.
    *
    * <pre>{@code
    * Mappers.RECEIPT could not make a Receipt: placedOn (not a date)

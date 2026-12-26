@@ -1,22 +1,21 @@
 /**
- * Bidirectional graph mapping — the {@code TwoWayMapper<A, B>} type and what it is built and
- * dispatched through.
+ * What a mapper is, and what it is built and dispatched through.
  *
  * <ul>
- *   <li>{@link io.github.eschizoid.telescope.conversion.TwoWayMapper} — bidirectional record/bean
- *       mapper produced by the deep recursive factory {@link
- *       io.github.eschizoid.telescope.Telescope#mapper(Class, Class,
- *       io.github.eschizoid.telescope.mapping.MapStep...) Telescope.mapper}. Exposes {@code
- *       forward} / {@code backward}, sparse {@code patch}, {@code asTelescope} for composition into
- *       longer chains, and {@code liftList} / {@code liftSet} / {@code liftOptional} / {@code
- *       liftMapValues} to promote an element-level mapper to a container-shaped one.
+ *   <li>{@link io.github.eschizoid.telescope.conversion.Mapper} — makes a {@code B} from an {@code
+ *       A}, built by {@link io.github.eschizoid.telescope.Telescope#map(Class)
+ *       Telescope.map(A.class).to(B.class)} or {@code mapAll}.
+ *   <li>{@link io.github.eschizoid.telescope.conversion.Updater} — changes an object already held
+ *       from what a change sends, built by {@link
+ *       io.github.eschizoid.telescope.Telescope#apply(Class)
+ *       Telescope.apply(Sent.class).to(Held.class)}.
+ *   <li>{@link io.github.eschizoid.telescope.conversion.Checked}, {@link
+ *       io.github.eschizoid.telescope.conversion.Problem} and {@link
+ *       io.github.eschizoid.telescope.conversion.Traced} — what {@code check} and {@code trace}
+ *       answer.
+ *   <li>The codegen-support seams the generated code calls: {@code BridgeFn}, {@code
+ *       BridgeProvider}, {@code BridgeRegistry}, {@code ContainerCopy} and its {@code Policy} SPI,
+ *       {@code ProxyResolver}, {@code FromMapProvider}.
  * </ul>
- *
- * <p>Cross-package callers construct mappers via {@link
- * io.github.eschizoid.telescope.conversion.TwoWayMapper#create TwoWayMapper.create(forward,
- * backward, ...)} — the public factory that takes {@code Function} pairs and never exposes the
- * internal {@code Iso} type, as a path's {@link
- * io.github.eschizoid.telescope.Telescope#as(java.util.function.Function,
- * java.util.function.Function) as(there, back)} step takes two functions.
  */
 package io.github.eschizoid.telescope.conversion;

@@ -111,10 +111,9 @@ public final class ContainerCopy {
     /**
      * Whether property {@code property} of {@code owner} holds a value its persistence mapping
      * generates, such as an identifier the database assigns or a version the provider increments. A
-     * chain leaves such a property to the provider unless a word writes it, and a policy matches a
-     * sent element against a held one by the value its source sends under the property's name, as
-     * {@link Elements#sentValue} reads it. A persistence module answers for an identifier with a
-     * generator and for a version. The standard behavior answers false.
+     * chain leaves such a property to the provider unless a word writes it. A persistence module
+     * answers for an identifier with a generator and for a version. The standard behavior answers
+     * false.
      *
      * @param owner the class holding the property
      * @param property the name of the property

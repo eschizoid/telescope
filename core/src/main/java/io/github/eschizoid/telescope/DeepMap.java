@@ -72,7 +72,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * Engine for {@link Telescope#mapper(Class, Class, MapStep...)} and its siblings. Walks the
+ * Engine for {@link Telescope#map(Class)} and {@link Telescope#mapAll(Class)}. Walks the
  * source/target structure pair-by-pair and caches an {@link Iso} per {@code (sourceClass,
  * targetClass)} pair encountered — same-named scalar components identity-link via {@link
  * Iso#identity()}, nested records/beans recurse, and same-kind container components ({@code
@@ -217,9 +217,9 @@ public final class DeepMap {
   }
 
   /**
-   * The pairs, as {@code source -> target} binary names, of the {@code @Bridge} fields the
-   * telescope processor recorded as read by nobody, because {@code type} was compiled without the
-   * javac tree API; empty when it recorded none. Read once per class.
+   * The pairs, as {@code source -> target} binary names, of the mapper fields the telescope
+   * processor recorded as read by nobody, because {@code type} was compiled without the javac tree
+   * API; empty when it recorded none. Read once per class.
    */
   private static final ClassValue<Set<String>> UNREAD_ROWS = new ClassValue<>() {
     @Override

@@ -5,8 +5,8 @@ import java.util.Objects;
 /**
  * A function a row calls on a service, made by {@link Mapping#service(Mapping.WithService)}: {@code
  * service(Catalog::price)} is {@code catalog.price(line)}, where {@code catalog} is the {@code
- * Catalog} the mapper is bound to and {@code line} the value the row hands on. The rows that take
- * one are {@code compute}, {@code toOneWay} and {@code when}.
+ * Catalog} the mapper is bound to and {@code line} the value the row hands on. The row that takes
+ * one is {@code compute}, which a chain's {@code set(...).using(...)} builds.
  *
  * <p>A mapper holding such a row runs only once it is bound to a service of that class: in an
  * application on a telescope starter, the container injects the field's mapper already bound, and

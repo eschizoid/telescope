@@ -4,8 +4,8 @@ import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 
 /**
  * One entry in an optic's introspection trail — the world-agnostic description of a single thing a
- * {@code Telescope}, {@code TwoWayMapper}, or {@code Mapper} does, surfaced by {@code explain()}
- * (structure only) and {@code trace(input)} (structure plus the value that flowed through it).
+ * {@code Telescope} or {@code Mapper} does, surfaced by {@code explain()} (structure only) and
+ * {@code trace(input)} (structure plus the value that flowed through it).
  *
  * <p>The family splits at the top into the two shapes an optic can take, so the navigation/mapping
  * distinction is a type invariant rather than a comment:
@@ -13,11 +13,11 @@ import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
  * <ul>
  *   <li>{@link Hop} — a step of a path built by {@code of(…).field(…).each(…)…}: {@link Focus},
  *       {@link Traverse}, {@link Filter}, {@link Narrow}, {@link Bridge}.
- *   <li>{@link Row} — a field correspondence of a conversion built by {@code map} / {@code mapper}
- *       / {@code mapperForward} / {@code fromMap}: {@link Mapped}, {@link Transformed}, {@link
- *       Extracted}, {@link Skipped}, {@link UnusedSource}, {@link Dispatched}, {@link
- *       CollectionWrite}, which says how a collection's elements are tied to their owner, and
- *       {@link Declared}, which says which path runs a mapper a {@code @Bridge} field declares.
+ *   <li>{@link Row} — a field correspondence of a conversion built by {@code map} / {@code
+ *       fromMap}: {@link Mapped}, {@link Transformed}, {@link Extracted}, {@link Skipped}, {@link
+ *       UnusedSource}, {@link Dispatched}, {@link CollectionWrite}, which says how a collection's
+ *       elements are tied to their owner, and {@link Declared}, which says which path runs a mapper
+ *       a field declares.
  * </ul>
  *
  * <p>Every variant is a public record so a caller can assert on it directly ({@code
@@ -65,9 +65,9 @@ public sealed interface OpticNode {
     REFUSES,
   }
 
-  /** The path a mapper a {@code @Bridge} field declares runs on, see {@link Declared}. */
+  /** The path a mapper a field declares runs on, see {@link Declared}. */
   enum Runs {
-    /** The bridge the processor generated from the field's rows. */
+    /** The code the processor generated from the field's words. */
     GENERATED,
     /** The runtime mapper, built from the same rows. */
     RUNTIME,
@@ -154,12 +154,12 @@ public sealed interface OpticNode {
   record Dispatched(String path, Class<?> sourceCase, Class<?> targetCase) implements Row {}
 
   /**
-   * Which path runs a mapper that a {@code @Bridge} field of {@code declaredBy} declares, and why.
-   * {@link Runs#GENERATED} names the generated bridge; {@link Runs#RUNTIME} says why the bridge is
-   * not used: the class was compiled by a compiler without the javac tree API, or the bridge on the
-   * class path was generated from other rows than the ones the mapper is built from. A mapper whose
-   * class the processor never saw carries no such node, since nothing at run time tells it from a
-   * mapper no field declares.
+   * Which path runs a mapper that a field of {@code declaredBy} declares, and why. {@link
+   * Runs#GENERATED} names the generated code; {@link Runs#RUNTIME} says why it is not used: the
+   * class was compiled by a compiler without the javac tree API, or the code on the class path was
+   * generated from other words than the ones the mapper is built from. A mapper whose class the
+   * processor never saw carries no such node, since nothing at run time tells it from a mapper no
+   * field declares.
    */
   record Declared(String declaredBy, Runs runs, String why) implements Row {}
 
@@ -181,15 +181,14 @@ public sealed interface OpticNode {
   /**
    * How a mapper writes collection {@code property} of {@code owner}, a collection of {@code
    * element}: through the owner's adder where {@code adder} names it by its signature, and
-   * otherwise refilled in the collection {@code into} and {@code patchInto} find there, or written
-   * through the setter on an owner the mapper builds. {@code remover} names the owner's remover,
-   * which each element a write takes out goes through. {@code backReference} names the element's
-   * property that points back at the owner, set where no adder sets it and cleared on an element
-   * taken out where there is no remover, and {@code source} says what declared it: {@code ROW} for
-   * a {@code backReference} row, {@code MAPPED_BY} for {@code @OneToMany(mappedBy)}. Both are null
-   * where nothing declares one. {@code unused} names the methods that could each be the adder or
-   * the remover, none named for the property, which the write therefore leaves unused; null where
-   * there are none. The generated and the runtime mapper of the same rows report the same nodes.
+   * otherwise written through the setter on an owner the mapper builds. {@code remover} names the
+   * owner's remover, which each element a write takes out goes through. {@code backReference} names
+   * the element's property that points back at the owner, set where no adder sets it and cleared on
+   * an element taken out where there is no remover, and {@code source} says what declared it:
+   * {@code MAPPED_BY} for {@code @OneToMany(mappedBy)}. Both are null where nothing declares one.
+   * {@code unused} names the methods that could each be the adder or the remover, none named for
+   * the property, which the write therefore leaves unused; null where there are none. The generated
+   * and the runtime mapper of the same rows report the same nodes.
    *
    * <p>{@link #toString()} is the line {@code explain()} prints for it, as in {@code Order.lines:
    * through Order.addLine(OrderLine)}.

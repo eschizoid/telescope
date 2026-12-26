@@ -94,29 +94,25 @@ import javax.tools.JavaFileObject;
 import javax.tools.StandardLocation;
 
 /**
- * Annotation processor for {@link io.github.eschizoid.telescope.annotations.Bridge}. For each
- * annotated source type (a record or a class), emits a sibling {@code <Source>Bridge} holding a
- * {@code public static final Telescope<Source, Target> BRIDGE}, where {@code Target} is the
- * annotation's {@code value()}.
+ * Annotation processor for the mappers {@code static final} fields hold: for each field initialised
+ * by a {@code map(A.class).to(B.class)} or {@code mapAll} chain, emits a class beside the field's
+ * own, named after the field, that converts as the chain's words say, with a class for each pair
+ * below it, and the provider registering it for the field.
  *
- * <p>Both sides may be records or POJOs. Each direction reads the opposite side's fields (a record
- * component {@code x()}, or a POJO getter {@code getX()} / {@code isX()}) and rebuilds the near
- * side by an auto-detected strategy: a record via its canonical constructor; a POJO via a static
- * {@code builder()}, then a public constructor whose parameter names match the fields, then a
- * no-arg constructor plus {@code setX} setters. Fields match by name and must form a bijection.
+ * <p>Both sides may be records or POJOs. The conversion reads the source's properties (a record
+ * component {@code x()}, or a POJO getter {@code getX()} / {@code isX()}) and rebuilds the target
+ * by an auto-detected strategy: a record via its canonical constructor; a POJO via a static {@code
+ * builder()}, then a public constructor whose parameter names match the fields, then a no-arg
+ * constructor plus {@code setX} setters.
  *
- * <p>Guards (each a compile error): the source must be a top-level record/class; the target must be
- * a top-level record/class; and the two must expose the same field names with a usable strategy.
- *
- * <p><b>Round-deferred emission for Lombok-annotated targets.</b> Lombok installs lazy AST visitors
+ * <p><b>Round-deferred emission for Lombok-annotated classes.</b> Lombok installs lazy AST visitors
  * during processor init that patch class declarations on traversal. Those visitors may not have
  * fired by round 1, so a processor that queries {@link
  * javax.lang.model.util.Elements#getAllMembers} for a {@code @Data} class in round 1 may see the
- * un-patched member list (no getters / setters / builder). When this processor detects that the
- * source or target of a {@code @Bridge} pair carries any Lombok-synthesizing annotation (see {@link
- * AbstractTelescopeProcessor#LOMBOK_SYNTHESIZING_ANNOTATIONS}), the pair is held back and emitted
- * only when {@link RoundEnvironment#processingOver} is true — by then Lombok is guaranteed done
- * patching. Pure record/POJO bridges keep the round-1 fast path with zero behavioural change.
+ * un-patched member list (no getters / setters / builder). A pair whose source or target carries
+ * any Lombok-synthesizing annotation (see {@link
+ * AbstractTelescopeProcessor#LOMBOK_SYNTHESIZING_ANNOTATIONS}) is held back and emitted only when
+ * {@link RoundEnvironment#processingOver} is true — by then Lombok is guaranteed done patching.
  */
 // Every type is offered, so a field initialised by a map(...).to(...) chain is found with no
 // annotation; the processor claims nothing, so every other processor still sees every annotation.

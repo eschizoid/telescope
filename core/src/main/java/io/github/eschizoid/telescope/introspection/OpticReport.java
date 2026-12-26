@@ -84,8 +84,7 @@ public record OpticReport(List<OpticNode> nodes) {
   }
 
   /**
-   * Which path runs a mapper a {@code @Bridge} field declares, when the mapper is one; empty for
-   * any other optic.
+   * Which path runs a mapper a field declares, when the mapper is one; empty for any other optic.
    */
   public Optional<Declared> declared() {
     return nodes.stream().filter(Declared.class::isInstance).map(Declared.class::cast).findFirst();
