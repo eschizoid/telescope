@@ -13,12 +13,14 @@ import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.io.IOException;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
+import java.lang.reflect.Field;
 import java.lang.reflect.MalformedParameterizedTypeException;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -339,34 +341,9 @@ final class RuntimePaths {
     if (caller == null || field == null) return declared;
     final var pair = PairingMessages.className(source) + " → " + PairingMessages.className(target);
     final var subject = "the mapper " + caller.getName() + "." + field;
-    final String why;
-    final String fix;
-    final var left = leftReason(caller, field);
-    if (declared != null) {
-      why = declared.why();
-      fix = "";
-    } else if (left != null) {
-      why = "telescope-codegen compiled " + caller.getName() + " and generated no code for this mapper, since " + left;
-      fix = " The compiler's message on the field says what to write.";
-    } else {
-      Recorded recorded = null;
-      for (final var each : RECORDED.get(caller)) {
-        if (each.source().equals(source.getName()) && each.target().equals(target.getName())) recorded = each;
-      }
-      if (recorded != null) {
-        why =
-          "telescope-codegen generated " +
-          recorded.provider().replaceFirst("Provider$", "") +
-          " for it, but ServiceLoader finds no provider for it";
-        fix = " " + providerFix(caller, recorded.provider());
-      } else {
-        why = "telescope-codegen did not compile " + caller.getName();
-        fix =
-          " Put telescope-codegen on the annotation processor path of the module that compiles it. Where it is there" +
-          " already, a processor ahead of it claimed every annotation and started no further round, so javac never" +
-          " called it: put telescope-codegen before the other processors on the path.";
-      }
-    }
+    final var reason = noCode(caller, field, source, target, declared);
+    final var why = reason[0];
+    final var fix = reason[1];
     if (Boolean.getBoolean(BridgeRegistry.REQUIRE_GENERATED)) throw new IllegalStateException(
       PairingMessages.requireGeneratedChainRefusal(subject + " (" + pair + ")", why + "." + fix)
     );
@@ -382,6 +359,118 @@ final class RuntimePaths {
         fix
     );
     return declared != null ? declared : new OpticNode.Declared(caller.getName(), OpticNode.Runs.RUNTIME, why);
+  }
+
+  /**
+   * The refusal of the chain {@code field} of {@code caller} holds, of the pair, which has no
+   * generated code, while generated code is required: the words its first use is refused in, with
+   * {@code declared} the node its declaration found, when it found a reason already.
+   */
+  static String requiredChainRefusal(
+    final Class<?> caller,
+    final String field,
+    final Class<?> source,
+    final Class<?> target,
+    final OpticNode.Declared declared
+  ) {
+    final var pair = PairingMessages.className(source) + " → " + PairingMessages.className(target);
+    final var reason = noCode(caller, field, source, target, declared);
+    return PairingMessages.requireGeneratedChainRefusal(
+      "the mapper " + caller.getName() + "." + field + " (" + pair + ")",
+      reason[0] + "." + reason[1]
+    );
+  }
+
+  /**
+   * Why the chain {@code field} of {@code caller} holds has no generated code, and the fix, which
+   * leads with a space where there is one: {@code declared}'s reason where the declaration found
+   * one, the processor's own where it read the chain and left it, a private field, which no
+   * generated provider names, a provider the processor wrote that {@code ServiceLoader} does not
+   * find, or a processor that never ran.
+   */
+  private static String[] noCode(
+    final Class<?> caller,
+    final String field,
+    final Class<?> source,
+    final Class<?> target,
+    final OpticNode.Declared declared
+  ) {
+    if (declared != null) return new String[] { declared.why(), "" };
+    final var left = leftReason(caller, field);
+    if (left != null) return new String[] {
+      "telescope-codegen compiled " + caller.getName() + " and generated no code for this mapper, since " + left,
+      " The compiler's message on the field says what to write.",
+    };
+    if (isPrivate(caller, field)) return new String[] {
+      "the field is private, and the code telescope-codegen generates finds a mapper by a field it can read",
+      " Declare the field package-private or wider.",
+    };
+    for (final var each : RECORDED.get(caller)) {
+      if (each.source().equals(source.getName()) && each.target().equals(target.getName())) return new String[] {
+        "telescope-codegen generated " +
+        each.provider().replaceFirst("Provider$", "") +
+        " for it, but ServiceLoader finds no provider for it",
+        " " + providerFix(caller, each.provider()),
+      };
+    }
+    return new String[] {
+      "telescope-codegen did not compile " + caller.getName(),
+      " Put telescope-codegen on the annotation processor path of the module that compiles it. Where it is there" +
+      " already, a processor ahead of it claimed every annotation and started no further round, so javac never" +
+      " called it: put telescope-codegen before the other processors on the path.",
+    };
+  }
+
+  /**
+   * Whether {@code caller} declares {@code field} private; false where its fields cannot be read.
+   */
+  private static boolean isPrivate(final Class<?> caller, final String field) {
+    try {
+      return Modifier.isPrivate(caller.getDeclaredField(field).getModifiers());
+    } catch (final NoSuchFieldException | SecurityException | LinkageError unreadable) {
+      return false;
+    }
+  }
+
+  /**
+   * Refuses together, while generated code is required, every chain held by a static field typed as
+   * a mapper or an updater in the classes {@code classes} names, through {@code loader}, that has
+   * no generated code, a line each, as {@link Telescope#refuseUngenerated} describes.
+   */
+  static void refuseUngenerated(final Iterable<String> classes, final ClassLoader loader) {
+    if (!Boolean.getBoolean(BridgeRegistry.REQUIRE_GENERATED)) return;
+    final var effective = loader != null ? loader : RuntimePaths.class.getClassLoader();
+    final var refusals = new ArrayList<String>();
+    final var seen = new HashSet<String>();
+    for (final var name : classes) {
+      if (!seen.add(name)) continue;
+      final var fields = new ArrayList<Field>();
+      try {
+        for (final var field : Class.forName(name, false, effective).getDeclaredFields()) {
+          if (Modifier.isStatic(field.getModifiers()) && MAPPER_TYPES.contains(field.getType())) fields.add(field);
+        }
+        if (fields.isEmpty()) continue;
+        Class.forName(name, true, effective);
+      } catch (final ClassNotFoundException | LinkageError unloadable) {
+        continue;
+      }
+      for (final var field : fields) {
+        final Object value;
+        try {
+          if (!field.canAccess(null) && !field.trySetAccessible()) continue;
+          value = field.get(null);
+        } catch (final IllegalAccessException | RuntimeException unreadable) {
+          continue;
+        }
+        final var refusal = switch (value) {
+          case MapChain<?, ?> chain -> chain.ungeneratedRefusal();
+          case ApplyChain<?, ?> chain -> chain.ungeneratedRefusal();
+          case null, default -> null;
+        };
+        if (refusal != null) refusals.add(refusal);
+      }
+    }
+    if (!refusals.isEmpty()) throw new IllegalStateException(String.join("\n", refusals));
   }
 
   /**

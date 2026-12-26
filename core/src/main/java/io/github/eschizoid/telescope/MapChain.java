@@ -707,6 +707,21 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
 
   // ---------------------------------------------------------------- building
 
+  /**
+   * Null where this chain runs the code generated for the field holding it, or no field holds it;
+   * otherwise the words its first use is refused in while generated code is required. Its code is
+   * looked up as that first use looks it up, and nothing is built.
+   */
+  String ungeneratedRefusal() {
+    final var field = RuntimePaths.chainField(caller, this, source, target);
+    if (field == null) return null;
+    final var kinds = new ArrayList<String>(words.size());
+    for (final var word : words) kinds.add(kind(word));
+    final var declaration = DeepMap.chainDeclaration(caller, field, source, target, kinds, this::accessors);
+    if (declaration.provider() != null) return null;
+    return RuntimePaths.requiredChainRefusal(caller, field, source, target, runtimeReason(field, declaration.node()));
+  }
+
   /** The mapper as a refusal names it: the field holding it, as {@code OrderMappers.NEW_LINE}. */
   String label() {
     final var field = RuntimePaths.chainField(caller, this, source, target);
@@ -1313,17 +1328,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     ) throw new IllegalStateException(ChainWording.cannotMake(name, target.getSimpleName(), "abstract"));
     final var all = rows(name, false);
     try {
-      if (generatedMiss == null && field != null && target.isSealed() && source.isSealed() && compiled(field)) {
-        // The processor compiled the class; a mapper whose own pair is two sealed interfaces runs
-        // at run time all the same, which is what its first line then says.
-        generatedMiss = new OpticNode.Declared(
-          caller.getName(),
-          OpticNode.Runs.RUNTIME,
-          "telescope-codegen compiled " +
-            caller.getName() +
-            ", and a mapper whose own pair is two sealed interfaces converts at run time"
-        );
-      }
+      generatedMiss = runtimeReason(field, generatedMiss);
       final var node = RuntimePaths.onChainRuntimePath(caller, source, target, generatedMiss, field);
       ranAt(node);
       return DeepMap.resolveChainMapper(source, target, all, rows(name, true), node, name);
@@ -1529,6 +1534,22 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   private void ranAt(final OpticNode.Declared node) {
     if (runs != null) return;
     runs = Explaining.Runs.runtime(node != null ? node.why() : "no static field holds it");
+  }
+
+  /**
+   * Why this chain, held by {@code field}, runs at run time: {@code miss}, the reason its
+   * declaration found, else, where the processor compiled the class and the chain's own pair is two
+   * sealed interfaces, which get no generated class, that; null where neither says why.
+   */
+  private OpticNode.Declared runtimeReason(final String field, final OpticNode.Declared miss) {
+    if (miss != null || field == null || !target.isSealed() || !source.isSealed() || !compiled(field)) return miss;
+    return new OpticNode.Declared(
+      caller.getName(),
+      OpticNode.Runs.RUNTIME,
+      "telescope-codegen compiled " +
+        caller.getName() +
+        ", and a mapper whose own pair is two sealed interfaces converts at run time"
+    );
   }
 
   /** Whether the processor wrote a class for the chain {@code field} holds. */

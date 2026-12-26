@@ -28,8 +28,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
+import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.beans.factory.support.RootBeanDefinition;
+import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.diagnostics.FailureAnalysis;
 import org.springframework.boot.diagnostics.FailureAnalyzer;
@@ -274,6 +276,70 @@ class RequireGeneratedTest {
     )
   );
 
+  // Two mappers of one class and a private updater of another, compiled with the processor; one
+  // copy keeps the providers' registration, so every chain runs generated code, and another loses
+  // it, so the mappers have none, while the private updater finds its code by its class's name.
+  private static final List<JavaFileObject> COINS = List.of(
+    ProcessorHarness.source("nk.Coin", "package nk; public record Coin(String name) {}"),
+    ProcessorHarness.source("nk.CoinDto", "package nk; public record CoinDto(String name) {}"),
+    ProcessorHarness.source("nk.Tag", "package nk; public record Tag(String name) {}"),
+    ProcessorHarness.source(
+      "nk.Purse",
+      """
+      package nk;
+      public class Purse {
+        private String name;
+        public String getName() { return name; }
+        public void setName(final String v) { name = v; }
+      }
+      """
+    ),
+    ProcessorHarness.source(
+      "nk.Coins",
+      """
+      package nk;
+      import static io.github.eschizoid.telescope.Telescope.map;
+      import io.github.eschizoid.telescope.conversion.Mapper;
+      public interface Coins {
+        Mapper<Coin, CoinDto> COIN = map(Coin.class).to(CoinDto.class);
+        Mapper<Coin, Tag> TAG = map(Coin.class).to(Tag.class);
+      }
+      """
+    ),
+    ProcessorHarness.source(
+      "nk.Purses",
+      """
+      package nk;
+      import static io.github.eschizoid.telescope.Telescope.apply;
+      import io.github.eschizoid.telescope.conversion.Updater;
+      public final class Purses {
+        private Purses() {}
+        private static final Updater<Tag, Purse> RENAME = apply(Tag.class).to(Purse.class);
+        public static Purse rename(final Purse purse, final Tag tag) { return RENAME.update(purse, tag); }
+      }
+      """
+    )
+  );
+
+  // A mapper held by a private field, whose generated code no provider names.
+  private static final List<JavaFileObject> HIDDEN = List.of(
+    ProcessorHarness.source("np.Coin", "package np; public record Coin(String name) {}"),
+    ProcessorHarness.source("np.CoinDto", "package np; public record CoinDto(String name) {}"),
+    ProcessorHarness.source(
+      "np.Hidden",
+      """
+      package np;
+      import static io.github.eschizoid.telescope.Telescope.map;
+      import io.github.eschizoid.telescope.conversion.Mapper;
+      public final class Hidden {
+        private Hidden() {}
+        private static final Mapper<Coin, CoinDto> COIN = map(Coin.class).to(CoinDto.class);
+        public static CoinDto view(final Coin coin) { return COIN.map(coin); }
+      }
+      """
+    )
+  );
+
   private static final String COINS_PROVIDER = """
     package nm;
     import io.github.eschizoid.telescope.conversion.BridgeProvider;
@@ -334,6 +400,9 @@ class RequireGeneratedTest {
   private static Path processed;
   private static Path unregistered;
   private static Path chains;
+  private static Path generated;
+  private static Path ungenerated;
+  private static Path hidden;
 
   @BeforeAll
   static void compile() throws IOException {
@@ -342,6 +411,10 @@ class RequireGeneratedTest {
     chains = compiled(CHAINS, List.of(new BridgeProcessor()));
     unregistered = compiled(PROCESSED, List.of(new BridgeProcessor()));
     Files.delete(unregistered.resolve("META-INF/services/" + BridgeProvider.class.getName()));
+    generated = compiled(COINS, List.of(new BridgeProcessor()));
+    ungenerated = compiled(COINS, List.of(new BridgeProcessor()));
+    hidden = compiled(HIDDEN, List.of(new BridgeProcessor()));
+    Files.delete(ungenerated.resolve("META-INF/services/" + BridgeProvider.class.getName()));
     twoFields = compiled(TWO_FIELDS, List.of());
     final var services = twoFields.resolve("META-INF/services/" + BridgeProvider.class.getName());
     Files.createDirectories(services.getParent());
@@ -418,6 +491,110 @@ class RequireGeneratedTest {
         );
       });
     }
+  }
+
+  @Test
+  @DisplayName("required, an application whose chains all run generated code starts, a private updater's included")
+  void requiredAllGeneratedStarts() throws Exception {
+    System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true");
+    try (final var loader = loader(generated)) {
+      application(loader, "nk").run(context -> assertNull(context.getStartupFailure()));
+    }
+  }
+
+  @Test
+  @DisplayName(
+    "required, the application's chains with no generated code fail startup together, in the words their first map" +
+      " uses, and a private updater that finds its code passes"
+  )
+  void requiredRefusesTheChainsWithNoGeneratedCode() throws Exception {
+    System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true");
+    final var coin = firstMapRefusal(ungenerated, "nk.Coins", "COIN", "nk.Coin");
+    final var tag = firstMapRefusal(ungenerated, "nk.Coins", "TAG", "nk.Coin");
+    try (final var loader = loader(ungenerated)) {
+      application(loader, "nk").run(context -> {
+        final var lines = refusalLines(context.getStartupFailure(), "nk.Coins.COIN (");
+        assertEquals(2, lines.size(), lines::toString);
+        final var coinLine = lines
+          .stream()
+          .filter(line -> line.contains("nk.Coins.COIN (Coin → CoinDto)"))
+          .findFirst();
+        final var tagLine = lines
+          .stream()
+          .filter(line -> line.contains("nk.Coins.TAG (Coin → Tag)"))
+          .findFirst();
+        assertTrue(coinLine.isPresent() && coin.endsWith(coinLine.get()), () -> lines + " against " + coin);
+        assertTrue(tagLine.isPresent() && tag.endsWith(tagLine.get()), () -> lines + " against " + tag);
+        assertTrue(coinLine.get().startsWith("telescope.require-generated is set, and the mapper "), coinLine::get);
+      });
+    }
+  }
+
+  @Test
+  @DisplayName("required, a mapper held by a private field fails startup saying the field must not be private")
+  void requiredRefusesAPrivateMapper() throws Exception {
+    System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true");
+    final var first = firstMapRefusal(hidden, "np.Hidden", "COIN", "np.Coin");
+    try (final var loader = loader(hidden)) {
+      application(loader, "np").run(context -> {
+        final var lines = refusalLines(context.getStartupFailure(), "np.Hidden.COIN (");
+        assertEquals(
+          List.of(
+            "telescope.require-generated is set, and the mapper np.Hidden.COIN (Coin → CoinDto) has no generated" +
+              " code: the field is private, and the code telescope-codegen generates finds a mapper by a field it" +
+              " can read. Declare the field package-private or wider."
+          ),
+          lines
+        );
+        assertTrue(first.endsWith(lines.getFirst()), first);
+      });
+    }
+  }
+
+  @Test
+  @DisplayName("not required, the application's chains with no generated code start")
+  void notRequiredTheChainsStart() throws Exception {
+    try (final var loader = loader(ungenerated)) {
+      application(loader, "nk").run(context -> assertNull(context.getStartupFailure()));
+    }
+  }
+
+  /** A context of the starter whose application lives in the package {@code root}. */
+  private static ApplicationContextRunner application(final ClassLoader loader, final String root) {
+    return runner(loader).withInitializer(context ->
+      AutoConfigurationPackages.register((BeanDefinitionRegistry) context, root)
+    );
+  }
+
+  /** The lines of the exception among {@code failure}'s causes whose message holds {@code mark}. */
+  private static List<String> refusalLines(final Throwable failure, final String mark) {
+    assertNotNull(failure, "the context started");
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause.getMessage() != null && cause.getMessage().contains(mark)) return cause.getMessage().lines().toList();
+    }
+    throw new AssertionError(messages(failure));
+  }
+
+  /**
+   * What the first {@code map} of the chain in {@code owner}'s field {@code field}, compiled into
+   * {@code dir}, is refused with in a loader of its own while generated code is required, mapping
+   * an instance of {@code source} made of one string.
+   */
+  @SuppressWarnings("unchecked")
+  private static String firstMapRefusal(final Path dir, final String owner, final String field, final String source)
+    throws Exception {
+    try (final var loader = loader(dir)) {
+      final var held = loader.loadClass(owner).getDeclaredField(field);
+      held.setAccessible(true);
+      final var mapper = (Mapper<Object, Object>) held.get(null);
+      final var value = loader.loadClass(source).getConstructors()[0].newInstance("penny");
+      try {
+        mapper.map(value);
+      } catch (final IllegalStateException refused) {
+        return refused.getMessage();
+      }
+    }
+    throw new AssertionError(field + " mapped with no generated code");
   }
 
   @Test

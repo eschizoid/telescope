@@ -13,6 +13,7 @@ import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRefusalMapper;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeStaleEditMapper;
 import io.github.eschizoid.telescope.quarkus.runtime.TelescopeFieldCreator;
+import io.github.eschizoid.telescope.quarkus.runtime.TelescopeRequireGenerated;
 import io.quarkus.arc.All;
 import io.quarkus.arc.InstanceHandle;
 import io.quarkus.arc.deployment.BeanDiscoveryFinishedBuildItem;
@@ -41,6 +42,7 @@ import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.Priorities;
 import java.io.IOException;
+import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -82,6 +84,12 @@ class TelescopeProcessor {
   // The types a mapper field holds, which the starter registers a field of as a bean.
   private static final Set<DotName> MAPPER_TYPES = Set.of(
     MAPPER,
+    DotName.createSimple(Mapper.class),
+    DotName.createSimple(MapChain.class),
+    DotName.createSimple(Updater.class)
+  );
+  // The types a field holding a map(...) or apply(...) chain is declared as.
+  private static final Set<DotName> CHAIN_TYPES = Set.of(
     DotName.createSimple(Mapper.class),
     DotName.createSimple(MapChain.class),
     DotName.createSimple(Updater.class)
@@ -328,20 +336,57 @@ class TelescopeProcessor {
   }
 
   /**
-   * With the {@code telescope.require-generated} system property set on the JVM, initialises the
-   * classes the processor recorded and the class each registered provider declares its field in, in
-   * a service that runs before the startup event builds the startup beans, so a field there that
-   * would run on the runtime path fails startup naming it, rather than the first request that
-   * reaches it. A class the processor never ran on is not among them and is refused when it is
-   * first initialised. Without the property it does nothing. The lambda's body runs in the
-   * application and captures nothing.
+   * With the {@code telescope.require-generated} system property set on the JVM, refuses startup,
+   * in a service that runs before the startup event builds the startup beans, for every mapper and
+   * updater field of the application's index that has no generated code, as {@link
+   * TelescopeRequireGenerated} describes, rather than at the first request that reaches one; it
+   * first initialises the classes the processor recorded for the older form. A field of a module
+   * the application does not index is refused at its first use. Without the property it does
+   * nothing. The lambda's body runs in the application and captures nothing.
    */
   @BuildStep
   void requireGenerated(final ServiceRegistrar services) {
     services
       .forService(REQUIRE_GENERATED_SERVICE)
       .before(STARTUP_EVENT)
-      .onStart(context -> BridgeRegistry.initialiseRecorded(Thread.currentThread().getContextClassLoader()));
+      .onStart(context -> TelescopeRequireGenerated.atStartup(Thread.currentThread().getContextClassLoader()));
+  }
+
+  /**
+   * Lists, in {@link TelescopeRequireGenerated#CLASSES}, every class of the application's index
+   * that declares a static field typed as a {@code Mapper} or an {@code Updater}, which the startup
+   * service works out when the {@code telescope.require-generated} system property is set, and
+   * registers them for reflection with their fields, since that service reads the fields. The
+   * switch is set at launch, so the build cannot tell whether it is on and lists them always.
+   */
+  @BuildStep
+  void mapperFieldClasses(
+    final CombinedIndexBuildItem index,
+    final BuildProducer<GeneratedResourceBuildItem> resources,
+    final BuildProducer<ReflectiveClassBuildItem> reflective
+  ) {
+    final var names = new TreeSet<String>();
+    for (final var type : index.getIndex().getKnownClasses()) {
+      for (final var field : type.fields()) {
+        if (Modifier.isStatic(field.flags()) && CHAIN_TYPES.contains(field.type().name())) {
+          names.add(type.name().toString());
+          break;
+        }
+      }
+    }
+    if (names.isEmpty()) return;
+    resources.produce(
+      new GeneratedResourceBuildItem(
+        TelescopeRequireGenerated.CLASSES,
+        String.join("\n", names).getBytes(StandardCharsets.UTF_8)
+      )
+    );
+    reflective.produce(
+      ReflectiveClassBuildItem.builder(names.toArray(String[]::new))
+        .fields()
+        .reason("read when telescope.require-generated is set")
+        .build()
+    );
   }
 
   /**
