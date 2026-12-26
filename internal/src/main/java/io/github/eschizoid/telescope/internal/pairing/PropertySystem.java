@@ -273,14 +273,6 @@ public interface PropertySystem<T> {
   List<Property<T>> properties(T t);
 
   /**
-   * Whether the properties of the class {@code t} names can be read in this world: a native image
-   * hides the members of a class it did not register for reflection.
-   */
-  default boolean readable(final T t) {
-    return true;
-  }
-
-  /**
    * The readers of the interface {@code t} names, as properties: its abstract, public methods
    * taking nothing and returning something, its own and inherited, a {@code getX} or {@code isX}
    * named for {@code x} and any other for itself; empty for a class.

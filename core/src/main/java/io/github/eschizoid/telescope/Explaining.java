@@ -7,6 +7,7 @@ import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Traced;
+import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
@@ -21,6 +22,7 @@ import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReadsAll;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import java.io.Serializable;
+import java.lang.annotation.Annotation;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Modifier;
@@ -602,6 +604,39 @@ final class Explaining {
   }
 
   /**
+   * Whether {@code property} of {@code held}, on its field or its getter, carries the persistence
+   * API's {@code ManyToOne} or {@code OneToOne}, read by name, so a class without that API on its
+   * path answers false.
+   */
+  private static boolean joined(final Class<?> held, final String property) {
+    for (Class<?> at = held; at != null && at != Object.class; at = at.getSuperclass()) {
+      try {
+        if (relation(at.getDeclaredField(property).getAnnotations())) return true;
+      } catch (final NoSuchFieldException | SecurityException | LinkageError absent) {
+        // The property may be backed by no field of this class.
+      }
+    }
+    final var getter = Beans.propertyGetter(held, property);
+    return getter != null && relation(getter.getAnnotations());
+  }
+
+  /**
+   * Whether {@code annotations} hold the persistence API's {@code ManyToOne} or {@code OneToOne}.
+   */
+  private static boolean relation(final Annotation[] annotations) {
+    for (final var annotation : annotations) {
+      final var name = annotation.annotationType().getName();
+      if (
+        name.equals("jakarta.persistence.ManyToOne") ||
+        name.equals("jakarta.persistence.OneToOne") ||
+        name.equals("javax.persistence.ManyToOne") ||
+        name.equals("javax.persistence.OneToOne")
+      ) return true;
+    }
+    return false;
+  }
+
+  /**
    * The back-references of {@code held}, by property: each property holding an entity whose
    * collection of {@code held} names it in its {@code mappedBy}, set by that collection, or by each
    * of them where several name it.
@@ -610,8 +645,10 @@ final class Explaining {
     final var found = new LinkedHashMap<String, Back>();
     for (final var property : PROPS.properties(held)) {
       if (!(PROPS.rawType(property.member()) instanceof Class<?> owner) || owner.isPrimitive()) continue;
-      // An owner a native image hides is one no conversion opens, and is not opened here either.
-      if (owner.getName().startsWith("java.") || !PROPS.readable(owner)) continue;
+      // Only a property the persistence API marks as the owning side of a relation can be the one
+      // an owner's collection names in its mappedBy; the class any other property holds is not
+      // opened.
+      if (owner.getName().startsWith("java.") || !joined(held, property.name())) continue;
       final var collections = new ArrayList<String>();
       for (final var collection : PROPS.properties(owner)) {
         if (!(collection.member() instanceof ParameterizedType listed)) continue;

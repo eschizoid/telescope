@@ -1,7 +1,6 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
 import io.github.eschizoid.telescope.internal.Beans;
-import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.internal.Records;
 import java.lang.reflect.Array;
 import java.lang.reflect.GenericArrayType;
@@ -718,11 +717,6 @@ public final class ReflectionProps implements PropertySystem<Type> {
       return List.copyOf(properties);
     }
   };
-
-  @Override
-  public boolean readable(final Type t) {
-    return !(rawType(t) instanceof Class<?> cls) || NativeImage.readable(cls);
-  }
 
   @Override
   public List<Property<Type>> properties(final Type t) {

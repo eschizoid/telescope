@@ -50,7 +50,9 @@ public final class ExceptRules<T> {
    * a property that exists, of a class the source reaches, read by no word, and named once.
    */
   public String refusal(final String field, final T source, final List<Named<T>> named, final List<Read<T>> read) {
-    final var reached = reachedClasses(source);
+    // The classes below the source are walked only for a property named on another class: a
+    // property of the source itself is known to be reached without opening what it holds.
+    List<T> reached = null;
     final var seen = new HashSet<String>();
     for (final var each : named) {
       final var owner = props.rawType(each.owner());
@@ -58,8 +60,11 @@ public final class ExceptRules<T> {
         return ChainWording.exceptNoProperty(field, each.written(), props.simpleName(owner));
       }
       // A property named on a class the source reaches, or on a class such a class extends.
-      if (reached.stream().noneMatch(at -> props.isAssignable(at, owner))) {
-        return ChainWording.exceptUnreached(field, each.written(), props.simpleName(owner), props.simpleName(source));
+      if (!props.isAssignable(props.rawType(source), owner)) {
+        if (reached == null) reached = reachedClasses(source);
+        if (reached.stream().noneMatch(at -> props.isAssignable(at, owner))) {
+          return ChainWording.exceptUnreached(field, each.written(), props.simpleName(owner), props.simpleName(source));
+        }
       }
       if (!seen.add(props.typeName(owner) + "#" + each.property())) {
         return ChainWording.exceptTwice(field, each.written());

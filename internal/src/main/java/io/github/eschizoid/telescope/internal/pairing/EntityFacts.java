@@ -1,7 +1,9 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
 import java.util.ArrayDeque;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 
 /**
  * What a persistence mapping says of a class, as telescope-jpa answers it, and the decisions a
@@ -68,8 +70,7 @@ public interface EntityFacts<T> {
    * and the cases of a sealed type. Anything the tree leaves unsure answers that it may: a type
    * variable or a wildcard, a class with type parameters of its own, a class others can extend or
    * an interface that is not sealed, and a class of the application that is itself a collection, a
-   * map or an optional, and a class whose properties this world cannot read, as a class a native
-   * image did not register. Known when the mapper is built, so a mapper that can make none opens no
+   * map or an optional. Known when the mapper is built, so a mapper that can make none opens no
    * check of the references a call makes.
    */
   static <T> boolean refersBelow(final PropertySystem<T> props, final EntityFacts<T> facts, final T target) {
@@ -101,10 +102,82 @@ public interface EntityFacts<T> {
         return true;
       }
       queue.addAll(cases);
-      if (!props.readable(at)) return true;
       for (final var property : props.properties(at)) {
         if (facts.reference(at, property.name()) != null) return true;
         queue.add(property.member());
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Whether a mapper converting {@code source} into {@code target} may make a reference to another
+   * entity, asked only of what it converts: {@code target} and, below it, the class of each
+   * property whose source property of the same name holds another class, through the elements of a
+   * container and an array's component; a property holding the same class on both sides is handed
+   * across, and nothing below it is made. Unsure, it answers that it may, as {@link #refersBelow(
+   * PropertySystem, EntityFacts, Object)} does, and also for a property of a class of the
+   * application with no source property of its name, which a word fills.
+   */
+  static <T> boolean refersBelow(
+    final PropertySystem<T> props,
+    final EntityFacts<T> facts,
+    final T source,
+    final T target
+  ) {
+    final var seen = new HashSet<String>();
+    final var queue = new ArrayDeque<List<T>>();
+    queue.add(List.of(source, target));
+    while (!queue.isEmpty()) {
+      final var pair = queue.poll();
+      final var from = pair.get(0);
+      final var type = pair.get(1);
+      if (props.isPrimitive(type) || props.sameType(from, type)) continue;
+      if (props.isArrayType(type)) {
+        if (!props.isArrayType(from)) return true;
+        queue.add(List.of(props.componentType(from), props.componentType(type)));
+        continue;
+      }
+      if (props.isTypeVariable(type) || props.isWildcard(type)) return true;
+      final var at = props.rawType(type);
+      if (!props.isClassType(at)) return true;
+      final var pkg = props.packageName(at);
+      if (pkg.startsWith("java.") || pkg.startsWith("javax.")) {
+        if (props.isEnumType(at)) continue;
+        final var arguments = props.typeArguments(type);
+        final var given = props.isClassType(props.rawType(from)) ? props.typeArguments(from) : List.<T>of();
+        if (arguments.size() != given.size()) return !arguments.isEmpty();
+        for (var i = 0; i < arguments.size(); i++) queue.add(List.of(given.get(i), arguments.get(i)));
+        continue;
+      }
+      if (props.isEnumType(at) || !seen.add(props.typeName(props.rawType(from)) + ">" + props.typeName(at))) continue;
+      if (
+        !props.typeParameters(at).isEmpty() ||
+        props.isSubtypeOf(at, PropertySystem.WellKnown.COLLECTION) ||
+        props.isSubtypeOf(at, PropertySystem.WellKnown.MAP) ||
+        props.isSubtypeOf(at, PropertySystem.WellKnown.OPTIONAL) ||
+        !props.permittedSubclasses(at).isEmpty() ||
+        props.isInterfaceType(at) ||
+        props.isAbstractType(at) ||
+        props.isExtendable(at)
+      ) return true;
+      final var sent = new HashMap<String, T>();
+      final var fromRaw = props.rawType(from);
+      if (props.isClassType(fromRaw) && !props.isPrimitive(fromRaw)) {
+        final var fromPkg = props.packageName(fromRaw);
+        if (!fromPkg.startsWith("java.") && !fromPkg.startsWith("javax.")) {
+          for (final var property : props.properties(fromRaw)) sent.put(property.name(), property.member());
+        }
+      }
+      for (final var property : props.properties(at)) {
+        if (facts.reference(at, property.name()) != null) return true;
+        final var read = sent.get(property.name());
+        if (read != null) queue.add(List.of(read, property.member()));
+        else if (!props.isPrimitive(property.member())) {
+          final var held = props.rawType(property.member());
+          final var heldPkg = props.isClassType(held) ? props.packageName(held) : "";
+          if (!heldPkg.startsWith("java.") && !heldPkg.startsWith("javax.") && !props.isEnumType(held)) return true;
+        }
       }
     }
     return false;
