@@ -38,7 +38,9 @@ AUTO_DROPS: an unhinted target of a forward-only mapper with no setter for a pro
     
         Write  public void setValue(… value)  in $Tgt
 AUTO_DROPS: an unhinted target of a nested pair with no setter for a property paired by name
-    $In → $Out: the mapper writes 'value' into $Out, and the way it is built writes no 'value' into it, so the value would be dropped. Give $Out a member that writes 'value', or make it in a step, set(...).from(..., step).
+    $SrcCarrier.MAPPER cannot write value: $Out has no setValue
+    
+        Write  public void setValue(… value)  in $Out
 AUTO_DROPS: an unhinted target with no setter for a property a constant row fills
     $SrcCarrier.MAPPER cannot write value: $Tgt has no setValue
     
@@ -592,6 +594,8 @@ GENERIC_SEALED_REFUSALS: generic records bounding their variable differently
         $BoxDto.v  T
     
         Write  T v  in $BoxDto
+GENERIC_SEALED_REFUSALS: paired cases giving the interfaces their type arguments in another order
+    $SrcChain.CHAIN cannot be built: io.github.eschizoid.telescope.codegen.$Res → io.github.eschizoid.telescope.codegen.$ResDto: case io.github.eschizoid.telescope.codegen.$Ok gives io.github.eschizoid.telescope.codegen.$Res the type arguments <A, B>, and the case io.github.eschizoid.telescope.codegen.$OkDto it pairs with gives io.github.eschizoid.telescope.codegen.$ResDto <B, A>, with io.github.eschizoid.telescope.codegen.$OkDto's type variables read as io.github.eschizoid.telescope.codegen.$Ok's in the order each declares them. A value converted through the pair would not hold the type arguments its interface gives it. Pair io.github.eschizoid.telescope.codegen.$Ok with a case that gives the same type arguments.
 GENERIC_SEALED_REFUSALS: sealed fields given a wildcard
     $SrcChain.CHAIN cannot fill r: the ? does not say what a $Res holds
     

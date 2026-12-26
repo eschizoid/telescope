@@ -107,9 +107,9 @@ class ReferenceShapesTest {
       ).message()
     );
     assertEquals(
-      "OrderLine.product is the back-reference a backReference row names; an edit never writes it into an" +
-        " OrderLine it is handed, so LineDto.product would be lost. Drop it, or move the OrderLine through the" +
-        " collection that holds it.",
+      "OrderLine.product is the back-reference a step names; an edit never writes it into an OrderLine it is" +
+        " handed, so LineDto.product would be lost. Drop it, or move the OrderLine through the collection that" +
+        " holds it.",
       (
         (ReferenceShapes.Refused) ReferenceShapes.decide(
           NAMES,
