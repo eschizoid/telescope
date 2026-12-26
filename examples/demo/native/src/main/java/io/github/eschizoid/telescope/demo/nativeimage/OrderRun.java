@@ -129,7 +129,7 @@ public final class OrderRun {
     results.add(step("a warehouse ticket is mapped at run time onto a bean's setters", OrderRun::warehouseTicket));
     results.add(step("a carrier label is mapped at run time through a builder", OrderRun::carrierLabel));
     results.add(step("check names a count typed as a word, and accepts what map makes", OrderRun::shelfCheck));
-    results.add(step("check names both counts typed as words, with no registration", OrderRun::stockCheck));
+    results.add(step("check names both counts typed as words at once", OrderRun::stockCheck));
     results.add(step("a parcel converts through the code generated for its chain", OrderRun::parcelView));
     results.add(step("a pick list is cleaned by navigator paths alone, with no registration", OrderRun::pickList));
     results.add(step("a shelf tag converts through the mapper generated from its chain", OrderRun::shelfTag));
@@ -228,10 +228,7 @@ public final class OrderRun {
   // Each item converts through V2_LINE, which the generated code calls directly, so no method
   // reference of the word is read back and none needs a serialization registration.
   private static void versionTwoItems() {
-    expect(
-      RequestMappers.V2.explain().generated(),
-      "the version 2 mapper is not on the generated path: " + RequestMappers.V2.explain()
-    );
+    expect(RequestMappers.V2.explain().generated(), "the version 2 mapper is not on the generated path");
     final var desk = openShop();
     final var placed = desk.place(RequestMappers.V2.map(versionTwoOrder()));
     expect(placed.getNumber().equals("SO-1003"), "number: " + placed.getNumber());
@@ -432,7 +429,8 @@ public final class OrderRun {
     expect(WarehouseMappers.PARCEL.explain().generated(), "the parcel mapper is not on the generated path");
   }
 
-  // StockLine and StockLevel have no reflection registration, so check runs the generated code.
+  // check runs the conversion the runtime path builds from the chain's words, so StockLine and
+  // StockLevel are registered for reflection.
   private static void stockCheck() {
     final var refused = WarehouseMappers.LEVEL.check(new StockLine("mug-01", "twelve", "two"));
     expect(
@@ -519,8 +517,8 @@ public final class OrderRun {
     }
   }
 
-  // Built here, the chains run on the runtime path, and the method references of their steps are
-  // read back as OrderRun's.
+  // Built here, the chains run on the runtime path, which reads back the method references of their
+  // steps, so ItemsV2 and VersionTwoMappers are registered for reflection, the classes alone.
   private static void restocking() {
     final var lines = map(Batch.class).to(BatchLines.class).set(BatchLines::items).from(Batch::items, ItemsV2::lines);
     final var back = map(BatchLines.class)
@@ -563,8 +561,8 @@ public final class OrderRun {
     return slot;
   }
 
-  // A trace of generated code says which class ran; one built here, on the runtime path, shows the
-  // values it read and gave.
+  // A trace of generated code says which class ran; one built here, on the runtime path over
+  // classes registered for reflection, shows the values it read and gave.
   private static void explainTrace() {
     final var said = WarehouseMappers.TAG.explain().toString();
     expect(said.contains(WarehouseMappers.class.getName() + "_TAG"), "explain: " + said);
@@ -575,7 +573,11 @@ public final class OrderRun {
     shelf.setBin("A4");
     final var generated = WarehouseMappers.TAG.trace(shelf).toString();
     expect(generated.contains(WarehouseMappers.class.getName() + "_TAG"), "generated trace: " + generated);
-    final var runtime = map(Shelf.class).to(ShelfTag.class).set(ShelfTag::label).from(Shelf::getBin).trace(shelf);
+    final var runtime = map(ShelfCount.class)
+      .to(ShelfTag.class)
+      .set(ShelfTag::label)
+      .from(ShelfCount::bin)
+      .trace(new ShelfCount("mug-01", "12", "A4"));
     expect(runtime.toString().contains("\"mug-01\" → sku \"mug-01\""), "runtime trace: " + runtime);
   }
 

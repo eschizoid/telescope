@@ -124,5 +124,23 @@
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true,
     "allDeclaredFields": true
+  },
+  {
+    "name": "io.github.eschizoid.telescope.demo.nativeimage.StockLine",
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allDeclaredFields": true
+  },
+  {
+    "name": "io.github.eschizoid.telescope.demo.nativeimage.StockLevel",
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allDeclaredFields": true
+  },
+  {
+    "name": "io.github.eschizoid.telescope.demo.api.ItemsV2"
+  },
+  {
+    "name": "io.github.eschizoid.telescope.demo.nativeimage.VersionTwoMappers"
   }
 ]
