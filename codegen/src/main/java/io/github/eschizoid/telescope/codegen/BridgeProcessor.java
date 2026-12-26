@@ -1284,9 +1284,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   ) {
     final var owner = (TypeElement) apart.getEnclosingElement();
     final var named = owner.getQualifiedName() + "." + apart.getSimpleName();
-    // Why the mapper named has no code, as far as its class file tells: telescope-codegen writes
-    // none for a field that is not static final, one of a nested class, or one mapping a nested
-    // class, wherever it runs.
+    // Why the mapper named has no code: telescope-codegen writes none for a field whose
+    // initializer is no chain and, as far as a class file tells, for a field that is not static
+    // final, one of a nested class, or one mapping a nested class, wherever it runs.
     TypeElement nestedSide = null;
     if (apart.asType() instanceof DeclaredType type) {
       for (final var side : type.getTypeArguments()) {
@@ -1300,7 +1300,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final String why;
     final String fix;
-    if (!apart.getModifiers().contains(Modifier.STATIC) || !apart.getModifiers().contains(Modifier.FINAL)) {
+    if (Trees.instance(processingEnv).getTree(apart) != null) {
+      why = named + " is no chain, and telescope-codegen generates code only for a chain";
+      fix = "Declare " + owner.getSimpleName() + "." + apart.getSimpleName() + " as map(...).to(...)";
+    } else if (!apart.getModifiers().contains(Modifier.STATIC) || !apart.getModifiers().contains(Modifier.FINAL)) {
       why = named + " is not static final, and telescope-codegen generates no code for such a field";
       fix = "Declare " + owner.getSimpleName() + "." + apart.getSimpleName() + " static final";
     } else if (owner.getNestingKind() != NestingKind.TOP_LEVEL) {

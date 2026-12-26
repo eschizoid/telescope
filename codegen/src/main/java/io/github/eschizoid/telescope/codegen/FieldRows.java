@@ -2778,29 +2778,24 @@ final class FieldRows {
     private final Map<String, String> apartCalls = new LinkedHashMap<>();
 
     /**
-     * The generated class a word naming {@code mapperField} converts through, by its qualified
-     * name: the field's own class for a chain, the pair's bridge for any other mapper. The rows of
-     * a field compiled apart are not in sight, so it is the class the marker its compilation left
-     * names for that very field, which {@link #namesApart} has found on the class path.
+     * The generated class a word naming {@code mapperField}, a chain, converts through, by its
+     * qualified name. The rows of a field compiled apart are not in sight, so it is the class the
+     * marker its compilation left names for that very field, which {@link #namesApart} has found on
+     * the class path.
      */
     private String generatedOf(
       final VariableElement mapperField,
       final DeclaredType mapperSource,
       final DeclaredType mapperTarget
     ) {
-      final var tree = trees.getTree(mapperField);
-      if (tree == null) {
-        final var owner = (TypeElement) mapperField.getEnclosingElement();
+      final var owner = (TypeElement) mapperField.getEnclosingElement();
+      if (trees.getTree(mapperField) == null) {
         final var generated = markedClass(mapperField);
         apartCalls.putIfAbsent(generated, owner.getSimpleName() + "." + mapperField.getSimpleName());
         return generated;
       }
-      final var owner = (TypeElement) mapperField.getEnclosingElement();
       final var ownerPkg = env.getElementUtils().getPackageOf(owner).getQualifiedName().toString();
-      final var prefix = ownerPkg.isEmpty() ? "" : ownerPkg + ".";
-      return tree instanceof VariableTree named && chainOf(named.getInitializer()) != null
-        ? prefix + chainSimpleName(mapperField)
-        : prefix + bridgeSimpleName((TypeElement) mapperSource.asElement(), (TypeElement) mapperTarget.asElement());
+      return (ownerPkg.isEmpty() ? "" : ownerPkg + ".") + chainSimpleName(mapperField);
     }
 
     /**
@@ -2826,16 +2821,21 @@ final class FieldRows {
     }
 
     /**
-     * Whether {@code mapperField} was compiled apart with no generated class its marker names for
-     * it on the class path, which leaves this chain on the runtime path; the field is kept for the
-     * note on this chain.
+     * Whether {@code mapperField} has no generated class, which leaves this chain on the runtime
+     * path: a field in sight whose initializer is no chain, or one compiled apart with no class its
+     * marker names for it on the class path. The field is kept for the note on this chain.
      */
     private boolean namesApart(
       final VariableElement mapperField,
       final DeclaredType mapperSource,
       final DeclaredType mapperTarget
     ) {
-      if (trees.getTree(mapperField) != null || markedClass(mapperField) != null) return false;
+      final var tree = trees.getTree(mapperField);
+      final var generated =
+        tree == null
+          ? markedClass(mapperField) != null
+          : tree instanceof VariableTree named && chainOf(named.getInitializer()) != null;
+      if (generated) return false;
       if (apartMapper == null) apartMapper = mapperField;
       return true;
     }
