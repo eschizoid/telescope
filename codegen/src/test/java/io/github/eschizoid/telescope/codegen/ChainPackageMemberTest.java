@@ -17,9 +17,11 @@ import org.junit.jupiter.api.Test;
 /**
  * A class with no public way in, whose {@code builder()}, constructor taking its fields or
  * no-argument constructor only its own package calls, is built through that member by a chain
- * declared in that package, on both paths; a chain declared in another package is refused by the
- * processor in the words that say so, and its runtime path builds the class all the same, since the
- * runtime writer calls such a member from any package the class's module opens to it.
+ * declared in that package, on both paths. A chain declared in another package is refused by the
+ * processor in the words that say so, and built by its runtime path all the same: generated Java
+ * can only call what Java can, and the runtime path may reach further, as far as the class's module
+ * opens its package to telescope. The difference stays, since refusing at run time would refuse the
+ * protected constructor a persistence provider needs.
  */
 class ChainPackageMemberTest {
 
