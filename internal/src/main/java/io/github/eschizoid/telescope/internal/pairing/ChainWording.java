@@ -513,7 +513,12 @@ public final class ChainWording {
     final var given = raw + "<" + UNKNOWN + ">";
     if (at == null) return layout.write(given, "where " + raw + " is written").text();
     layout.side(at.source() + "." + at.read(), at.sourceType()).side(at.target() + "." + at.written(), at.targetType());
-    final var sourceRaw = at.sourceType().equals(raw);
+    // The side written raw is the one naming the class without arguments: where both sides name it,
+    // the one written without <...>.
+    final var bare = raw.replaceAll("<.*", "");
+    final var sourceNames = at.sourceType().replaceAll("<.*", "").equals(bare);
+    final var targetNames = at.targetType().replaceAll("<.*", "").equals(bare);
+    final var sourceRaw = sourceNames && targetNames ? !at.sourceType().contains("<") : sourceNames || !targetNames;
     return layout
       .write(given + " " + (sourceRaw ? at.read() : at.written()), "in " + (sourceRaw ? at.source() : at.target()))
       .text();

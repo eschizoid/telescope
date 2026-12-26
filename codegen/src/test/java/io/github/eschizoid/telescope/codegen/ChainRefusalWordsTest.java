@@ -237,6 +237,46 @@ class ChainRefusalWordsTest {
   }
 
   @Test
+  @DisplayName("a generic class the target writes raw is given its type arguments in the target")
+  void aRawTargetIsGivenItsArgumentsInTheTarget() throws ReflectiveOperationException {
+    final var files = join(
+      new String[] {
+        "$.LineView",
+        "public record LineView(String v) {}",
+        "$.Page",
+        "public record Page<T>(java.util.List<T> items) {}",
+        "$.S",
+        "public record S(Page<LineView> raw) {}",
+        "$.T",
+        "@SuppressWarnings(\"rawtypes\") public record T(Page raw) {}",
+      },
+      holder("M", "  Mapper<S, T> R = map(S.class).to(T.class);\n")
+    );
+    final var answers = bothColumns(PACKAGE + ".crwrawt", files, (classes, column) -> {
+      try {
+        @SuppressWarnings("unchecked")
+        final var chain = (Mapper<Object, Object>) classes.get(column + ".M").getField("R").get(null);
+        return "converted: " + chain.map(record(classes, column + ".S", record(classes, column + ".Page", List.of())));
+      } catch (final InvocationTargetException | RuntimeException | ExceptionInInitializerError e) {
+        Throwable cause = e;
+        while (cause.getCause() != null && !(cause instanceof IllegalStateException)) cause = cause.getCause();
+        return "refused: " + cause.getMessage();
+      }
+    });
+    final var head = "M.R cannot fill raw: Page is written without <\u2026>, so nothing says what it holds";
+    assertEquals("refused: " + head, answers.get(0));
+    final var runtime = answers.get(1);
+    for (final var line : List.of(
+      head,
+      "    S.raw  Page<LineView>\n",
+      "    T.raw  Page\n",
+      "Write  Page<\u2026> raw  in T"
+    )) {
+      assertTrue(runtime.contains(line), () -> "the runtime path says " + line + ": " + runtime);
+    }
+  }
+
+  @Test
   @DisplayName("a refusal no cell of the column meets names what a chain writes, on both paths")
   void refusalsOutsideTheColumnSpeakAChainsWords() throws ReflectiveOperationException {
     final var failures = new ArrayList<String>();
