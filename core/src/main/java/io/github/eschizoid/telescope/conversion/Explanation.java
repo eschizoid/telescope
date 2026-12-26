@@ -70,7 +70,7 @@ public class Explanation {
     this.tracer = tracer;
   }
 
-  /** The explanation of an older mapper, telling what {@code report} tells. */
+  /** The explanation of a mapper declared by {@code fromMap}, telling what {@code report} tells. */
   private Explanation(final OpticReport report) {
     this.generated = report
       .declared()

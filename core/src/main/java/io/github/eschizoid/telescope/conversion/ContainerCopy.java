@@ -335,19 +335,9 @@ public final class ContainerCopy {
       this.backWrite = backWrite;
     }
 
-    /** Whether each new element goes through the owner's adder. */
-    public boolean throughAdder() {
-      return adder != null;
-    }
-
     /** These links without the adder, for an owner built whole, which no adder fills. */
     public Links withoutAdder() {
       return adder == null ? this : new Links(held, null, remover, backRead, backWrite);
-    }
-
-    /** Whether a write through these links has anything to do beyond adding the elements. */
-    boolean ties() {
-      return remover != null || backWrite != null;
     }
 
     /**
@@ -357,26 +347,6 @@ public final class ContainerCopy {
     void pointBack(final Object owner, final Object elements) {
       if (adder != null || backWrite == null || !(elements instanceof Collection<?> all)) return;
       for (final var element : all) if (element != null) backWrite.accept(element, owner);
-    }
-
-    /**
-     * Unties from {@code owner} each element of {@code before} that {@code after} no longer holds,
-     * as {@link Links} describes it; with no getter for the back-reference, an element the owner
-     * held is taken to point at it.
-     */
-    void untie(final Object owner, final Object before, final Object after) {
-      if ((remover == null && backWrite == null) || !(before instanceof Collection<?> was)) return;
-      final var now = after instanceof Collection<?> c ? c : List.of();
-      final var kept = Collections.newSetFromMap(new IdentityHashMap<>());
-      kept.addAll(now);
-      for (final var element : was) {
-        if (element == null || kept.contains(element)) continue;
-        if (remover != null && !now.contains(element)) remover.accept(owner, element);
-        else if (backWrite != null && (backRead == null || backRead.apply(element) == owner)) backWrite.accept(
-          element,
-          null
-        );
-      }
     }
   }
 

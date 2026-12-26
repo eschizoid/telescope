@@ -290,6 +290,14 @@ public final class Changes {
       if (throughMembers(owner, getter, adder, remover, collection, sentValues, writes)) return;
     }
     if (inPlace(owner, getter, held)) {
+      // Only a write made early is ever undone, so only one keeps a copy of what it replaces.
+      if (!writes.isUndoable()) {
+        writes.add(() -> {
+          refill(held, next);
+          return KEPT;
+        });
+        return;
+      }
       writes.add(() -> {
         final var old = emptyOf(held, declared, field, path);
         refill(old, held);
@@ -942,7 +950,11 @@ public final class Changes {
     final var next = emptyOf(kindOf(held, sent, declared), declared, field, path);
     try {
       if (next instanceof Map map) map.putAll((Map) sent);
-      else ((Collection) next).addAll((Collection) sent);
+      else {
+        // A list sized for what was sent takes it in one copy, where growing would copy twice.
+        if (next.getClass() == ArrayList.class) ((ArrayList) next).ensureCapacity(((Collection) sent).size());
+        ((Collection) next).addAll((Collection) sent);
+      }
     } catch (final RuntimeException refused) {
       throw new RefusedValueException(sentField, ApplyWording.cannotHold(path, kind(held, next)));
     }
@@ -973,6 +985,9 @@ public final class Changes {
       if (next != null) ((Collection) held).addAll((Collection) next);
     }
   }
+
+  /** What a write never undone puts back: nothing. */
+  private static final Runnable KEPT = () -> {};
 
   private static <E, O> void unpoint(
     final BiConsumer<? super E, ? super O> pointBack,
