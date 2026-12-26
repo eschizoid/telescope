@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.quarkus.tests.twofields;
 
-import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 
 /**
  * A provider recording a field of {@link FirstCoins} for {@code Coin -> CoinDto}, as a compilation

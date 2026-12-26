@@ -420,7 +420,8 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
   }
 
   // The directly-declared public static no-arg builder() factory on `type`, or null. Only used to
-  // detect builder-style classes for the @BeanFocus / Lombok @Builder path and for the generated class
+  // detect builder-style classes for the @BeanFocus / Lombok @Builder path and for the generated
+  // class
   // processor; if a future processor needs a different name, generalize back to taking a String.
   protected static ExecutableElement staticBuilderMethod(final TypeElement type) {
     for (final var m : ElementFilter.methodsIn(type.getEnclosedElements())) {
@@ -493,8 +494,8 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
    * The strategy an unhinted rebuild of {@code type} takes, as {@link BeanWriteStrategy#auto}
    * decides it from this world's view of the bean. {@code hasSetters} is the caller's, since it
    * turns on which no-arg constructor the generated code can call: a navigator emitted beside the
-   * bean reaches any non-private one, a generated class reaches a public one or one declared in the package
-   * it is emitted into.
+   * bean reaches any non-private one, a generated class reaches a public one or one declared in the
+   * package it is emitted into.
    */
   Optional<BeanWriteStrategy> autoBeanStrategy(
     final TypeElement type,

@@ -1,8 +1,8 @@
 package io.github.eschizoid.telescope;
 
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.conversion.MapperRegistry;
-import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
@@ -65,8 +65,8 @@ final class RuntimePaths {
   record DeclaredChain(String name, Class<?> source, Class<?> target, int modifiers, MapChain<?, ?> chain) {}
 
   /**
-   * A field the processor recorded generating a generated class for: its name, the binary names of its pair
-   * and of the provider registering the generated class.
+   * A field the processor recorded generating a generated class for: its name, the binary names of
+   * its pair and of the provider registering the generated class.
    */
   record Recorded(String field, String source, String target, String provider) {}
 

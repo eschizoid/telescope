@@ -2,8 +2,8 @@ package io.github.eschizoid.telescope.quarkus.tests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.samename.pa.Item;
 import io.github.eschizoid.telescope.quarkus.tests.samename.pa.ItemDto;
 import io.github.eschizoid.telescope.quarkus.tests.samename.pa.Items;

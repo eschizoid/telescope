@@ -133,8 +133,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * For each top-level class whose {@code @Bridge} fields and chains this round has met, by
-   * qualified name, what keeps them from being read ({@link ChainReader#classUnread}), or empty where
-   * nothing does. Decided once per class each round.
+   * qualified name, what keeps them from being read ({@link ChainReader#classUnread}), or empty
+   * where nothing does. Decided once per class each round.
    */
   private final Map<String, Optional<ChainReader.Unread>> unwrittenSupertypes = new HashMap<>();
 
@@ -401,7 +401,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private final Map<TypePair, PairConfig> deferredConfigs = new HashMap<>();
 
   // By element pair, the properties of the target's, and of the source's, elements whose type is
-  // exactly the class of the owner of a collection a generated class converts them for, where the owner's
+  // exactly the class of the owner of a collection a generated class converts them for, where the
+  // owner's
   // adder or a declared back-reference sets them: the pointer at the owner, which the element pair
   // asks no counterpart for.
 
@@ -422,8 +423,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private final Map<String, List<String>> waitingOn = new HashMap<>();
 
   /**
-   * The chain of generated classes, by simple name, from {@code own} back to itself through the generated classes
-   * waiting fields call, or null when there is none.
+   * The chain of generated classes, by simple name, from {@code own} back to itself through the
+   * generated classes waiting fields call, or null when there is none.
    */
   private List<String> cycleThrough(final String own) {
     final var path = new ArrayList<String>();
@@ -476,7 +477,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   // doesn't re-defer (we're ALREADY in the final pass — Lombok is patched).
   private boolean inDeferredDrain = false;
 
-  // FQNs of generated <Carrier>MapperProvider classes. A carrier-form generated class lives in the carrier's
+  // FQNs of generated <Carrier>MapperProvider classes. A carrier-form generated class lives in the
+  // carrier's
   // package, which the source-keyed runtime probe can't reach — so each is registered as a
   // ServiceLoader provider (written to META-INF/services in processingOver()) for mapperForward's
   // package-agnostic registry. Cleared after the write so a reused instance starts clean.
@@ -492,22 +494,25 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private final Set<String> privateFieldClasses = new HashSet<>();
   private final Map<String, String> serviceHelpers = new HashMap<>();
 
-  // The services of each generated class whose rows, or the generated classes it calls, call one, by the generated class's
-  // qualified name, with the needs its MapperCode lists; kept across rounds, since a generated class written
+  // The services of each generated class whose rows, or the generated classes it calls, call one,
+  // by the generated class's
+  // qualified name, with the needs its MapperCode lists; kept across rounds, since a generated
+  // class written
   // later may call one written earlier.
   private final Map<String, List<ServiceThreading.Service>> serviceClasses = new HashMap<>();
   private final Map<String, List<ServiceThreading.Need>> serviceClassNeeds = new HashMap<>();
 
   // The bridge of every @Bridge field registered, and every bridge already written, by qualified
-  // name: a generated class calling a field's generated class not yet written waits for it, since that generated class's
+  // name: a generated class calling a field's generated class not yet written waits for it, since
+  // that generated class's
   // services are known only once it and everything it calls are.
   private final Set<String> fieldClasses = new HashSet<>();
   private final Set<String> writtenClasses = new HashSet<>();
 
   /**
-   * A source file held until the end of the round, when the services each generated class takes are known: a
-   * generated class, with the pair it converts, or a field generated class's provider, with the generated class it registers
-   * and the field.
+   * A source file held until the end of the round, when the services each generated class takes are
+   * known: a generated class, with the pair it converts, or a field generated class's provider,
+   * with the generated class it registers and the field.
    */
   private record PendingWrite(
     String qualifiedName,
@@ -548,15 +553,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private final Map<String, Set<String>> reachable = new HashMap<>();
 
   /**
-   * The classes of the pairs below and nested element classes of the pair being planned that take the active path,
-   * by the name the generated class calls them by. Filled while the pair is planned, read while it is
-   * emitted.
+   * The classes of the pairs below and nested element classes of the pair being planned that take
+   * the active path, by the name the generated class calls them by. Filled while the pair is
+   * planned, read while it is emitted.
    */
   private final Set<String> threadedRefs = new HashSet<>();
 
   /**
-   * For a pair of sealed interfaces the processor plans a generated class for because a field or element of
-   * another generated class holds it, the source of the first such generated class, which a refusal is reported on.
+   * For a pair of sealed interfaces the processor plans a generated class for because a field or
+   * element of another generated class holds it, the source of the first such generated class,
+   * which a refusal is reported on.
    */
   private final Map<TypePair, TypeElement> sealedSubPairParents = new HashMap<>();
 
@@ -567,23 +573,23 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private String pathArg;
 
   /**
-   * The generated class being emitted, which a constructor argument names to reach its {@code __erased}
-   * helper, and whether one did; reset for each generated class.
+   * The generated class being emitted, which a constructor argument names to reach its {@code
+   * __erased} helper, and whether one did; reset for each generated class.
    */
   private String erasingClass;
 
   private boolean erasedArgumentUsed;
 
   /**
-   * The primitives whose wrapper a result of the generated class being emitted is null-coalesced from
-   * through its {@code __orElse} helper; reset for each generated class.
+   * The primitives whose wrapper a result of the generated class being emitted is null-coalesced
+   * from through its {@code __orElse} helper; reset for each generated class.
    */
   private final Set<TypeKind> orElseKinds = EnumSet.noneOf(TypeKind.class);
 
   /**
-   * Whether a container loop of the generated class being emitted names where an element is when its
-   * conversion refuses a value, through the generated class's {@code __located} helper; reset for each
-   * generated class.
+   * Whether a container loop of the generated class being emitted names where an element is when
+   * its conversion refuses a value, through the generated class's {@code __located} helper; reset
+   * for each generated class.
    */
   private boolean elementsLocated;
 
@@ -1535,7 +1541,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         );
         return;
       }
-      // Known from the rows already, so a generated class written in this round that calls this field's
+      // Known from the rows already, so a generated class written in this round that calls this
+      // field's
       // generated class, which may be written only in a later one, hands it its services.
       final var carrierPkg = processingEnv.getElementUtils().getPackageOf(carrier).getQualifiedName().toString();
       final var generated = (carrierPkg.isEmpty() ? "" : carrierPkg + ".") + ChainReader.chainSimpleName(field);
@@ -1593,10 +1600,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       return;
     }
     final var carrierPackage = processingEnv.getElementUtils().getPackageOf(carrier).getQualifiedName().toString();
-    fieldPairs.put(
-      (carrierPackage.isEmpty() ? "" : carrierPackage + ".") + ChainReader.chainSimpleName(field),
-      pair
-    );
+    fieldPairs.put((carrierPackage.isEmpty() ? "" : carrierPackage + ".") + ChainReader.chainSimpleName(field), pair);
     final var config = new PairConfig(
       parsed.renames(),
       parsed.fanouts(),
@@ -1687,16 +1691,17 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private final Map<TypePair, ChainExtras> chainExtras = new HashMap<>();
 
   /**
-   * Refuses each field of the final round whose rows convert through a generated class no round wrote, by
-   * why that generated class is missing. The generated class of a field whose pair has a side carrying a Lombok
-   * annotation is written in the final round, and a generated class calling another is written only once
-   * that one exists in a processing round, which a file written in the final round never does. Any
-   * other generated class a field of this compilation declares is written in a round after that field is
-   * read, and javac starts no further round once a round has reported an error, so such a generated class is
-   * missing when its field is refused or when an error anywhere in the compilation ended the rounds
-   * first. The processor cannot tell those two apart, so the refusal names both. A chain naming a
-   * mapper that was not generated is refused only where no error was reported before, {@code
-   * errorRaised}, since that error is the one to correct.
+   * Refuses each field of the final round whose rows convert through a generated class no round
+   * wrote, by why that generated class is missing. The generated class of a field whose pair has a
+   * side carrying a Lombok annotation is written in the final round, and a generated class calling
+   * another is written only once that one exists in a processing round, which a file written in the
+   * final round never does. Any other generated class a field of this compilation declares is
+   * written in a round after that field is read, and javac starts no further round once a round has
+   * reported an error, so such a generated class is missing when its field is refused or when an
+   * error anywhere in the compilation ended the rounds first. The processor cannot tell those two
+   * apart, so the refusal names both. A chain naming a mapper that was not generated is refused
+   * only where no error was reported before, {@code errorRaised}, since that error is the one to
+   * correct.
    */
   private void refuseFinalRoundAwaits(final boolean errorRaised) {
     final var elements = processingEnv.getElementUtils();
@@ -1742,8 +1747,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Writes, for each class recorded by {@link #recordMapperField}, the resource listing its fields
-   * a generated class was generated for. A mapper factory that finds no provider for such a field reads it
-   * to say that the registration, not the processor, is missing.
+   * a generated class was generated for. A mapper factory that finds no provider for such a field
+   * reads it to say that the registration, not the processor, is missing.
    */
   private void writeMapperFields() {
     for (final var entry : mapperFields.entrySet()) {
@@ -1994,8 +1999,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var thisPair = lanePair(sourceFq, targetFq);
     final var cfgForEmission = configsByPair.getOrDefault(thisPair, PairConfig.EMPTY);
     // The carrier, when @Bridge(source = X.class, target = Y.class) lives on a third class, and
-    // null when the annotation sits on the source. A carrier-form generated class is written beside the
-    // carrier, which decides what the generated class can reach, and is registered for runtime lookup.
+    // null when the annotation sits on the source. A carrier-form generated class is written beside
+    // the
+    // carrier, which decides what the generated class can reach, and is registered for runtime
+    // lookup.
     final var carrierEl =
       cfgForEmission.carrierFq() == null
         ? null
@@ -2036,8 +2043,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var renames = cfg.renames();
     final var renameFanouts = cfg.renameFanouts();
     final var viaMappers = cfg.viaMappers();
-    // The package the generated class is emitted into: beside the carrier for a carrier-form pair, beside
-    // the source otherwise. A member the generated class calls, a constructor included, has to be reachable
+    // The package the generated class is emitted into: beside the carrier for a carrier-form pair,
+    // beside
+    // the source otherwise. A member the generated class calls, a constructor included, has to be
+    // reachable
     // from there.
     final var generatedPackage = processingEnv.getElementUtils().getPackageOf(carrierEl != null ? carrierEl : source);
     // The rung each side's rebuild will stop at, decided once and consulted by both the check
@@ -2046,7 +2055,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var computedFrom = cfg.computedFrom();
     // Every target property a word fills with a value it computes.
     final var computed = new LinkedHashSet<>(computedFrom.keySet());
-    // The properties the generated class converts by a conversion of its own, drops, or fills without
+    // The properties the generated class converts by a conversion of its own, drops, or fills
+    // without
     // reading the source: a runtime mapper looks below the rest only, when it decides whether the
     // generated class may convert this pair for it.
     final var renamedTo = new HashMap<String, List<String>>();
@@ -2286,7 +2296,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     );
     if (fieldPlans == null) return;
     // A from whose value names the entity its target property refers to makes the reference as a
-    // property of the same name would, through a method of the generated class its own method calls.
+    // property of the same name would, through a method of the generated class its own method
+    // calls.
     final var referMethods = new ArrayList<String>();
     final var fromExtras = chainExtras.get(thisPair);
     if (fromExtras != null) {
@@ -2352,7 +2363,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       final var read = local;
       final var plan = fieldPlans.get(srcName);
       // A via row's class is user code with no guaranteed null tolerance — auto-derived
-      // classes of the pairs below open with their own null guard, a user class may not — so the call is
+      // classes of the pairs below open with their own null guard, a user class may not — so
+      // the call is
       // null-gated here. Both mentions reference the hoisted local, so nothing is re-read.
       //
       // A primitive local is skipped: it cannot hold null, and `int == null` is not legal Java,
@@ -2410,7 +2422,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     // assignment conversion takes it.
     //
     // A method returning a primitive is called behind the null gate of a property of a reference
-    // type, so the value the generated class writes is that primitive's wrapper, null for a null property,
+    // type, so the value the generated class writes is that primitive's wrapper, null for a null
+    // property,
     // and it is written as a wrapper result is: the member's default for a record component, a
     // constructor or a builder, and no write through a setter.
     final var gatedForward = new HashMap<String, TypeMirror>();
@@ -2556,7 +2569,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     if (builtForward == null) return;
     final var forwardBody = pointingBack(withPrelude(forwardLocals, builtForward), linked.forwardPointBack());
 
-    // Carrier-form generated classes live in the carrier's package, unreachable by the source-keyed runtime
+    // Carrier-form generated classes live in the carrier's package, unreachable by the source-keyed
+    // runtime
     // probe — register a ServiceLoader provider so mapperForward discovers them by (source,
     // target).
     if (carrierEl != null) {
@@ -2633,13 +2647,15 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
           mentionsRawUse(f.type())
         );
         final var namesRaw = rawNameSuppression(List.of(source, target));
-        // A sealed interface, record or bean given type arguments converts through a class of the pair below
+        // A sealed interface, record or bean given type arguments converts through a class of the
+        // pair below
         // that names it raw, so the value it returns is held as the property's parameterized type
         // unchecked.
         final var rawArguments = Stream.concat(sourceFields.stream(), targetFields.stream()).anyMatch(f ->
           givesArgumentsToARawClass(f.type())
         );
-        // A member reached through a class the generated class names raw has its type erased, so a read or
+        // A member reached through a class the generated class names raw has its type erased, so
+        // a read or
         // a write through one whose erasure differs is unchecked.
         final var suppressRaw =
           paired.rawAccess() || rawArguments
@@ -3077,7 +3093,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final List<Boolean> casePaths,
     final String access
   ) {
-    // Each case is called by name, so the services a case's generated class takes are threaded through this
+    // Each case is called by name, so the services a case's generated class takes are threaded
+    // through this
     // one; the Match stays the check, at class load, that every case is dispatched.
     out.print(namesRaw);
     out.println("  public static " + targetFq + " forward(final " + sourceFq + " s) {");
@@ -3110,9 +3127,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The {@code Fn} class and {@code CODE}, each typed over the two classes as {@code forward}
-   * names them. {@code suppression} is the line each carries, or empty. {@code collections} says
-   * the class lists the collections it writes, which the {@code Fn} exposes.
+   * The {@code Fn} class and {@code CODE}, each typed over the two classes as {@code forward} names
+   * them. {@code suppression} is the line each carries, or empty. {@code collections} says the
+   * class lists the collections it writes, which the {@code Fn} exposes.
    */
   private void emitCodeHandles(
     final PrintWriter out,
@@ -3149,7 +3166,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     if (valueTexts.contains(lane + " " + generatedName)) {
       out.println("    @Override");
       out.println("    public String valueText(final String key) {");
-      // Not a return of the call itself: a generated class whose words call a service guards each such
+      // Not a return of the call itself: a generated class whose words call a service guards each
+      // such
       // return until it is bound, and a text the source writes needs no service.
       out.println("      final var text = " + generatedName + ".__valueText(key);");
       out.println("      return text;");
@@ -3186,14 +3204,14 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The {@code rawtypes} suppression line for a member of a generated class that names any of {@code
-   * classes}, or empty when none is generic.
+   * The {@code rawtypes} suppression line for a member of a generated class that names any of
+   * {@code classes}, or empty when none is generic.
    *
-   * <p>A generated class names each class raw. A static member cannot name a class's type variables, and a
-   * wildcard is no substitute in a public signature: {@code MapperCode<Src<?>, Dst<?>>} is not
-   * assignable to the {@code MapperCode<Src, Dst>} a caller declares, and a {@code Dst<?>} returned
-   * by {@code forward} cannot be assigned to the {@code Dst<String>} a caller holds. The raw type
-   * accepts both, so a raw name is the type every caller can use.
+   * <p>A generated class names each class raw. A static member cannot name a class's type
+   * variables, and a wildcard is no substitute in a public signature: {@code MapperCode<Src<?>,
+   * Dst<?>>} is not assignable to the {@code MapperCode<Src, Dst>} a caller declares, and a {@code
+   * Dst<?>} returned by {@code forward} cannot be assigned to the {@code Dst<String>} a caller
+   * holds. The raw type accepts both, so a raw name is the type every caller can use.
    */
   private static String rawNameSuppression(final List<TypeElement> classes) {
     for (final var c : classes) if (!c.getTypeParameters().isEmpty()) return RAW_TYPES_SUPPRESSION + "\n";
@@ -3215,8 +3233,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The javadoc above the emitted {@code CODE} constant. It says what the constant is, never
-   * what it costs, since no figure quoted in generated code is kept true by a measurement.
+   * The javadoc above the emitted {@code CODE} constant. It says what the constant is, never what
+   * it costs, since no figure quoted in generated code is kept true by a measurement.
    */
   private static void emitCodeJavadoc(final PrintWriter out) {
     out.println("  /** Directly-callable form of this class: a {@link MapperCode} over the generated");
@@ -3253,7 +3271,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    *   <li>{@code RECURSE} — scalar sub-pair with both sides reflectable; call the class's {@code
    *       forward} directly.
    *   <li>{@code LIST}, {@code SET}, {@code MAP_VALUES}, {@code OPTIONAL} — same-kind container on
-   *       both sides with element types that need a class of the pair below; lift element-wise via stream / map.
+   *       both sides with element types that need a class of the pair below; lift element-wise via
+   *       stream / map.
    *   <li>{@code OPTIONAL_TO_NULLABLE} — source is {@code Optional<X>}, target is plain (nullable)
    *       {@code Y}; convert the element and unwrap it.
    *   <li>{@code NULLABLE_TO_OPTIONAL} — the reverse: convert a nullable value and wrap it.
@@ -3285,7 +3304,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     // instead of the inline copy-ctor path.
     boolean rawContainer,
     // RECURSE only: true when subClassName is the class a via row names rather than an
-    // auto-derived class of the pair below. Auto-derived classes open their forward with a null guard; a class
+    // auto-derived class of the pair below. Auto-derived classes open their forward with a null
+    // guard; a class
     // a row names carries no such guarantee, so the caller emits the guard.
     boolean userSupplied
   ) {
@@ -3409,9 +3429,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private static final String RAW_TYPES_SUPPRESSION = "  @SuppressWarnings(\"rawtypes\")";
 
   /**
-   * {@code suppression}, the line a generated class's method carries, widened to {@code unchecked} where a
-   * {@code via} row's call is unchecked, {@code via}. A line that suppresses anything already
-   * suppresses {@code rawtypes}, so a widened one suppresses both.
+   * {@code suppression}, the line a generated class's method carries, widened to {@code unchecked}
+   * where a {@code via} row's call is unchecked, {@code via}. A line that suppresses anything
+   * already suppresses {@code rawtypes}, so a widened one suppresses both.
    */
   private static String uncheckedIn(final String suppression, final boolean via) {
     if (!via) return suppression;
@@ -3420,7 +3440,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Whether a type is, or has among its type arguments at any depth, a sealed interface or a record
-   * or bean given type arguments, which converts through a class of the pair below that names it raw.
+   * or bean given type arguments, which converts through a class of the pair below that names it
+   * raw.
    */
   private boolean givesArgumentsToARawClass(final TypeMirror type) {
     if (!(type instanceof DeclaredType declared)) return false;
@@ -3583,7 +3604,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The shared rules' answer for a container the generated class, emitted into {@code generatedPkg}, builds.
+   * The shared rules' answer for a container the generated class, emitted into {@code
+   * generatedPkg}, builds.
    */
   private Allocation allocationOf(final TypeMirror container, final FieldPlan.Kind kind, final String generatedPkg) {
     return allocation.allocate(container, family(kind), generatedPkg);
@@ -3757,7 +3779,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         );
         continue;
       }
-      // (1b) Primitive ↔ its boxed wrapper (boolean↔Boolean, int↔Integer, …). No class of the pair below is
+      // (1b) Primitive ↔ its boxed wrapper (boolean↔Boolean, int↔Integer, …). No class of the pair
+      // below is
       //      derived: the primitive is no declared type, and the wrapper is not one telescope
       //      walks. The read auto-boxes where it writes the wrapper and auto-unboxes where it
       //      writes the primitive, where a null wrapper is refused, as the runtime path refuses it.
@@ -3796,7 +3819,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         continue;
       }
       // (2) Container shape detection — both sides container of the same kind with element types
-      //     that need their own class of the pair below. List/Set/Optional/Map values, key-equal Map.
+      //     that need their own class of the pair below. List/Set/Optional/Map values, key-equal
+      // Map.
       final var srcShape = containerShapeOf(sf.type(), tf.type());
       final var tgtShape = containerShapeOf(tf.type(), sf.type());
       // (2-reshape) A list against a set: a nested class rebuilds each side as its own kind.
@@ -3962,8 +3986,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         continue;
       }
       // (4) Both sides are scalar reflectable declared types, or two sealed interfaces whose
-      //     generated class dispatches on the case → class of the pair below. A pair given type arguments the shared
-      //     rules refuse is refused in the rules' words, since its class of the pair below names both raw.
+      //     generated class dispatches on the case → class of the pair below. A pair given type
+      // arguments the shared
+      //     rules refuse is refused in the rules' words, since its class of the pair below names
+      // both raw.
       final var argumentsRefusal = parameterizedRefusal(sf.type(), tf.type(), sf.name());
       if (argumentsRefusal != null) {
         error(source, argumentsRefusal);
@@ -4041,10 +4067,11 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Plan a class of the pair below for a container's element pair or a cross-paradigm Optional↔nullable pair.
-   * Same-typed elements (when isSameType holds) still need a {@link FieldPlan} with the container
-   * kind, so the lift-code path generates the right traversal — but the class of the pair below reference is
-   * unused. Reflectable element pairs queue the sub-pair for emission.
+   * Plan a class of the pair below for a container's element pair or a cross-paradigm
+   * Optional↔nullable pair. Same-typed elements (when isSameType holds) still need a {@link
+   * FieldPlan} with the container kind, so the lift-code path generates the right traversal — but
+   * the class of the pair below reference is unused. Reflectable element pairs queue the sub-pair
+   * for emission.
    */
   private FieldPlan planElementPair(
     final TypeElement parentSource,
@@ -4069,8 +4096,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     // An element a chain's word converts through a mapper the chain names is converted through
     // it, whatever its two classes.
     if (isSameType(srcElement, tgtElement) && !namedBelow(fieldName)) {
-      // Container kind matters (lift), but no class of the pair below — the element passes through. Use a
-      // sentinel "IDENTITY" class of the pair below name; the emit code recognises it and skips the sub-call.
+      // Container kind matters (lift), but no class of the pair below — the element passes through.
+      // Use a
+      // sentinel "IDENTITY" class of the pair below name; the emit code recognises it and skips the
+      // sub-call.
       if (passesThrough(srcElement, fieldName)) return FieldPlan.ofKind(kind, IDENTITY_ELEMENT_SENTINEL);
       // An element that is itself a container the shared rules copy gets a nested element class
       // whose forward makes the runtime's copy of it.
@@ -4213,7 +4242,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         back
       );
       if (dispatchesCases(sd, td, fieldName)) sealedSubPairParents.putIfAbsent(subPair, parentSource);
-      // Container-element sub-pair: same Lombok deferral as the field class of the pair below path above.
+      // Container-element sub-pair: same Lombok deferral as the field class of the pair below path
+      // above.
       if (seen.add(subPair)) {
         if (shouldDeferSubPair(subSourceEl, subTargetEl)) deferredPairs.add(subPair);
         else pending.add(subPair);
@@ -4280,9 +4310,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    * Plans property {@code tf} of {@code target}, written from {@code sf} of {@code source}, as a
    * reference to another entity where the persistence mapping makes it one: a nested class whose
    * {@code forward} makes the reference through the service it names, recorded as a service the
-   * generated class takes. Returns the class's name, null where the property is no reference or its source
-   * is a value of the entity's own class, and {@link #REFUSED_REFERENCE} after refusing it in the
-   * shared rule's words.
+   * generated class takes. Returns the class's name, null where the property is no reference or its
+   * source is a value of the entity's own class, and {@link #REFUSED_REFERENCE} after refusing it
+   * in the shared rule's words.
    */
   private String planReference(final TypeElement source, final TypeElement target, final Field sf, final Field tf) {
     final var decided = mirrorLinks().referenceFrom(
@@ -4463,8 +4493,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * An element that is itself a container, converted by a generated nested class whose {@code
-   * forward} rebuilds one inner container. The outer helper calls it the way it calls a class of the pair below,
-   * so containers nest to any depth without a helper of their own kind.
+   * forward} rebuilds one inner container. The outer helper calls it the way it calls a class of
+   * the pair below, so containers nest to any depth without a helper of their own kind.
    */
   private record NestedElement(TypeMirror src, TypeMirror tgt, FieldPlan plan, boolean copied) {
     NestedElement(final TypeMirror src, final TypeMirror tgt, final FieldPlan plan) {
@@ -4487,8 +4517,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private final Map<String, ReferenceElement> referenceElements = new HashMap<>();
 
   /**
-   * The services each generated class's references to other entities are made through, by the generated class's
-   * qualified name, which its rows' services precede.
+   * The services each generated class's references to other entities are made through, by the
+   * generated class's qualified name, which its rows' services precede.
    */
   private final Map<String, List<ChainReader.ServiceUse>> referenceUses = new HashMap<>();
 
@@ -4779,9 +4809,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    * The {@code forward} of an enum pair: a switch sending each constant of {@code from} to the
    * constant of {@code to} with its name, and null to null. A constant with no counterpart converts
    * to null. Every other switch ends in a default that throws, which only a constant added to
-   * {@code from} after this generated class was generated reaches. Both enums are named by their qualified
-   * names, since a type-use annotation on the declared type is part of how that type prints and
-   * cannot qualify a constant.
+   * {@code from} after this generated class was generated reaches. Both enums are named by their
+   * qualified names, since a type-use annotation on the declared type is part of how that type
+   * prints and cannot qualify a constant.
    */
   private void emitEnumDirection(final PrintWriter out, final TypeMirror from, final TypeMirror to) {
     final var fromName = qualifiedName(from);
@@ -4996,10 +5026,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   // how many levels up the hierarchy it sits.
   /**
    * Whether the generated class could call this member. It subclasses nothing, so private is out,
-   * protected is out unless the member happens to share the generated class's package, and package-private
-   * is in only when it does. Which package that is depends on the pairing's form -- a carrier emits
-   * beside the carrier, everything else beside the source -- so the caller supplies it rather than
-   * this deriving it.
+   * protected is out unless the member happens to share the generated class's package, and
+   * package-private is in only when it does. Which package that is depends on the pairing's form --
+   * a carrier emits beside the carrier, everything else beside the source -- so the caller supplies
+   * it rather than this deriving it.
    */
   private boolean bindableFrom(final ExecutableElement m, final PackageElement callerPackage) {
     final var mods = m.getModifiers();
@@ -5009,8 +5039,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Whether the generated class, emitted into {@code generatedPkg}, can name this type. A nested type
-   * is named through every type enclosing it, so each of them has to be reachable by the rule
+   * Whether the generated class, emitted into {@code generatedPkg}, can name this type. A nested
+   * type is named through every type enclosing it, so each of them has to be reachable by the rule
    * {@link #bindableFrom} applies to a member: private is out, public is in, and anything else is
    * in only from its own package. A public class nested in one that is not public is therefore
    * nameable beside it and nowhere else.
@@ -5125,13 +5155,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   // A type-variable argument stands for whatever the emitter's raw call site erases it to, so the
   // fit test compares against that bound; every other type passes through unchanged.
   /**
-   * The type the generated class holds a value of {@code type} as: its erasure where it names a type
-   * variable, and {@code type} itself otherwise. Every method of a generated class is static, so it can name
-   * no type variable, a class's or a method's: a member typed by its class's variable is reached
-   * through the raw class and takes and returns the erasure, and a generic method's variable is
-   * inferred from what the generated class passes or expects. A member a class with no type parameters
-   * declares with a superclass's variable is read as a member of that class first, so its type
-   * names the class the variable is fixed to. Null for null.
+   * The type the generated class holds a value of {@code type} as: its erasure where it names a
+   * type variable, and {@code type} itself otherwise. Every method of a generated class is static,
+   * so it can name no type variable, a class's or a method's: a member typed by its class's
+   * variable is reached through the raw class and takes and returns the erasure, and a generic
+   * method's variable is inferred from what the generated class passes or expects. A member a class
+   * with no type parameters declares with a superclass's variable is read as a member of that class
+   * first, so its type names the class the variable is fixed to. Null for null.
    */
   private TypeMirror heldAs(final TypeMirror type) {
     if (type == null || !MirrorProps.typeVariableIn(type)) return type;
@@ -5155,9 +5185,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   /**
    * The casts each {@code via} row's call needs, or null after refusing a row by the property's
    * name. Only a property whose type names a type variable on either side is checked here: the
-   * generated class holds it as {@link #reachedAs the type it reaches it as}, which may be wider than the
-   * mapper's parameter. Its {@code forward} is handed the source's value and its result is written
-   * through the target's member. A value the parameter takes is passed as it is; one the
+   * generated class holds it as {@link #reachedAs the type it reaches it as}, which may be wider
+   * than the mapper's parameter. Its {@code forward} is handed the source's value and its result is
+   * written through the target's member. A value the parameter takes is passed as it is; one the
    * parameter's erasure narrows is cast to that erasure, which checks the class at the call; any
    * other value, or a result the member it is written through cannot take, refuses the row.
    */
@@ -5198,14 +5228,28 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       // The generated class calls a mapper's methods on its class, so a name it declares only as an
       // instance method is one it cannot call, though javac would bind it on an instance.
       if (viaCandidates(mapper, "forward", generatedPackage).isEmpty()) {
-        errorOnProperty(source, field, unboundRefusal(site, mapper, "forward", sourceOwn, sourceHeld, generatedPackage));
+        errorOnProperty(
+          source,
+          field,
+          unboundRefusal(site, mapper, "forward", sourceOwn, sourceHeld, generatedPackage)
+        );
         return null;
       }
       final var forward = viaCall(mapper, "forward", sourceOwn, sourceHeld, generatedPackage);
       final var refusal =
         forward == null
           ? unboundRefusal(site, mapper, "forward", sourceOwn, sourceHeld, generatedPackage)
-          : viaResultRefusal(site, mapper, "forward", forward, source, target, targetRebuild, tgtName, generatedPackage);
+          : viaResultRefusal(
+              site,
+              mapper,
+              "forward",
+              forward,
+              source,
+              target,
+              targetRebuild,
+              tgtName,
+              generatedPackage
+            );
       if (refusal != null) {
         errorOnProperty(source, field, refusal);
         return null;
@@ -5259,8 +5303,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    * {@code via} row's mapper over a container on the same terms. An element that is a class is the
    * parameter's class; one typed by a variable is one whose bound admits the parameter, unless the
    * parameter takes the container itself. Where more than one {@code forward} takes the element,
-   * the row is refused, since the one an element's class calls for cannot be chosen when the generated class
-   * is compiled.
+   * the row is refused, since the one an element's class calls for cannot be chosen when the
+   * generated class is compiled.
    */
   private ViaLift viaLift(
     final ViaSite site,
@@ -5418,14 +5462,15 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private record ViaCall(String cast, TypeMirror result, ExecutableType reached) {}
 
   /**
-   * How a call to {@code mapper}'s static {@code name} binds a value of {@code own} type the generated class
-   * holds as {@code held}, or null where it binds none. javac chooses among the overloads by the
-   * held type, which for a variable with a bound is that bound: the overload a method reference
-   * typed by the bound binds as well. A variable with no bound is held as {@code Object}, and the
-   * overload for {@code Object} need not be the one the value's own class calls for, so there the
-   * call binds only when the mapper declares one method of that name. Where javac binds none, the
-   * call binds the one method a value of the property can be an instance of the parameter of, as it
-   * is where it takes {@code held}, and otherwise through a cast to its parameter's erasure.
+   * How a call to {@code mapper}'s static {@code name} binds a value of {@code own} type the
+   * generated class holds as {@code held}, or null where it binds none. javac chooses among the
+   * overloads by the held type, which for a variable with a bound is that bound: the overload a
+   * method reference typed by the bound binds as well. A variable with no bound is held as {@code
+   * Object}, and the overload for {@code Object} need not be the one the value's own class calls
+   * for, so there the call binds only when the mapper declares one method of that name. Where javac
+   * binds none, the call binds the one method a value of the property can be an instance of the
+   * parameter of, as it is where it takes {@code held}, and otherwise through a cast to its
+   * parameter's erasure.
    */
   private ViaCall viaCall(
     final TypeElement mapper,
@@ -5471,8 +5516,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Every static method of {@code mapper} named {@code name} taking one argument the generated class can
-   * call.
+   * Every static method of {@code mapper} named {@code name} taking one argument the generated
+   * class can call.
    */
   private List<ExecutableElement> viaCandidates(
     final TypeElement mapper,
@@ -5610,8 +5655,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * A {@code via} row's call result as the generated class writes it, why it cannot be written, or null
-   * where it can, and whether the call is unchecked.
+   * A {@code via} row's call result as the generated class writes it, why it cannot be written, or
+   * null where it can, and whether the call is unchecked.
    */
   private record ViaResult(TypeMirror gives, String refusal, boolean unchecked) {
     ViaResult(final TypeMirror gives, final String refusal) {
@@ -5735,11 +5780,12 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The one static method {@code name} of {@code declaringType} the generated class can call whose one
-   * parameter is a type variable the method declares and whose bound takes {@code argType}, which
-   * javac binds by inferring the variable; of several, the one whose variable's bound is a subtype
-   * of every other's, which javac finds most specific; null where there is none or no such one. The
-   * generated class calls a {@code via} row's methods on its class, so an instance method is none of them.
+   * The one static method {@code name} of {@code declaringType} the generated class can call whose
+   * one parameter is a type variable the method declares and whose bound takes {@code argType},
+   * which javac binds by inferring the variable; of several, the one whose variable's bound is a
+   * subtype of every other's, which javac finds most specific; null where there is none or no such
+   * one. The generated class calls a {@code via} row's methods on its class, so an instance method
+   * is none of them.
    */
   private Resolution.Bound inferringFn(
     final TypeElement declaringType,
@@ -5790,7 +5836,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     return new ViaSite(field, source.getSimpleName().toString(), target.getSimpleName().toString());
   }
 
-  /** {@code declared}, followed by the type the generated class holds it as where the two differ. */
+  /**
+   * {@code declared}, followed by the type the generated class holds it as where the two differ.
+   */
   private String heldPhrase(final TypeMirror declared, final TypeMirror held) {
     if (processingEnv.getTypeUtils().isSameType(declared, held)) return declared.toString();
     return PairingMessages.heldPhrase(declared.toString(), held.toString());
@@ -5877,7 +5925,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         ? readExpr
         : "(" + readExpr + " == null ? " + plan.fwdNullDefault() + " : " + readExpr + ")";
       case RECURSE, ENUM, CONVERT, RESHAPE -> subCall(sub, readExpr);
-      // LIST/SET/MAP_VALUES: when the element type needs a class of the pair below, delegate to a private static
+      // LIST/SET/MAP_VALUES: when the element type needs a class of the pair below, delegate to a
+      // private static
       // helper emitted alongside this method (see emitContainerHelpers below). The helper inlines a
       // size-presized for-loop, eliminating the Stream + Spliterator + collector overhead at the
       // dispatch site. When the element type is identity (same on both sides), a defensive copy is
@@ -5929,8 +5978,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Compute the {@code java.util.*} imports a generated class needs based on the kinds of fields in its
-   * plan. Container types are not among them: a container helper renders every type fully
+   * Compute the {@code java.util.*} imports a generated class needs based on the kinds of fields in
+   * its plan. Container types are not among them: a container helper renders every type fully
    * qualified, so importing them would only reintroduce a simple-name collision. Returned set is
    * fed into {@link AbstractTelescopeProcessor#writeClass(String, String, Set, String, Element,
    * java.util.function.Consumer)} so the emitted file has clean imports instead of FQNs in the
@@ -5949,10 +5998,11 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Emit one private static helper per LIST/SET/MAP_VALUES field whose element type carries a
-   * class of the pair below. Each helper inlines a size-presized for-loop with a direct static call to the
-   * below pair's class's forward — no {@code Stream} pipeline allocation, no {@code Function::apply} hop.
-   * Mirrors what MapStruct emits for the same shape; closes the deep-tier dispatch gap.
+   * Emit one private static helper per LIST/SET/MAP_VALUES field whose element type carries a class
+   * of the pair below. Each helper inlines a size-presized for-loop with a direct static call to
+   * the below pair's class's forward — no {@code Stream} pipeline allocation, no {@code
+   * Function::apply} hop. Mirrors what MapStruct emits for the same shape; closes the deep-tier
+   * dispatch gap.
    */
   private void emitContainerHelpers(
     final PrintWriter out,
@@ -6097,7 +6147,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var factory = staticBuilderMethod(el);
     if (factory == null || factory.getReturnType().getKind() != TypeKind.DECLARED) return null;
     final var builderEl = (TypeElement) ((DeclaredType) factory.getReturnType()).asElement();
-    // The call lands in the generated class's package, which need not be the builder's, and a method on a
+    // The call lands in the generated class's package, which need not be the builder's, and a
+    // method on a
     // class that package cannot name is inaccessible however public the method itself is.
     if (!nameableFrom(builderEl, generatedPkg)) return null;
     final var types = processingEnv.getTypeUtils();
@@ -6114,13 +6165,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The first of two containers held inside a field's type whose class the generated class's package cannot
-   * name, or null when it can name both. The nested element class writes each container's type as a
-   * parameter and a return type, so its erasure has to be nameable whatever the allocation. The
-   * allocation then adds nothing to ask: it writes that same class, casts a builder's result to it,
-   * or writes a public {@code java.base} default standing in for an interface. A field's own type
-   * is asked before any plan is made, which is why this is reached only for the containers inside
-   * it.
+   * The first of two containers held inside a field's type whose class the generated class's
+   * package cannot name, or null when it can name both. The nested element class writes each
+   * container's type as a parameter and a return type, so its erasure has to be nameable whatever
+   * the allocation. The allocation then adds nothing to ask: it writes that same class, casts a
+   * builder's result to it, or writes a public {@code java.base} default standing in for an
+   * interface. A field's own type is asked before any plan is made, which is why this is reached
+   * only for the containers inside it.
    */
   private String firstUnnameableContainer(
     final TypeMirror srcContainer,
@@ -6153,10 +6204,11 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Why the first of the two containers the generated class cannot build is refused, or null when it can
-   * build both. The shared allocation rules decide, for a rebuild emitted into {@code generatedPkg}:
-   * the class they name has to have a no-argument constructor that package can call. A container
-   * whose builder makes it needs no constructor of its own, which is the point of hiding one.
+   * Why the first of the two containers the generated class cannot build is refused, or null when
+   * it can build both. The shared allocation rules decide, for a rebuild emitted into {@code
+   * generatedPkg}: the class they name has to have a no-argument constructor that package can call.
+   * A container whose builder makes it needs no constructor of its own, which is the point of
+   * hiding one.
    */
   private String firstNonAllocatableContainer(
     final TypeMirror srcContainer,
@@ -6424,7 +6476,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    */
   private boolean needsBuilderRoute(final TypeMirror container, final FieldPlan.Kind kind, final String generatedPkg) {
     return (
-      container.getKind() == TypeKind.DECLARED && allocationOf(container, kind, generatedPkg) instanceof Allocation.Refuse
+      container.getKind() == TypeKind.DECLARED &&
+      allocationOf(container, kind, generatedPkg) instanceof Allocation.Refuse
     );
   }
 
@@ -6728,10 +6781,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The component a container loop over {@code element}, a nested class of the generated class being
-   * planned, names when that element's conversion refuses a value: the built-in conversion's own,
-   * found through any container classes between them, or null where the element is converted any
-   * other way.
+   * The component a container loop over {@code element}, a nested class of the generated class
+   * being planned, names when that element's conversion refuses a value: the built-in conversion's
+   * own, found through any container classes between them, or null where the element is converted
+   * any other way.
    */
   private String locatedComponent(final String element) {
     final var nested = element == null ? null : nestedElements.get(element);
@@ -6800,8 +6853,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The generated class's {@code __located} helper: {@code refused} with the element's position after the
-   * name it opens with, where it is a refusal of a value read from that name, as {@link
+   * The generated class's {@code __located} helper: {@code refused} with the element's position
+   * after the name it opens with, where it is a refusal of a value read from that name, as {@link
    * PairingMessages#notAValueAt} writes it, keeping its cause; {@code refused} itself otherwise.
    */
   private static void emitLocatedHelper(final PrintWriter out) {
@@ -6848,7 +6901,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     );
     final var staging = staging(tgtContainer, FieldPlan.Kind.SET, generatedPkg);
     out.println(
-      staging != null ? staging.declaration() : helperOutDeclaration(tgtContainer, FieldPlan.Kind.SET, false, generatedPkg)
+      staging != null
+        ? staging.declaration()
+        : helperOutDeclaration(tgtContainer, FieldPlan.Kind.SET, false, generatedPkg)
     );
     emitFill(
       out,
@@ -7363,12 +7418,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Claims {@code name} for the pair, returning whether the pair's generated class should be written now. It
-   * should not when the pair already holds the name, because its generated class has been written: the final
-   * round's drain starts with nothing seen, so it can reach a pair an earlier drain wrote. It
-   * should not either when another pair holds the name. Auto-derived names are built from the two
-   * simple names, so two pairs emitting into one package from same-simple-named types land on one
-   * name, and the clash is reported against the pair that caused it rather than left to the Filer.
+   * Claims {@code name} for the pair, returning whether the pair's generated class should be
+   * written now. It should not when the pair already holds the name, because its generated class
+   * has been written: the final round's drain starts with nothing seen, so it can reach a pair an
+   * earlier drain wrote. It should not either when another pair holds the name. Auto-derived names
+   * are built from the two simple names, so two pairs emitting into one package from
+   * same-simple-named types land on one name, and the clash is reported against the pair that
+   * caused it rather than left to the Filer.
    */
   private boolean claimGeneratedName(final ClassName name, final TypeElement source, final TypeElement target) {
     final var thisPair = new TypePair(
@@ -7414,21 +7470,22 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The name a parent generated class in {@code parentPkg} calls a class of the pair below by. Auto-derived names are
-   * built from the two simple names, so two sub-pairs whose types share simple names across
-   * packages derive the same one, and a parent referencing both by simple name cannot resolve
-   * either. Qualifying every class of the pair below outside the parent's own package removes the ambiguity at
-   * the reference rather than at the name: the emitted expression names exactly one class, and the
-   * file needs no import for it. No generated file imports a generated class.
+   * The name a parent generated class in {@code parentPkg} calls a class of the pair below by.
+   * Auto-derived names are built from the two simple names, so two sub-pairs whose types share
+   * simple names across packages derive the same one, and a parent referencing both by simple name
+   * cannot resolve either. Qualifying every class of the pair below outside the parent's own
+   * package removes the ambiguity at the reference rather than at the name: the emitted expression
+   * names exactly one class, and the file needs no import for it. No generated file imports a
+   * generated class.
    */
   private String subReference(final TypeElement subSource, final TypeElement subTarget, final String parentPkg) {
     return generatedNameOf(subSource, subTarget).referencedFrom(parentPkg);
   }
 
   /**
-   * As {@link #subReference(TypeElement, TypeElement, String)}, for the pair in {@code
-   * subLane}, reached as the elements of a collection whose owner fills {@code subOwned}, or any
-   * other way where it is null.
+   * As {@link #subReference(TypeElement, TypeElement, String)}, for the pair in {@code subLane},
+   * reached as the elements of a collection whose owner fills {@code subOwned}, or any other way
+   * where it is null.
    */
   private String subReference(
     final TypeElement subSource,
@@ -7452,9 +7509,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   /**
    * Emit a {@code <Carrier>MapperProvider implements MapperProvider} sibling next to the carrier
    * generated class and record it for the {@code META-INF/services} registration written in {@link
-   * #writeProviderServices()}. This is what makes a carrier-form generated class discoverable at runtime: it
-   * lives in the carrier's package, so the source-keyed name probe can't find it, but the provider
-   * lets {@code mapperForward} look it up by {@code (source, target)} through {@link
+   * #writeProviderServices()}. This is what makes a carrier-form generated class discoverable at
+   * runtime: it lives in the carrier's package, so the source-keyed name probe can't find it, but
+   * the provider lets {@code mapperForward} look it up by {@code (source, target)} through {@link
    * java.util.ServiceLoader}. The public class has an implicit no-arg constructor for {@code
    * ServiceLoader}; the source, the target and the carrier are imported and named by their simple
    * names, but for one whose simple name another of the three shares, as a source and a target in
@@ -7554,8 +7611,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Holds a class this processor writes until the end of the round, as {@link
-   * #flushWrites(boolean)} writes it: a generated class whose rows, or the generated classes it calls, call a service
-   * takes them as parameters, which only every generated class of the round together decides.
+   * #flushWrites(boolean)} writes it: a generated class whose rows, or the generated classes it
+   * calls, call a service takes them as parameters, which only every generated class of the round
+   * together decides.
    */
   @Override
   protected void writeClass(
@@ -7593,19 +7651,20 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Writes every class held this round. The services of each generated class are its own rows', then, in the
-   * order its source first names them, those of each generated class it calls, until no generated class gains one; a
-   * generated class taking services is threaded by {@link ServiceThreading}, and the provider of a field
-   * whose generated class takes services registers them and the field, and writes no class of its own for
-   * the field. Before the final round, a generated class calling a field's generated class that is neither written
-   * nor written this round is held, with its provider and every generated class calling it, until a later
-   * one.
+   * Writes every class held this round. The services of each generated class are its own rows',
+   * then, in the order its source first names them, those of each generated class it calls, until
+   * no generated class gains one; a generated class taking services is threaded by {@link
+   * ServiceThreading}, and the provider of a field whose generated class takes services registers
+   * them and the field, and writes no class of its own for the field. Before the final round, a
+   * generated class calling a field's generated class that is neither written nor written this
+   * round is held, with its provider and every generated class calling it, until a later one.
    */
   private void flushWrites(final boolean last) {
     if (pendingWrites.isEmpty()) return;
     final var elements = processingEnv.getElementUtils();
     final var generatedClasses = new LinkedHashMap<String, PendingWrite>();
-    for (final var write : pendingWrites) if (write.providedClass() == null) generatedClasses.put(write.qualifiedName(), write);
+    for (final var write : pendingWrites)
+      if (write.providedClass() == null) generatedClasses.put(write.qualifiedName(), write);
     final var held = new HashSet<String>();
     if (!last) {
       final var awaited = new HashSet<>(fieldClasses);
@@ -7629,7 +7688,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       if (held.contains(generated)) heldWrites.add(write);
     }
     pendingWrites.removeAll(heldWrites);
-    // A field's own rows decide its generated class's services first, whether the generated class is written this
+    // A field's own rows decide its generated class's services first, whether the generated class
+    // is written this
     // round or a later one.
     final var own = new HashMap<String, List<ServiceThreading.Service>>();
     final var ownNeeds = new HashMap<String, List<ServiceThreading.Need>>();
@@ -7758,9 +7818,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The generated classes among {@code candidates} that {@code generated}'s source calls, other than itself, in
-   * the order the source first names them, by the simple name it calls one in its own package by or
-   * by the qualified name.
+   * The generated classes among {@code candidates} that {@code generated}'s source calls, other
+   * than itself, in the order the source first names them, by the simple name it calls one in its
+   * own package by or by the qualified name.
    */
   private static List<String> calledClasses(final PendingWrite generated, final Collection<String> candidates) {
     final var found = new TreeMap<Integer, String>();
@@ -7784,8 +7844,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Registers the services {@code generated}, the generated class of the mapper field {@code label}
-   * compiled apart, takes, so a generated class calling it hands them on: the types its static {@code
-   * forward} takes after the source, in order. Its needs are read from its own {@code CODE}
+   * compiled apart, takes, so a generated class calling it hands them on: the types its static
+   * {@code forward} takes after the source, in order. Its needs are read from its own {@code CODE}
    * when the calling generated class's are asked.
    */
   private void apartServices(final String generated, final String label) {
@@ -7821,8 +7881,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Refuses, on the field it was written for, a generated class taking a bean whose class its package cannot
-   * name: one that is not public, declared in another package.
+   * Refuses, on the field it was written for, a generated class taking a bean whose class its
+   * package cannot name: one that is not public, declared in another package.
    */
   private void hiddenBean(final PendingWrite write) {
     final var elements = processingEnv.getElementUtils();
@@ -7866,7 +7926,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     out.println();
   }
 
-  /** How a refusal names the mapper of {@code generated}: its field, as {@code OrderMappers.LINE}. */
+  /**
+   * How a refusal names the mapper of {@code generated}: its field, as {@code OrderMappers.LINE}.
+   */
   private String classLabel(final String generated) {
     if (fieldLabels.containsKey(generated)) return fieldLabels.get(generated);
     final var pair = fieldPairs.get(generated);
@@ -7879,8 +7941,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   /**
    * The source of a field generated class's provider: the members naming the field, which a starter
    * registers as a bean, for every field but a private one, which the provider cannot read; and for
-   * a field whose generated class takes services, the services, in place of the class the provider writes
-   * for the field, since the field's mapper binds the generated class to its services.
+   * a field whose generated class takes services, the services, in place of the class the provider
+   * writes for the field, since the field's mapper binds the generated class to its services.
    */
   private String providerText(final PendingWrite provider) {
     final var services = serviceClasses.get(provider.providedClass());
@@ -7944,12 +8006,12 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private static final String GRANT = "io.github.eschizoid.telescope.conversion.MapperGrant";
 
   /**
-   * Writes, into a field generated class's provider, the class the field's factory call returns and the
-   * provider method that builds it. The class takes the state of the mapper the runtime built over
-   * the generated class and overrides each direction with one call through the generated class's {@code CODE}
-   * constant, so a call through the field resolves to the generated class as a call to {@code CODE}
-   * does. Names are written in full, since the source or target may share a simple name with the
-   * telescope types.
+   * Writes, into a field generated class's provider, the class the field's factory call returns and
+   * the provider method that builds it. The class takes the state of the mapper the runtime built
+   * over the generated class and overrides each direction with one call through the generated
+   * class's {@code CODE} constant, so a call through the field resolves to the generated class as a
+   * call to {@code CODE} does. Names are written in full, since the source or target may share a
+   * simple name with the telescope types.
    */
   private static void emitFieldMapper(
     final PrintWriter out,
@@ -8028,8 +8090,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   /**
    * Write the accumulated {@code <Carrier>MapperProvider} FQNs to {@code
    * META-INF/services/…MapperProvider} so {@link java.util.ServiceLoader} discovers them on the
-   * class path. Written once, in the final round, after every carrier generated class (eager and deferred)
-   * has emitted its provider.
+   * class path. Written once, in the final round, after every carrier generated class (eager and
+   * deferred) has emitted its provider.
    */
   private void writeProviderServices() {
     reportUndeclaredFieldProviders();
@@ -8132,7 +8194,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   // True when one of {a, b} is a primitive and the other is exactly its boxed wrapper (boolean ↔
-  // Boolean, int ↔ Integer, …). Order-independent. Lets field-generated class planning route such pairs
+  // Boolean, int ↔ Integer, …). Order-independent. Lets field-generated class planning route such
+  // pairs
   // through the PRIM_WRAPPER plan: the box direction passes through, and the unbox direction
   // refuses a null wrapper, as the runtime path does.
   private boolean isPrimitiveWrapperPair(final TypeMirror a, final TypeMirror b) {
@@ -8156,9 +8219,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The shared rules' refusal of two declared types at least one of which is given type arguments,
-   * or null for a pair the rules convert and for one given none. A class of the pair below names both classes
-   * raw, so it converts such a pair whatever arguments it is given: the rules decide which
-   * arguments two sealed interfaces, records or beans may be given, and refuse the rest.
+   * or null for a pair the rules convert and for one given none. A class of the pair below names
+   * both classes raw, so it converts such a pair whatever arguments it is given: the rules decide
+   * which arguments two sealed interfaces, records or beans may be given, and refuse the rest.
    */
   private String parameterizedRefusal(final TypeMirror source, final TypeMirror target, final String name) {
     final var props = mirrorProps();
@@ -8179,8 +8242,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The pairs of the chains refused by their own words. Another chain converting such a pair
-   * through the refused chain has no generated class of the pair to call, and is refused by that chain's
-   * refusal alone: the pair is not planned again under no chain's words.
+   * through the refused chain has no generated class of the pair to call, and is refused by that
+   * chain's refusal alone: the pair is not planned again under no chain's words.
    */
   private final Set<TypePair> refusedChainPairs = new HashSet<>();
 
@@ -8355,15 +8418,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The types a generated class can descend into from {@code type}, by qualified name: the record and class
-   * types its properties mention, directly or as a type argument at any depth, and the same again
-   * from each of those. A type in its own set can reach itself, so a graph of its instances can
-   * lead back to an object that is still being converted.
+   * The types a generated class can descend into from {@code type}, by qualified name: the record
+   * and class types its properties mention, directly or as a type argument at any depth, and the
+   * same again from each of those. A type in its own set can reach itself, so a graph of its
+   * instances can lead back to an object that is still being converted.
    *
-   * <p>The walk reads the declared instance fields as well as the properties a generated class pairs. Lombok
-   * adds accessors for fields that are already declared, so the answer is the same before and after
-   * its patches have run. The set may name a type no generated class descends into, which only guards a
-   * generated class whose guard can never fire; every type a generated class does descend into is in it.
+   * <p>The walk reads the declared instance fields as well as the properties a generated class
+   * pairs. Lombok adds accessors for fields that are already declared, so the answer is the same
+   * before and after its patches have run. The set may name a type no generated class descends
+   * into, which only guards a generated class whose guard can never fire; every type a generated
+   * class does descend into is in it.
    */
   private Set<String> reachableFrom(final TypeElement type) {
     final var name = type.getQualifiedName().toString();
@@ -8436,9 +8500,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Whether the generated class for {@code source} to {@code target} can be handed an object it is already
-   * converting, which needs both sides to reach themselves. A generated class that cannot is emitted with no
-   * cycle guard at all.
+   * Whether the generated class for {@code source} to {@code target} can be handed an object it is
+   * already converting, which needs both sides to reach themselves. A generated class that cannot
+   * is emitted with no cycle guard at all.
    */
   private boolean guardsCycles(final TypeElement source, final TypeElement target) {
     return (
@@ -8482,10 +8546,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Records that the generated class being planned passes its active path to {@code subClassName}, when the
-   * sub-pair lies on a cycle with the pair being planned. A sub-pair off every cycle the parent is
-   * on cannot lead back to it, so it starts a path of its own through its public method, which
-   * converts the same way.
+   * Records that the generated class being planned passes its active path to {@code subClassName},
+   * when the sub-pair lies on a cycle with the pair being planned. A sub-pair off every cycle the
+   * parent is on cannot lead back to it, so it starts a path of its own through its public method,
+   * which converts the same way.
    */
   private void threadPathTo(
     final TypeElement parentSource,
@@ -8512,11 +8576,11 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The {@code forward} of a pair that makes references: the conversion, {@code __forward}, run
-   * with the references to other entities it makes, its own and those of every generated class it calls,
-   * checked together before it answers, as {@code ContainerCopy.References} describes. A forward
-   * called while an outer one converts joins the outer one's references. A generated class on a cycle, whose
-   * {@code pathAccess} is not null, opens them in the overload carrying the active path, which
-   * every call reaches, as {@link #emitDirection} writes the rest of it.
+   * with the references to other entities it makes, its own and those of every generated class it
+   * calls, checked together before it answers, as {@code ContainerCopy.References} describes. A
+   * forward called while an outer one converts joins the outer one's references. A generated class
+   * on a cycle, whose {@code pathAccess} is not null, opens them in the overload carrying the
+   * active path, which every call reaches, as {@link #emitDirection} writes the rest of it.
    */
   private static void emitReferencingForward(
     final PrintWriter out,
@@ -8587,13 +8651,14 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The {@code forward} of a class, null in giving null out. {@code pathAccess} is {@code null} for
-   * a generated class that cannot be handed an object it is already converting, which gets one plain method.
+   * a generated class that cannot be handed an object it is already converting, which gets one
+   * plain method.
    *
-   * <p>Any other generated class gets a public method that starts an empty path and an overload, of access
-   * {@code pathAccess}, that carries it: an object already on the path converts to null, which
-   * severs the cycle at the reference that closes it, as the runtime mapper does. The path holds
-   * only the objects being converted right now, one identity set per pair converted, so an object
-   * reached twice along separate branches converts twice.
+   * <p>Any other generated class gets a public method that starts an empty path and an overload, of
+   * access {@code pathAccess}, that carries it: an object already on the path converts to null,
+   * which severs the cycle at the reference that closes it, as the runtime mapper does. The path
+   * holds only the objects being converted right now, one identity set per pair converted, so an
+   * object reached twice along separate branches converts twice.
    */
   private static void emitDirection(
     final PrintWriter out,
@@ -8615,8 +8680,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     }
     final var token = "__FORWARD_PATH";
     // The token names the pair this method converts between, so a runtime mapper that hands
-    // the generated class its own path finds the objects the generated class enters under that pair; on a path
-    // the generated class started itself, the token is only an identity, as a plain object would be.
+    // the generated class its own path finds the objects the generated class enters under that
+    // pair; on a path
+    // the generated class started itself, the token is only an identity, as a plain object would
+    // be.
     out.println(
       "  private static final Object " +
         token +
@@ -8666,10 +8733,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The access of a guarded generated class's path-carrying overloads: package-private when every generated class
-   * that can call them shares this generated class's package, public otherwise. Those callers are the
-   * generated classes whose source lies on a cycle with this one's source, each emitted beside its source or
-   * beside its carrier.
+   * The access of a guarded generated class's path-carrying overloads: package-private when every
+   * generated class that can call them shares this generated class's package, public otherwise.
+   * Those callers are the generated classes whose source lies on a cycle with this one's source,
+   * each emitted beside its source or beside its carrier.
    */
   private String pathOverloadAccess(final TypeElement source, final String pkg) {
     final var elements = processingEnv.getElementUtils();
@@ -8774,13 +8841,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    *
    * <p>AUTO takes the first strategy in {@link BeanWriteStrategy#AUTO_ORDER} the target offers,
    * which is the order the runtime writer takes, so a bean offering several ways to be built is
-   * built the same way by the generated class and by {@code Telescope.mapper}. A forced strategy is tried
-   * alone.
+   * built the same way by the generated class and by {@code Telescope.mapper}. A forced strategy is
+   * tried alone.
    *
-   * <p>A constructor counts when the generated class, emitted into {@code generatedPackage}, can call it: a
-   * public one, or a package-private or protected one declared in that package. The runtime writer
-   * calls any no-arg constructor, and a forced constructor of any access, through a private lookup;
-   * a private one is the part of that the generated code cannot reach.
+   * <p>A constructor counts when the generated class, emitted into {@code generatedPackage}, can
+   * call it: a public one, or a package-private or protected one declared in that package. The
+   * runtime writer calls any no-arg constructor, and a forced constructor of any access, through a
+   * private lookup; a private one is the part of that the generated code cannot reach.
    */
   private Rebuild rebuildFor(final TypeElement to, final List<Field> toFields, final PackageElement generatedPackage) {
     if (to.getKind() == ElementKind.RECORD) return new Rebuild(Rebuild.Kind.RECORD, null, null);
@@ -8811,8 +8878,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Whether {@code to} declares a no-arg constructor a generated class emitted into {@code generatedPackage}
-   * can call.
+   * Whether {@code to} declares a no-arg constructor a generated class emitted into {@code
+   * generatedPackage} can call.
    */
   private boolean hasNoArgConstructorFrom(final TypeElement to, final PackageElement generatedPackage) {
     for (final var ctor : ElementFilter.constructorsIn(to.getEnclosedElements())) {
@@ -8900,8 +8967,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    * <p>It reads {@code writeStrategy} only to say which rung was asked for when none applied, and,
    * where {@code to} is a side of the pair of {@code annotationSite} and {@code pairTarget}, to
    * refuse a setters strategy asked for with no setter for a property in {@code written}, the
-   * properties the generated class writes into {@code to}. The ladder itself, and records always taking
-   * their canonical constructor whatever the strategy, are {@link #rebuildFor}'s. {@code
+   * properties the generated class writes into {@code to}. The ladder itself, and records always
+   * taking their canonical constructor whatever the strategy, are {@link #rebuildFor}'s. {@code
    * pairTarget} is null where {@code to} is an object a path steps through, which the path's plan
    * has already held to its strategy, and {@code written} then holds the one property the path
    * writes into it. Built through setters, a property in no {@code written} that has no setter is
@@ -9039,7 +9106,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
             return null;
           }
           final var setter = setterName(to, f.name());
-          // A property the generated class writes nothing into, of a side of the pair or of an object a path
+          // A property the generated class writes nothing into, of a side of the pair or of an
+          // object a path
           // steps through, is left as the constructor leaves it, as the runtime writer leaves a
           // property its setters strategy has no setter for, whether a hint names the strategy or
           // the shared order takes it.
@@ -9576,9 +9644,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   /**
    * {@code value}, a conversion result of type {@code gives}, as it is written into {@code
    * parameter} of {@code property} of {@code owner}: a wrapper into its primitive, or one it widens
-   * to, through the generated class's {@code __orElse}, which reads it once and gives the default for a
-   * null; a result only a check of its class can show to fit, through {@code FixedClass}; any other
-   * as it is.
+   * to, through the generated class's {@code __orElse}, which reads it once and gives the default
+   * for a null; a result only a check of its class can show to fit, through {@code FixedClass}; any
+   * other as it is.
    */
   private String writtenResult(
     final String value,
@@ -9744,13 +9812,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The type a generated call hands the chosen setter of {@code to} its value as, so that javac
-   * binds that setter and no other overload. The generated class names a generic class raw, and every member
-   * of a raw class takes the erasure of its declared parameter, so there it is that erasure: an
-   * inherited {@code setV(T)} that {@code Tgt extends Base<String>} reads as {@code setV(String)}
-   * is {@code setV(Object)} on the raw {@code Tgt}, and a {@code String} argument would bind an
-   * overload such as {@code setV(CharSequence)} instead. On a class with no type parameters it is
-   * the parameter as a member of {@code to}. Where the value spreads into a variable-arity setter,
-   * it is the array's component.
+   * binds that setter and no other overload. The generated class names a generic class raw, and
+   * every member of a raw class takes the erasure of its declared parameter, so there it is that
+   * erasure: an inherited {@code setV(T)} that {@code Tgt extends Base<String>} reads as {@code
+   * setV(String)} is {@code setV(Object)} on the raw {@code Tgt}, and a {@code String} argument
+   * would bind an overload such as {@code setV(CharSequence)} instead. On a class with no type
+   * parameters it is the parameter as a member of {@code to}. Where the value spreads into a
+   * variable-arity setter, it is the array's component.
    */
   private TypeMirror boundArgument(final TypeElement to, final MirrorSetters.SetterChoice choice) {
     if (to.getTypeParameters().isEmpty() || choice.member() == null) return choice.argument();
@@ -9829,9 +9897,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    * local, and the call names the local. Null {@code hoistInto} emits every argument inline.
    *
    * <p>javac emits the {@code new} of a constructor call before the code of its arguments, so an
-   * argument that allocates, such as a nested generated class's {@code forward}, allocates after the outer
-   * object. Evaluating the arguments first puts the outer allocation last, directly ahead of the
-   * constructor that writes its fields.
+   * argument that allocates, such as a nested generated class's {@code forward}, allocates after
+   * the outer object. Evaluating the arguments first puts the outer allocation last, directly ahead
+   * of the constructor that writes its fields.
    *
    * <p>Arguments are evaluated in parameter order either way, which is the order the runtime
    * converts the components in. The locals come first, in parameter order, and then the call, whose
@@ -9839,8 +9907,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    * argument ahead of every inline one that calls or creates something: once an argument that does
    * has to stay inline, every argument after it stays inline too. A local is declared with the
    * argument's type, or with its erasure where the type names a type variable the static method
-   * does not declare; an argument stays inline when the generated class's package cannot name that. Where a
-   * chain's words come last, a local whose type the package cannot name has its type inferred.
+   * does not declare; an argument stays inline when the generated class's package cannot name that.
+   * Where a chain's words come last, a local whose type the package cannot name has its type
+   * inferred.
    */
   private String construct(final TypeElement to, final List<CtorSlot> slots, final String hoistInto) {
     final var toFq = to.getQualifiedName().toString();
@@ -9892,9 +9961,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The slots of a call to a generic record's canonical constructor whose argument is passed as the
-   * erasure of its declared type. The generated class names the record raw, so a component typed by its
-   * variable takes the erasure, and an argument of a narrower type binds another constructor of the
-   * same arity that takes that type, where the runtime calls the canonical one. Passed as the
+   * erasure of its declared type. The generated class names the record raw, so a component typed by
+   * its variable takes the erasure, and an argument of a narrower type binds another constructor of
+   * the same arity that takes that type, where the runtime calls the canonical one. Passed as the
    * erasure, the argument binds the canonical constructor alone. Empty where the record has no
    * other constructor of the call's arity. A generic bean with a second constructor of its
    * name-matched constructor's arity is refused before its rebuild is emitted, so a bean has no
@@ -10027,8 +10096,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    *     to, where the type it reads is wider than the target's own
    * @param forwardChecks per target property whose class fixes the variable a value handed across
    *     unchanged is declared with, what {@code FixedClass.checked} takes after the value
-   * @param rawAccess whether any property is read or written through a member of a class the generated class
-   *     names raw whose type erasure changes, which javac reports as unchecked
+   * @param rawAccess whether any property is read or written through a member of a class the
+   *     generated class names raw whose type erasure changes, which javac reports as unchecked
    */
   private record PairedFields(
     List<Field> source,
@@ -10082,16 +10151,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    * The types each source property and the target property it pairs with are read as. The shared
    * spec decides whether a pair reads as members of its own classes or as declared ({@link
    * PairingRules#readsAsDeclared}). Read as declared, both are read as the one type the superclass
-   * they share declares, with each type variable erased, since no static method of the generated class can
-   * name the variable. The target's declared type reads each type variable its class declares as
-   * the source class's in the same position ({@link PairingRules#alignedToSource}), so two generic
-   * classes passing a variable across convert it unchanged. A pair whose declared types differ
-   * keeps them, and is refused in their terms.
+   * they share declares, with each type variable erased, since no static method of the generated
+   * class can name the variable. The target's declared type reads each type variable its class
+   * declares as the source class's in the same position ({@link PairingRules#alignedToSource}), so
+   * two generic classes passing a variable across convert it unchanged. A pair whose declared types
+   * differ keeps them, and is refused in their terms.
    *
-   * <p>The generated class names a generic class raw, so every member it reaches on one returns its erased
-   * type: a property {@code class Page<X> extends Base<String, X>} fixes to {@code String} reads
-   * back as {@code Object}. Such a read is cast to the erasure of the type it is held as. A side
-   * that fixes the variable a pair reads as declared, such as {@code class Names extends
+   * <p>The generated class names a generic class raw, so every member it reaches on one returns its
+   * erased type: a property {@code class Page<X> extends Base<String, X>} fixes to {@code String}
+   * reads back as {@code Object}. Such a read is cast to the erasure of the type it is held as. A
+   * side that fixes the variable a pair reads as declared, such as {@code class Names extends
    * Base<String>}, is written through a cast to its own erasure where that is narrower than the
    * read.
    *
@@ -10211,9 +10280,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Whether the generated class writes {@code field} of {@code owner} through a setter whose declared
-   * parameter names a type variable while it names {@code owner} raw, a call javac reports as
-   * unchecked.
+   * Whether the generated class writes {@code field} of {@code owner} through a setter whose
+   * declared parameter names a type variable while it names {@code owner} raw, a call javac reports
+   * as unchecked.
    */
   private boolean setterReachedRaw(final TypeElement owner, final Field field) {
     if (owner.getTypeParameters().isEmpty()) return false;
@@ -10222,9 +10291,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The type {@code field} of {@code owner} has where the generated class reaches it. The generated class names a
-   * generic class raw, and a member of a raw class has the erasure of its declared type, whatever a
-   * superclass's arguments fix it to.
+   * The type {@code field} of {@code owner} has where the generated class reaches it. The generated
+   * class names a generic class raw, and a member of a raw class has the erasure of its declared
+   * type, whatever a superclass's arguments fix it to.
    */
   private TypeMirror asReachedThrough(final TypeElement owner, final Field field) {
     if (owner.getTypeParameters().isEmpty()) return field.type();
@@ -10232,9 +10301,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * {@code type} as a local the generated class declares can be typed: each type argument outside the bound
-   * its class declares for it, at any depth, an unbounded wildcard instead, which every bound
-   * admits. A variable read as its erasure can fall outside its own bound, as {@code Enum} is
+   * {@code type} as a local the generated class declares can be typed: each type argument outside
+   * the bound its class declares for it, at any depth, an unbounded wildcard instead, which every
+   * bound admits. A variable read as its erasure can fall outside its own bound, as {@code Enum} is
    * outside {@code EnumMap}'s {@code K extends Enum<K>}. The pair is still planned as {@code type};
    * only the declaration changes, and the value it holds is the same.
    */
@@ -10326,11 +10395,11 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Whether the generated class, emitted into {@code generatedPkg}, can name the declared type of every field
-   * it reads, reporting the first it cannot. Each read is hoisted into a local declared with the
-   * field's own type: every source field for {@code forward}, and every target field it pairs with.
-   * A type the package cannot name makes that local, and with it the generated file, fail to
-   * compile whatever the field's plan would have been.
+   * Whether the generated class, emitted into {@code generatedPkg}, can name the declared type of
+   * every field it reads, reporting the first it cannot. Each read is hoisted into a local declared
+   * with the field's own type: every source field for {@code forward}, and every target field it
+   * pairs with. A type the package cannot name makes that local, and with it the generated file,
+   * fail to compile whatever the field's plan would have been.
    */
   private boolean fieldTypesNameable(
     final TypeElement source,
@@ -10366,8 +10435,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The class {@code type} erases to when the generated class's package cannot name it, or null when it can.
-   * An array is named through its component type.
+   * The class {@code type} erases to when the generated class's package cannot name it, or null
+   * when it can. An array is named through its component type.
    */
   private TypeElement unnameableErasure(final TypeMirror type, final String generatedPkg) {
     final var erased = processingEnv.getTypeUtils().erasure(type);

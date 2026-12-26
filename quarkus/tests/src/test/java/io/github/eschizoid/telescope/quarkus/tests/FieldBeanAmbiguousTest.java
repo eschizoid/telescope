@@ -3,8 +3,8 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
-import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.tags.Tag;
 import io.github.eschizoid.telescope.quarkus.tests.tags.TagMappers;
 import io.github.eschizoid.telescope.quarkus.tests.tags.TagView;

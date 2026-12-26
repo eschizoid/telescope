@@ -8,9 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.codegen.MapperProcessor;
 import io.github.eschizoid.telescope.codegen.ProcessorHarness;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.conversion.MapperRegistry;
-import io.github.eschizoid.telescope.conversion.Mapper;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;

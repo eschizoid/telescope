@@ -32,13 +32,14 @@ import javax.lang.model.util.Types;
 /**
  * How the elements of each collection a generated class writes are tied to their owner, as the
  * {@code javax.lang.model} world sees the classes: the owner's adder and remover and the element's
- * back-reference, decided by {@link CollectionLinks} for both worlds, so the generated class ties each
- * element as the runtime mapper over the same classes ties it.
+ * back-reference, decided by {@link CollectionLinks} for both worlds, so the generated class ties
+ * each element as the runtime mapper over the same classes ties it.
  *
  * <p>The back-reference {@code @OneToMany(mappedBy)} names is read from the owner's field of the
  * collection's name or its getter, by the annotation's name, so the processor needs no persistence
- * API. Where it is the property the element would take without it, the generated class names it; where it is
- * not, the generated class takes it only where the runtime answers it, as the runtime mapper does.
+ * API. Where it is the property the element would take without it, the generated class names it;
+ * where it is not, the generated class takes it only where the runtime answers it, as the runtime
+ * mapper does.
  */
 final class MirrorLinks {
 

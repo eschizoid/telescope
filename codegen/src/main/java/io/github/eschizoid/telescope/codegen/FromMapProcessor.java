@@ -322,8 +322,8 @@ public final class FromMapProcessor extends AbstractTelescopeProcessor {
    * Against a computing or concurrent map those reads can also disagree, which turns a value that
    * changed between them into a parse failure on a map nobody mutated incorrectly.
    *
-   * <p>The prefix is the one the emitter of a chain's class uses for the same reason, and cannot collide: the
-   * method has only {@code map} in scope.
+   * <p>The prefix is the one the emitter of a chain's class uses for the same reason, and cannot
+   * collide: the method has only {@code map} in scope.
    */
   private static String local(final String key) {
     return "__m_" + key;

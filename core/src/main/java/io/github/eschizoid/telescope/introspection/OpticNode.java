@@ -115,9 +115,9 @@ public sealed interface OpticNode {
 
   /**
    * A type-changing correspondence: a typed-transform row or a cross-type pairing decision
-   * (primitive↔wrapper, Optional conversion, container lift). {@code from} / {@code to} are the source
-   * and target field names (equal for a same-name transform, distinct for a renamed one); {@code
-   * fromType} / {@code toType} are their type names.
+   * (primitive↔wrapper, Optional conversion, container lift). {@code from} / {@code to} are the
+   * source and target field names (equal for a same-name transform, distinct for a renamed one);
+   * {@code fromType} / {@code toType} are their type names.
    */
   record Transformed(String from, String to, String fromType, String toType) implements Row {}
 

@@ -1,9 +1,9 @@
 package io.github.eschizoid.telescope.spring;
 
 import io.github.eschizoid.telescope.MapChain;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.conversion.MapperRegistry;
-import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import java.util.ArrayList;
 import java.util.Comparator;

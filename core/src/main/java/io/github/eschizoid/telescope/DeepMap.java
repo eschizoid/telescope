@@ -1,11 +1,11 @@
 package io.github.eschizoid.telescope;
 
-import io.github.eschizoid.telescope.conversion.MapperCode;
-import io.github.eschizoid.telescope.conversion.MapperProvider;
-import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.Checks;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.MapperCode;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.Match;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.internal.Beans;
@@ -165,11 +165,11 @@ public final class DeepMap {
   }
 
   /**
-   * Whether the words a provider's generated class was generated from differ from {@code kinds}. The kinds
-   * of the words are compared everywhere. The accessors each word names, and the properties a
-   * source path steps through, are compared on the JVM, where reading them decodes each method
-   * reference; inside a native image, which is built from one compilation and needs no such
-   * decoding, they are not.
+   * Whether the words a provider's generated class was generated from differ from {@code kinds}.
+   * The kinds of the words are compared everywhere. The accessors each word names, and the
+   * properties a source path steps through, are compared on the JVM, where reading them decodes
+   * each method reference; inside a native image, which is built from one compilation and needs no
+   * such decoding, they are not.
    */
   private static boolean stale(
     final MapperProvider provider,
@@ -417,8 +417,8 @@ public final class DeepMap {
   /**
    * The conversion of a chain of {@code source} and {@code target} whose words are {@code steps},
    * bound to the services {@code services} holds, where it is not null; every pair below the
-   * chain's own converts by its names, never through a generated class of its own. Where {@code checks}, the
-   * conversion built is the one {@code Mapper.check} runs.
+   * chain's own converts by its names, never through a generated class of its own. Where {@code
+   * checks}, the conversion built is the one {@code Mapper.check} runs.
    */
   @SuppressWarnings("unchecked")
   private static <A, B> Resolution<A, B> resolution(
@@ -643,11 +643,11 @@ public final class DeepMap {
    * reads the property on whatever class it is given and is kept as it is.
    *
    * <p>Any other path cannot be started again: one whose first step off its root value is a getter
-   * and setter pair, a conversion or a generated class, or one that writes the root value itself. Such a
-   * path is kept when its root class is the target, and refused when its root class is neither a
-   * supertype nor a subtype of the target. A path rooted at a supertype or subtype, or at a class
-   * that is unknown, as for a generated class, may still write the target correctly, since a
-   * setter receives the target instance, so it is kept and each write's result is checked to be a
+   * and setter pair, a conversion or a generated class, or one that writes the root value itself.
+   * Such a path is kept when its root class is the target, and refused when its root class is
+   * neither a supertype nor a subtype of the target. A path rooted at a supertype or subtype, or at
+   * a class that is unknown, as for a generated class, may still write the target correctly, since
+   * a setter receives the target instance, so it is kept and each write's result is checked to be a
    * target instance or null. A {@code constant} that replaces the root value of a path with a known
    * root is checked once, here: its value must be a target instance or null. A check on the result
    * runs after the path's own write, so a path that builds an abstract class fails inside that
@@ -1289,7 +1289,8 @@ public final class DeepMap {
       !(message.contains(" has no no-argument constructor a rebuild can call") ||
         message.contains(" has no instance of its own"))
     ) return refused;
-    // An element is named by the property holding it, items for items[*], as the generated class names it.
+    // An element is named by the property holding it, items for items[*], as the generated class
+    // names it.
     final var bracket = componentName.indexOf('[');
     final var property = bracket < 0 ? componentName : componentName.substring(0, bracket);
     return new IllegalStateException("field '" + property + "': " + message, refused);
@@ -1528,7 +1529,8 @@ public final class DeepMap {
       return lazyCacheIso(cache, subKey, !cyclicPairs.contains(subKey), cache);
     }
 
-    // (c.1) Cross-paradigm Optional conversion — one side is Optional<X>, the other is a possibly-null
+    // (c.1) Cross-paradigm Optional conversion — one side is Optional<X>, the other is a
+    // possibly-null
     //       scalar/record/bean. Common case: record uses Optional<Address> while the JPA-mapped
     //       entity uses a nullable AddressEmbeddable. Lift the element conversion through
     //       Iso.liftOptionalToNullable so Optional.empty() ↔ null and Optional.of(x) ↔ to(x).

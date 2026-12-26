@@ -153,7 +153,8 @@ public final class MapperRegistry {
           provider = providers.next();
         } catch (final ServiceConfigurationError broken) {
           // An entry naming a class that is missing or cannot be built says nothing of this
-          // class's generated classes, so it is reported and passed over, and every other provider is
+          // class's generated classes, so it is reported and passed over, and every other
+          // provider is
           // still read.
           passedOver(broken);
           continue;

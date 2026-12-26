@@ -21,8 +21,8 @@ import com.sun.source.util.TreeScanner;
 import com.sun.source.util.Trees;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
-import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
+import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.Property;
@@ -74,10 +74,10 @@ import javax.lang.model.util.Elements;
  * so nothing it attributes is a lambda or class body the compiler attributes again later.
  *
  * <p>A converter, a supplier, a default and a constant are each compiled as a small class the
- * reader writes beside the generated class: a {@code MapperCode} for a conversion, a {@code Supplier}
- * for a value the target is filled with. The generated class converts through such a class as it
- * converts through a class a word names, so every check the emitter makes on a conversion or a
- * supplier applies to the word unchanged.
+ * reader writes beside the generated class: a {@code MapperCode} for a conversion, a {@code
+ * Supplier} for a value the target is filled with. The generated class converts through such a
+ * class as it converts through a class a word names, so every check the emitter makes on a
+ * conversion or a supplier applies to the word unchanged.
  */
 final class ChainReader {
 
@@ -92,11 +92,11 @@ final class ChainReader {
   /**
    * The configuration a field's rows declare. {@code classes} are the converter and supplier
    * classes the rows need written; {@code awaits} the classes, written by this compilation, that
-   * must exist before the generated class is planned. {@code computedFrom} holds, by target property, the
-   * expression a {@code compute} row reading the source fills it with: a direct call on {@link
-   * #SOURCE}, the source a generated {@code forward} is handed. {@code rowKinds} are the classes of
-   * the rows the runtime builds from the same call, in order, and {@code rowAccessors} the accessor
-   * methods each names, as {@code source>target}; the generated provider records both.
+   * must exist before the generated class is planned. {@code computedFrom} holds, by target
+   * property, the expression a {@code compute} row reading the source fills it with: a direct call
+   * on {@link #SOURCE}, the source a generated {@code forward} is handed. {@code rowKinds} are the
+   * classes of the rows the runtime builds from the same call, in order, and {@code rowAccessors}
+   * the accessor methods each names, as {@code source>target}; the generated provider records both.
    */
   record Parsed(
     TypeElement source,
@@ -132,7 +132,8 @@ final class ChainReader {
     // that are not all properties, and each orElse. Empty for every other field.
     List<String> chainMethods,
     // For a chain, the orElse helper of each from(step, MAPPER) word, by the target property it
-    // fills: the generated class passes what the mapper makes through it. Empty for every other field.
+    // fills: the generated class passes what the mapper makes through it. Empty for every other
+    // field.
     Map<String, String> throughDefaults,
     // For a chain, the chain field of this compilation, as Carrier#FIELD, whose mapper converts
     // a source property as a pair below this one, by the property. Empty for every other field.
@@ -157,7 +158,8 @@ final class ChainReader {
   record FromReference(String property, String read, TypeMirror type) {}
 
   /**
-   * The method of a chain's generated class that makes the reference target property {@code property} names.
+   * The method of a chain's generated class that makes the reference target property {@code
+   * property} names.
    */
   static String referMethod(final String property) {
     return "__refer_" + property;
@@ -188,8 +190,9 @@ final class ChainReader {
   }
 
   /**
-   * The name of the parameter the methods of a generated class take {@code service} by, the same
-   * in every generated class, so a generated class hands a generated class it calls the services that one takes by name.
+   * The name of the parameter the methods of a generated class take {@code service} by, the same in
+   * every generated class, so a generated class hands a generated class it calls the services that
+   * one takes by name.
    */
   static String serviceVariable(final TypeElement service, final Elements elements) {
     return "__svc_" + elements.getBinaryName(service).toString().replace('.', '_').replace('$', '_');
@@ -2185,8 +2188,8 @@ final class ChainReader {
 
     /**
      * {@code computedFrom}, each value a chain's word computes wrapped so its failure says where it
-     * happened, as the runtime path's does: an expression still, so it reads what the generated class's
-     * method has in scope.
+     * happened, as the runtime path's does: an expression still, so it reads what the generated
+     * class's method has in scope.
      */
     private Map<String, String> placed(final Map<String, String> computedFrom) {
       if (chain == null || places.isEmpty()) return computedFrom;
@@ -3825,9 +3828,10 @@ final class ChainReader {
 
     /**
      * A chain's {@code from(step, MAPPER)}: the target property {@code tgtArg} names is what the
-     * generated class of the field {@code MAPPER} names makes of the source property {@code stepArg} reads.
-     * A chain of this compilation whose pair is exactly the two properties' types is converted
-     * through as that pair's own generated class, by its name; any other field's generated class as a {@code via}.
+     * generated class of the field {@code MAPPER} names makes of the source property {@code
+     * stepArg} reads. A chain of this compilation whose pair is exactly the two properties' types
+     * is converted through as that pair's own generated class, by its name; any other field's
+     * generated class as a {@code via}.
      */
     private Refused chainThrough(
       final MethodInvocationTree word,
@@ -4280,8 +4284,10 @@ final class ChainReader {
       }
       final var via = generatedOf(mapperField, mapperSource, mapperTarget);
       // A chain of this compilation declaring the pair of the two collections' elements is that
-      // pair's own generated class, which the elements convert through as a nested pair, by its name. That
-      // needs no member of the generated class, so it holds when both generated classes are written in one round, the
+      // pair's own generated class, which the elements convert through as a nested pair, by its
+      // name. That
+      // needs no member of the generated class, so it holds when both generated classes are written
+      // in one round, the
       // final one included, as for two chains over classes Lombok fills in. Elements of an enum or
       // an interface convert through the field's class instead, which says what each becomes.
       final var ownPair =
@@ -4343,8 +4349,8 @@ final class ChainReader {
 
     /**
      * Records the word just read as the generated provider names a chain's words, in place of the
-     * row it was read as: the runtime finds the generated class by the words' kinds and accessors, which it
-     * reads without deciding what each word stands for.
+     * row it was read as: the runtime finds the generated class by the words' kinds and accessors,
+     * which it reads without deciding what each word stands for.
      */
     private void recordChainWord(final String kind, final String accessors) {
       rowKinds.set(rowKinds.size() - 1, kind);
@@ -4773,11 +4779,11 @@ final class ChainReader {
 
     /**
      * A {@code compute} row filling a target property with what a function makes of the source,
-     * written into the generated class as a direct call on {@link #SOURCE}: {@code Names.full(s)} for a
-     * static method, {@code s.initials()} for a method of the source or of a type it extends, a
-     * constructor call, a call on a {@code static final} field, or {@code apply} on a {@code static
-     * final} field holding the function. The row names no source property, so it records no write
-     * of one, and the target property it fills counts as written.
+     * written into the generated class as a direct call on {@link #SOURCE}: {@code Names.full(s)}
+     * for a static method, {@code s.initials()} for a method of the source or of a type it extends,
+     * a constructor call, a call on a {@code static final} field, or {@code apply} on a {@code
+     * static final} field holding the function. The row names no source property, so it records no
+     * write of one, and the target property it fills counts as written.
      */
     private Refused computedFrom(final Tree row, final List<? extends ExpressionTree> args) {
       final var tgt = accessor(args.get(0), target);
@@ -5112,8 +5118,8 @@ final class ChainReader {
     }
 
     /**
-     * Whether code in the generated class's package can name {@code member} of {@code owner}: neither it nor
-     * any class enclosing it is private, and each is public or in that package.
+     * Whether code in the generated class's package can name {@code member} of {@code owner}:
+     * neither it nor any class enclosing it is private, and each is public or in that package.
      */
     private boolean reachable(final Element member, final TypeElement owner) {
       final var samePackage = env.getElementUtils().getPackageOf(owner).getQualifiedName().contentEquals(pkg);

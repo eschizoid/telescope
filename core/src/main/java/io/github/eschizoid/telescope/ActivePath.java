@@ -11,7 +11,8 @@ import java.util.function.Function;
  *
  * <p>The pairs are a short list rather than a table: a walk tracks only the pairs that lie on a
  * cycle, and a path opened for one call meets few of them. The map this class extends holds only
- * the keys a generated class asks for that are not a {@link PathKey}, so it starts at its smallest size.
+ * the keys a generated class asks for that are not a {@link PathKey}, so it starts at its smallest
+ * size.
  *
  * <p>Not thread-safe: one path belongs to one conversion on one thread.
  */

@@ -665,8 +665,8 @@ public final class ContainerCopy {
    * registered {@link Policy} through {@code resolver} without reading it; null for a null
    * identifier, which clears the reference.
    *
-   * <p>Codegen-support seam: a generated class writes a reference sent by identifier through it,
-   * as the runtime mapper does.
+   * <p>Codegen-support seam: a generated class writes a reference sent by identifier through it, as
+   * the runtime mapper does.
    *
    * @param resolver the service a reference is made through, as {@link Reference#resolver()} names
    * @param entity the class of the entity referred to
@@ -812,8 +812,8 @@ public final class ContainerCopy {
    * with nothing converted again.
    *
    * <p>Codegen-support seam: a generated class whose conversion makes a reference, itself or
-   * through a generated class it calls, opens one around its {@code forward}, as the runtime path does, and
-   * its element loops enter each element's position:
+   * through a generated class it calls, opens one around its {@code forward}, as the runtime path
+   * does, and its element loops enter each element's position:
    *
    * <pre>{@code
    * final var made = ContainerCopy.references();

@@ -174,9 +174,9 @@ public final class ReadsAll<T> {
   /**
    * The verdict on the {@code mapStrict} mapper {@code field}, whose source is {@code source} and
    * whose words and pairs read {@code reads}, with its {@code ignoring} naming {@code excepted}: an
-   * {@code ignoring} naming what it may not is refused first, in {@link IgnoringRules}' words; then,
-   * where {@code unread}, a place of the source read by no word, below a place read through, and
-   * named in no {@code ignoring}.
+   * {@code ignoring} naming what it may not is refused first, in {@link IgnoringRules}' words;
+   * then, where {@code unread}, a place of the source read by no word, below a place read through,
+   * and named in no {@code ignoring}.
    */
   public Verdict check(
     final String field,
