@@ -250,6 +250,7 @@ class ChainFirstUseTest {
         """
         public interface Parent {
           String NAME = Gate.parent();
+          Mapper<Cash, CashView> CASH = map(Cash.class).to(CashView.class);
         }
         """
       ),
