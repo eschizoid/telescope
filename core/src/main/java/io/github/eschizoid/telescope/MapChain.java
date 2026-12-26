@@ -913,7 +913,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     // which the processor knows by place, so nothing here decodes a step.
     final var steps = new ArrayList<Object>();
     for (final var word : words) if (word instanceof ChainWord.FromSource from) steps.addAll(from.steps());
-    final var fn = Telescope.bridgeFnOf(declaration.provider().bridge());
+    final var fn = (BridgeFn<?, ?>) declaration.provider().bridge();
     fn.withFunctions(steps);
     generatedFn = fn;
     final var name = field != null && caller != null ? caller.getSimpleName() + "." + field : unheldName();

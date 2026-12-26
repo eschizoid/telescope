@@ -1932,27 +1932,6 @@ final class FieldRows {
     /** How many rows have been read, which is the place of the row being read. */
     private int order;
 
-    /** Whether the row being read is the inner row of a {@code when(...)}, which claims nothing. */
-    private boolean gating;
-
-    /** The target property the last constant or compute row read fills. */
-    private String lastFilled;
-
-    /** The classes a path of these rows steps through below its root, by qualified name. */
-    private final Set<String> pathIntermediates = new HashSet<>();
-
-    /** The refusal of each writeBean hint keyed to a class other than the pair's, by that class. */
-    private final Map<String, Refused> keyedElsewhere = new LinkedHashMap<>();
-
-    /** Records the classes {@code hops} steps through below its root. */
-    private void stepsThrough(final List<?> hops) {
-      for (final var hop : hops.subList(0, hops.size() - 1)) {
-        if (((Accessor) hop).type() instanceof DeclaredType declared) {
-          pathIntermediates.add(((TypeElement) declared.asElement()).getQualifiedName().toString());
-        }
-      }
-    }
-
     /** The field the rows are read from, as {@code Carrier.FIELD}, which a refusal names. */
     private final String fieldName;
 
@@ -3056,7 +3035,6 @@ final class FieldRows {
       }
       computedFrom.put(t.property(), valueText);
       places.put(t.property(), ChainWording.setWord(simple(target), t.method()));
-      lastFilled = t.property();
       rowKinds.add("ComputeFromSource");
       rowAccessors.add(">");
       return null;
@@ -3273,7 +3251,6 @@ final class FieldRows {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), valueText);
-      lastFilled = t.property();
       rowKinds.add("From");
       rowAccessors.add(">" + t.method() + mark);
       chain.add(new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.KEEP, null, t.method()));
@@ -3869,7 +3846,6 @@ final class FieldRows {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), (String) value);
-      lastFilled = t.property();
       rowKinds.add("To");
       rowAccessors.add(">" + methodName(tgtArg));
       chain.add(
@@ -4141,7 +4117,6 @@ final class FieldRows {
           "  }\n"
       );
       computedFrom.put(t.property(), defaultedOr(method + "(" + SOURCE + ")", helper));
-      lastFilled = t.property();
       rowKinds.add(kind);
       rowAccessors.add(accessors);
       chain.add(
@@ -4195,7 +4170,6 @@ final class FieldRows {
       );
       if (env.getElementUtils().getTypeElement(via) == null && trees.getTree(mapperField) != null) awaits.add(via);
       computedFrom.put(t.property(), defaultedOr(method + "(" + SOURCE + ")", helper));
-      lastFilled = t.property();
       rowKinds.add("From");
       rowAccessors.add(s.method() + ">" + t.method() + mark);
       chain.add(
@@ -4725,7 +4699,6 @@ final class FieldRows {
       }
       computedFrom.put(t.property(), value);
       places.put(t.property(), ChainWording.setWord(simple(target), t.method()));
-      lastFilled = t.property();
       rowKinds.add(supplier ? "Compute" : "ComputeFromSource");
       rowAccessors.add(">");
       services.add(
@@ -4786,7 +4759,6 @@ final class FieldRows {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       sourcePaths.add(written);
-      stepsThrough(hops);
       rowKinds.add("FromTelescopeTo");
       rowAccessors.add(named + ">" + t.method());
       return null;
@@ -5054,7 +5026,6 @@ final class FieldRows {
       }
       computedFrom.put(t.property(), value);
       places.put(t.property(), ChainWording.setWord(simple(target), t.method()));
-      lastFilled = t.property();
       rowKinds.add("ComputeFromSource");
       rowAccessors.add(">");
       return null;
@@ -5176,9 +5147,6 @@ final class FieldRows {
 
     private final Map<String, String> written = new LinkedHashMap<>();
     private final Map<String, Object> conversions = new LinkedHashMap<>();
-
-    /** The row that wrote each refused fan-out's second target, in the order they were met. */
-    private final Map<String, Tree> fannedOutAt = new LinkedHashMap<>();
 
     /** The accessor a row argument names on {@code side}, or the refusal. */
     private Object accessor(final ExpressionTree arg, final TypeElement side) {

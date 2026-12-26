@@ -207,7 +207,7 @@ public final class DeepMap {
     final BridgeFn<?, ?> fn,
     final Declaration declaration
   ) {
-    final var bound = fn != Telescope.bridgeFnOf(declaration.provider().bridge());
+    final var bound = fn != declaration.provider().bridge();
     for (final var need : fn.serviceNeeds()) if (need.in() == null) trail.add(need.node(bound));
   }
 
@@ -250,7 +250,7 @@ public final class DeepMap {
     final MapStep[] steps,
     final Function<Map<Class<?>, Object>, Function<A, B>> checker
   ) {
-    final var fn = (BridgeFn<A, B>) Telescope.bridgeFnOf(declaration.provider().bridge());
+    final var fn = (BridgeFn<A, B>) declaration.provider().bridge();
     final var built = declaredForwardMapper(declaration, fn, source, target, checker);
     if (fn.serviceNeeds().isEmpty()) return built;
     final var type = ServiceRows.typeOf("Mapper", source, target);

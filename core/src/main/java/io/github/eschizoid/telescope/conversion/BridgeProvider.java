@@ -10,9 +10,8 @@ import java.util.List;
  * under. This works across the module path (each generated provider declares itself with {@code
  * provides … with …}) and the class path ({@code META-INF/services}).
  *
- * <p>{@link #bridge()} is typed as {@link Object} because the {@code Telescope<Source, Target>}
- * optic type is the consumer's to know; the runtime casts it back. Implementations must expose a
- * public no-argument constructor for {@code ServiceLoader} instantiation.
+ * <p>Implementations must expose a public no-argument constructor for {@code ServiceLoader}
+ * instantiation.
  */
 public interface BridgeProvider {
   /**
@@ -40,7 +39,10 @@ public interface BridgeProvider {
   /** The bridge's target type — the {@code B} in {@code Telescope<A, B>}. */
   Class<?> targetType();
 
-  /** The generated {@code BRIDGE} constant — a {@code Telescope<Source, Target>}, opaque here. */
+  /**
+   * The generated code: the {@link BridgeFn} of a {@code map(...).to(...)} chain, or the {@link
+   * ApplyCode} of an {@code apply(...).to(...)} mapper.
+   */
   Object bridge();
 
   /**
