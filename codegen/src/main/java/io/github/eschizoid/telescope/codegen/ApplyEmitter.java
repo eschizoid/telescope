@@ -937,7 +937,9 @@ final class ApplyEmitter {
         final String converting;
         if (copy.converts() != null) {
           final var converted = fresh();
-          out.line("    var " + converted + " = true ? null : " + copied(copy, value, update) + ";");
+          // The type is the conversion's cast; the value with a null sent, an empty one, comes
+          // later.
+          out.line("    var " + converted + " = true ? null : " + converted(copy, value) + ";");
           converting = converted + " = " + copied(copy, value, update) + "; ";
           written = converted;
         } else {
@@ -1508,7 +1510,7 @@ final class ApplyEmitter {
         // The value takes its type from what check stored it as, read off sent in an expression
         // never evaluated, so no type a package of the application's cannot name is written.
         final var raw = sentRead(copy.sent());
-        final var type = copy.converts() != null ? copied(copy, raw, update) : raw;
+        final var type = copy.converts() != null ? converted(copy, raw) : raw;
         final var write =
           (update ? "if (" + stored + " != Matching.UNSENT) " : "") +
           "{ final var " +
