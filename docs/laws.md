@@ -103,9 +103,11 @@ assertEquals(message(RUNTIME, MAP, s), message(GENERATED, MAP, s));
 ```
 
 **`check` accepts exactly where `map` succeeds, and refuses where it refuses.** Where `map` gives an object, `check`
-accepts an equal one; where `map` refuses a value, `check` refuses, and its first problem is that value; anything else
-`map` throws, `check` throws too. Both paths check through one conversion, the runtime path's, built from the same
-words, so they give the same object or the same problems in the same order.
+accepts an equal one; where `map` refuses a value, `check` refuses, and its first problem is that value, named by the
+source property a word reads it from where `map` names the target property it fills; anything else `map` throws, `check`
+throws too, but for what a step or a lambda throws as `IllegalArgumentException` or `DateTimeException`, a refused value
+`check` collects. Both paths check through one conversion, the runtime path's, built from the same words, so they give
+the same object or the same problems in the same order.
 
 ```java
 assertEquals(new Accepted<>(MAP.map(s)), MAP.check(s)); assertEquals(field(thrown), first(MAP.check(bad)).field());

@@ -6,10 +6,13 @@ import io.github.eschizoid.telescope.codegen.LawsModel.Cls;
 import io.github.eschizoid.telescope.codegen.LawsModel.ListOf;
 import io.github.eschizoid.telescope.codegen.LawsModel.MapModel;
 import io.github.eschizoid.telescope.codegen.LawsModel.MapOf;
+import io.github.eschizoid.telescope.codegen.LawsModel.Named;
 import io.github.eschizoid.telescope.codegen.LawsModel.Obj;
 import io.github.eschizoid.telescope.codegen.LawsModel.Opt;
+import io.github.eschizoid.telescope.codegen.LawsModel.Rename;
 import io.github.eschizoid.telescope.codegen.LawsModel.Scalar;
 import io.github.eschizoid.telescope.codegen.LawsModel.SetOf;
+import io.github.eschizoid.telescope.codegen.LawsModel.Step;
 import io.github.eschizoid.telescope.codegen.LawsModel.Ty;
 import io.github.eschizoid.telescope.codegen.LawsValues.Bridge;
 import io.github.eschizoid.telescope.codegen.LawsValues.EnumV;
@@ -283,7 +286,7 @@ final class LawsMachine {
    * gave, says it must be: the same object, the same failure, or a refusal whose first problem is
    * the value {@code map} refused.
    */
-  private static boolean checkAgrees(final Run mapped, final String checked) {
+  private static boolean checkAgrees(final Run mapped, final String checked, final Map<String, String> readFrom) {
     if (!mapped.refused()) return checked.equals(mapped.result());
     if (checked.equals(mapped.result())) return true;
     if (!checked.startsWith("?")) return false;
@@ -292,17 +295,48 @@ final class LawsMachine {
     if (caught instanceof RefusedValueException refused) return first.equals(refused.problems().getFirst().toString());
     final var message = caught == null ? null : caught.getMessage();
     if (!(caught instanceof IllegalArgumentException) || message == null) return false;
-    // A null refused for a primitive names its place before a colon, as the problem does.
-    if (!message.startsWith("'")) {
-      final var place = message.indexOf(": ");
-      return place > 0 && first.startsWith(message.substring(0, place) + ": ");
-    }
-    // A refusal of text names the property holding it, and the position of an element after it.
-    final var named = message.substring(1, message.indexOf('\'', 1)).replaceAll("\\[[^]]*]", "");
     final var colon = first.indexOf(": ");
     if (colon < 0) return false;
     final var field = first.substring(0, colon).replaceAll("\\[[^]]*]", "");
-    return field.equals(named) || field.endsWith("." + named);
+    // map names the target property it fills and check the source property a word reads it from,
+    // where the two differ.
+    final var named = !message.startsWith("'")
+      ? // A null refused for a primitive names its place before a colon.
+        message.substring(0, Math.max(message.indexOf(": "), 0))
+      : // A refusal of text names the property holding it, and the position of an element
+        // after
+        // it.
+        message.substring(1, message.indexOf('\'', 1));
+    if (named.isEmpty()) return false;
+    final var target = named.replaceAll("\\[[^]]*]", "");
+    final var last = target.substring(target.lastIndexOf('.') + 1);
+    final var source = readFrom.get(last);
+    return (
+      names(field, target) ||
+      (source != null && names(field, target.substring(0, target.length() - last.length()) + source))
+    );
+  }
+
+  /** Whether {@code field}, positions taken out, is {@code property} or ends in it at a dot. */
+  private static boolean names(final String field, final String property) {
+    return field.equals(property) || field.endsWith("." + property);
+  }
+
+  /**
+   * The source property each target property a word fills reads from, where it has another name.
+   */
+  private static Map<String, String> readFrom(final MapModel m) {
+    final var read = new HashMap<String, String>();
+    for (final var word : m.words()) {
+      switch (word) {
+        case Rename rename -> read.put(rename.target(), rename.source());
+        case Step step -> read.put(step.target(), step.source());
+        case Named named -> read.put(named.target(), named.source());
+        default -> {
+        }
+      }
+    }
+    return read;
   }
 
   private void checkMap(
@@ -376,9 +410,10 @@ final class LawsMachine {
         shown + "\nsource before: " + run.before() + "\nsource after:  " + run.after()
       );
     }
+    final var readFrom = readFrom(m);
     for (final var run : List.of(rt, gen)) {
       final var checked = runCheck(run == rt ? columns.runtime() : columns.generated(), m, value);
-      if (!checkAgrees(run, checked)) holds &= fail(
+      if (!checkAgrees(run, checked, readFrom)) holds &= fail(
         report,
         "map.check",
         seed,
