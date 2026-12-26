@@ -275,7 +275,7 @@ class ChainContainerBuilderTest {
           );
         } else if (REFUSED_WHEN_GIVEN.containsKey(c.name())) {
           final var runtime = answers.get(1);
-          if (!refusedBuilt || !runtime.startsWith("IllegalStateException: items: ") || !runtime.contains(GAVE_OTHER)) {
+          if (!refusedBuilt || !runtime.startsWith("ContainerNotBuilt: items: ") || !runtime.contains(GAVE_OTHER)) {
             failures.add(name + ": owed refused and refused when given, got " + answers);
           }
         } else if (!owes(owed, answers)) failures.add(name + ": owed " + owed + ", got " + answers);
