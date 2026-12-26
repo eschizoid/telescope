@@ -4563,7 +4563,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var srcShape = containerShapeOf(sf.type(), tf.type());
       final var tgtShape = containerShapeOf(tf.type(), sf.type());
       // (2-reshape) A list against a set: a nested class rebuilds each side as its own kind.
-      if (lift == null && srcShape != null && tgtShape != null && reshapes(srcShape.kind(), tgtShape.kind())) {
+      if (srcShape != null && tgtShape != null && reshapes(srcShape.kind(), tgtShape.kind())) {
         final var name = planReshape(
           source,
           target,
@@ -4572,6 +4572,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           tf.type(),
           srcShape,
           tgtShape,
+          lift == null ? null : viaElement(srcShape, tgtShape, lift, viaMappers.get(sf.name())),
           pending,
           seen,
           parentPkg
@@ -4884,6 +4885,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         tgtElement,
         innerSrc,
         innerTgt,
+        null,
         pending,
         seen,
         parentPkg
@@ -5191,7 +5193,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /**
    * Plan a list against a set, either way round, as a nested class whose {@code forward} rebuilds
    * the source as the target's kind and {@code backward} the reverse, each element converted as the
-   * element pair is planned. Returns the class's name, or null after refusing the pair.
+   * element pair is planned, or by {@code lifted}, the element class of a mapper a chain's word
+   * names for the elements, where not null. Returns the class's name, or null after refusing the
+   * pair.
    */
   private String planReshape(
     final TypeElement source,
@@ -5201,26 +5205,32 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeMirror tgtContainer,
     final ContainerShape srcShape,
     final ContainerShape tgtShape,
+    final FieldPlan lifted,
     final Deque<TypePair> pending,
     final Set<TypePair> seen,
     final String parentPkg
   ) {
-    final var decision = rules.decidePair(srcContainer, tgtContainer, fieldName);
-    if (decision instanceof PairDecision.Incompatible<TypeMirror> refused) {
+    if (
+      lifted == null &&
+      rules.decidePair(srcContainer, tgtContainer, fieldName) instanceof PairDecision.Incompatible<TypeMirror> refused
+    ) {
       error(source, "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + refused.message());
       return null;
     }
-    final var element = planElementSubBridge(
-      source,
-      target,
-      fieldName,
-      srcShape.elementType(),
-      tgtShape.elementType(),
-      tgtShape.kind(),
-      pending,
-      seen,
-      parentPkg
-    );
+    final var element =
+      lifted != null
+        ? lifted
+        : planElementSubBridge(
+            source,
+            target,
+            fieldName,
+            srcShape.elementType(),
+            tgtShape.elementType(),
+            tgtShape.kind(),
+            pending,
+            seen,
+            parentPkg
+          );
     if (element == null) return null;
     for (final var side : List.of(Map.entry(srcContainer, srcShape.kind()), Map.entry(tgtContainer, tgtShape.kind()))) {
       final var unassignable = firstUnassignableContainer(side.getKey(), side.getKey(), side.getValue(), parentPkg);
@@ -6171,15 +6181,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /**
    * How a {@code via} row on a pair of containers converts their elements, or null when its mapper
    * converts the property itself. The two sides must be containers of one kind, List, Set, Optional
-   * or a map's values, and the mapper must declare a {@code forward} taking an element of the
-   * source's container and a {@code backward} taking an element of the target's: the reflective
-   * path lifts a {@code via} row's mapper over a container on the same terms. An element that is a
-   * class is the parameter's class; one typed by a variable is one whose bound admits the
-   * parameter, unless the parameter takes the container itself. A mapper whose {@code forward} and
-   * {@code backward} each have an overload converting the whole property, taking one side's
-   * container and giving what the other side's property holds, converts the property as it is and
-   * is not lifted. Where more than one method of a name takes the element, the row is refused,
-   * since the one an element's class calls for cannot be chosen when the bridge is compiled.
+   * or a map's values, or a list and a set, each rebuilt as the other, and the mapper must declare
+   * a {@code forward} taking an element of the source's container and a {@code backward} taking an
+   * element of the target's: the reflective path lifts a {@code via} row's mapper over a container
+   * on the same terms. An element that is a class is the parameter's class; one typed by a variable
+   * is one whose bound admits the parameter, unless the parameter takes the container itself. A
+   * mapper whose {@code forward} and {@code backward} each have an overload converting the whole
+   * property, taking one side's container and giving what the other side's property holds, converts
+   * the property as it is and is not lifted. Where more than one method of a name takes the
+   * element, the row is refused, since the one an element's class calls for cannot be chosen when
+   * the bridge is compiled.
    */
   private ViaLift viaLift(
     final ViaSite site,
@@ -6190,7 +6201,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   ) {
     final var srcShape = containerShapeOf(sourceOwn, targetOwn);
     final var tgtShape = containerShapeOf(targetOwn, sourceOwn);
-    if (srcShape == null || tgtShape == null || srcShape.kind() != tgtShape.kind()) return null;
+    if (
+      srcShape == null ||
+      tgtShape == null ||
+      (srcShape.kind() != tgtShape.kind() && !reshapes(srcShape.kind(), tgtShape.kind()))
+    ) return null;
     if (
       convertsWhole(mapper, "forward", sourceOwn, targetOwn, bridgePackage) &&
       convertsWhole(mapper, "backward", targetOwn, sourceOwn, bridgePackage)

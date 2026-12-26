@@ -222,4 +222,35 @@ class ChainSettledVariableTest {
       )
     );
   }
+
+  @Test
+  @DisplayName("a variable of the chain's class handed to its superclass is of the variable's bound, Inner")
+  void aVariableHandedToTheSuperclass() throws ReflectiveOperationException {
+    assertEquals(
+      both("converted: T6[value=InnerView[in]]"),
+      answers(
+        "csv6",
+        new String[] {
+          "$.Box",
+          "public class Box<T> {\n" +
+          "  private T p;\n" +
+          "  public T getP() { return p; }\n" +
+          "  public void setP(T t) { p = t; }\n" +
+          "}",
+          "$.Qg",
+          "public class Qg<T extends Inner> extends Box<T> {}",
+        },
+        "@SuppressWarnings({\"rawtypes\", \"unchecked\"})\n" +
+          "  Mapper<Qg, T6> R = map(Qg.class).to(T6.class).set(T6::value).from(Qg::getP, INNER);",
+        (chain, c, q) -> {
+          final var sent = c.get(q + ".Qg").getConstructor().newInstance();
+          c
+            .get(q + ".Box")
+            .getMethod("setP", Object.class)
+            .invoke(sent, c.get(q + ".Inner").getConstructors()[0].newInstance("in"));
+          return mapped(chain, sent);
+        }
+      )
+    );
+  }
 }
