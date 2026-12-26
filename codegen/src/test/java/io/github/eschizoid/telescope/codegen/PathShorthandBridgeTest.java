@@ -81,8 +81,8 @@ class PathShorthandBridgeTest {
       )
     );
     return ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
-      List.of("-Atelescope.verify=warn"),
+      List.<Processor>of(new BridgeProcessor()),
+      List.of(),
       sources.toArray(JavaFileObject[]::new)
     );
   }
@@ -293,13 +293,8 @@ class PathShorthandBridgeTest {
       )
     );
     return ProcessorHarness.compileFully(
-      List.<Processor>of(
-        new FocusProcessor(),
-        new BeanFocusProcessor(),
-        new BridgeProcessor(),
-        new MapperVerifierProcessor()
-      ),
-      List.of("-Atelescope.verify=warn"),
+      List.<Processor>of(new FocusProcessor(), new BeanFocusProcessor(), new BridgeProcessor()),
+      List.of(),
       sources.toArray(JavaFileObject[]::new)
     );
   }
@@ -511,7 +506,7 @@ class PathShorthandBridgeTest {
   void aNavigatorNeverWrittenIsReportedByJavacAlone() {
     final var refused = navigated("Order.class, Flat.class", "to(MissingTelescope.of().label(), Flat::label)");
     assertEquals(
-      List.of("incompatible types: cannot infer type-variable(s) A,B", "cannot find symbol"),
+      List.of("cannot find symbol", "incompatible types: cannot infer type-variable(s) A,B"),
       errorLines(refused)
     );
   }
@@ -527,8 +522,8 @@ class PathShorthandBridgeTest {
   }
 
   @Test
-  @DisplayName("a row with a path on each side compiles with nothing for the verifier to report")
-  void aPathOnEachSideLeavesTheVerifierSilent() {
+  @DisplayName("a row with a path on each side compiles with nothing to report")
+  void aPathOnEachSideCompilesSilently() {
     final var compiled = compiled(
       STATIC_PATH,
       "Order.class, Shipment.class",

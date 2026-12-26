@@ -8,9 +8,9 @@ import java.util.Set;
 
 /**
  * The single source of truth for every diagnostic the shared pairing decisions emit. The runtime
- * throws these strings at mapper construction; the compile-time verifier reports the same strings
- * as compiler errors — byte-identical, so a user who has seen one recognizes the other. Wording
- * changes happen here and nowhere else.
+ * throws these strings at mapper construction; the processors report the same strings as compiler
+ * errors — byte-identical, so a user who has seen one recognizes the other. Wording changes happen
+ * here and nowhere else.
  */
 public final class PairingMessages {
 
@@ -1217,7 +1217,7 @@ public final class PairingMessages {
   /**
    * The refusal of the merge {@code from(...)} row at {@code index} whose reader {@code reference}
    * is not an accessor of a source class, which names no source the merge could look up. Both paths
-   * and the verifier refuse with these words.
+   * refuse with these words.
    */
   public static String mergeReaderNotAnAccessor(final int index, final String reference) {
     return (
@@ -1581,19 +1581,6 @@ public final class PairingMessages {
       "Duplicate backReference row for " +
       element +
       ". Each element class may declare at most one backReference(...) row per mapper."
-    );
-  }
-
-  /**
-   * {@code ADDERS}, which is no write strategy, named where a strategy is read from configuration
-   * under {@code key}.
-   */
-  public static String addersRemoved(final String key) {
-    return (
-      key +
-      " names ADDERS, which is no write strategy: a collection is written through its owner's adder" +
-      " whenever the owner has one, whatever strategy builds the owner. Name BUILDER, CONSTRUCTOR or" +
-      " SETTERS, or remove the setting."
     );
   }
 

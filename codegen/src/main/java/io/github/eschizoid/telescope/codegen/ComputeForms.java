@@ -26,8 +26,8 @@ import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 
 /**
- * What the bridge processor and the compile-time verifier both decide about a {@code compute} row's
- * method reference, so the two refuse the same rows in the same words as the runtime path.
+ * What the bridge processor decides about a {@code compute} row's method reference, so it refuses
+ * the same rows in the same words as the runtime path.
  *
  * <p>Java binds a reference fitting both a supplier and a function of the source to the {@code
  * compute} overload whose parameter extends both, as the supplier. Where the reference's name also

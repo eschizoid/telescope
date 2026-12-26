@@ -33,17 +33,8 @@ class TextFormatsTest {
   class Rows {
 
     @Test
-    @DisplayName("four rows format, two of them numbers and two of them forward only")
+    @DisplayName("of the formatted rows, two format numbers and two run forward only")
     void theRowsAreNamed() {
-      for (final var row : List.of(
-        "toFormatted",
-        "toFormattedOneWay",
-        "toFormattedNumber",
-        "toFormattedNumberOneWay"
-      )) {
-        assertTrue(TextFormats.isFormattedRow(row), row);
-      }
-      assertFalse(TextFormats.isFormattedRow("toOneWay"));
       assertTrue(TextFormats.formatsNumber("toFormattedNumberOneWay"));
       assertFalse(TextFormats.formatsNumber("toFormattedOneWay"));
       assertTrue(TextFormats.oneWay("toFormattedOneWay"));

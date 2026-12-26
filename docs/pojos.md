@@ -88,18 +88,14 @@ unused hint) throws at `Telescope.map(...)` time — not on the first conversion
 `writeBeans(...)` default naming a strategy that cannot build a bean the mapper builds, and a bean built through its
 setters, whether a hint names them or the order picks them, with no setter for a property the mapper writes into it,
 which would otherwise drop the value. A bean the mapper never builds, such as the source of a `mapperForward` mapper,
-and a property nothing writes are not held to either. And with `telescope-codegen` on the annotation-processor path, the
-structural rejections that don't need the live classpath — a hint targeting a record, a duplicate hint — move up to
-**compile time**: statically-visible `map(...)` / `mapper(...)` call sites are replayed by the verifier and those
-violations surface as compile errors with the identical diagnostic text
-([details in `telescope-codegen`](../codegen/README.md#compile-time-mapper-verification)). The builder-feasibility and
-unused-hint checks stay at construction time (both still eager and loud).
+and a property nothing writes are not held to either. Every one of these checks runs when the mapper is built, eagerly
+and loudly.
 
 A getter the class derives from its other state, such as a `getFull()` joining two names, has no setter, no builder
 member and no constructor parameter of its name. A strict two-way mapper leaves it out of the pairing on either side, so
-`into`, `patch` and an element merged by `@Id` leave it as the class derives it. This holds on both paths and in the
-verifier: nothing could write the getter, so the mapper asks for no row for it. A getter-only property that a builder
-member or a constructor parameter writes is refused like any other property nothing pairs with.
+`into`, `patch` and an element merged by `@Id` leave it as the class derives it. This holds on both paths: nothing could
+write the getter, so the mapper asks for no row for it. A getter-only property that a builder member or a constructor
+parameter writes is refused like any other property nothing pairs with.
 
 `TwoWayMapper.into(target, source)` updates, in place, the properties the mapper writes, through the setters of the
 object it is handed, whatever strategy `forward` builds a new one with. A bean built by a builder or a constructor may
@@ -140,7 +136,7 @@ decides nothing. The same rule runs on the runtime and the generated path.
 | 4. A property the element already fills | the element's conversion writes it, by name or by a row                                                                                                                                                                                                                                                                                                                       | it keeps its value and is not treated as a back-reference                                                                                                                                                                          |
 | 5. Removal                              | the owner's remover: a method whose name starts with `remove`, chosen as the adder is, which may also return a `boolean`                                                                                                                                                                                                                                                      | each element the write takes out goes through it; with no remover, its back-reference, where step 3 names one, is cleared if it still points at the owner                                                                          |
 | 6. Undecided                            | two candidate adders, or removers, that neither the parameter type nor the name can settle                                                                                                                                                                                                                                                                                    | none of them is used: the collection is written as in step 2, a warning names them, logged once when the mapper is built and printed at compile time on a `@Bridge` and by the verifier, and `explain()` lists them as left unused |
-| 7. Refused                              | an undecided adder of a collection with no setter, or no adder, writable collection or setter that can take the elements                                                                                                                                                                                                                                                      | the mapper is refused when it is built, and at compile time on every `@Bridge` and in the verifier, with the methods or the property named                                                                                         |
+| 7. Refused                              | an undecided adder of a collection with no setter, or no adder, writable collection or setter that can take the elements                                                                                                                                                                                                                                                      | the mapper is refused when it is built, and at compile time on every `@Bridge`, with the methods or the property named                                                                                                             |
 
 Mutable beans handed across as the source holds them, a same-typed collection such as `TwoWayMapper<Order, Order>`
 copies, go through no adder or remover and are never pointed back: the write fills and refills the collection with the
@@ -204,8 +200,6 @@ Collections
 ```
 
 `refilled in place` is what `into` does; a new owner `forward` builds gets the converted collection through its setter.
-With `-Atelescope.verify=warn` the verifier prints the same line for each collection as a compile-time note; a default
-build prints none.
 
 Coming from the `ADDERS` write strategy: delete the `writeBean(X.class, ADDERS)` row, since the adder is now found by
 its type. A bean with a no-argument constructor and an adder is built through its setters and adders with no row, also

@@ -212,11 +212,7 @@ class ComputeFromSourceFieldTest {
   }
 
   private static ProcessorHarness.Compilation compile(final JavaFileObject... sources) {
-    return ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
-      List.of(),
-      sources
-    );
+    return ProcessorHarness.compileFully(List.<Processor>of(new BridgeProcessor()), List.of(), sources);
   }
 
   /** A loader over the compiled classes and generated resources, as a class path holds them. */
@@ -423,18 +419,18 @@ class ComputeFromSourceFieldTest {
 
   /**
    * What Ada converts to through the mapper {@link #inShapes} builds with {@code row}, on the
-   * runtime path, once the verifier has accepted the row.
+   * runtime path.
    */
-  private static String verifiedAndRun(final String target, final String row) throws Exception {
-    return verifiedAndRun("cf.Shapes", inShapes(target, row));
+  private static String run(final String target, final String row) throws Exception {
+    return run("cf.Shapes", inShapes(target, row));
   }
 
   /**
    * What Ada converts to through the mapper {@code holder}'s static {@code runtime()} builds, on
-   * the runtime path, once the verifier has accepted {@code extra}.
+   * the runtime path.
    */
   @SuppressWarnings("unchecked")
-  private static String verifiedAndRun(final String holder, final String... extra) throws Exception {
+  private static String run(final String holder, final String... extra) throws Exception {
     final var compilation = compile(sources(extra));
     assertTrue(compilation.success(), compilation::errorMessages);
     try (final var loader = load(compilation)) {
@@ -471,10 +467,11 @@ class ComputeFromSourceFieldTest {
     );
   }
 
-  /** Holds {@code row} in {@link #inShapes} to one refusal, {@code words}, on both paths. */
+  /**
+   * Holds {@code row} in {@link #inShapes} to one refusal, {@code words}, when the runtime builds
+   * it.
+   */
   private static void refusedInShapes(final String target, final String row, final String words) throws Exception {
-    final var compilation = compile(sources(inShapes(target, row)));
-    assertTrue(compilation.hasError(words), compilation::errorMessages);
     assertEquals(words, refusalBuilding("cf.Shapes", inShapes(target, row)));
   }
 
@@ -705,15 +702,15 @@ class ComputeFromSourceFieldTest {
   @Test
   @DisplayName(
     "a protected method of a class in another package, which javac calls from a lambda of its own, runs as the" +
-      " supplier on both paths"
+      " supplier"
   )
   void aProtectedMethodOfAnotherPackageRunsAsTheSupplier() throws Exception {
-    assertEquals(bag("protected"), verifiedAndRun("Bag", "compute(Bag::label, this::pp)"));
+    assertEquals(bag("protected"), run("Bag", "compute(Bag::label, this::pp)"));
   }
 
   @Test
-  @DisplayName("a reference with both forms in parentheses or under a cast is refused by the verifier and the runtime")
-  void aReferenceInParenthesesOrACastIsRefusedOnBothPaths() throws Exception {
+  @DisplayName("a reference with both forms in parentheses or under a cast is refused by the runtime")
+  void aReferenceInParenthesesOrACastIsRefused() throws Exception {
     final var words = bothForms("Card", "full", "Names::label", "Names.label(Person)");
     refusedInShapes("Card", "compute(Card::full, (Names::label))", words);
     refusedInShapes("Card", "compute(Card::full, ((Mapping.Fresh<String>) (Names::label)))", words);
@@ -721,10 +718,9 @@ class ComputeFromSourceFieldTest {
 
   @Test
   @DisplayName(
-    "a function taking another class than the source, in parentheses or under a cast, is refused by the verifier and" +
-      " the runtime"
+    "a function taking another class than the source, in parentheses or under a cast, is refused by the runtime"
   )
-  void aFunctionOffTheSourceInParenthesesIsRefusedOnBothPaths() throws Exception {
+  void aFunctionOffTheSourceInParenthesesIsRefused() throws Exception {
     final var words =
       "Deep map Person → Card: compute(...) fills 'full' from Names::foreign, which takes Plain, and the source" +
       " Person is not one. Name a method taking Person, or a method of Person.";
@@ -733,8 +729,8 @@ class ComputeFromSourceFieldTest {
   }
 
   @Test
-  @DisplayName("a protected method of the class's own package is refused on both paths")
-  void aProtectedMethodOfTheSamePackageIsRefusedOnBothPaths() throws Exception {
+  @DisplayName("a protected method of the class's own package is refused")
+  void aProtectedMethodOfTheSamePackageIsRefused() throws Exception {
     refusedInShapes(
       "Bag",
       "compute(Bag::label, this::qq)",
@@ -743,37 +739,31 @@ class ComputeFromSourceFieldTest {
   }
 
   @Test
-  @DisplayName(
-    "a reference through super, which javac calls from a lambda of its own, runs as the supplier on both paths"
-  )
+  @DisplayName("a reference through super, which javac calls from a lambda of its own, runs as the supplier")
   void aReferenceThroughSuperRunsAsTheSupplier() throws Exception {
-    assertEquals(bag("plain"), verifiedAndRun("Bag", "compute(Bag::label, super::tt)"));
+    assertEquals(bag("plain"), run("Bag", "compute(Bag::label, super::tt)"));
   }
 
   @Test
   @DisplayName(
     "a method a class not accessible from the row declares, which javac calls from a lambda of its own, runs as the" +
-      " supplier on both paths"
+      " supplier"
   )
   void aMethodOfAnInaccessibleClassRunsAsTheSupplier() throws Exception {
-    assertEquals(bag("plain"), verifiedAndRun("Bag", "compute(Bag::label, cg.Open.INSTANCE::ll)"));
+    assertEquals(bag("plain"), run("Bag", "compute(Bag::label, cg.Open.INSTANCE::ll)"));
   }
 
   @Test
   @DisplayName(
-    "a constructor of an inner or a local class, which javac calls from a lambda of its own, runs as the supplier on" +
-      " both paths"
+    "a constructor of an inner or a local class, which javac calls from a lambda of its own, runs as the supplier"
   )
   void aConstructorOfAnInnerOrLocalClassRunsAsTheSupplier() throws Exception {
-    assertEquals("Boxed[first=ada, made=inner]", verifiedAndRun("Boxed", "compute(Boxed::made, Inner::new)"));
-    assertEquals("Boxed[first=ada, made=local]", verifiedAndRun("Boxed", "compute(Boxed::made, Local::new)"));
-    assertEquals(
-      "Boxed[first=ada, made=Member[from=member]]",
-      verifiedAndRun("Boxed", "compute(Boxed::made, Local.Member::new)")
-    );
+    assertEquals("Boxed[first=ada, made=inner]", run("Boxed", "compute(Boxed::made, Inner::new)"));
+    assertEquals("Boxed[first=ada, made=local]", run("Boxed", "compute(Boxed::made, Local::new)"));
+    assertEquals("Boxed[first=ada, made=Member[from=member]]", run("Boxed", "compute(Boxed::made, Local.Member::new)"));
     assertEquals(
       "Boxed[first=ada, made=Kept[from=kept]]",
-      verifiedAndRun(
+      run(
         "cf.Anonymous",
         "cf.Anonymous",
         HEADER +
@@ -795,8 +785,8 @@ class ComputeFromSourceFieldTest {
   }
 
   @Test
-  @DisplayName("a constructor of a static member class is refused on both paths")
-  void aConstructorOfAStaticMemberClassIsRefusedOnBothPaths() throws Exception {
+  @DisplayName("a constructor of a static member class is refused")
+  void aConstructorOfAStaticMemberClassIsRefused() throws Exception {
     refusedInShapes(
       "Boxed",
       "compute(Boxed::made, Members.Nested::new)",
@@ -806,12 +796,12 @@ class ComputeFromSourceFieldTest {
 
   @Test
   @DisplayName(
-    "a supplier a call returns runs on the verified and the runtime path, and a @Bridge field refuses it only as" +
+    "a supplier a call returns runs on the runtime path, and a @Bridge field refuses it only as" +
       " no method reference"
   )
   void aSupplierACallReturnsRunsAsTheSupplier() throws Exception {
     final var row = "compute(Bag::label, Make.fresh())";
-    assertEquals(bag("made"), verifiedAndRun("Bag", row));
+    assertEquals(bag("made"), run("Bag", row));
     final var generated = compile(sources(withRow("Bag", row)));
     assertTrue(generated.hasError("this argument is not one"), generated::errorMessages);
     assertFalse(generated.hasError("which Java binds as a supplier"), generated::errorMessages);

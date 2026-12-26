@@ -11,16 +11,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import javax.tools.Diagnostic;
-import javax.tools.JavaFileObject;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
  * How the generated path ties a collection's elements to their owner where nothing on the runtime
  * path tells: a model-anchored {@code @Bridge} fills a collection through the adder its type finds,
- * the bridge takes a {@code mappedBy} back-reference only where the runtime answers it, and the
- * verifier reports each collection's path, and what it cannot decide, at compile time. Both paths
- * over the same declarations are held to one result by {@code CrossPathCorpusTest}.
+ * and the bridge takes a {@code mappedBy} back-reference only where the runtime answers it. Both
+ * paths over the same declarations are held to one result by {@code CrossPathCorpusTest}.
  */
 class CollectionLinksBridgeTest {
 
@@ -185,57 +183,6 @@ class CollectionLinksBridgeTest {
     );
   }
 
-  private static final String WARN = "-Atelescope.verify=warn";
-
-  private static List<String> notes(final ProcessorHarness.Compilation compilation, final Diagnostic.Kind kind) {
-    return compilation
-      .diagnostics()
-      .stream()
-      .filter(d -> d.getKind() == kind)
-      .map(d -> d.getMessage(null))
-      .toList();
-  }
-
-  @Test
-  @DisplayName("the verifier notes each collection's path under verify=warn, in the words explain prints")
-  void theVerifierNotesEachCollection() {
-    final var holder =
-      "package " +
-      PKG +
-      ";\npublic class AdHolder {\n  public record Src(java.util.List<SrcLine> lines) {}\n" +
-      "  public record SrcLine(String sku) {}\n" +
-      "  static final Object MAPPER = io.github.eschizoid.telescope.Telescope.mapper(Src.class, AdOrder.class,\n" +
-      "    io.github.eschizoid.telescope.mapping.Mapping.writeBean(AdOrder.class," +
-      " io.github.eschizoid.telescope.mapping.Mapping.SETTERS));\n}\n";
-    final var sources = List.of(
-      ProcessorHarness.source(PKG + ".AdLine", LINE),
-      ProcessorHarness.source(PKG + ".AdOrder", ORDER),
-      ProcessorHarness.source(PKG + ".AdHolder", holder)
-    );
-    final var warned = ProcessorHarness.compileFully(
-      List.of(new MapperVerifierProcessor()),
-      List.of(WARN),
-      sources.toArray(JavaFileObject[]::new)
-    );
-    assertTrue(warned.success(), warned::errorMessages);
-    assertTrue(
-      notes(warned, Diagnostic.Kind.NOTE).contains("telescope: AdOrder.lines: through AdOrder.addOrderLine(AdLine)"),
-      () -> notes(warned, Diagnostic.Kind.NOTE).toString()
-    );
-    final var quiet = ProcessorHarness.compileFully(
-      List.of(new MapperVerifierProcessor()),
-      List.of(),
-      sources.toArray(JavaFileObject[]::new)
-    );
-    assertTrue(quiet.success(), quiet::errorMessages);
-    assertTrue(
-      notes(quiet, Diagnostic.Kind.NOTE)
-        .stream()
-        .noneMatch(note -> note.contains("AdOrder.lines")),
-      "a default build prints no note"
-    );
-  }
-
   /** An order with a list of lines and a setter for it, and no adder. */
   private static final String PLAIN_ORDER =
     "package " +
@@ -396,47 +343,6 @@ class CollectionLinksBridgeTest {
       ProcessorHarness.source(PKG + ".AdOrder", order),
       ProcessorHarness.source(PKG + ".AdLineDto", LINE_DTO),
       ProcessorHarness.source(PKG + ".AdOrderDto", ORDER_DTO)
-    );
-    assertFalse(compilation.success());
-    assertTrue(
-      compilation.hasError(
-        PairingMessages.collectionMemberUndecided(
-          "AdOrder",
-          "lines",
-          "AdLine",
-          "adder",
-          List.of("addGift(AdLine)", "addSample(AdLine)"),
-          "addLine"
-        )
-      ),
-      compilation::errorMessages
-    );
-  }
-
-  @Test
-  @DisplayName("the verifier refuses two adders neither named for the collection, in the runtime's words")
-  void theVerifierRefusesAnUndecidedAdder() {
-    final var order =
-      "package " +
-      PKG +
-      ";\npublic class AdOrder {\n  private final java.util.List<AdLine> lines = new java.util.ArrayList<>();\n" +
-      "  public AdOrder() {}\n  public java.util.List<AdLine> getLines() { return lines; }\n" +
-      "  public void addGift(final AdLine line) { lines.add(line); }\n" +
-      "  public void addSample(final AdLine line) { lines.add(line); }\n}\n";
-    final var holder =
-      "package " +
-      PKG +
-      ";\npublic class AdHolder {\n  public record Src(java.util.List<SrcLine> lines) {}\n" +
-      "  public record SrcLine(String sku) {}\n" +
-      "  static final Object MAPPER = io.github.eschizoid.telescope.Telescope.mapper(Src.class, AdOrder.class,\n" +
-      "    io.github.eschizoid.telescope.mapping.Mapping.writeBean(AdOrder.class," +
-      " io.github.eschizoid.telescope.mapping.Mapping.SETTERS));\n}\n";
-    final var compilation = ProcessorHarness.compileFully(
-      List.of(new MapperVerifierProcessor()),
-      List.of(),
-      ProcessorHarness.source(PKG + ".AdLine", LINE),
-      ProcessorHarness.source(PKG + ".AdOrder", order),
-      ProcessorHarness.source(PKG + ".AdHolder", holder)
     );
     assertFalse(compilation.success());
     assertTrue(

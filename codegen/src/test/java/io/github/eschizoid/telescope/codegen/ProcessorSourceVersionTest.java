@@ -91,14 +91,6 @@ class ProcessorSourceVersionTest {
         @FromMap
         public record MapUser(String name) {}
         """
-      ),
-      processor(
-        MapperVerifierProcessor::new,
-        "demo.Plain",
-        """
-        package demo;
-        public record Plain(String name) {}
-        """
       )
     );
   }

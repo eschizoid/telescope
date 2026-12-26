@@ -292,12 +292,10 @@ the row, naming the property, the side or the type that is wrong:
 error: path(...) does not chain: Order::customer gives Customer, so the step after it reads a property of Customer, and Address::city reads one of Address
 ```
 
-On a mapper call that is not a `@Bridge` field, the processor's verifier adds such a line after javac's own error for
-two of these mistakes only: a two-way `to` given one function, and two-way functions that do not convert between the two
-properties where javac reports that error on the row rather than on the mapper call. For every other mistake on such a
-call, and for every mistake without the processor, javac's error is the only one. javac tries every form of the row's
-factory and lists why each does not apply, so the lines to read are the first one and the reason given for the form
-meant. The number javac appends to an inference variable, as in `B#4`, counts the forms it tried.
+On a mapper call that is not a `@Bridge` field, and for every mistake without the processor, javac's error is the only
+one. javac tries every form of the row's factory and lists why each does not apply, so the lines to read are the first
+one and the reason given for the form meant. The number javac appends to an inference variable, as in `B#4`, counts the
+forms it tried.
 
 | javac's error starts with                           | and gives as the reason                  | What is wrong                                                                                                   | Fix                                                                                                 |
 | --------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |

@@ -3,7 +3,6 @@ package io.github.eschizoid.telescope.codegen;
 import io.github.eschizoid.telescope.internal.pairing.CollectionLinks;
 import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
 import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
-import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import java.util.ArrayList;
@@ -97,20 +96,6 @@ final class MirrorLinks {
     /** Whether a write has anything to tie beyond adding the elements. */
     boolean ties() {
       return adder != null || remover != null || backReference.property() != null;
-    }
-
-    /** The line {@code explain()} prints for this collection of {@code owner}. */
-    String described(final TypeElement owner) {
-      return PairingMessages.collectionWritten(
-        owner.getSimpleName().toString(),
-        property,
-        element.getSimpleName().toString(),
-        adderSignature,
-        removerSignature,
-        backReference.property(),
-        backReference.source() == null ? null : backReference.source().name(),
-        unused
-      );
     }
   }
 

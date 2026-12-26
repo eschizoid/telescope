@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.internal.pairing;
 
 /**
  * Which readers a {@code Telescope.merge} {@code from(...)} row takes, decided once for the runtime
- * merge, the bridge processor and the compile-time verifier.
+ * merge and the bridge processor.
  *
  * <p>A merge finds the source a {@code from} row reads by the class its reader names, so the reader
  * is an accessor of that class: an instance method called on the source it is handed, taking no

@@ -15,7 +15,7 @@ import java.util.function.Predicate;
 
 /**
  * The rules of a mapper declared as a chain, {@code map(Source.class).to(Target.class)}, decided
- * once for the runtime path, the processor and the verifier.
+ * once for the runtime path and the processor.
  *
  * <p>A chain fills every property of what it builds, at every depth, and reads what it needs of the
  * source. So at each pair of records or beans the chain reaches, its own and each one below it

@@ -191,11 +191,10 @@ All three shapes covered: nested source -> flat target, flat source -> nested ta
 way, described in the 'Null objects on the path' paragraph of `to(Accessor, Telescope)` in Mapping.java), and nested ->
 nested. Paths are typed Telescope values instead of dotted strings, so javac checks every hop. A source path is started
 at the mapper's source; one whose first property is read through a class the source neither is nor extends is refused
-when the mapper is built, and by the compile-time verifier where it can tell. Rows using Telescope paths apply at the
-outer (source, target) pair only — same scope as MapStruct's per-method @Mapping. A path through `field` steps alone
-that the mapper writes through, a source path on a two-way mapper or a target path on any mapper, is refused by name
-when the mapper is built if it steps through a class no write strategy builds; a path of another shape is set through
-the lattice as it is.
+when the mapper is built. Rows using Telescope paths apply at the outer (source, target) pair only — same scope as
+MapStruct's per-method @Mapping. A path through `field` steps alone that the mapper writes through, a source path on a
+two-way mapper or a target path on any mapper, is refused by name when the mapper is built if it steps through a class
+no write strategy builds; a path of another shape is set through the lattice as it is.
 
 A path through `field` steps alone reads a null object on the way as the leaf's null value, and a write through it
 builds a null object unless the value is null: a source path writes back on `backward` and `patch`, a target path on
@@ -357,7 +356,6 @@ runtime conversions); codegen/src/main/java/io/github/eschizoid/telescope/codege
 `emitConvertDirection` and `emitReshapeDirection` (the generated ones);
 codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the test 'a built-in conversion
 converts the same way on both paths, and both refuse and fail alike';
-codegen/src/test/java/io/github/eschizoid/telescope/codegen/BuiltInAgreementTest.java (the verifier agrees);
 core/src/test/java/io/github/eschizoid/telescope/BuiltInConversionTest.java; docs/adr/0002-no-fuzzy-auto-mapping.md
 (amended for built-in conversions)</sub>
 
@@ -407,14 +405,13 @@ reads back only when the whole text is read, and into an integral class only whe
 parses with `DecimalFormat.parse`, which stops at the first character it cannot read, telescope refuses trailing text.
 
 **Generated path:** full. On a `@Bridge` field the pattern is a string constant, which the processor checks at compile
-time through the same shared decision, and `MapperVerifierProcessor` checks it on a runtime mapper call too. The
-generated bridge holds a `DateTimeFormatter` as a `static final` constant and calls it directly; a `DecimalFormat`,
-which is not safe to share between threads, is copied from a `static final` prototype for each call on both paths. A
-zone or a locale is a `static final` field the bridge can name, such as `ZoneOffset.UTC` or `Locale.GERMANY`. A pattern
-that is not a compile-time constant, and a zone or a locale given as a call such as `ZoneId.of("Europe/Paris")`, are
-refused on the row by name, while the runtime builds them: the bridge's formatter is a constant built from text the
-processor reads, which is an inherent limit of the generated path, recorded in ADR-0019. Hold the value in a
-`static final` field, or build the mapper without `@Bridge`.
+time through the same shared decision. The generated bridge holds a `DateTimeFormatter` as a `static final` constant and
+calls it directly; a `DecimalFormat`, which is not safe to share between threads, is copied from a `static final`
+prototype for each call on both paths. A zone or a locale is a `static final` field the bridge can name, such as
+`ZoneOffset.UTC` or `Locale.GERMANY`. A pattern that is not a compile-time constant, and a zone or a locale given as a
+call such as `ZoneId.of("Europe/Paris")`, are refused on the row by name, while the runtime builds them: the bridge's
+formatter is a constant built from text the processor reads, which is an inherent limit of the generated path, recorded
+in ADR-0019. Hold the value in a `static final` field, or build the mapper without `@Bridge`.
 
 What stays explicit on both paths: text parsed into a date or a number on a forward-only mapper whose source holds the
 text, `java.util.Date` and `Calendar`, and a date pattern in a locale other than the default, each of which takes a
@@ -446,8 +443,7 @@ how a number reads back) and PairingMessages.java, `formattedPhrase` and the `fo
 codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java, `formatted`, `temporalFn` and `numberFn`
 (the generated conversion); codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the
 test 'a formatted row on a @Bridge field formats, parses, refuses and fails the same way on both paths';
-codegen/src/test/java/io/github/eschizoid/telescope/codegen/MapperVerifierProcessorTest.java, the nested 'Formatted
-rows' tests; core/src/test/java/io/github/eschizoid/telescope/FormattedRowTest.java;
+core/src/test/java/io/github/eschizoid/telescope/FormattedRowTest.java;
 benchmarks/src/jmh/java/io/github/eschizoid/telescope/benchmarks/FormattedRowBenchmark.java</sub>
 
 ### Expressions
@@ -1245,32 +1241,22 @@ final TwoWayMapper<Order, PartnerShippingLabel> m = Telescope.mapper(
 
 // IGNORE analog — lenient forward-only factory: unmatched targets get JLS defaults, unmatched sources are skipped
 final Mapper<Order, OrderDto> f = Telescope.mapperForward(Order.class, OrderDto.class);
-
-// Compile-time policy knob (javac): -Atelescope.verify=error|warn|off   (default: error)
-// Per-site exemption: @UncheckedMapping("reason") on the enclosing field/method/class
 ```
 
-Telescope checks completeness twice: at mapper-construction time (always, fail-fast IllegalStateException) and at
-compile time via MapperVerifierProcessor with a literal error|warn|off policy — the same three levels as MapStruct's
-ERROR/WARN/IGNORE. Differences in idiom, not power: strict-vs-lenient is chosen per call site by factory (mapper =
-strict bidirectional, mapperForward = lenient) rather than per-mapper attribute, and the compile-time severity is a
-global javac -A flag plus per-site @UncheckedMapping, not per-mapper. drop(...) is the analog of @Mapping(target=...,
-ignore=true).
+Telescope checks completeness when the mapper is built (always, fail-fast IllegalStateException), and on a `@Bridge`
+field at compile time. Strict-vs-lenient is chosen per call site by factory (mapper = strict bidirectional,
+mapperForward = lenient) rather than per-mapper attribute, and there is no severity setting between MapStruct's ERROR
+and IGNORE. drop(...) is the analog of @Mapping(target=..., ignore=true).
 
 **Generated path:** a strict field refuses an unmatched property at compile time, in the words `Telescope.mapper` uses
 when it is built, and a `mapperForward` field is lenient. A `drop(...)` row compiles; the form keyed to a nested pair,
 `drop(src, Class)`, is refused with "drop(...) keyed to a nested pair has no generated form yet", and goes on the nested
-pair's own `@Bridge` field. `-Atelescope.verify` does not relax a strict bridge: its completeness check is the bridge's
-own, so the IGNORE analog is a `mapperForward` field.
+pair's own `@Bridge` field. The IGNORE analog is a `mapperForward` field.
 
 <sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/DeepMap.java, `resolveMapper` (strict bijection —
 'unmatched fields on EITHER side throw at construction') and `resolveForward` (mapperForward lenient, 'Matches
 MapStruct's default behaviour'); core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `drop(Accessor)`
 and `drop(Accessor, Class)` ('declare it intentionally NOT mapped');
-codegen/src/main/java/io/github/eschizoid/telescope/codegen/MapperVerifierProcessor.java, the class javadoc
-('-Atelescope.verify=error|warn|off (default error)', '@UncheckedMapping("reason")'), `init` (mode ->
-Diagnostic.Kind.ERROR/WARNING/off), and `verifyPairCall` (unmatchedTargets/unmatchedSources reported);
-docs/adr/0012-compile-time-mapper-verification.md;
 codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the test 'a strict mapper refuses
 a property nothing pairs with whatever other rows it has, in the same words on both paths';
 codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java, `drop` (the form keyed to a nested pair
@@ -1609,16 +1595,16 @@ Mapper<Order, OrderView> VIEW = map(Order.class).to(OrderView.class)
 ```
 
 The by-name case is fully covered on both paths, as a field, inside `List`, `Set`, `Map` values and `Optional`, and
-across `Optional<->nullable`; a null constant stays null. One rule decides it for the runtime mapper, `@Bridge` and the
-mapper verifier: a mapper that converts in both directions needs a counterpart for every constant on each side, and a
-forward-only mapper (`mapperForward`, `@Bridge(lenient = true)`) for every source constant, so a target with extra
-constants converts forward there. A lenient bridge's lossy backward sends a constant with no counterpart to null, and a
-strict bridge applies the both-ways rule to every enum pair below a sub-bridge it shares with a lenient one, down to any
-pair with a `@Bridge` of its own, which decides its own fields. A generated switch meeting a source constant added after
-the bridge was generated throws an `IllegalArgumentException` naming it. An `EnumSet` of converted constants is refused
-on every path, since no rebuild can build an `EnumSet`. A mismatch is refused when the mapper is built, and on the
-generated path at compile time, naming the constants that have no counterpart, which is stronger than MapStruct's error
-on unmapped source constants alone.
+across `Optional<->nullable`; a null constant stays null. One rule decides it for the runtime mapper and `@Bridge`: a
+mapper that converts in both directions needs a counterpart for every constant on each side, and a forward-only mapper
+(`mapperForward`, `@Bridge(lenient = true)`) for every source constant, so a target with extra constants converts
+forward there. A lenient bridge's lossy backward sends a constant with no counterpart to null, and a strict bridge
+applies the both-ways rule to every enum pair below a sub-bridge it shares with a lenient one, down to any pair with a
+`@Bridge` of its own, which decides its own fields. A generated switch meeting a source constant added after the bridge
+was generated throws an `IllegalArgumentException` naming it. An `EnumSet` of converted constants is refused on every
+path, since no rebuild can build an `EnumSet`. A mismatch is refused when the mapper is built, and on the generated path
+at compile time, naming the constants that have no counterpart, which is stronger than MapStruct's error on unmapped
+source constants alone.
 
 Per-constant renames are covered on both paths by a `map(...).to(...)` chain between two enums, forward only:
 `set(TARGET).from(SOURCE, ...)` is `@ValueMapping` written with the constants themselves, so a renamed constant is a
@@ -1645,8 +1631,6 @@ core/src/main/java/io/github/eschizoid/telescope/DeepMap.java, `enumByNameIso`;
 codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java, `planEnum` and `emitEnumDirection`;
 codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the test 'an enum maps to an enum
 by constant name on both paths, and both refuse the same mismatches';
-codegen/src/test/java/io/github/eschizoid/telescope/codegen/MapperVerifierProcessorTest.java, the nested class 'Enum
-pairs — constant names checked in each direction the mapper converts';
 core/src/test/java/io/github/eschizoid/telescope/RenamedEnumRowTest.java, the nested classes 'enums with identical
 constants line up by name' (round-trip through a renamed property) and 'constants that do not line up are refused when
 the mapper is built'; codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java, `planFields` (a
@@ -1708,8 +1692,5 @@ hatch — no exhaustiveness check'; codegen/src/main/java/io/github/eschizoid/te
 codegen/src/test/java/io/github/eschizoid/telescope/codegen/BridgeProcessorTest.java, the nested class 'Sealed roots —
 pattern-match dispatch over per-case bridges' (asserts the emitted `.when(...)` arms and `.exhaustive()`); README.md,
 "When MapStruct is the right pick" (the `@SubclassMapping` bullet);
-codegen/src/test/java/io/github/eschizoid/telescope/codegen/SealedInterfaceRowAgreementTest.java, the nested class 'A
-row keyed to the two sealed interfaces applies to every pair of their cases' (the runtime) and the test 'a @Bridge field
-on a sealed interface whose rows set how properties convert is refused by name' (the generated path);
 codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the test 'two sealed interfaces
 convert case by case to the same result on both paths, at the root and below it'</sub>

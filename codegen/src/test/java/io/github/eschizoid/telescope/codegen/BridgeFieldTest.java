@@ -119,11 +119,7 @@ class BridgeFieldTest {
   }
 
   private static ProcessorHarness.Compilation compile(final JavaFileObject... sources) {
-    return ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
-      List.of(),
-      sources
-    );
+    return ProcessorHarness.compileFully(List.<Processor>of(new BridgeProcessor()), List.of(), sources);
   }
 
   /** A loader over the compiled classes and generated resources, as a class path holds them. */
@@ -2760,8 +2756,8 @@ class BridgeFieldTest {
   }
 
   @Test
-  @DisplayName("the verifier leaves a nested pair a field's bridge converts to that bridge")
-  void theVerifierLeavesAFieldsPairToItsBridge() throws Exception {
+  @DisplayName("a mapper of a pair holding one a field's bridge converts converts that one through the bridge")
+  void aNestedPairGoesThroughAFieldsBridge() throws Exception {
     final var c = compile(
       sources(
         "fb.Code",
@@ -2806,7 +2802,7 @@ class BridgeFieldTest {
   @DisplayName("a navigator of the source hops through the bridge a field declares for its pair")
   void aNavigatorHopsThroughAFieldsBridge() throws Exception {
     final var c = ProcessorHarness.compileFully(
-      List.<Processor>of(new FocusProcessor(), new BridgeProcessor(), new MapperVerifierProcessor()),
+      List.<Processor>of(new FocusProcessor(), new BridgeProcessor()),
       List.of(),
       sources(
         "fb.Spot",
@@ -3309,8 +3305,6 @@ class BridgeFieldTest {
     final var refusal = PairingMessages.sameNameSourceRead("Src", "Tgt", "field", "field", "n");
     assertFalse(generated.success(), name);
     assertTrue(generated.hasError(refusal), generated::errorMessages);
-    final var verified = compile(readSourcePair(pair, false));
-    assertTrue(verified.hasError(refusal), verified::errorMessages);
     final var runtime = ProcessorHarness.compileFully(List.of(), List.of(), readSourcePair(pair, false));
     assertTrue(runtime.success(), runtime::errorMessages);
     try (final var loader = load(runtime)) {

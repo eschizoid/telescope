@@ -29,8 +29,7 @@ class NamelessTypesTest {
       new BridgeProcessor(),
       new BeanFocusProcessor(),
       new FromMapProcessor(),
-      new FromJsonProcessor(),
-      new MapperVerifierProcessor()
+      new FromJsonProcessor()
     );
   }
 

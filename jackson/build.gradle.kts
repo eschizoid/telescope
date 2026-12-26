@@ -30,8 +30,6 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.named<JavaCompile>("compileTestJava") {
-    // The test models are records and beans the verifier has nothing to say about.
-    options.compilerArgs.add("-Atelescope.verify=off")
     options.compilerArgs.remove("-Werror")
 }
 

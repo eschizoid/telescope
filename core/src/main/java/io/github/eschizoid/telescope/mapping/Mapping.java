@@ -981,9 +981,9 @@ public sealed interface Mapping<A, B>
   /**
    * Drop several source fields in one row: {@code drop(LineDto::unitPrice, LineDto::note)} reads as
    * {@code drop(LineDto::unitPrice)} and {@code drop(LineDto::note)} written one after the other,
-   * and every factory, the generated bridge and the verifier refuse each field by its own name. The
-   * accessors name fields of one class or of the classes it extends, each keyed as {@link
-   * #drop(Accessor)} keys it, to the top-level pair.
+   * and every factory and the generated bridge refuse each field by its own name. The accessors
+   * name fields of one class or of the classes it extends, each keyed as {@link #drop(Accessor)}
+   * keys it, to the top-level pair.
    *
    * <pre>{@code
    * mapperForward(LineDto.class, OrderLine.class,
@@ -1158,9 +1158,9 @@ public sealed interface Mapping<A, B>
    * {@code Telescope.mapper} accepts the row.
    *
    * <p><b>Takes the source.</b> The class {@code function} takes must be the mapper's source or a
-   * type it extends. Building the mapper refuses any other by name, and in a {@code @Bridge}
-   * mapper, or under the compile-time verifier, so does the compiler. Inside a native image the
-   * function is not decoded, and one taking another class fails on its first call.
+   * type it extends. Building the mapper refuses any other by name, and in a {@code @Bridge} mapper
+   * so does the compiler. Inside a native image the function is not decoded, and one taking another
+   * class fails on its first call.
    *
    * <p><b>Inference.</b> Nothing in the call fixes the source class, so {@code function} must say
    * which class it takes: a reference to a method with one form of its name, or a lambda whose

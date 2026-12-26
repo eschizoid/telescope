@@ -19,8 +19,8 @@ import javax.lang.model.util.Types;
 /**
  * The setter of a bean property as the {@code javax.lang.model} world sees it, chosen by {@link
  * PairingRules#chooseSetter} and judged by {@link PairingRules#setterFit}, the rule the runtime
- * writers apply. Every processor that writes a bean property through its setter, and the verifier
- * that predicts the runtime mapper's refusal of one, asks here, so the three answer alike.
+ * writers apply. Every processor that writes a bean property through its setter asks here, so it
+ * answers as the runtime does.
  */
 final class MirrorSetters {
 

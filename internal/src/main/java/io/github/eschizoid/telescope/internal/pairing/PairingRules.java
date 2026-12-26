@@ -35,12 +35,11 @@ import java.util.stream.Collectors;
 
 /**
  * The shared pairing decision rules — one implementation, two consumers. The runtime mapper
- * construction and the compile-time verifier both delegate every pairing decision here: which
- * conversion a (source, target) field-type pair takes ({@link #decidePair}), which fields of a type
- * pair match by name ({@link #matchFields}), and which container view a parameterized type presents
- * ({@link #containerViewOf}). Only the type-system <em>primitives</em> differ per world — supplied
- * through {@link PropertySystem} — so the rules cannot drift between compile time and construction
- * time.
+ * construction and the processors both delegate every pairing decision here: which conversion a
+ * (source, target) field-type pair takes ({@link #decidePair}), which fields of a type pair match
+ * by name ({@link #matchFields}), and which container view a parameterized type presents ({@link
+ * #containerViewOf}). Only the type-system <em>primitives</em> differ per world — supplied through
+ * {@link PropertySystem} — so the rules cannot drift between compile time and construction time.
  *
  * <p>Decision order in {@link #decidePair} is load-bearing — it IS the runtime lattice: same type
  * (identity, or a copy for a container) → primitive/wrapper → enum by constant name → same-kind

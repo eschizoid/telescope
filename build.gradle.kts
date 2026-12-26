@@ -113,7 +113,7 @@ spotless {
 }
 
 // The check for a builder between edits: every source set of every module compiled, its annotation
-// processors and the mapper verifier run over it, formatting checked, and the unit suites of the
+// processors run over it, formatting checked, and the unit suites of the
 // substrate, the DSL and the JSON binder run. Everything else waits for `check`, the full gate:
 // the processor tests in :codegen, the image and module-less reruns, telescope-lombok, telescope-jpa
 // over Hibernate, and the Spring and Quarkus applications.

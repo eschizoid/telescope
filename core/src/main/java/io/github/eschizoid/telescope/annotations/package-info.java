@@ -1,10 +1,9 @@
 /**
  * Compile-time markers consumed by the telescope annotation processors. Exported as part of the
  * library's public API. The entry points ({@code @Focus}, {@code @BeanFocus}, {@code @Bridge},
- * {@code @FromMap}) go on a declaration, as does {@code @UncheckedMapping}, which suppresses
- * verification rather than generating anything. A {@code @Bridge} pair that renames, converts,
- * drops or fills a property declares those rows on a mapper field, in the {@code Mapping} factories
- * the runtime path reads.
+ * {@code @FromMap}) go on a declaration. A {@code @Bridge} pair that renames, converts, drops or
+ * fills a property declares those rows on a mapper field, in the {@code Mapping} factories the
+ * runtime path reads.
  *
  * <ul>
  *   <li>{@link io.github.eschizoid.telescope.annotations.Focus} — applied to a record. The {@code

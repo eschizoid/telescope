@@ -8,8 +8,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The words both paths refuse a container write in, and describe and refuse how a collection's
- * elements are tied to their owner. The runtime mapper, the generated bridge and the verifier each
- * read them from here, so the text is pinned once.
+ * elements are tied to their owner. The runtime mapper and the generated bridge each read them from
+ * here, so the text is pinned once.
  */
 class CollectionWriteMessagesTest {
 
@@ -121,17 +121,6 @@ class CollectionWriteMessagesTest {
     assertEquals(
       "Order.tags: refilled in place",
       PairingMessages.collectionWritten("Order", "tags", "String", null, null, null, null, null)
-    );
-  }
-
-  @Test
-  @DisplayName("a configured ADDERS strategy is refused with what replaced it")
-  void addersInConfigurationIsRefused() {
-    assertEquals(
-      "telescope.default-write-strategy names ADDERS, which is no write strategy: a collection is written through" +
-        " its owner's adder whenever the owner has one, whatever strategy builds the owner. Name BUILDER," +
-        " CONSTRUCTOR or SETTERS, or remove the setting.",
-      PairingMessages.addersRemoved("telescope.default-write-strategy")
     );
   }
 

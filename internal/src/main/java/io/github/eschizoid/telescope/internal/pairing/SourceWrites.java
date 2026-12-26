@@ -8,9 +8,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Which writes of a source property a pair refuses, decided once for the runtime mapper, the bridge
- * processor and the compile-time verifier. One instance follows the writes of one pair, in the
- * order its rows give them.
+ * Which writes of a source property a pair refuses, decided once for the runtime mapper and the
+ * bridge processor. One instance follows the writes of one pair, in the order its rows give them.
  *
  * <p>A write names the source property it reads back, or the properties a source path steps through
  * from the source, joined with dots, as {@code customer.city}. A path's write is a write of that

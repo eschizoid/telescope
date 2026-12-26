@@ -9,7 +9,7 @@ import java.util.function.Predicate;
 
 /**
  * Which properties of a pair a strict mapper refuses for having nothing to pair them with, decided
- * once for the runtime mapper, the bridge processor and the compile-time verifier.
+ * once for the runtime mapper and the bridge processor.
  *
  * <p>A mapper that converts both ways rebuilds each side from the other, so at a pair whose
  * properties it decides it refuses a target property nothing fills and a source property nothing

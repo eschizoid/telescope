@@ -61,7 +61,7 @@ class ChainWordsTest {
     final var pkg = "w" + ++compilations;
     final var source = model(pkg, mappers, types);
     final var processed = ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
+      List.<Processor>of(new BridgeProcessor()),
       List.of(),
       ProcessorHarness.source(pkg + ".M", source)
     );
@@ -222,7 +222,7 @@ class ChainWordsTest {
       "interface V { String getS(); }\nrecord B(String s) {}"
     );
     final var compiled = ProcessorHarness.compileFully(
-      processed ? List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()) : List.of(),
+      processed ? List.<Processor>of(new BridgeProcessor()) : List.of(),
       List.of(),
       ProcessorHarness.source(pkg + ".M", source)
     );
