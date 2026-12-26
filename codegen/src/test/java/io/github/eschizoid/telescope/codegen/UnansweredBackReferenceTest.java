@@ -215,6 +215,63 @@ class UnansweredBackReferenceTest {
     }
     """;
 
+  /** An owner whose adder takes each element in and leaves its back-reference as it is. */
+  private static final String FORGETFUL = """
+    public class Bin {
+      @OneToMany(mappedBy = "bin") private List<Item> items = new ArrayList<>();
+      public List<Item> getItems() { return items; }
+      public void setItems(List<Item> v) { items = v; }
+      public void addItem(Item item) { items.add(item); }
+    }
+    """;
+
+  private static final String ITEM = """
+    public class Item {
+      private String code;
+      @ManyToOne private Bin bin;
+      public String getCode() { return code; }
+      public void setCode(String v) { code = v; }
+      public Bin getBin() { return bin; }
+      public void setBin(Bin v) { bin = v; }
+    }
+    """;
+
+  private static final String FORGOT = """
+    public final class Forgot {
+      private Forgot() {}
+
+      static final Mapper<ItemIn, Item> NEW_ITEM = map(ItemIn.class).to(Item.class).set(Item::getBin).to(null);
+      static final Mapper<BinIn, Bin> NEW_BIN = map(BinIn.class).to(Bin.class).each(Bin::getItems, NEW_ITEM);
+
+      public static String made() {
+        try {
+          final var bin = NEW_BIN.map(new BinIn(List.of(new ItemIn("i"))));
+          return bin.getItems().get(0).getCode() + (bin.getItems().get(0).getBin() == bin ? " at bin" : " at none");
+        } catch (final RuntimeException refused) {
+          return refused.getMessage().lines().findFirst().orElse("");
+        }
+      }
+    }
+    """;
+
+  @Test
+  @DisplayName("without telescope-jpa, an owner whose adder leaves the back-reference unset is refused on both paths")
+  void anAdderThatForgetsIsRefused() {
+    assumeFalse(JPA, "with telescope-jpa the module answers the back-reference");
+    final var forgot = new ApplyColumns(
+      source("Bin", FORGETFUL),
+      source("Item", ITEM),
+      source("ItemIn", "public record ItemIn(String code) {}\n"),
+      source("BinIn", "public record BinIn(List<ItemIn> items) {}\n"),
+      source("Forgot", FORGOT)
+    );
+    final var refused =
+      "cannot fill Bin.items[0]: @OneToMany(mappedBy = \"bin\") says each Item points back, and nothing here sets" +
+      " Item.bin";
+    assertEquals(refused, ApplyColumns.run(forgot.runtime, "unans.Forgot", "made"));
+    assertEquals(refused, ApplyColumns.run(forgot.generated, "unans.Forgot", "made"));
+  }
+
   @Test
   @DisplayName("without telescope-jpa, an element whose conversion fills the back-reference from what was sent is kept")
   void anElementFilledFromTheSentIsKept() {

@@ -9694,9 +9694,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     for (final var link : links.values()) {
       final var back = link.backReference().property();
       final var adderSets = link.adder() != null && rebuild.kind() == Rebuild.Kind.SETTERS;
-      // A back-reference nothing in the compilation answers is checked on each element made, once
-      // the owner is built, where the run answers it no better.
-      if (back == null && link.converted() && mirrorLinks().unansweredMappedBy(owner, link.property()) != null) {
+      // A back-reference nothing in the compilation answers, which no setter of the element writes
+      // or which the owner's adder is left to write, is checked on each element made, once the
+      // owner is built, where the run answers it no better.
+      if (
+        (back == null || adderSets) &&
+        link.converted() &&
+        mirrorLinks().unansweredMappedBy(owner, link.property()) != null
+      ) {
         pointed.add(
           CONTAINER_COPY +
             ".checkedLinks(" +
