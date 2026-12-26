@@ -1765,7 +1765,16 @@ final class Applying implements ApplyCode<Object, Object> {
           s -> chain.code().key(s),
           false
         )
-      : Matching.unkeyed(name, sentPath, sentElement, written, mapperName, RULES.matchingLine(elementClass));
+      : Matching.unkeyed(
+          name,
+          path,
+          sentPath,
+          sentElement,
+          elementClass.getSimpleName(),
+          written,
+          mapperName,
+          RULES.matchingLine(elementClass)
+        );
     final var setter = setterOf(each.property());
     final var adder = members.adder();
     final var remover = members.remover();

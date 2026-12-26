@@ -126,7 +126,7 @@ public final class Matching<H, S> {
       if (heldKey == null) {
         // A null the client sent is refused before the program's own error is reported.
         Changes.refuse(every(new ArrayList<>(sent), List.of(), listed(sent)).refused);
-        throw new IllegalStateException(ApplyWording.eachUnmatched(field, word, mapper, line));
+        throw new IllegalStateException(ApplyWording.eachUnmatched(field, path, mapper, element, sentElement, line));
       }
       return matched(held, sent, false, listed(sent), code);
     }
@@ -393,13 +393,15 @@ public final class Matching<H, S> {
    */
   public static <H, S> Key<H, S> unkeyed(
     final String field,
+    final String path,
     final String sentPath,
     final String sentElement,
+    final String element,
     final String word,
     final String mapper,
     final String line
   ) {
-    return new Key<>(field, null, sentPath, sentElement, null, null, null, null, null, word, mapper, line, false);
+    return new Key<>(field, path, sentPath, sentElement, element, null, null, null, null, word, mapper, line, false);
   }
 
   /**

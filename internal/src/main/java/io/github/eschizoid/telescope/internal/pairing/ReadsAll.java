@@ -44,6 +44,9 @@ public final class ReadsAll<T> {
   /** The property of a hop that stands for every property of its owner. */
   public static final String EVERY = "*";
 
+  /** What reads a property its pair of one name fills a property of the target from. */
+  static final String PAIR_OF_ONE_NAME = "its pair of one name";
+
   /**
    * The property of a last hop that reads the container at the place before it and nothing of its
    * elements, as its size or whether it is empty.
@@ -178,6 +181,7 @@ public final class ReadsAll<T> {
   public Verdict check(
     final String field,
     final T source,
+    final T target,
     final Reads<T> reads,
     final List<ExceptRules.Named<T>> excepted,
     final boolean unread
@@ -186,7 +190,12 @@ public final class ReadsAll<T> {
     walk.visit(source, "", null, props.simpleName(props.rawType(source)), true, new HashSet<>());
     final var notes = new ArrayList<>(reads.notes());
     for (final var note : walk.notes) notes.add(field + ": " + note);
-    final var refusedExcept = new ExceptRules<>(props).refusal(field, source, excepted, walk.readEverywhere());
+    final var refusedExcept = new ExceptRules<>(props).refusal(
+      field,
+      source,
+      excepted,
+      walk.readEverywhere(source, target)
+    );
     if (refusedExcept != null) return new Verdict(refusedExcept, List.copyOf(notes));
     if (!unread || walk.unread.isEmpty()) return new Verdict(null, List.copyOf(notes));
     // A bean's getters come in no fixed order from reflection; both paths name what is unread
@@ -348,7 +357,7 @@ public final class ReadsAll<T> {
         if (named.contains(name)) {
           nextByName = held.stream().anyMatch(each -> reads.converted().contains(props.typeName(props.rawType(each))));
           kind = kind == Kind.WHOLE || !nextByName ? Kind.WHOLE : Kind.THROUGH;
-          readBy.putIfAbsent(id, "its pair of one name");
+          readBy.putIfAbsent(id, PAIR_OF_ONE_NAME);
         }
         final var everyHere =
           every.contains(ownerName + "@" + key) || (alias != null && every.contains(ownerName + "@" + alias));
@@ -381,10 +390,7 @@ public final class ReadsAll<T> {
           count[1]++;
           readBy.putIfAbsent(
             id,
-            words.getOrDefault(
-              at,
-              also == null ? "its pair of one name" : words.getOrDefault(also, "its pair of one name")
-            )
+            words.getOrDefault(at, also == null ? PAIR_OF_ONE_NAME : words.getOrDefault(also, PAIR_OF_ONE_NAME))
           );
         }
         final var exceptedHere = excepts(raw, name);
@@ -479,14 +485,26 @@ public final class ReadsAll<T> {
       return false;
     }
 
-    /** The properties read every place they are reached, each with a word reading it. */
-    List<ExceptRules.Read<T>> readEverywhere() {
+    /**
+     * The properties read every place they are reached, each with a word reading it; a property of
+     * {@code source} its pair of one name reads is read by the property of {@code target} it fills,
+     * as {@code Item.sku}.
+     */
+    List<ExceptRules.Read<T>> readEverywhere(final T source, final T target) {
       final var read = new ArrayList<ExceptRules.Read<T>>();
       for (final var entry : owners.entrySet()) {
         final var count = counts.get(entry.getKey());
         if (count[0] == 0 || count[1] < count[0]) continue;
         final var property = entry.getKey().substring(entry.getKey().indexOf('#') + 1);
-        read.add(new ExceptRules.Read<>(entry.getValue(), property, readBy.get(entry.getKey())));
+        final var word = readBy.get(entry.getKey());
+        final var own = PAIR_OF_ONE_NAME.equals(word) && props.isAssignable(props.rawType(source), entry.getValue());
+        read.add(
+          new ExceptRules.Read<>(
+            entry.getValue(),
+            property,
+            own ? props.simpleName(props.rawType(target)) + "." + property : word
+          )
+        );
       }
       return read;
     }

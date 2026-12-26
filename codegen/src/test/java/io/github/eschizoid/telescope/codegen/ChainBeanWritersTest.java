@@ -29,7 +29,7 @@ class ChainBeanWritersTest {
   private static final String REFUSED = "refused: ";
 
   /** The refusal of a null that a primitive would have to take, whichever member writes it. */
-  private static final String NEEDED = REFUSED + "a value is needed here (T.n is an int)";
+  private static final String NEEDED = REFUSED + "M.R could not make a T: n (a value is needed here)";
 
   private static final String SHOW =
     " public String toString() { return \"T[s=\" + getS() + \", n=\" + getN() + \"]\"; }";

@@ -472,7 +472,7 @@ class FieldBeansTest {
     assertEquals(1, logged.size(), logged::toString);
     final var lines = logged.getFirst().lines().toList();
     assertEquals("Mapper beans:", lines.getFirst());
-    assertTrue(lines.contains("  Shop.LINE (LineChanges → Line), bound to Catalog"), lines::toString);
+    assertTrue(lines.contains("  Shop.LINE (LineChanges → Line), handed the Catalog bean"), lines::toString);
     assertTrue(lines.contains("  Notes.NOTE (Note → NoteDto)"), lines::toString);
     assertTrue(lines.contains("  pa.Mappers.DTO (Item → ItemDto)"), lines::toString);
     assertTrue(lines.contains("  pb.Mappers.DTO (Item → ItemDto)"), lines::toString);

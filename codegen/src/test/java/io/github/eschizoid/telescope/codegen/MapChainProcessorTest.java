@@ -232,7 +232,7 @@ class MapChainProcessorTest {
         "} catch (final io.github.eschizoid.telescope.conversion.RefusedValueException __refusedValue) { throw" +
           " io.github.eschizoid.telescope.conversion.ContainerCopy.under(__refusedValue, \"payment\");",
         "} catch (final java.lang.IllegalArgumentException __needed) { throw" +
-          " io.github.eschizoid.telescope.conversion.ContainerCopy.under(__needed, \"payment\");",
+          " io.github.eschizoid.telescope.conversion.ContainerCopy.inside(__needed, \"payment\");",
         "} } };",
         "final java.math.BigDecimal __cv_total = switch (0) { default -> { try { yield s.total();",
         "} catch (final RuntimeException __failure) { throw io.github.eschizoid.telescope.conversion.MappedAt.at(" +

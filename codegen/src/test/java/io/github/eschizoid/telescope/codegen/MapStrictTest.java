@@ -470,40 +470,39 @@ class MapStrictTest {
     final var cells = List.of(
       List.of(
         BANK.replace("mapStrict(", "map("),
-        "Job.ENTRY cannot write ignoring(...): only mapStrict(...) knows it, a map(...) never asks for unread fields\n" +
+        "Job.ENTRY cannot write ignoring(...): only mapStrict(...) knows it, a map(...) never asks about fields not used\n" +
           "\n" +
           "    Write  mapStrict(...) in place of map(...)\n" +
           "    or     the chain without ignoring(...)"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, StatementLine::bankRef"),
-        "Job.ENTRY cannot leave out StatementLine::bankRef: set(JournalEntry::entryId) reads it\n" +
+        "Job.ENTRY cannot ignore StatementLine.bankRef: set(JournalEntry::entryId) reads it\n" +
           "\n" +
           "    Write  take StatementLine::bankRef out of ignoring(...)\n" +
           "    or     take it out of set(JournalEntry::entryId)"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::bookingDate"),
-        "Job.ENTRY cannot leave out StatementLine::bookingDate: its pair of one name reads it\n" +
+        "Job.ENTRY cannot ignore StatementLine.bookingDate: JournalEntry.bookingDate is filled from it\n" +
           "\n" +
-          "    Write  take StatementLine::bookingDate out of ignoring(...)\n" +
-          "    or     take it out of its pair of one name"
+          "    Write  take StatementLine::bookingDate out of ignoring(...)"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, StatementLine::valueDate"),
-        "Job.ENTRY cannot leave out StatementLine::valueDate: ignoring(...) names StatementLine::valueDate twice\n" +
+        "Job.ENTRY cannot ignore StatementLine.valueDate: ignoring(...) names StatementLine::valueDate twice\n" +
           "\n" +
           "    Write  one of the two"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, Books::toString"),
-        "Job.ENTRY cannot leave out Books::toString: it is no property of Books\n" +
+        "Job.ENTRY cannot ignore Books.toString: it is no property of Books\n" +
           "\n" +
           "    Write  .ignoring(Books::…)  a record component or a getter"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, Unused::note"),
-        "Job.ENTRY cannot leave out Unused::note: StatementLine does not reach Unused\n" +
+        "Job.ENTRY cannot ignore Unused.note: StatementLine does not reach Unused\n" +
           "\n" +
           "    Write  .ignoring(StatementLine::…)  a property of StatementLine or of a class it holds"
       )

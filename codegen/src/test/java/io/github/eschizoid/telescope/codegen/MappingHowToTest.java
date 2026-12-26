@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import javax.tools.Diagnostic;
 import javax.tools.JavaFileObject;
@@ -218,6 +221,61 @@ class MappingHowToTest {
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), birthday());
     assertTrue(plain.success(), () -> "compiles without the processor: " + plain.errorMessages());
     assertEquals(birthDate, ApplyColumns.run(ApplyColumns.loader(plain), "howto.Birthdays", "refusal"));
+  }
+
+  @Test
+  @DisplayName("the anonymizer whose Customer gains a phone is refused in the words the guide quotes, on both paths")
+  void anonymizerGainsAProperty() throws IOException {
+    var root = Path.of(System.getProperty("user.dir"));
+    if (!Files.isDirectory(root.resolve("docs"))) root = root.getParent();
+    final var guide = Files.readString(root.resolve("docs/mapping.md")).replace("\n", " ");
+    final var start = guide.indexOf("`CustomerMappers.PARTNER ");
+    assertTrue(start >= 0, "the guide quotes the anonymizer's refusal");
+    final var quoted = guide.substring(start + 1, guide.indexOf('`', start + 1));
+    final var sources = new JavaFileObject[] {
+      source("Country", "public enum Country { DE, ES }\n"),
+      source(
+        "Customer",
+        "public record Customer(String number, String name, Country country, String email, LocalDate birthDate," +
+          " String phone) {}\n"
+      ),
+      source("PartnerCustomer", "public record PartnerCustomer(String number, String name, Country country) {}\n"),
+      source(
+        "CustomerMappers",
+        """
+        public interface CustomerMappers {
+          Mapper<Customer, PartnerCustomer> PARTNER = mapStrict(Customer.class).to(PartnerCustomer.class)
+            .set(PartnerCustomer::name).to("***")
+            .ignoring(Customer::name, Customer::email, Customer::birthDate);
+
+          static String refusal() {
+            try {
+              PARTNER.explain();
+              return "none";
+            } catch (RuntimeException e) {
+              return e.getMessage();
+            }
+          }
+        }
+        """
+      ),
+    };
+    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    assertEquals(
+      List.of(quoted),
+      processed
+        .diagnostics()
+        .stream()
+        .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
+        .map(d -> d.getMessage(null).lines().findFirst().orElse(""))
+        .toList()
+    );
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
+    assertTrue(plain.success(), () -> "compiles without the processor: " + plain.errorMessages());
+    assertEquals(
+      quoted,
+      ApplyColumns.run(ApplyColumns.loader(plain), "howto.CustomerMappers", "refusal").lines().findFirst().orElse("")
+    );
   }
 
   private static JavaFileObject[] events(final String words) {

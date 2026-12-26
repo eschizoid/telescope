@@ -6109,6 +6109,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       default -> true;
     };
     if (!planningLocates || !nested) return convert.apply(read);
+    // The properties of a nested object are converted with no catch of their own, so text one of
+    // them refuses is named by it after this property; text this property's own conversion refuses
+    // names this property already.
+    final var inside = holdsObjects(plan);
     // Where no reference is checked once the conversion ends, the property is added only as a
     // refusal travels out, in a catch that costs nothing until something is thrown.
     if (!planningReferencesOpen) return (
@@ -6120,13 +6124,17 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       "); }" +
       // A chain's refusal of a null into a primitive is named by the property too.
       " catch (final java.lang.IllegalArgumentException __needed) { throw" +
-      " io.github.eschizoid.telescope.conversion.ContainerCopy.under(__needed, " +
+      " io.github.eschizoid.telescope.conversion.ContainerCopy." +
+      (inside ? "inside" : "under") +
+      "(__needed, " +
       literal(property) +
       "); }" +
       " } }"
     );
     return (
-      "io.github.eschizoid.telescope.conversion.ContainerCopy.located(" +
+      "io.github.eschizoid.telescope.conversion.ContainerCopy." +
+      (inside ? "locatedInside" : "located") +
+      "(" +
       read +
       ", __v -> " +
       convert.apply("__v") +
@@ -6134,6 +6142,17 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       literal(property) +
       ")"
     );
+  }
+
+  /**
+   * Whether {@code plan} converts a nested object, or a container of them at any depth, rather than
+   * a value a built-in conversion takes, which names the property it fills when it refuses one.
+   */
+  private boolean holdsObjects(final FieldPlan plan) {
+    return switch (plan.kind()) {
+      case IDENTITY, PRIM_WRAPPER, COPY, ENUM, CONVERT -> false;
+      default -> locatedComponent(plan.subBridgeName()) == null;
+    };
   }
 
   private String applyForward(final String fieldName, final FieldPlan plan, final String readExpr) {
@@ -8491,7 +8510,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       reads = reads.and(chainReads(label, whole.field(), whole.narrowed(), parsed.source(), rows, props, seen));
     }
     return new ReadsAll<>(props)
-      .check(label, parsed.source().asType(), reads, mapAll.excepted(), true)
+      .check(label, parsed.source().asType(), parsed.target().asType(), reads, mapAll.excepted(), true)
       .into(label, parsed.source().getQualifiedName().toString(), parsed.target().getQualifiedName().toString());
   }
 
@@ -10697,12 +10716,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The derived getters of a pair nothing pairs with, which the class leaves out, once every other
-   * property of the pair has something to pair it with, as the shared spec decides it; null after
-   * refusing the first that has not by name: a target property no row writes, no {@code constant}
-   * or {@code compute} fills and no source property of its name pairs with, or a source property no
-   * row reads or drops and no target property of its name pairs with, where its class has a member
-   * to write it.
+   * The derived getters of a pair's source nothing pairs with, which the class leaves out, once
+   * every other property of the pair has something to pair it with, as the shared spec decides it;
+   * null after refusing the first that has not by name: a target property no row writes, no {@code
+   * constant} or {@code compute} fills and no source property of its name pairs with, or a source
+   * property no row reads or drops and no target property of its name pairs with, where its class
+   * has a member to write it.
    */
   private Unwritten paired(
     final TypeElement source,
@@ -10745,15 +10764,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var sources = new LinkedHashSet<String>();
     for (final var name : match.unmatchedSources()) if (noWriteMember(source, name)) sources.add(name);
-    final var targets = new LinkedHashSet<String>();
-    for (final var name : match.unmatchedTargets()) {
-      if (!injectedTargetFields.contains(name) && noWriteMember(target, name)) targets.add(name);
-    }
-    return new Unwritten(sources, targets);
+    return new Unwritten(sources);
   }
 
-  /** The derived getters of each side of a pair that nothing pairs with. */
-  private record Unwritten(Set<String> sources, Set<String> targets) {}
+  /** The derived getters of a pair's source that nothing pairs with. */
+  private record Unwritten(Set<String> sources) {}
 
   /** Whether bean {@code type} has no member that writes {@code property}, a derived getter. */
   private boolean noWriteMember(final TypeElement type, final String property) {

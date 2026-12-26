@@ -95,11 +95,11 @@ class CheckTest {
   @DisplayName("the first problem is the value map refuses, and no problem holds what was sent")
   void theFirstIsMaps() {
     final var refused = assertThrows(IllegalArgumentException.class, () -> ROW.map(BAD));
-    assertTrue(refused.getMessage().startsWith("'count' got \"three\""), refused.getMessage());
+    assertTrue(refused.getMessage().contains(" could not make a RowOut: count (not a number)"), refused.getMessage());
     assertTrue(
       refused
         .getMessage()
-        .endsWith("\n    If a client sent this value, call check in place of map: it names the field in a 422")
+        .endsWith("\n\n    check(value), in place of map(value), gives every problem at once, each with its place")
     );
     assertEquals("count", problems(ROW.check(BAD)).getFirst().field());
     for (final var problem : problems(ROW.check(BAD))) {
@@ -205,7 +205,10 @@ class CheckTest {
     assertEquals(List.of("CUP-1", "BAG-1", "PEN-1"), catalog.asked);
     // map stops at the first of them
     final var refused = assertThrows(IllegalArgumentException.class, () -> cart.map(in));
-    assertTrue(refused.getMessage().startsWith("'quantity' got \"x\""), refused.getMessage());
+    assertTrue(
+      refused.getMessage().contains(" could not make a Cart: lines[0].quantity (not a number)"),
+      refused.getMessage()
+    );
     assertEquals(
       List.of("[0].quantity"),
       fields(LINE.with(new Catalog()).checkEach(List.of(new LineIn("BAG-2", "x"))))

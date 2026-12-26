@@ -165,7 +165,7 @@ class NullIntoPrimitiveTest {
           "  static String shown(final Supplier<?> run) {\n" +
           "    try {\n      return String.valueOf(run.get());\n" +
           "    } catch (final RefusedValueException e) {\n      return \"RefusedValueException: \" + e.getMessage();\n" +
-          "    } catch (final IllegalArgumentException e) {\n      return \"refused: \" + e.getMessage();\n    }\n" +
+          "    } catch (final IllegalArgumentException e) {\n      return \"refused: \" + e.getMessage().lines().findFirst().orElse(\"\");\n    }\n" +
           "  }\n\n" +
           "  static Boxes boxes(final int missing) {\n" +
           "    return new Boxes(missing == 0 ? null : true, missing == 1 ? null : (byte) 1, missing == 2 ? null : (short) 2,\n" +
@@ -259,14 +259,14 @@ class NullIntoPrimitiveTest {
     assertEquals(
       String.join(
         "\n",
-        "refused: z: a value is needed here (Prims.z is a boolean)",
-        "refused: b: a value is needed here (Prims.b is a byte)",
-        "refused: s: a value is needed here (Prims.s is a short)",
-        "refused: i: a value is needed here (Prims.i is an int)",
-        "refused: l: a value is needed here (Prims.l is a long)",
-        "refused: f: a value is needed here (Prims.f is a float)",
-        "refused: d: a value is needed here (Prims.d is a double)",
-        "refused: c: a value is needed here (Prims.c is a char)"
+        "refused: Mappers.BY_NAME could not make a Prims: z (a value is needed here)",
+        "refused: Mappers.BY_NAME could not make a Prims: b (a value is needed here)",
+        "refused: Mappers.BY_NAME could not make a Prims: s (a value is needed here)",
+        "refused: Mappers.BY_NAME could not make a Prims: i (a value is needed here)",
+        "refused: Mappers.BY_NAME could not make a Prims: l (a value is needed here)",
+        "refused: Mappers.BY_NAME could not make a Prims: f (a value is needed here)",
+        "refused: Mappers.BY_NAME could not make a Prims: d (a value is needed here)",
+        "refused: Mappers.BY_NAME could not make a Prims: c (a value is needed here)"
       ),
       both("byName")
     );
@@ -280,14 +280,14 @@ class NullIntoPrimitiveTest {
     assertEquals(
       String.join(
         "\n",
-        "refused: z: a value is needed here (Renamed.z2 is a boolean)",
-        "refused: b: a value is needed here (Renamed.b2 is a byte)",
-        "refused: s: a value is needed here (Renamed.s2 is a short)",
-        "refused: i: a value is needed here (Renamed.i2 is an int)",
-        "refused: l: a value is needed here (Renamed.l2 is a long)",
-        "refused: f: a value is needed here (Renamed.f2 is a float)",
-        "refused: d: a value is needed here (Renamed.d2 is a double)",
-        "refused: c: a value is needed here (Renamed.c2 is a char)"
+        "refused: Mappers.RENAMED could not make a Renamed: z (a value is needed here)",
+        "refused: Mappers.RENAMED could not make a Renamed: b (a value is needed here)",
+        "refused: Mappers.RENAMED could not make a Renamed: s (a value is needed here)",
+        "refused: Mappers.RENAMED could not make a Renamed: i (a value is needed here)",
+        "refused: Mappers.RENAMED could not make a Renamed: l (a value is needed here)",
+        "refused: Mappers.RENAMED could not make a Renamed: f (a value is needed here)",
+        "refused: Mappers.RENAMED could not make a Renamed: d (a value is needed here)",
+        "refused: Mappers.RENAMED could not make a Renamed: c (a value is needed here)"
       ),
       both("renamed")
     );
@@ -301,18 +301,18 @@ class NullIntoPrimitiveTest {
     assertEquals(
       String.join(
         "\n",
-        "refused: qty: a value is needed here (One.n is an int)",
-        "refused: inner: a value is needed here (One.n is an int)",
-        "refused: inner: a value is needed here (One.n is an int)",
-        "refused: n: a value is needed here (One.n is an int)",
-        "refused: n: a value is needed here (One.n is an int)",
-        "refused: opt: a value is needed here (One.n is an int)",
-        "refused: opt: a value is needed here (One.n is an int)",
-        "refused: text: a value is needed here (One.n is an int)",
-        "refused: big: a value is needed here (Wide.big is a long)",
-        "refused: n: a value is needed here (One.n is an int)",
-        "refused: n: a value is needed here (One.n is an int)",
-        "refused: n: a value is needed here (One.n is an int)"
+        "refused: Mappers.FROM could not make an One: qty (a value is needed here)",
+        "refused: Mappers.STEPS could not make an One: inner (a value is needed here)",
+        "refused: Mappers.STEPS could not make an One: inner (a value is needed here)",
+        "refused: Mappers.LAMBDA could not make an One: n (a value is needed here)",
+        "refused: Mappers.USING could not make an One: n (a value is needed here)",
+        "refused: Mappers.RENAMED_OPT could not make an One: opt (a value is needed here)",
+        "refused: Mappers.RENAMED_OPT could not make an One: opt (a value is needed here)",
+        "refused: Mappers.RENAMED_TEXT could not make an One: text (a value is needed here)",
+        "refused: Mappers.WIDENED could not make a Wide: big (a value is needed here)",
+        "refused: Mappers.OPTIONAL could not make an One: n (a value is needed here)",
+        "refused: Mappers.OPTIONAL could not make an One: n (a value is needed here)",
+        "refused: Mappers.TEXT could not make an One: n (a value is needed here)"
       ),
       both("words")
     );
@@ -330,9 +330,9 @@ class NullIntoPrimitiveTest {
     assertEquals(
       String.join(
         "\n",
-        "refused: quantity: a value is needed here (ItemBean.quantity is an int)",
-        "refused: quantity: a value is needed here (ItemBuilt.quantity is an int)",
-        "refused: quantity: a value is needed here (ItemMade.quantity is an int)",
+        "refused: Mappers.SETTERS could not make an ItemBean: quantity (a value is needed here)",
+        "refused: Mappers.BUILDER could not make an ItemBuilt: quantity (a value is needed here)",
+        "refused: Mappers.CONSTRUCTOR could not make an ItemMade: quantity (a value is needed here)",
         "PENx2"
       ),
       both("targets")
@@ -347,9 +347,9 @@ class NullIntoPrimitiveTest {
     assertEquals(
       String.join(
         "\n",
-        "refused: on: a value is needed here (OnBean.on is a boolean)",
-        "refused: n: a value is needed here (BoxedMade.n is an int)",
-        "refused: m: a value is needed here (BoxedMade.n is an int)",
+        "refused: Mappers.BOXED_SETTER could not make an OnBean: on (a value is needed here)",
+        "refused: Mappers.BOXED_CONSTRUCTOR could not make a BoxedMade: n (a value is needed here)",
+        "refused: Mappers.BOXED_WORD could not make a BoxedMade: m (a value is needed here)",
         "on=false",
         "n=2"
       ),
@@ -363,10 +363,10 @@ class NullIntoPrimitiveTest {
     assertEquals(
       String.join(
         "\n",
-        "refused: one.quantity: a value is needed here (Item.quantity is an int)",
-        "refused: lines[1].quantity: a value is needed here (Item.quantity is an int)",
-        "refused: set.quantity: a value is needed here (Item.quantity is an int)",
-        "refused: byKey[k].quantity: a value is needed here (Item.quantity is an int)"
+        "refused: Mappers.CART could not make a CartView: one.quantity (a value is needed here)",
+        "refused: Mappers.CART could not make a CartView: lines[1].quantity (a value is needed here)",
+        "refused: Mappers.CART could not make a CartView: set.quantity (a value is needed here)",
+        "refused: Mappers.CART could not make a CartView: byKey[k].quantity (a value is needed here)"
       ),
       both("nested")
     );

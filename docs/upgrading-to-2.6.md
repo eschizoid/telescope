@@ -61,7 +61,7 @@ does the same. To price a line only when it is added, write `setOnce` in its pla
 `ignoring`:
 
 ```text
-OrderMappers.CHANGES cannot leave OrderChanges.version unread: the persistence provider writes Order.version
+OrderMappers.CHANGES cannot use OrderChanges.version: the persistence provider writes Order.version
 
     Write  .ignoring(OrderChanges::version)  compared with Order.version in your service
 ```
@@ -76,9 +76,10 @@ if (!order.getVersion().equals(sent.version())) throw new StaleEditException(ord
 The version of each line merged by `@Id` was compared too; that check is the service's now as well.
 
 **A null for a primitive is refused.** 2.5.0 wrote `0` or `false` where a null was read for an `int` or a `boolean`.
-2.6.0's `map` throws `IllegalArgumentException`, `quantity: a value is needed here (Item.quantity is an int)`, when it
-runs, so compiling shows nothing. Look at every primitive of a target whose source can be null: an `Integer` into an
-`int`, text into a number, or steps through an object that may be missing. Then say what you mean:
+2.6.0's `map` throws `IllegalArgumentException`,
+`OrderMappers.ITEM could not make an Item: quantity (a value is needed here)`, when it runs, so compiling shows nothing.
+Look at every primitive of a target whose source can be null: an `Integer` into an `int`, text into a number, or steps
+through an object that may be missing. Then say what you mean:
 `.set(Item::getQuantity).from(CartItem::quantity).orElse(0)`, or `.set(Item::getQuantity).to(null)`, which writes 0. A
 test that maps a source of nulls only through each mapper finds the first such property.
 

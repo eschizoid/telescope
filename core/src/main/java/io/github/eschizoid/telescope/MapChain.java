@@ -688,17 +688,26 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     final var mapper = built();
     try {
       return mapper.map(value);
-    } catch (final IllegalStateException refused) {
-      // A class a rebuild cannot call into, or cannot write at all, is found when the first value
-      // is
-      // written, after the chain was built, so its refusal is led by the chain here, as the
-      // generated mapper's is.
-      final var message = refused.getMessage();
-      if (message == null || !(message.contains(" a rebuild can call") || message.startsWith("Cannot write "))) {
-        throw refused;
-      }
-      throw new IllegalStateException(ChainWording.inChainWords(label(), message), refused);
+    } catch (final RuntimeException refused) {
+      throw led(refused);
     }
+  }
+
+  /**
+   * {@code refused}, thrown by the mapper this chain was built into, as this chain throws it: a
+   * value telescope's own conversions refuse worded with this chain's name, as {@link
+   * #refusedValue} words it, and a class a rebuild cannot call into, or cannot write at all, which
+   * is found when the first value is written, after the chain was built, led by the chain, as the
+   * generated mapper's is; anything else as it is.
+   */
+  private RuntimeException led(final RuntimeException refused) {
+    if (refused instanceof IllegalArgumentException value) return refusedValue(value, label());
+    if (!(refused instanceof IllegalStateException)) return refused;
+    final var message = refused.getMessage();
+    if (message == null || !(message.contains(" a rebuild can call") || message.startsWith("Cannot write "))) {
+      return refused;
+    }
+    return new IllegalStateException(ChainWording.inChainWords(label(), message), refused);
   }
 
   /**
@@ -1059,7 +1068,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     }
     final var lambdas = new boolean[1];
     final var reads = byName.and(wordReads(name, lambdas, new HashSet<>()));
-    final var verdict = READS.check(name, source, reads, exceptNamed(), !lambdas[0]).into(
+    final var verdict = READS.check(name, source, target, reads, exceptNamed(), !lambdas[0]).into(
       name,
       source.getName(),
       target.getName()
