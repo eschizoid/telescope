@@ -255,6 +255,56 @@ class EntityFactsTest {
     assertFalse(EntityFacts.refersBelow(PROPS, FACTS, Counts.class));
   }
 
+  public record Stall(Shop shop) {}
+
+  public record ShopDraft(Long customer) {}
+
+  public record StallDraft(ShopDraft shop) {}
+
+  public record Unnamed(String label) {}
+
+  public record Stalls(List<Shop> shops) {}
+
+  @Test
+  @DisplayName(
+    "asked of a pair, only what it converts is asked: a class handed across holds nothing made, a converted one may"
+  )
+  void refersBelowOfAPairAsksWhatItConverts() {
+    assertFalse(EntityFacts.refersBelow(PROPS, FACTS, Stall.class, Stall.class));
+    assertTrue(EntityFacts.refersBelow(PROPS, FACTS, StallDraft.class, Stall.class));
+    assertTrue(EntityFacts.refersBelow(PROPS, FACTS, Unnamed.class, Stall.class));
+    assertTrue(EntityFacts.refersBelow(PROPS, FACTS, Unnamed.class, Stalls.class));
+  }
+
+  @Test
+  @DisplayName(
+    "a property that is not the owning side of a relation is never a back-reference, and its class is not read"
+  )
+  void aBackReferenceIsAskedOnlyOfTheOwningSide() {
+    final var noJoins = new EntityFacts<Type>() {
+      @Override
+      public boolean generated(final Type owner, final String property) {
+        return FACTS.generated(owner, property);
+      }
+
+      @Override
+      public Reference<Type> reference(final Type owner, final String property) {
+        return FACTS.reference(owner, property);
+      }
+
+      @Override
+      public String mappedBy(final Type owner, final String collection) {
+        return FACTS.mappedBy(owner, collection);
+      }
+
+      @Override
+      public boolean joins(final Type owner, final String property) {
+        return false;
+      }
+    };
+    assertFalse(EntityFacts.pointsBack(PROPS, noJoins, Item.class, "shop"));
+  }
+
   @Test
   @DisplayName("a reference is written from its identifier, or from a value carrying it under its name")
   void referenceShapes() {

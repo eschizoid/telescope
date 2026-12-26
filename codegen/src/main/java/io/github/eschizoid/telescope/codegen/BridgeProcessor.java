@@ -131,6 +131,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   private ContainerAllocation<TypeMirror> allocation;
 
   @Override
+  public Set<String> getSupportedOptions() {
+    return Set.of(ImageMetadata.OPTION);
+  }
+
+  @Override
   public synchronized void init(final ProcessingEnvironment processingEnv) {
     super.init(processingEnv);
     imageMetadata = new ImageMetadata(processingEnv);
@@ -1981,7 +1986,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var parsed = (FieldRows.Parsed) read;
     if (parsed.source() != null && parsed.target() != null) {
-      imageMetadata.chain(field, parsed.source().asType(), parsed.target().asType());
+      final var readFrom = new HashMap<String, String>();
+      parsed.renames().forEach((sourceName, targetName) -> readFrom.put(targetName, sourceName));
+      imageMetadata.chain(field, parsed.source().asType(), parsed.target().asType(), readFrom);
     }
     // The places of the source the chain reads nowhere, lambdas included, which explain() lists.
     Unread unread = null;

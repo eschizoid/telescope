@@ -21,26 +21,31 @@ either lets the project claim native support or names the real gap.
 native-image is what we verify. Each step prints `PASS` / `FAIL` and the process exits non-zero on any failure — so
 `native-image` compiling and running the binary **is** the test.
 
-| Step                                       | Substrate mechanic under test                                                                                 |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Public view, summary, version 2 view       | `@Bridge` mapper fields found by `StackWalker` and `ServiceLoader`, sealed cases                              |
-| Version 2 request forward, backward, patch | a `@Bridge` field over records with no registration, its `via` methods called by name and never decoded       |
-| New order, PATCH                           | the generated bridge's adder calls, found by type, and its generated `into` refilling the held list           |
-| Partner import                             | the reflection-free generated `@FromMap` binder — the control (no LMF, no `SerializedLambda`)                 |
-| Import trace                               | a runtime `Telescope.fromMap(...)` finding each line's generated binder through its `ServiceLoader` entry     |
-| Partner JSON                               | the binder `@FromJson` generates, checked against the runtime `JsonBinder` building each record reflectively  |
-| Carrier scan                               | a generated `@FromJson` binder over a record with no reflection registration at all                           |
-| Invoice                                    | a generated chain over one record holding the order, the seller and the totals                                |
-| Orders waiting to ship                     | LMF-dispatched bean getter `Function` (`ofBean(...).field(getter).read()`, the `Beans` read path)             |
-| Navigator read and update                  | `OrderDtoTelescope.of().shipping().trackingNumber()`, with the navigator in `serialization-config.json`       |
-| Carrier's city in capitals                 | `SerializedLambda` method-reference decode + LMF record reader + cached canonical-ctor `MethodHandle`         |
-| Shipment notice                            | runtime record → record `mapper`, carrying a nested record + enum                                             |
-| Warehouse ticket                           | runtime record → bean `mapper`: no-arg-ctor `Supplier` + LMF setter `BiConsumer` writers (the `Beans` path)   |
-| Carrier label                              | runtime record → builder `mapper`: `builder()` `Supplier` + fluent-setter `BiFunction` + `build()` `Function` |
-| Parcel view                                | the emitted class-level `ParcelBridge.BRIDGE` constant                                                        |
-| Pick list                                  | fused `Telescope.all` over generated navigator paths, on records with no `reflect-config.json` entry          |
-| Carrier webhook                            | `Mapping.to` rows typed by `Envelope<String>` and `Envelope<TrackingCode>`, loading each class by name        |
-| Restocking batch                           | `via(..., ItemsV2.class)` choosing the class's methods reflectively and calling them through handles          |
+| Step                                                    | Substrate mechanic under test                                                                                             |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Public view, order list, dashboard rows, version 2 view | the order service's chains, run through the code generated for them and found through `ServiceLoader`                     |
+| Version 2 request and items                             | a generated chain over records only the processor's metadata registers, its step methods called by name and never decoded |
+| New order, PATCH, paid and shipped                      | the generated code's `addLine` calls, found by type, and the held list a PATCH changes in place                           |
+| Partner import                                          | the reflection-free generated `@FromMap` binder: the control (no LMF, no `SerializedLambda`)                              |
+| Import trace                                            | a runtime `Telescope.fromMap(...)` finding each line's generated binder through its `ServiceLoader` entry                 |
+| Partner JSON                                            | the binder `@FromJson` generates, checked against the runtime `JsonBinder` building each record reflectively              |
+| Carrier scan                                            | a generated `@FromJson` binder over a record with no reflection registration at all                                       |
+| Invoice                                                 | a generated chain over one record holding the order, the seller and the totals                                            |
+| Orders waiting to ship                                  | LMF-dispatched bean getter `Function` (`ofBean(...).field(getter).read()`, the `Beans` read path)                         |
+| Navigator read and update                               | `OrderDtoTelescope.of().shipping().trackingNumber()`, with the navigator in `serialization-config.json`                   |
+| Carrier's city in capitals                              | `SerializedLambda` method-reference decode + LMF record reader + cached canonical-ctor `MethodHandle`                     |
+| Shipment notice                                         | a runtime record to record chain, carrying a nested record and an enum                                                    |
+| Warehouse ticket                                        | a runtime record to bean chain: no-arg-ctor `Supplier` + LMF setter `BiConsumer` writers (the `Beans` path)               |
+| Carrier label                                           | a runtime record to builder chain: `builder()` `Supplier` + fluent-setter `BiFunction` + `build()` `Function`             |
+| Three checks                                            | `check` naming one and then two values it cannot take, and converting a renamed enum, through the runtime conversion      |
+| Parcel, shelf tag                                       | chains run by the code generated for them, over types only the processor's metadata registers                             |
+| Pick list                                               | fused `Telescope.all` over generated navigator paths, on records with no `reflect-config.json` entry                      |
+| Carrier webhook                                         | runtime chains over `Envelope<String>` and `Envelope<TrackingCode>`, each filled by a lambda                              |
+| Restocking batch                                        | runtime chains whose steps name `ItemsV2::lines` and a static method, both classes loaded by name                         |
+| Rack update                                             | a generated updater matching a slot by its id, over beans only the processor's metadata registers                         |
+| Explain and trace                                       | the same tables from the generated code and from a runtime chain                                                          |
+| Unregistered crate                                      | a runtime chain over a bean registered nowhere, refused by name in the image                                              |
+| Shelf restock                                           | a generated mapper and updater bound to their service with `with(...)`                                                    |
 
 `Records` / `Beans` live in `:internal`, JPMS-sealed to `:core`, so the verifier cannot call them directly. It reaches
 the identical LMF call sites through the public `Telescope.of(...).field(...).read()` /
@@ -89,20 +94,30 @@ codegen navigators are the `SerializedLambda`-free alternatives that need no suc
 
 - **Chains and updaters the processor compiles — nothing to configure.** For every `map(...).to(...)` and
   `apply(...).to(...)` field it reads, telescope-codegen writes a `reflect-config.json` and a
-  `serialization-config.json` under `META-INF/native-image/io.github.eschizoid/telescope-codegen/<hash>/`, where
-  `<hash>` comes from the names of the classes declaring the fields, so the files of two compilations packed into one
-  jar do not overwrite each other. They register, whole, every record, bean, enum and sealed case the two classes of
-  each field reach through fields, getters, setters, a static `builder()`, supertypes and permitted subclasses, and
-  every class a method reference or class literal of the chain names; a JDK class is not registered. They register each
-  declaring class for lambda serialization. So `map`, `update`, `check`, `trace` and `explain()` on such a field run in
-  an image with no registration of the application's own: `check`, `trace` and `explain()` read the classes reflectively
-  even where the conversion is generated.
+  `serialization-config.json` under `META-INF/native-image/io.github.eschizoid/telescope-codegen/<name>/`. They
+  register, whole, what a conversion opens: the two classes of each field, and below them each pair of properties of one
+  name whose classes differ and each pair a `set(...).from(...)` word converts, from the type its last step gives into
+  the property's, through the elements of a collection, the values of a map, the content of an optional and the cases of
+  sealed types, with the enums on either side, the superclasses of each and a builder a static `builder()` gives; and
+  every class a method reference or class literal of the chain names, with the class declaring the method a reference
+  reads; and, for an updater, a class a property of the class it writes into holds that has a collection of that class,
+  whose back-reference `explain()` reads. A class handed across unchanged, of one class on both sides, is never opened,
+  by `map`, `check`, `trace` or `explain()`, and is not registered, so a library's value type costs nothing; an updater
+  is the exception, since it reads such a class to decide whether to write it property by property, and it is registered
+  there; a JDK class is registered by name alone. Each class declaring a chain is registered for lambda serialization.
+  So `map`, `update`, `check`, `trace` and `explain()` on such a field run in an image with no registration of the
+  application's own: `check`, `trace` and `explain()` read the classes reflectively even where the conversion is
+  generated.
+- **The folder's name.** `<name>` is the processor option `-Atelescope.module=<name>` where it is set, else the named
+  module holding every class that declares a chain, else a hash of the names of those classes, so the files of two
+  compilations packed into one jar do not overwrite each other. Under the hash, a compilation whose set of declaring
+  classes changed writes a new folder beside the old one where the build leaves the class output in place; set the
+  option, or build clean before a native build.
 - **A chain the processor does not compile — the application registers what the processor would.** A chain built in a
-  method body, or in a class compiled without the processor, runs on the runtime path. Before it converts anything it
-  reads the properties of every record and bean below its pair, a list's elements included, even those a step converts
-  and the mapper never builds, so each needs an entry with its constructors, methods and fields; a class whose method a
-  step names needs the class alone; and the class whose code wrote the chain's method references needs registering for
-  lambda serialization. A record or bean that shows no member in an image is refused, naming it:
+  method body, or in a class compiled without the processor, runs on the runtime path. What its conversion opens needs
+  an entry with its constructors, methods and fields, as above; so does a class whose method a step names, whose members
+  the runtime path reads; and the class whose code wrote the chain's method references needs registering for lambda
+  serialization. A record or bean that a conversion opens and that shows no member in an image is refused, naming it:
   `Cannot read com.example.Line in a native image: ... Register com.example.Line for reflection`, never read as a class
   with no properties.
 - **Build-time init — `telescope-core`'s own `native-image.properties`.** The `@Bridge` / `@FromMap` codegen constants
@@ -231,8 +246,7 @@ metadata the other libraries in it contribute, which can change when a dependenc
 
 A class that is not registered fails the mapper's construction with an `IllegalStateException` naming the class and the
 method reference, and under GraalVM's strict missing-registration mode the image's own missing-registration error passes
-through instead. `OrderRun` builds two such rows over the demo's `Envelope` record, one reading it as `String` and one
-as the demo's `TrackingCode` record, with both classes in the demo's `reflect-config.json`.
+through instead.
 
 ## A via row naming a class
 
@@ -246,8 +260,7 @@ or `backward` from:
 { "name": "com.example.Hw", "allDeclaredMethods": true }
 ```
 
-A `@Bridge` field with the same row needs none of this: its generated bridge calls the methods by name. `OrderRun`
-builds the row on the runtime path over the demo's `Batch` record, with `ItemsV2` in the demo's `reflect-config.json`.
+A `@Bridge` field with the same row needs none of this: its generated bridge calls the methods by name.
 
 ## The order a bean's properties convert in
 

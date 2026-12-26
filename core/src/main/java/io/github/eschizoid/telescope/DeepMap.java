@@ -722,6 +722,17 @@ public final class DeepMap {
   }
 
   /**
+   * Whether a chain from {@code source} to {@code target} may make a reference to another entity:
+   * asked of the whole tree of {@code target} outside a native image, and inside one only of the
+   * pairs the chain converts, since the members of a class it hands across are hidden there.
+   */
+  private static boolean refersBelow(final Class<?> source, final Class<?> target) {
+    return NativeImage.IN_IMAGE
+      ? EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, source, target)
+      : EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, target);
+  }
+
+  /**
    * As {@link #resolveChainMapper(Class, Class, MapStep[], OpticNode, String)}, with each reference
    * to another entity made through the service {@code services} holds, where it is not null.
    */
@@ -740,7 +751,7 @@ public final class DeepMap {
     // The references a chain makes, at every depth and through every mapper its words name, are
     // checked together once the outermost call has made them all. A chain whose target holds no
     // reference at any depth opens no check.
-    final var iso = EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, target) ? referencing(r.iso) : r.iso;
+    final var iso = refersBelow(source, target) ? referencing(r.iso) : r.iso;
     // A conversion the composed handle builds whole runs through a function calling the handle as
     // a constant; any other through its Iso.
     final var composed = MhIso.forward(iso);
@@ -788,7 +799,7 @@ public final class DeepMap {
   ) {
     final var words = CheckPlaces.words(steps, source, target);
     final var r = resolution(source, target, words, true, services, true, true);
-    if (!EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, target)) return r.iso::to;
+    if (!refersBelow(source, target)) return r.iso::to;
     // Every reference that names no entity is a problem, each named by where it was sent.
     return value -> {
       final var made = ContainerCopy.references();
@@ -889,7 +900,7 @@ public final class DeepMap {
     // the way in, for a reference refused once the conversion ends.
     cache.locates = byName;
     cache.top = new TypePair(source, target);
-    cache.referencesOpen = byName && EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, target);
+    cache.referencesOpen = byName && refersBelow(source, target);
     final var topSteps = new LinkedHashMap<String, FieldStep>();
     final var cyclicPairs = new HashSet<TypePair>();
     final var inProgress = new ArrayDeque<TypePair>();

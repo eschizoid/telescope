@@ -5,8 +5,8 @@ import static io.github.eschizoid.telescope.Telescope.map;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.Checked;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Problem;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.demo.api.BankTransferDto;
 import io.github.eschizoid.telescope.demo.api.CardDto;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
@@ -33,9 +33,7 @@ import io.github.eschizoid.telescope.demo.order.OrderMappers;
 import io.github.eschizoid.telescope.demo.order.OrderStatus;
 import io.github.eschizoid.telescope.demo.order.SampleData;
 import io.github.eschizoid.telescope.demo.order.Seller;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.jackson.TelescopeJson;
-import io.github.eschizoid.telescope.mapping.Mapping;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -50,19 +48,23 @@ import java.util.Set;
  * partner's feed, a version 2 order and a PATCH, takes an order through payment and shipping, and
  * publishes its views and an invoice. The second is native coverage beyond the service: shapes the
  * native-image gate has to carry that the service itself does not use, such as runtime mappers onto
- * a bean's setters or a builder, a class-level {@code @Bridge}, rows typed by a type argument and a
- * runtime {@code via} row naming a class, each over a small type of this module. Every step checks
- * its answer and the run exits non-zero if any is wrong.
+ * a bean's setters or a builder, a generic payload read by a step, a renamed list converted at run
+ * time, {@code check} naming two values, an updater matching a slot by its id, and {@code explain}
+ * and {@code trace}, each over a small type of this module. Every step checks its answer and the
+ * run exits non-zero if any is wrong.
  *
  * <p>Built as a GraalVM native image, this is the native-image gate in CI. Each step leans on a
- * different piece of what an image has to carry: generated bridges found through {@code
- * StackWalker} and {@code ServiceLoader}, method references read back through {@code
- * SerializedLambda}, runtime mappers that reach accessors through method handles, and classes
- * loaded by name. {@code reflect-config.json} and {@code serialization-config.json} beside this
- * class register what the runtime steps need, and nothing more: the steps that say "no
- * registration" run over types neither file names.
+ * different piece of what an image has to carry: generated code found through {@code StackWalker}
+ * and {@code ServiceLoader}, method references read back through {@code SerializedLambda}, and
+ * runtime mappers that reach accessors through method handles. telescope-codegen writes the
+ * metadata of every chain and updater it compiles; {@code reflect-config.json} and {@code
+ * serialization-config.json} beside this class register only what the chains built in this class's
+ * methods need, and the steps that say "no registration" register nothing by hand.
  */
 public final class OrderRun {
+
+  // Set inside a native image, at build time and at run time, and absent on a JVM.
+  private static final boolean IN_IMAGE = System.getProperty("org.graalvm.nativeimage.imagecode") != null;
 
   private static final Clock TODAY = Clock.fixed(Instant.parse("2026-11-12T10:00:00Z"), ZoneOffset.UTC);
   private static final Address ADA_HOME = new Address("12 St James's Square", "London", "SW1Y 4JH");
@@ -131,11 +133,20 @@ public final class OrderRun {
     results.add(step("a warehouse ticket is mapped at run time onto a bean's setters", OrderRun::warehouseTicket));
     results.add(step("a carrier label is mapped at run time through a builder", OrderRun::carrierLabel));
     results.add(step("check names a count typed as a word, and accepts what map makes", OrderRun::shelfCheck));
-    results.add(step("a parcel converts through the constant its class-level @Bridge generates", OrderRun::parcelView));
+    results.add(step("check names both counts typed as words at once", OrderRun::stockCheck));
+    results.add(step("check converts a renamed enum as one of the same name", OrderRun::stateCheck));
+    results.add(step("a parcel converts through the code generated for its chain", OrderRun::parcelView));
     results.add(step("a pick list is cleaned by navigator paths alone, with no registration", OrderRun::pickList));
     results.add(step("a shelf tag converts through the mapper generated from its chain", OrderRun::shelfTag));
-    results.add(step("a carrier webhook is read as the class its envelope's type argument names", OrderRun::webhook));
-    results.add(step("a restocking batch converts at run time through a via row naming a class", OrderRun::restocking));
+    results.add(
+      step("a carrier webhook's generic payload is read as the class its type argument names", OrderRun::webhook)
+    );
+    results.add(step("a restocking batch converts at run time, its renamed list through a step", OrderRun::restocking));
+    results.add(step("an updater changes the slot a change names by its id, and keeps the rest", OrderRun::rackUpdate));
+    results.add(step("explain says how a mapper runs, and a trace shows each value it gave", OrderRun::explainTrace));
+    results.add(
+      step("a class registered nowhere is refused by name in the image, never read as empty", OrderRun::crateRefused)
+    );
     results.add(
       step(
         "a shelf is restocked through a generated edit mapper bound to its service, with no registration",
@@ -210,8 +221,8 @@ public final class OrderRun {
     );
   }
 
-  // PlaceOrderV2, PlaceOrder, NewLineV2 and NewLine have no reflection registration, so a mapper
-  // that fell back to the runtime path fails here.
+  // PlaceOrderV2 and PlaceOrder are registered only by the metadata the processor writes for the
+  // chains that reach them.
   private static void versionTwoRequest() {
     final var request = versionTwoOrder();
     final var command = RequestMappers.V2.map(request);
@@ -225,10 +236,7 @@ public final class OrderRun {
   // Each item converts through V2_LINE, which the generated code calls directly, so no method
   // reference of the word is read back and none needs a serialization registration.
   private static void versionTwoItems() {
-    expect(
-      RequestMappers.V2.explain().generated(),
-      "the version 2 mapper is not on the generated path: " + RequestMappers.V2.explain()
-    );
+    expect(RequestMappers.V2.explain().generated(), "the version 2 mapper is not on the generated path");
     final var desk = openShop();
     final var placed = desk.place(RequestMappers.V2.map(versionTwoOrder()));
     expect(placed.getNumber().equals("SO-1003"), "number: " + placed.getNumber());
@@ -424,8 +432,32 @@ public final class OrderRun {
   }
 
   private static void parcelView() {
-    final var view = ParcelBridge.BRIDGE.read(new Parcel("SO-1001", 820));
+    final var view = WarehouseMappers.PARCEL.map(new Parcel("SO-1001", 820));
     expect(new ParcelView("SO-1001", 820).equals(view), "view: " + view);
+    expect(WarehouseMappers.PARCEL.explain().generated(), "the parcel mapper is not on the generated path");
+  }
+
+  // check runs the conversion the runtime path builds from the chain's words, over StockLine and
+  // StockLevel, which the processor's metadata registers.
+  private static void stockCheck() {
+    final var refused = WarehouseMappers.LEVEL.check(new StockLine("mug-01", "twelve", "two"));
+    expect(
+      refused.equals(
+        new Checked.Refused<>(List.of(new Problem("count", "not a number"), new Problem("reserved", "not a number")))
+      ),
+      "refused: " + refused
+    );
+    final var accepted = WarehouseMappers.LEVEL.check(new StockLine("mug-01", "12", "2"));
+    expect(accepted.equals(new Checked.Accepted<>(new StockLevel("mug-01", 12, 2))), "accepted: " + accepted);
+  }
+
+  // The level is filled from a property of another name and another enum, which check converts by
+  // constant name through the runtime path, over the enums the processor's metadata registers.
+  private static void stateCheck() {
+    final var refused = WarehouseMappers.STATE.check(new ShelfStatus("mug-01", "twelve", Fill.FULL));
+    expect(refused.equals(new Checked.Refused<>(List.of(new Problem("count", "not a number")))), "refused: " + refused);
+    final var accepted = WarehouseMappers.STATE.check(new ShelfStatus("mug-01", "12", Fill.LOW));
+    expect(accepted.equals(new Checked.Accepted<>(new ShelfState("mug-01", 12, Level.LOW))), "accepted: " + accepted);
   }
 
   // PickList and Pick have no reflection registration, so each fused record level has to be rebuilt
@@ -461,9 +493,8 @@ public final class OrderRun {
     expect(WarehouseMappers.LAMBDA_TAG.explain().generated(), "the lambda tag mapper is not on the generated path");
   }
 
-  // check runs the conversion the runtime path builds from the chain's words, so the classes it
-  // reads and builds are registered for reflection, and the chain's class for its method
-  // references.
+  // check runs the conversion the runtime path builds from the chain's words, over the classes the
+  // processor's metadata registers, the chain's class for its method references included.
   private static void shelfCheck() {
     final var counted = new ShelfCount("mug-01", "12", "A4");
     final var accepted = WarehouseMappers.COUNTED.check(counted);
@@ -472,65 +503,154 @@ public final class OrderRun {
     expect(refused.equals(new Checked.Refused<>(List.of(new Problem("count", "not a number")))), "refused: " + refused);
   }
 
-  // Envelope declares its payload with a type variable, so each row reads it as the class its type
-  // argument names, which the mapper loads by name and checks each value against.
+  // Envelope declares its payload with a type variable; each chain is told the type argument, and
+  // reads the payload in a lambda, since a method reference taking a type variable says no type a
+  // step can check. The chains are built here, on the runtime path.
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static void webhook() {
-    final Class source = Envelope.class;
-    final Class<Notice> target = Notice.class;
-    final TwoWayMapper<Envelope<?>, Notice> events = Telescope.mapper(
-      source,
-      target,
-      Mapping.<Envelope<String>, Notice, String, String>to(
-        Envelope::payload,
-        Notice::text,
-        s -> "carrier: " + s,
-        s -> s
-      )
-    );
-    final TwoWayMapper<Envelope<?>, Notice> codes = Telescope.mapper(
-      source,
-      target,
-      Mapping.<Envelope<TrackingCode>, Notice, TrackingCode, String>to(
-        Envelope::payload,
-        Notice::text,
-        TrackingCode::code,
-        TrackingCode::new
-      )
-    );
-    final var code = codes.forward(new Envelope<>(new TrackingCode("TRK-20481")));
+    final Class<Envelope<TrackingCode>> codesOf = (Class) Envelope.class;
+    final Class<Envelope<String>> eventsOf = (Class) Envelope.class;
+    final var codes = map(codesOf)
+      .to(Notice.class)
+      .set(Notice::text)
+      .from(envelope -> envelope.payload().code());
+    final var events = map(eventsOf)
+      .to(Notice.class)
+      .set(Notice::text)
+      .from(envelope -> "carrier: " + envelope.payload());
+    final var code = codes.map(new Envelope<>(new TrackingCode("TRK-20481")));
     expect(new Notice("TRK-20481").equals(code), "code: " + code);
-    final var event = events.forward(new Envelope<>("out for delivery"));
+    final var event = events.map(new Envelope<>("out for delivery"));
     expect(new Notice("carrier: out for delivery").equals(event), "event: " + event);
     try {
-      events.forward(new Envelope<>(5));
-      throw new AssertionError("a number was handed to the conversion that takes text");
+      ((Mapper) events).map(new Envelope<>(5));
+      throw new AssertionError("a number was handed to the lambda that takes text");
     } catch (final ClassCastException refused) {
       expect(
-        refused.getMessage() != null &&
-          refused.getMessage().contains("is handed to a conversion that takes java.lang.String"),
-        "the refusal does not name the class the row reads: " + refused.getMessage()
+        refused.getMessage() != null && refused.getMessage().contains("java.lang.String"),
+        "the refusal does not name the class the lambda takes: " + refused.getMessage()
       );
     }
   }
 
-  // The runtime mapper reads ItemsV2's declared methods to choose forward and backward, which in an
-  // image needs the class registered for its declared methods.
+  // Built here, the chains run on the runtime path, so Batch and BatchLines are registered by hand,
+  // and ItemsV2, whose step no chain the processor compiles names, and whose members reading the
+  // step reads. The lines below them are handed across as the steps give them, so nothing opens
+  // them.
   private static void restocking() {
-    final var mapper = Telescope.mapper(
-      Batch.class,
-      BatchLines.class,
-      Mapping.via(Batch::items, BatchLines::items, ItemsV2.class)
-    );
-    final var runs = mapper.explain().declared().map(OpticNode.Declared::runs).orElse(OpticNode.Runs.RUNTIME);
-    expect(runs == OpticNode.Runs.RUNTIME, "the batch mapper is not on the runtime path: " + mapper.explain());
+    final var lines = map(Batch.class).to(BatchLines.class).set(BatchLines::items).from(Batch::items, ItemsV2::lines);
+    final var back = map(BatchLines.class)
+      .to(Batch.class)
+      .set(Batch::items)
+      .from(BatchLines::items, VersionTwoMappers::items);
+    expect(!lines.explain().generated(), "the batch mapper is not on the runtime path: " + lines.explain());
     final var batch = new Batch("R-7", List.of(new NewLineV2("MUG-01", 24), new NewLineV2("BAG-04", 12)));
-    final var lines = mapper.forward(batch);
+    final var converted = lines.map(batch);
     expect(
-      new BatchLines("R-7", List.of(new NewLine("MUG-01", 24), new NewLine("BAG-04", 12))).equals(lines),
-      "lines: " + lines
+      new BatchLines("R-7", List.of(new NewLine("MUG-01", 24), new NewLine("BAG-04", 12))).equals(converted),
+      "lines: " + converted
     );
-    expect(batch.equals(mapper.backward(lines)), "backward: " + mapper.backward(lines));
+    expect(batch.equals(back.map(converted)), "back: " + back.map(converted));
+  }
+
+  // Rack, Slot and the changes are registered only by the processor's metadata, and the updaters
+  // run
+  // their generated code.
+  private static void rackUpdate() {
+    final var rack = new Rack();
+    rack.getSlots().add(slot(1L, "MUG-01", 24));
+    rack.getSlots().add(slot(2L, "BAG-04", 12));
+    final var slots = rack.getSlots();
+    final var first = slots.get(0);
+    RackEdits.RACK.update(rack, new RackChanges(List.of(new SlotChange(2L, null, 5))));
+    expect(rack.getSlots() == slots && slots.size() == 2, "the rack's slots were replaced: " + slots.size());
+    expect(slots.get(0) == first && first.getCount() == 24, "the slot not sent changed: " + first.getCount());
+    expect(
+      slots.get(1).getCount() == 5 && "BAG-04".equals(slots.get(1).getSku()),
+      "slot 2: " + slots.get(1).getCount()
+    );
+    expect(RackEdits.RACK.explain().generated(), "the rack updater is not on the generated path");
+  }
+
+  private static Slot slot(final Long id, final String sku, final int count) {
+    final var slot = new Slot();
+    slot.setId(id);
+    slot.setSku(sku);
+    slot.setCount(count);
+    return slot;
+  }
+
+  // explain and trace print the same tables on both paths: the generated mapper, and one built
+  // here, on the runtime path over classes the processor's metadata registers.
+  private static void explainTrace() {
+    final var shelf = new Shelf();
+    shelf.setSku("mug-01");
+    shelf.setCount(12);
+    shelf.setBin("A4");
+    final var wrong = new ArrayList<String>();
+    differs(
+      wrong,
+      WarehouseMappers.TAG.explain().toString(),
+      """
+      WarehouseMappers.TAG makes a ShelfTag from a Shelf
+
+        FIELD    COMES FROM
+        sku      Shelf.sku
+        count    Shelf.count
+        label    Shelf.bin
+
+        RUNS AS  generated code"""
+    );
+    differs(
+      wrong,
+      WarehouseMappers.TAG.trace(shelf).toString(),
+      """
+      WarehouseMappers.TAG made a ShelfTag
+
+        FIELD  VALUE     COMES FROM
+      ✓ sku    "mug-01"  Shelf.sku
+      ✓ count  12        Shelf.count
+      ✓ label  "A4"      Shelf.bin"""
+    );
+    final var counted = map(ShelfCount.class).to(ShelfTag.class).set(ShelfTag::label).from(ShelfCount::bin);
+    if (!counted.explain().unread().isEmpty()) wrong.add("unread: " + counted.explain().unread());
+    differs(
+      wrong,
+      counted.trace(new ShelfCount("mug-01", "12", "A4")).toString(),
+      """
+      map(ShelfCount.class).to(ShelfTag.class) made a ShelfTag
+
+        FIELD  VALUE     COMES FROM
+      ✓ sku    "mug-01"  ShelfCount.sku
+      ✓ count  12        ShelfCount.count
+      ✓ label  "A4"      ShelfCount.bin"""
+    );
+    expect(wrong.isEmpty(), String.join("\n", wrong));
+  }
+
+  // Crate is registered nowhere and no chain the processor compiles reaches it, so a chain built
+  // here, on the runtime path, cannot read it in an image, and is refused naming the class. On the
+  // JVM it maps.
+  private static void crateRefused() {
+    final var crate = new Crate();
+    crate.setSku("mug-01");
+    crate.setCount(12);
+    crate.setLabel("A4");
+    try {
+      final var tag = map(Crate.class).to(ShelfTag.class).map(crate);
+      expect(!IN_IMAGE, "an unregistered crate was read in the image: " + tag);
+      expect(new ShelfTag("mug-01", 12, "A4").equals(tag), "tag: " + tag);
+    } catch (final IllegalStateException refused) {
+      expect(IN_IMAGE, "a crate was refused on the JVM: " + refused.getMessage());
+      expect(
+        refused.getMessage().contains("Register " + Crate.class.getName() + " for reflection"),
+        "the refusal does not name the class: " + refused.getMessage()
+      );
+    }
+  }
+
+  private static void differs(final List<String> wrong, final String actual, final String expected) {
+    if (!actual.strip().equals(expected)) wrong.add("expected:\n" + expected + "\nbut was:\n" + actual);
   }
 
   private static void shelfRestock() {

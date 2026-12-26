@@ -23,6 +23,11 @@ public final class BasketMappers {
 
   public static final Mapper<NewCart, Cart> CART = map(NewCart.class).to(Cart.class).each(Cart::getItems, CART_ITEM);
 
+  public static final Mapper<CartOrder, Cart> CART_ORDER = map(CartOrder.class)
+    .to(Cart.class)
+    .set(Cart::getItems)
+    .from(CartOrder::entries, CART_ITEM);
+
   public static final Mapper<ItemByRef, BasketItem> ITEM_BY_REF = map(ItemByRef.class).to(BasketItem.class);
 
   public static final Mapper<AddItem, BasketItem> ADD_ITEM = map(AddItem.class).to(BasketItem.class);
