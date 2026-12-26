@@ -178,7 +178,7 @@ class ChainWrittenValueTest {
    */
   private static List<String> columns(final String q, final String[] files, final boolean literal)
     throws ReflectiveOperationException {
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sourcesOf(q, files));
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sourcesOf(q, files));
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sourcesOf(q + "r", files));
     assertTrue(plain.success(), plain::errorMessages);
     final String generated;

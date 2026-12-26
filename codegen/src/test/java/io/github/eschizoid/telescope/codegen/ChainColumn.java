@@ -196,7 +196,7 @@ final class ChainColumn {
     ProcessorHarness.Compilation processed = null;
     for (var round = 0; round < 6; round++) {
       final var processors = new ArrayList<Processor>(cell.generators().get());
-      processors.add(new BridgeProcessor());
+      processors.add(new MapperProcessor());
       processed = ProcessorHarness.compileFully(
         processors,
         cell.options(),

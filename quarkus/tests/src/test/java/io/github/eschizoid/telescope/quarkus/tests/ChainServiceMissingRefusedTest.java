@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static io.github.eschizoid.telescope.quarkus.tests.Refusals.refusedWith;
 import static org.assertj.core.api.Assertions.fail;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.chains.ChainMappers;
 import io.quarkus.test.QuarkusExtensionTest;
 import org.junit.jupiter.api.DisplayName;
@@ -21,7 +21,7 @@ class ChainServiceMissingRefusedTest {
     .withApplicationRoot(jar ->
       jar
         .addPackage(ChainMappers.class.getPackage())
-        .addAsServiceProvider(BridgeProvider.class.getName(), ChainMappers.PROVIDERS)
+        .addAsServiceProvider(MapperProvider.class.getName(), ChainMappers.PROVIDERS)
     )
     .assertException(
       refusedWith(

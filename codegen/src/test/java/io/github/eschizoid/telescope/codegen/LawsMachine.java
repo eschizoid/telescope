@@ -216,7 +216,7 @@ final class LawsMachine {
         .filter(e -> !refused.containsKey(e.getKey()))
         .flatMap(e -> e.getValue().stream())
         .toArray(JavaFileObject[]::new);
-      final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), options, kept);
+      final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), options, kept);
       if (processed.success()) return new Columns(runtime, ApplyColumns.loader(processed), refused);
       var named = false;
       for (final var d : processed.diagnostics()) {

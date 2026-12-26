@@ -203,7 +203,7 @@ class MappingHowToTest {
   @Test
   @DisplayName("a renamed property no built-in conversion reaches is refused, with the step to add, on both paths")
   void unconverted() {
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), birthday());
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), birthday());
     assertFalse(processed.success());
     final var errors = processed
       .diagnostics()
@@ -260,7 +260,7 @@ class MappingHowToTest {
         """
       ),
     };
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sources);
     assertEquals(
       List.of(quoted),
       processed
@@ -313,7 +313,7 @@ class MappingHowToTest {
 
           Write  .set(Message::id).from(Event::id)
           and    .set(Message::count).from(Event::count)""";
-    final var bare = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), events(""));
+    final var bare = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), events(""));
     assertFalse(bare.success());
     assertTrue(
       bare
@@ -326,7 +326,7 @@ class MappingHowToTest {
     assertEquals(refusal, ApplyColumns.run(ApplyColumns.loader(bareRuntime), "howto.Messages", "run"));
 
     final var words = ".set(Message::id).from(Event::id).set(Message::count).from(Event::count)";
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), events(words));
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), events(words));
     assertTrue(processed.success(), processed.errorMessages());
     assertTrue(processed.generated().containsKey("howto.Messages_MESSAGE"));
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), events(words));
@@ -361,7 +361,7 @@ class MappingHowToTest {
   )
   void everyMapperOfThePair() {
     final var refused = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       receipts("  Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class);")
     );

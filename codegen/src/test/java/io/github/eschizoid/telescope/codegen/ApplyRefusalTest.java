@@ -87,7 +87,7 @@ class ApplyRefusalTest {
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), array);
     assertTrue(plain.success(), plain::errorMessages);
     final var atRuntime = ApplyColumns.run(ApplyColumns.loader(plain), "bad.Use", "run");
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), array);
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), array);
     final var errors = new ArrayList<String>();
     // javac indents each line of a message after the first by two spaces.
     for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));

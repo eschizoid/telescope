@@ -59,7 +59,7 @@ class SameClassUnnamedTest {
         ";\n}\n"
     );
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sourcesOf(q, files.toArray(String[]::new))
     );
@@ -156,7 +156,7 @@ class SameClassUnnamedTest {
   void theChainItselfAndAnotherClassesMapperAreNotAsked() {
     final var q = PACKAGE + ".scu12";
     final var self = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sourcesOf(
         q,
@@ -169,7 +169,7 @@ class SameClassUnnamedTest {
     );
     assertEquals(List.of(), self.errors(), "a chain of a class holding itself compiles");
     final var elsewhere = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sourcesOf(
         PACKAGE + ".scu13",
@@ -200,7 +200,7 @@ class SameClassUnnamedTest {
     final var head =
       "import static io.github.eschizoid.telescope.Telescope.map;\nimport io.github.eschizoid.telescope.conversion.Mapper;\n";
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       ProcessorHarness.source(a + ".XR", "package " + a + ";\npublic record XR(String a, String b) {}\n"),
       ProcessorHarness.source(a + ".S", "package " + a + ";\npublic record S(XR v) {}\n"),

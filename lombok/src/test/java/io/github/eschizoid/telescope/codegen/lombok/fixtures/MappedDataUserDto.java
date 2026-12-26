@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class BridgedDataUserDto {
+public class MappedDataUserDto {
 
   private String id;
   private String email;

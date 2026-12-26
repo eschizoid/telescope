@@ -10,7 +10,7 @@ import static org.hamcrest.Matchers.not;
 
 import io.github.eschizoid.telescope.consumer.Catalog;
 import io.github.eschizoid.telescope.consumer.Order;
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
@@ -214,7 +214,7 @@ class RefusalCauseChainTest {
         .addClasses(Sent.class, Priced.class, Checks.class, Chain.class, Catalogs.class, OutOfStock.class)
         .addClasses(OutOfStockMapper.class, Want.class, Basket.class)
         .addClasses(Held.class, Holding.class, Stock.class)
-        .addAsServiceProvider(BridgeProvider.class.getName(), ShopProviders.ALL)
+        .addAsServiceProvider(MapperProvider.class.getName(), ShopProviders.ALL)
     )
     .overrideConfigKey("quarkus.datasource.db-kind", "h2")
     .overrideConfigKey("quarkus.datasource.jdbc.url", "jdbc:h2:mem:refusal-chain;DB_CLOSE_DELAY=-1")

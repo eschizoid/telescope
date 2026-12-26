@@ -70,7 +70,7 @@ class FromRefusalsTest {
    */
   private static String refusal(final String mappers) {
     final var sources = model(mappers).toArray(JavaFileObject[]::new);
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sources);
     assertFalse(processed.success(), "the processor refuses it");
     final var errors = processed
       .diagnostics()
@@ -251,7 +251,7 @@ class FromRefusalsTest {
         "  Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class);\n}\n"
     );
     final var refused = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       item,
       line,

@@ -1494,7 +1494,7 @@ class MigrationRegressionTest {
     }
 
     /**
-     * Sibling target sharing the BridgeRecB shape but a different class identity — exercises the
+     * Sibling target sharing the MappedRecB shape but a different class identity — exercises the
      * probe's target-mismatch rejection branch.
      */
     public record SiblingTarget(String id, int score) {}

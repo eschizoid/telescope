@@ -90,7 +90,7 @@ class UnnamedMapperRuntimeTest {
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
     assertTrue(plain.success(), () -> "compiles without the processor: " + plain.errorMessages());
     final var runtime = ApplyColumns.run(ApplyColumns.loader(plain), "um.Run", "run");
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sources);
     final var errors = new ArrayList<String>();
     for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));
     assertEquals(1, errors.size(), () -> "the processor refuses the chain: " + errors);

@@ -222,7 +222,7 @@ class ChainProposalsCompileTest {
           "\n}\n"
       );
       final var compiled = ProcessorHarness.compileFully(
-        List.of(new BridgeProcessor()),
+        List.of(new MapperProcessor()),
         List.of(),
         sourcesOf(q + round, files.toArray(String[]::new))
       );

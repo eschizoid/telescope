@@ -44,7 +44,7 @@ import javax.tools.Diagnostic;
 
 /**
  * Shared machinery for the telescope annotation processors ({@link FocusProcessor}, {@link
- * BeanFocusProcessor}, {@link BridgeProcessor}, and any out-of-tree extensions such as the {@code
+ * BeanFocusProcessor}, {@link MapperProcessor}, and any out-of-tree extensions such as the {@code
  * telescope-lombok} module's {@code LombokFocusProcessor}): generated-source emission, the
  * bean-style navigator emit pipeline ({@link #emitBeanNavigator}), and the {@code javax.lang.model}
  * probes (setter/builder discovery, no-arg-constructor and static-factory checks, name casing,
@@ -1009,7 +1009,7 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
 
   /**
    * True when {@code element} (or any of its enclosed fields) carries any of {@link
-   * #LOMBOK_SYNTHESIZING_ANNOTATIONS}. Used by {@code BridgeProcessor} to decide whether emission
+   * #LOMBOK_SYNTHESIZING_ANNOTATIONS}. Used by {@code MapperProcessor} to decide whether emission
    * must be round-deferred. Probed via string FQN, so a graceful {@code false} is returned when
    * Lombok isn't on the consumer's classpath at all.
    *

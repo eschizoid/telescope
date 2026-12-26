@@ -131,7 +131,7 @@ class MapReferenceRefusalTest {
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), array);
     assertTrue(plain.success(), plain::errorMessages);
     final var atRuntime = ApplyColumns.run(ApplyColumns.loader(plain), "mr.Use", "run");
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), array);
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), array);
     final var errors = new ArrayList<String>();
     for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));
     assertEquals(
@@ -145,7 +145,7 @@ class MapReferenceRefusalTest {
   /** The notes the processor gives on compiling {@code mapper} over {@code sent}. */
   private static List<String> notes(final String mapper, final String sent) {
     final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sources(mapper, sent).toArray(JavaFileObject[]::new)
     );

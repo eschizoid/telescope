@@ -20,7 +20,7 @@ module io.github.eschizoid.telescope.benchmarks {
 
   exports io.github.eschizoid.telescope.benchmarks;
 
-  provides io.github.eschizoid.telescope.conversion.BridgeProvider
+  provides io.github.eschizoid.telescope.conversion.MapperProvider
     with
       io.github.eschizoid.telescope.benchmarks.BicMappers_DTOProvider,
       io.github.eschizoid.telescope.benchmarks.CaMappers_COPY_ON_WRITEProvider,

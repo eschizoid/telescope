@@ -50,7 +50,7 @@ class ChainRefusedOnceTest {
   /** Every error javac prints for {@code files}, the processor running. */
   private static List<String> errors(final String q, final String[] files) {
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sourcesOf(PACKAGE + "." + q, files)
     );

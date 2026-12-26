@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope;
 import io.github.eschizoid.telescope.Telescope.Accessor;
 import io.github.eschizoid.telescope.Telescope.MapAccessor;
 import io.github.eschizoid.telescope.conversion.ApplyCode;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
@@ -730,8 +730,8 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
    * from other words.
    */
   private ApplyCode<?, ?> generated(final String field) {
-    final var provider = BridgeRegistry.field(caller, field);
-    ApplyCode<?, ?> code = provider != null && provider.apply() ? (ApplyCode<?, ?>) provider.bridge() : null;
+    final var provider = MapperRegistry.field(caller, field);
+    ApplyCode<?, ?> code = provider != null && provider.apply() ? (ApplyCode<?, ?>) provider.code() : null;
     if (code == null) {
       try {
         final var type = Class.forName(generatedName(field), true, caller.getClassLoader());

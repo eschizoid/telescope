@@ -16,7 +16,7 @@ import java.util.TreeMap;
  * Every held property a change can write is written, by a word at the mapper's own pair or by the
  * sent property of its name, or named in {@code protect}; and every sent property is read, by a
  * word or by the held property of its name, or named in {@code protect} or, sent and not read here
- * on purpose, in {@code ignoring} ({@link ExceptRules}). A held property the persistence mapping
+ * on purpose, in {@code ignoring} ({@link IgnoringRules}). A held property the persistence mapping
  * generates, an identifier with a generator or a version, is written by no change and needs no
  * {@code protect}, and neither does a back-reference nothing sends ({@link
  * EntityFacts#pointsBack}), which an owner's {@code each} fills; one sent at the mapper's own pair
@@ -222,7 +222,7 @@ public final class ApplyRules<T> {
     List<Protect> protects,
     String keyHeld,
     String keySent,
-    List<ExceptRules.Named<T>> excepts
+    List<IgnoringRules.Named<T>> excepts
   ) {
     public Declared {
       excepts = List.copyOf(excepts);
@@ -670,7 +670,7 @@ public final class ApplyRules<T> {
       );
     }
     if (!refusals.isEmpty()) {
-      final var named = new ExceptRules<>(props).refusal(field, sent, declared.excepts(), List.of());
+      final var named = new IgnoringRules<>(props).refusal(field, sent, declared.excepts(), List.of());
       if (named != null) refusals.add(named);
       return new Checked<>(null, String.join("\n\n", refusals));
     }
@@ -695,7 +695,7 @@ public final class ApplyRules<T> {
     );
     if (below != null) pairs.put(own, plan);
     else pairs.remove(own);
-    final var named = new ExceptRules<>(props).refusal(field, sent, declared.excepts(), reads(plan, words));
+    final var named = new IgnoringRules<>(props).refusal(field, sent, declared.excepts(), reads(plan, words));
     if (named != null) return new Checked<>(null, named);
     return new Checked<>(plan, null);
   }
@@ -727,12 +727,12 @@ public final class ApplyRules<T> {
    * Every sent property {@code plan} reads, at its own pair and every pair below it, with what
    * reads it as a refusal names it: the word, or the held property of its name.
    */
-  private List<ExceptRules.Read<T>> reads(final Plan<T> plan, final List<Word<T>> words) {
-    final var reads = new ArrayList<ExceptRules.Read<T>>();
-    if (plan.keySent() != null) reads.add(new ExceptRules.Read<>(plan.sent(), plan.keySent(), "matching(...)"));
+  private List<IgnoringRules.Read<T>> reads(final Plan<T> plan, final List<Word<T>> words) {
+    final var reads = new ArrayList<IgnoringRules.Read<T>>();
+    if (plan.keySent() != null) reads.add(new IgnoringRules.Read<>(plan.sent(), plan.keySent(), "matching(...)"));
     for (final var word : words) {
       if (word.reads() == null) continue;
-      reads.add(new ExceptRules.Read<>(plan.sent(), word.reads(), "set(" + word.written() + ")"));
+      reads.add(new IgnoringRules.Read<>(plan.sent(), word.reads(), "set(" + word.written() + ")"));
     }
     final var plans = new ArrayList<Plan<T>>();
     plans.add(plan);
@@ -753,12 +753,12 @@ public final class ApplyRules<T> {
         };
         if (read == null) continue;
         if (step instanceof Each<T> written) reads.add(
-          new ExceptRules.Read<>(each.sent(), read, "each(" + words.get(written.word()).written() + ", ...)")
+          new IgnoringRules.Read<>(each.sent(), read, "each(" + words.get(written.word()).written() + ", ...)")
         );
         else if (step instanceof EachValue<T> written) reads.add(
-          new ExceptRules.Read<>(each.sent(), read, "each(" + words.get(written.word()).written() + ", ...)")
+          new IgnoringRules.Read<>(each.sent(), read, "each(" + words.get(written.word()).written() + ", ...)")
         );
-        else reads.add(new ExceptRules.Read<>(each.sent(), read, heldName + "." + step.property(), true));
+        else reads.add(new IgnoringRules.Read<>(each.sent(), read, heldName + "." + step.property(), true));
       }
     }
     return reads;

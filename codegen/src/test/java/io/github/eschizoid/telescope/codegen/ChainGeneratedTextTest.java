@@ -69,7 +69,7 @@ class ChainGeneratedTextTest {
       "-Xlint:all"
     );
     final var compilation = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       options,
       sourcesOf(PACKAGE + ".cgtv", CHAINS)
     );
@@ -96,7 +96,7 @@ class ChainGeneratedTextTest {
   @DisplayName("a chain's generated classes describe what their members are, never what they cost")
   void generatedProseMakesNoCostClaim() {
     final var compilation = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sourcesOf(PACKAGE + ".cgtc", CHAINS)
     );
@@ -116,7 +116,7 @@ class ChainGeneratedTextTest {
       }
       // The control: the constant other code calls is still described, so deleting the prose
       // outright is no way to pass.
-      if (!mapper.get().contains("BRIDGE_FN") || !mapper.get().contains("Directly-callable")) {
+      if (!mapper.get().contains("CODE") || !mapper.get().contains("Directly-callable")) {
         failures.add(field + " no longer describes the constant it is called through:\n" + mapper.get());
       }
     }

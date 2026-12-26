@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
-import io.github.eschizoid.telescope.conversion.BridgeFn;
+import io.github.eschizoid.telescope.conversion.MapperCode;
 import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
@@ -10,7 +10,7 @@ import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
-import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
+import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
@@ -487,7 +487,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   private volatile Explanation explanation;
   private volatile Explanation boundExplanation;
   // The generated code's bridge, which holds the text of each lambda; null on the runtime path.
-  private volatile BridgeFn<?, ?> generatedFn;
+  private volatile MapperCode<?, ?> generatedFn;
 
   /**
    * Whether the chain insists every source property is read, as {@code mapStrict} does, and what
@@ -948,7 +948,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     // which the processor knows by place, so nothing here decodes a step.
     final var steps = new ArrayList<Object>();
     for (final var word : words) if (word instanceof ChainWord.FromSource from) steps.addAll(from.steps());
-    final var fn = (BridgeFn<?, ?>) declaration.provider().bridge();
+    final var fn = (MapperCode<?, ?>) declaration.provider().code();
     fn.withFunctions(steps);
     generatedFn = fn;
     final var name = field != null && caller != null ? caller.getSimpleName() + "." + field : unheldName();
@@ -1079,14 +1079,14 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /** What the chain's {@code ignoring} words name, as {@link ReadsAll} takes them. */
-  List<ExceptRules.Named<Type>> exceptNamed() {
-    final var named = new ArrayList<ExceptRules.Named<Type>>();
+  List<IgnoringRules.Named<Type>> exceptNamed() {
+    final var named = new ArrayList<IgnoringRules.Named<Type>>();
     for (final var accessor : reading.excepted()) {
       final Class<?> owner = LambdaIntrospection.receiverClassOf(accessor);
       final var method = LambdaIntrospection.methodNameOf(accessor);
       final var property = READS.propertyRead(owner, method);
       named.add(
-        new ExceptRules.Named<>(owner, property == null ? method : property, owner.getSimpleName() + "::" + method)
+        new IgnoringRules.Named<>(owner, property == null ? method : property, owner.getSimpleName() + "::" + method)
       );
     }
     return named;

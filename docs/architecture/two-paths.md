@@ -15,12 +15,12 @@ use.
 On first use the chain looks for code generated for it:
 
 1. It finds the static field of that class that holds it.
-2. It asks `BridgeRegistry` for the `BridgeProvider` the processor registered for that class and field, through
+2. It asks `MapperRegistry` for the `MapperProvider` the processor registered for that class and field, through
    `ServiceLoader`. "Bridge" is the engine's word for a generated mapper.
 3. It checks that the provider was generated from words of the same kinds. A provider generated from another version of
    the chain, left on the class path after the processor stopped running, is passed over.
 4. With a provider, a `map` chain runs a subclass of `Mapper` the provider builds, whose `map` is one call into the
-   generated code; `BridgeRegistry.specialise` hands the provider the `BridgeGrant` that subclass's constructor needs,
+   generated code; `MapperRegistry.specialise` hands the provider the `MapperGrant` that subclass's constructor needs,
    so no other class can extend `Mapper` that way. An `apply` chain runs the provider's `ApplyCode`.
 5. Without one, `DeepMap` (for `map`) or `Applying` (for `apply`) builds the conversion from the words, and
    `RuntimePaths` logs one warning per class and pair saying why no generated code was found.
@@ -38,7 +38,7 @@ taken there reaches the runtime path as a function and the processor as source t
 - `PairingRules` decides how a pair of property types converts, which properties of a pair match by name, and how a
   container type is viewed.
 - `ChainRules` and `ApplyRules` hold the rules of `map` and `apply`: which target properties must be filled, what a word
-  may name, what a change may write. `ReadsAll` decides what `mapStrict` counts as read, and `ExceptRules` what
+  may name, what a change may write. `ReadsAll` decides what `mapStrict` counts as read, and `IgnoringRules` what
   `ignoring` may name.
 - `ContainerAllocation`, `CollectionLinks`, `CollectionWrites`, `BeanWriteStrategy` and `EntityFacts` decide which class
   a container is rebuilt as, how elements are tied to their owner, how a bean is built and what a persistence mapping

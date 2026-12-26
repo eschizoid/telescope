@@ -54,7 +54,7 @@ module io.github.eschizoid.telescope {
 
   // The code generated for a mapper field registers itself through this SPI, so the field's chain
   // finds it by its class and pair, regardless of the package it was emitted in.
-  uses io.github.eschizoid.telescope.conversion.BridgeProvider;
+  uses io.github.eschizoid.telescope.conversion.MapperProvider;
 
   // A generated @FromMap binder registers itself through this SPI, so fromMap can tell a type with
   // a binder from one without, whichever compilation produced it and in a native image.

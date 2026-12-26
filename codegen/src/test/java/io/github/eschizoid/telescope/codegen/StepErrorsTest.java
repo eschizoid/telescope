@@ -146,7 +146,7 @@ class StepErrorsTest {
   @MethodSource("mistakes")
   @DisplayName("a mistake among the steps is one error, and all the compilation reports")
   void oneError(final String mistake, final String words, final String error) {
-    final var compiled = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), export(words));
+    final var compiled = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), export(words));
     final var reported = compiled
       .diagnostics()
       .stream()
@@ -160,7 +160,7 @@ class StepErrorsTest {
   @DisplayName("steps that fit, a static method among them, compile as they did")
   void stepsThatFit() {
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       export(
         ".set(ExportRow::zip).from(Customer::contact, Contact::address, Address::zip)\n" +
@@ -190,7 +190,7 @@ class StepErrorsTest {
   @DisplayName("a step after one whose value has a wildcard among its type arguments compiles as it did")
   void stepsAfterAWildcard(final String component, final String steps) {
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       ProcessorHarness.source("shop.Named", SHOP + "public interface Named { String zip(); }\n"),
       ProcessorHarness.source(
@@ -229,7 +229,7 @@ class StepErrorsTest {
   @DisplayName("a class named by one letter takes the article said with the letter")
   void oneLetterClass() {
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       ProcessorHarness.source("s.Ad", HEAD + "public record Ad(String zip) {}\n"),
       ProcessorHarness.source("s.S", HEAD + "public record S(String name) {}\n"),

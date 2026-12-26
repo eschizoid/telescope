@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 class DiagnosticWordingTest {
 
   private static Compilation compile(final JavaFileObject... sources) {
-    return ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    return ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sources);
   }
 
   @Test

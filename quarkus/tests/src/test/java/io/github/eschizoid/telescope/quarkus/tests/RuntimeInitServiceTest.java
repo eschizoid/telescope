@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.quarkus.tests.runtimeinit.PricedLines;
@@ -38,7 +38,7 @@ class RuntimeInitServiceTest {
       .addPackage(ShopMappers.class.getPackage())
       .addPackage(PricedLines.class.getPackage())
       .addAsServiceProvider(
-        BridgeProvider.class.getName(),
+        MapperProvider.class.getName(),
         Stream.concat(Stream.of(ShopMappers.PROVIDERS), Stream.of(PricedLines.PROVIDERS)).toArray(String[]::new)
       )
   );

@@ -103,14 +103,14 @@ public class Mapper<A, B> implements Function<A, B> {
    * generated code, for the class the processor generates for a mapper field. That class overrides
    * {@link #map} with one static call into the field's generated code, so a call through the
    * field's constant is a call the JIT resolves to that code and inlines; every other method is
-   * this class's own, and final. {@code grant} is the one {@link BridgeRegistry#specialise} hands
+   * this class's own, and final. {@code grant} is the one {@link MapperRegistry#specialise} hands
    * the field's provider.
    *
    * @throws IllegalArgumentException if {@code grant} is not the one core hands out, or {@code
    *     built} is not a mapper over a generated bridge
    */
-  protected Mapper(final Mapper<A, B> built, final BridgeGrant grant) {
-    if (grant != BridgeGrant.INSTANCE) throw new IllegalArgumentException(
+  protected Mapper(final Mapper<A, B> built, final MapperGrant grant) {
+    if (grant != MapperGrant.INSTANCE) throw new IllegalArgumentException(
       "Only the class generated for a mapper field extends Mapper, with the grant its provider is handed"
     );
     if (!built.generated) throw new IllegalArgumentException(
@@ -277,27 +277,27 @@ public class Mapper<A, B> implements Function<A, B> {
    * map} calls {@code bridge} directly, reporting {@code explainTrail}.
    */
   public static <A, B> Mapper<A, B> ofGenerated(
-    final BridgeFn<A, B> bridge,
+    final MapperCode<A, B> code,
     final Class<A> sourceClass,
     final Class<B> targetClass,
     final List<OpticNode> explainTrail
   ) {
-    final Getter<A, B> getter = bridge::forward;
+    final Getter<A, B> getter = code::forward;
     return new Mapper<>(getter, sourceClass, targetClass, explainTrail, true);
   }
 
   /**
-   * <b>Module-internal seam — NOT public API.</b> As {@link #ofGenerated(BridgeFn, Class, Class,
+   * <b>Module-internal seam — NOT public API.</b> As {@link #ofGenerated(MapperCode, Class, Class,
    * List)}, checked through what {@code checker} builds, as {@link #withChecker} describes.
    */
   public static <A, B> Mapper<A, B> ofGenerated(
-    final BridgeFn<A, B> bridge,
+    final MapperCode<A, B> code,
     final Class<A> sourceClass,
     final Class<B> targetClass,
     final List<OpticNode> explainTrail,
     final Function<Map<Class<?>, Object>, Function<A, B>> checker
   ) {
-    final var plain = ofGenerated(bridge, sourceClass, targetClass, explainTrail);
+    final var plain = ofGenerated(code, sourceClass, targetClass, explainTrail);
     return checker == null ? plain : new Mapper<>(plain, null, plain.explained, plain.explainedBound, checker);
   }
 

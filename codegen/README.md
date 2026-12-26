@@ -83,7 +83,7 @@ The jar registers five processors. You do not pick them one by one. Each one act
 | -------------------- | -------------------------------------------------------------------- | ------------------------------------------------------- |
 | `FocusProcessor`     | `@Focus` on a record                                                 | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder |
 | `BeanFocusProcessor` | `@BeanFocus` on a POJO                                               | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder |
-| `BridgeProcessor`    | a `static final` field holding a `map`, `mapStrict` or `apply` chain | `<Holder>_<FIELD>` mapper or updater                    |
+| `MapperProcessor`    | a `static final` field holding a `map`, `mapStrict` or `apply` chain | `<Holder>_<FIELD>` mapper or updater                    |
 | `FromMapProcessor`   | `@FromMap` on a record or POJO                                       | `<X>FromMap` binder from `Map<String, Object>`          |
 | `FromJsonProcessor`  | telescope-jackson's `@FromJson` on a record or POJO                  | `<X>FromJson` binder read from a `JsonParser`           |
 

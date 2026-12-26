@@ -2,8 +2,8 @@ package io.github.eschizoid.telescope.quarkus.tests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.quarkus.tests.tags.Tag;
 import io.github.eschizoid.telescope.quarkus.tests.tags.TagMappers;
@@ -25,10 +25,10 @@ class GeneratedChainsStartTest {
     .withApplicationRoot(jar ->
       jar
         .addPackage(TagMappers.class.getPackage())
-        .addAsServiceProvider(BridgeProvider.class.getName(), TagMappers.PROVIDERS)
+        .addAsServiceProvider(MapperProvider.class.getName(), TagMappers.PROVIDERS)
     )
-    .setBeforeAllCustomizer(() -> System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true"))
-    .setAfterAllCustomizer(() -> System.clearProperty(BridgeRegistry.REQUIRE_GENERATED));
+    .setBeforeAllCustomizer(() -> System.setProperty(MapperRegistry.REQUIRE_GENERATED, "true"))
+    .setAfterAllCustomizer(() -> System.clearProperty(MapperRegistry.REQUIRE_GENERATED));
 
   @Inject
   Mapper<Tag, TagView> tags;

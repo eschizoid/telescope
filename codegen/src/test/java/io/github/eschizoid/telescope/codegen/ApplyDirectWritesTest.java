@@ -68,7 +68,7 @@ class ApplyDirectWritesTest {
 
   private static ProcessorHarness.Compilation compiled() {
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       ProcessorHarness.source("x.C", SOURCE)
     );
@@ -117,7 +117,7 @@ class ApplyDirectWritesTest {
   @DisplayName("a held class with a static method of a setter's name, taking the object and the value, compiles")
   void staticNamesakeOfASetterCompiles() {
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       ProcessorHarness.source(
         "x.C",
@@ -178,7 +178,7 @@ class ApplyDirectWritesTest {
   @DisplayName("a copied property of a type its package cannot name compiles, as a single object and as an element")
   void unnameableTypeCompiles() {
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       ProcessorHarness.source(
         "hid.Hidden",

@@ -170,7 +170,7 @@ final class MapEntityMatrix {
     final var together = sources(pkg, cells);
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), together.toArray(JavaFileObject[]::new));
     final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       together.toArray(JavaFileObject[]::new)
     );
@@ -183,7 +183,7 @@ final class MapEntityMatrix {
       for (final var cell : cells) {
         final var alone = sources(pkg, List.of(cell)).toArray(JavaFileObject[]::new);
         final var p = ProcessorHarness.compileFully(List.of(), List.of(), alone);
-        final var g = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), alone);
+        final var g = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), alone);
         if (!p.success()) {
           failures.add(cell.label() + ": does not compile: " + first(p.errorMessages()));
           red.add(cell.index());
@@ -195,7 +195,7 @@ final class MapEntityMatrix {
       if (fine.isEmpty()) return new Outcome(cells.size(), unwritten, failures, red.size());
       final var rest = sources(pkg, fine).toArray(JavaFileObject[]::new);
       runtimeColumn = ProcessorHarness.compileFully(List.of(), List.of(), rest);
-      generatedColumn = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), rest);
+      generatedColumn = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), rest);
       assertTrue(runtimeColumn.success() && generatedColumn.success(), "the cells that compile alone compile together");
       compiled.addAll(fine);
     }

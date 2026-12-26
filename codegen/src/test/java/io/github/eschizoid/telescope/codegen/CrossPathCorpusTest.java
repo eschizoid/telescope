@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.MapChain;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.pairing.Columns;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
@@ -3004,7 +3004,7 @@ class CrossPathCorpusTest {
           bean("%1$sA", "", "%1$sMid m"),
           bean("%1$sMid", "", "String label", "%1$sA back"),
           fieldBridge("%1$sMid", "%1$sMidDto", "to(%1$sMid::getLabel, %1$sMidDto::getLabel, %1$sUpFn.class)"),
-          "public class %1$sUpFn implements io.github.eschizoid.telescope.conversion.BridgeFn<String, String> {\n" +
+          "public class %1$sUpFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {\n" +
             "  public String forward(final String s) { return s == null ? null : s.toUpperCase(); }\n" +
             "  public String backward(final String s) { return s == null ? null : s.toLowerCase(); }\n" +
             "}\n",
@@ -5586,7 +5586,7 @@ class CrossPathCorpusTest {
           "public record %1$sInner(%1$sEa status) {}\n",
           fieldBridge("%1$sInner", "%1$sInnerDto", "to(%1$sInner::status, %1$sInnerDto::status, %1$sFn.class)"),
           "public record %1$sInnerDto(%1$sEb status) {}\n",
-          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
+          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.MapperCode<%1$sEa, %1$sEb> {\n" +
             "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
             "  public %1$sEa backward(final %1$sEb b) {\n" +
             "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
@@ -5629,7 +5629,7 @@ class CrossPathCorpusTest {
           "public record %1$sInner(%1$sEa status) {}\n",
           fieldBridge("%1$sInner", "%1$sInnerDto", "to(%1$sInner::status, %1$sInnerDto::status, %1$sFn.class)"),
           "public record %1$sInnerDto(%1$sEb status) {}\n",
-          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
+          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.MapperCode<%1$sEa, %1$sEb> {\n" +
             "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
             "  public %1$sEa backward(final %1$sEb b) {\n" +
             "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
@@ -5653,7 +5653,7 @@ class CrossPathCorpusTest {
           fieldBridge("%1$sInner", "%1$sInnerDto", "to(%1$sInner::status, %1$sInnerDto::status, %1$sFn.class)"),
           "public record %1$sInnerDto(%1$sEb status) {}\n",
           "public record %1$sOtherDto(%1$sEa status) {}\n",
-          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
+          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.MapperCode<%1$sEa, %1$sEb> {\n" +
             "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
             "  public %1$sEa backward(final %1$sEb b) {\n" +
             "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
@@ -5675,7 +5675,7 @@ class CrossPathCorpusTest {
           "public record %1$sMid(%1$sEa status, java.util.List<%1$sSrc> back) {}\n",
           fieldBridge("%1$sMid", "%1$sMidDto", "to(%1$sMid::status, %1$sMidDto::status, %1$sFn.class)"),
           "public record %1$sMidDto(%1$sEb status, java.util.List<%1$sTgt> back) {}\n",
-          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
+          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.MapperCode<%1$sEa, %1$sEb> {\n" +
             "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
             "  public %1$sEa backward(final %1$sEb b) {\n" +
             "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
@@ -6288,12 +6288,12 @@ class CrossPathCorpusTest {
   }
 
   /**
-   * {@code %1$sFn}, a {@code BridgeFn<from, to>} whose forward returns the expression {@code
+   * {@code %1$sFn}, a {@code MapperCode<from, to>} whose forward returns the expression {@code
    * forward} of its argument {@code a}, and whose backward returns {@code backward} of {@code b}.
    */
   private static String transformFn(final String from, final String to, final String forward, final String backward) {
     return (
-      "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<" +
+      "public class %1$sFn implements io.github.eschizoid.telescope.conversion.MapperCode<" +
       from +
       ", " +
       to +
@@ -6549,7 +6549,7 @@ class CrossPathCorpusTest {
         valueBean("%1$sSrc<X>", "java.util.List<X>", "java.util.List.of(1, 2)"),
         transformedField(true, "getValue", "%1$sSrc, %1$sTgt, java.util.List<Object>, Object"),
         valueBean("%1$sTgt", "Object", "\"q\""),
-        "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<Object, String> {\n" +
+        "public class %1$sFn implements io.github.eschizoid.telescope.conversion.MapperCode<Object, String> {\n" +
           "  public static final %1$sFn INSTANCE = new %1$sFn();\n" +
           "  public String forward(final Object a) { return \"any\"; }\n" +
           "  public Integer forward(final java.util.List<Object> a) { return a.size(); }\n" +
@@ -10923,7 +10923,7 @@ class CrossPathCorpusTest {
       .map(code -> source(declaredName(code), head + code))
       .toList();
     final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       all.subList(0, 4).toArray(JavaFileObject[]::new)
     );
@@ -12359,7 +12359,7 @@ class CrossPathCorpusTest {
     "public record %1$sC(String n) {}\n",
     fieldBridge("%1$sC", "%1$sCDto", "to(%1$sC::n, %1$sCDto::n, %1$sCFn.class)"),
     "public record %1$sCDto(String n) {}\n",
-    "public class %1$sCFn implements io.github.eschizoid.telescope.conversion.BridgeFn<String, String> {\n" +
+    "public class %1$sCFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {\n" +
       "  public String forward(final String a) { %1$sLog.LOG.append(\"c;\"); return a; }\n" +
       "  public String backward(final String b) { %1$sLog.LOG.append(\"c;\"); return b; }\n}\n"
   );
@@ -12370,7 +12370,7 @@ class CrossPathCorpusTest {
    */
   private static String loggedValueFn(final String to) {
     return (
-      "public class %1$sVFn implements io.github.eschizoid.telescope.conversion.BridgeFn<String, " +
+      "public class %1$sVFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, " +
       to +
       "> {\n" +
       "  public " +
@@ -12431,7 +12431,7 @@ class CrossPathCorpusTest {
    * converts, each way.
    */
   private static final String LOGGING_FN =
-    "public class %1$sLFn implements io.github.eschizoid.telescope.conversion.BridgeFn<String, String> {\n" +
+    "public class %1$sLFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {\n" +
     "  public static final %1$sLFn INSTANCE = new %1$sLFn();\n" +
     "  public String forward(final String a) { %1$sLog.LOG.append(a + \";\"); return a; }\n" +
     "  public String backward(final String b) { %1$sLog.LOG.append(b + \";\"); return b; }\n}\n";
@@ -14018,7 +14018,7 @@ class CrossPathCorpusTest {
   void chainsOfOneNameIgnoringCaseAreRefused() {
     final var q = PACKAGE + ".mccase";
     final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sourcesOf(
         q,
@@ -14163,7 +14163,7 @@ class CrossPathCorpusTest {
         if (column.equals(p)) {
           // Each field runs code generated for it alone: a provider of its own field names it.
           final var declaring = type.apply(holder);
-          final var own = BridgeRegistry.fields(declaring.getClassLoader())
+          final var own = MapperRegistry.fields(declaring.getClassLoader())
             .stream()
             .anyMatch(provider -> provider.declaringType() == declaring && provider.fieldName().equals(fieldName));
           if (!mapper.explain().generated() || !own) failures.add(entry.getKey() + " has no generated code of its own");
@@ -14631,7 +14631,7 @@ class CrossPathCorpusTest {
     for (final var mistake : mistakes.entrySet()) {
       final var p = "McNo" + cell++;
       final var processed = ProcessorHarness.compileFully(
-        List.of(new BridgeProcessor()),
+        List.of(new MapperProcessor()),
         List.of(),
         chainShop(p, mistake.getValue()).toArray(JavaFileObject[]::new)
       );
@@ -14993,7 +14993,7 @@ class CrossPathCorpusTest {
     for (final var mistake : mistakes.entrySet()) {
       final var p = "McEnNo" + cell++;
       final var processed = ProcessorHarness.compileFully(
-        List.of(new BridgeProcessor()),
+        List.of(new MapperProcessor()),
         List.of(),
         enumShop(p, mistake.getValue()).toArray(JavaFileObject[]::new)
       );
@@ -15049,7 +15049,7 @@ class CrossPathCorpusTest {
    * passes only when the file raises nothing.
    */
   private static ProcessorHarness.Compilation bridged(final JavaFileObject... sources) {
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sources);
     final var warnings = warningsInGenerated(processed);
     assertTrue(warnings.isEmpty(), () -> "the generated code warns:\n  " + String.join("\n  ", warnings));
     return processed;

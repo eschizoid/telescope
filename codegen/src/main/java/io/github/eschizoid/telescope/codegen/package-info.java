@@ -13,7 +13,7 @@
  *   <li>{@link io.github.eschizoid.telescope.codegen.BeanFocusProcessor} — handles {@link
  *       io.github.eschizoid.telescope.annotations.BeanFocus} on JavaBean-style POJOs; emits the
  *       same {@code <Bean>Path<R>} navigator shape with getter/setter-backed accessors.
- *   <li>{@link io.github.eschizoid.telescope.codegen.BridgeProcessor} — compiles every {@code
+ *   <li>{@link io.github.eschizoid.telescope.codegen.MapperProcessor} — compiles every {@code
  *       static final} field holding a {@code map(A.class).to(B.class)} or {@code mapStrict} chain,
  *       or an {@code apply(Sent.class).to(Held.class)} updater, into a class beside the field's
  *       own, named after the field, with the provider that registers it.

@@ -21,7 +21,7 @@ import com.sun.source.util.TreeScanner;
 import com.sun.source.util.Trees;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
-import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
+import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
@@ -74,12 +74,12 @@ import javax.lang.model.util.Elements;
  * so nothing it attributes is a lambda or class body the compiler attributes again later.
  *
  * <p>A converter, a supplier, a default and a constant are each compiled as a small class the
- * reader writes beside the generated class: a {@code BridgeFn} for a conversion, a {@code Supplier}
+ * reader writes beside the generated class: a {@code MapperCode} for a conversion, a {@code Supplier}
  * for a value the target is filled with. The generated class converts through such a class as it
  * converts through a class a word names, so every check the emitter makes on a conversion or a
  * supplier applies to the word unchanged.
  */
-final class FieldRows {
+final class ChainReader {
 
   static final String TELESCOPE_FQN = "io.github.eschizoid.telescope.Telescope";
 
@@ -215,7 +215,7 @@ final class FieldRows {
   private final ProcessingEnvironment env;
   private final Trees trees;
 
-  FieldRows(final ProcessingEnvironment env, final Trees trees) {
+  ChainReader(final ProcessingEnvironment env, final Trees trees) {
     this.env = env;
     this.trees = trees;
   }
@@ -228,7 +228,7 @@ final class FieldRows {
   private BiFunction<TypeElement, String, TypeMirror> writers;
 
   /** These rows, reading what writes a property of a chain's target through {@code writers}. */
-  FieldRows writtenBy(final BiFunction<TypeElement, String, TypeMirror> writers) {
+  ChainReader writtenBy(final BiFunction<TypeElement, String, TypeMirror> writers) {
     this.writers = writers;
     return this;
   }
@@ -524,7 +524,7 @@ final class FieldRows {
         List.of(),
         new PairWalk.Decisions<>() {
           @Override
-          public boolean ownBridge(
+          public boolean ownMapper(
             final TypeMirror s,
             final TypeMirror t,
             final List<PairWalk.Pair<TypeMirror>> around
@@ -798,7 +798,7 @@ final class FieldRows {
     boolean all,
     List<ReadsAll.Path<TypeMirror>> paths,
     List<Handed> wholeFrom,
-    List<ExceptRules.Named<TypeMirror>> excepted,
+    List<IgnoringRules.Named<TypeMirror>> excepted,
     List<String> notes,
     List<String> blind
   ) {}
@@ -822,7 +822,7 @@ final class FieldRows {
     if (chain == null) return null;
     for (final var word : chain.words()) {
       if (!selectedName(word).equals("from")) continue;
-      final var args = word.getArguments().stream().map(FieldRows::unwrappedArgument).toList();
+      final var args = word.getArguments().stream().map(ChainReader::unwrappedArgument).toList();
       final var refused = unknownStep(path.getCompilationUnit(), field, label, args);
       if (refused != null) return refused;
     }
@@ -1875,7 +1875,7 @@ final class FieldRows {
     private final TypeElement source;
     private final TypeElement target;
     private final String pkg;
-    private final String bridgeName;
+    private final String generatedName;
     private final Map<String, String> renames = new LinkedHashMap<>();
     private final Map<String, List<String>> fanouts = new LinkedHashMap<>();
     private final Map<String, String> viaMappers = new LinkedHashMap<>();
@@ -1909,14 +1909,14 @@ final class FieldRows {
       final TypeElement source,
       final TypeElement target,
       final String pkg,
-      final String bridgeName,
+      final String generatedName,
       final String fieldName
     ) {
       this.unit = unit;
       this.source = source;
       this.target = target;
       this.pkg = pkg;
-      this.bridgeName = bridgeName;
+      this.generatedName = generatedName;
       this.fieldName = fieldName;
     }
 
@@ -1950,7 +1950,7 @@ final class FieldRows {
     private final List<Handed> wholeFrom = new ArrayList<>();
 
     /** What the chain's {@code ignoring} words name. */
-    private final List<ExceptRules.Named<TypeMirror>> excepted = new ArrayList<>();
+    private final List<IgnoringRules.Named<TypeMirror>> excepted = new ArrayList<>();
 
     /** The notes of what the chain's words count read without the build seeing the read. */
     private final List<String> readNotes = new ArrayList<>();
@@ -1970,7 +1970,7 @@ final class FieldRows {
         }
         final var property = new ReadsAll<>(props).propertyRead(owner.asType(), method.getSimpleName().toString());
         excepted.add(
-          new ExceptRules.Named<>(
+          new IgnoringRules.Named<>(
             owner.asType(),
             property == null ? method.getSimpleName().toString() : property,
             owner.getSimpleName() + "::" + method.getSimpleName()
@@ -2274,7 +2274,7 @@ final class FieldRows {
             ");\n    if (__fn" +
             i +
             " == null) throw io.github.eschizoid.telescope.ChainValues.unbuilt(\"" +
-            bridgeName +
+            generatedName +
             "\", \"" +
             fieldName +
             "\");\n    return __fn" +
@@ -2289,7 +2289,7 @@ final class FieldRows {
           .append(" != functions.get(")
           .append(functionPlaces.get(i))
           .append(")) throw io.github.eschizoid.telescope.ChainValues.handedTwice(\"")
-          .append(bridgeName)
+          .append(generatedName)
           .append("\", \"")
           .append(fieldName)
           .append("\");\n");

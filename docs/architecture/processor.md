@@ -8,7 +8,7 @@ of them. The user's view is [codegen](../codegen.md). [← AGENTS.md](../../AGEN
 
 | Processor              | Reads                                             | Writes                                                  |
 | ---------------------- | ------------------------------------------------- | ------------------------------------------------------- |
-| `BridgeProcessor`      | a `static final` field initialised by a chain     | `<Declaring>_<FIELD>`, its provider, metadata resources |
+| `MapperProcessor`      | a `static final` field initialised by a chain     | `<Declaring>_<FIELD>`, its provider, metadata resources |
 | `FocusProcessor`       | `@Focus` on a record                              | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder |
 | `BeanFocusProcessor`   | `@BeanFocus` on a bean                            | the same, rebuilding through the bean's write strategy  |
 | `LombokFocusProcessor` | Lombok `@Data`, `@Value` or `@Builder` (`lombok`) | the same navigator and holder                           |
@@ -22,13 +22,13 @@ that is how `codegen` reads `@FromJson` and Lombok's annotations with no depende
 
 ## How a chain is found
 
-`BridgeProcessor` declares `@SupportedAnnotationTypes("*")` and claims nothing, so it sees every type and every other
+`MapperProcessor` declares `@SupportedAnnotationTypes("*")` and claims nothing, so it sees every type and every other
 processor still sees every annotation. It reads each field's initialiser through the javac tree API (`Trees`, from
 `jdk.compiler`) and turns the chain's words into a configuration it emits from. A compiler without that API, such as
 Eclipse's, leaves every chain on the runtime path.
 
 A processor ahead of it that claims every annotation of the first round, as Lombok's does in a module with no other
-annotation, means `BridgeProcessor` is first called in a later round with no root elements. It then finds the
+annotation, means `MapperProcessor` is first called in a later round with no root elements. It then finds the
 compilation's sources through the module elements instead.
 
 For each chain it writes:
@@ -36,8 +36,8 @@ For each chain it writes:
 - the generated class, named by `GeneratedNames`: the declaring class's simple names and the field's, joined by `_`, in
   the declaring class's package. It has a class for each pair below the chain's own. Names in generated source are
   written in full, since a user's class may share a simple name with a telescope type.
-- a `BridgeProvider` registered in `META-INF/services`, which the runtime finds by declaring class and field.
-- a record of the fields it generated code for, under `META-INF/telescope/bridge-fields/`, and of the chains it read and
+- a `MapperProvider` registered in `META-INF/services`, which the runtime finds by declaring class and field.
+- a record of the fields it generated code for, under `META-INF/telescope/mapper-fields/`, and of the chains it read and
   could not generate, under `META-INF/telescope/chains-left/`. These tell a missing provider from a processor that never
   ran, also inside a native image where fields are not read.
 - native-image metadata; see [native image](native-image.md).
@@ -54,7 +54,7 @@ things:
 - **Retry every round.** `LombokFocusProcessor` emits each navigator as soon as the class reads complete: every member
   its Lombok annotations add is visible, not only the getters. It uses `processingOver()` only to turn a class that
   never became readable into an error.
-- **Defer to the final round.** `BridgeProcessor`, `FromMapProcessor` and `BeanFocusProcessor` hold back only the
+- **Defer to the final round.** `MapperProcessor`, `FromMapProcessor` and `BeanFocusProcessor` hold back only the
   classes carrying a Lombok annotation that adds members (`LOMBOK_SYNTHESIZING_ANNOTATIONS`, on the class or on a field)
   and emit them when `processingOver()` is true.
 

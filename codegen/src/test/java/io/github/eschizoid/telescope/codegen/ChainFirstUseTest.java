@@ -55,7 +55,7 @@ class ChainFirstUseTest {
    */
   private static String runGenerated(final JavaFileObject... sources) {
     final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       withPayments(sources)
     );

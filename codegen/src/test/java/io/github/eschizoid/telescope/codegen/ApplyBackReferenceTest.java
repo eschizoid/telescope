@@ -298,7 +298,7 @@ class ApplyBackReferenceTest {
     };
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
     final var atRuntime = ApplyColumns.run(ApplyColumns.loader(plain), "bref.Use", "run");
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sources);
     final var errors = new ArrayList<String>();
     for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));
     final var refusal = """

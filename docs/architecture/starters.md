@@ -9,14 +9,14 @@ feature that copies a piece of the web framework does not belong here. The user'
 
 ## A bean per mapper field
 
-Both starters find the fields the same way: `BridgeRegistry.fields` lists the providers the processor generated, through
-`ServiceLoader`, and `BridgeProvider.field()` gives each field's value. Nothing is scanned and no field is read
+Both starters find the fields the same way: `MapperRegistry.fields` lists the providers the processor generated, through
+`ServiceLoader`, and `MapperProvider.field()` gives each field's value. Nothing is scanned and no field is read
 reflectively, so a private field, which no provider can read, has no bean. A field compiled without the processor has no
 provider and so no bean; each starter explains the missing bean when an injection point asks for one.
 
 - Each bean has the field's declared generic type, as `Mapper<Order, Receipt>` or `Updater<OrderChanges, Order>`, and is
   named after the field as its class writes it (`OrderMappers.RECEIPT`), or by its binary name where another field takes
-  that name. The application's own fields are named first (`BridgeRegistry.beanNames`), so a library's field never
+  that name. The application's own fields are named first (`MapperRegistry.beanNames`), so a library's field never
   renames one of them.
 - A field whose words call a service is bound to the container's one bean of each service and built at startup. No bean,
   or two with none primary, fails startup naming the field, the word and the service, in the words of `EndpointMappers`
@@ -26,7 +26,7 @@ provider and so no bean; each starter explains the missing bean when an injectio
 
 | Job                          | Spring                                                     | Quarkus                                               |
 | ---------------------------- | ---------------------------------------------------------- | ----------------------------------------------------- |
-| register the field beans     | `TelescopeBridgeFields`, a registry post-processor         | the `fieldBeans` build step, synthetic `@Named` beans |
+| register the field beans     | `TelescopeMapperFields`, a registry post-processor         | the `fieldBeans` build step, synthetic `@Named` beans |
 | build a field bean           | static `field` and `bound` factories, handed names as text | `TelescopeFieldCreator`, an ArC `BeanCreator`         |
 | explain a missing bean       | `MissingMapperBeanAnalyzer`, a `FailureAnalyzer`           | the `missingMapperBeans` build step                   |
 | refuse ungenerated fields    | `TelescopeRequireGenerated`                                | the `requireGenerated` step and its runtime class     |

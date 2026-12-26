@@ -14,11 +14,11 @@ import java.util.regex.Pattern;
  * method of the bridge takes them after its own parameters, every call to one of those methods, and
  * to a method of another bridge or service helper that takes services, hands them on by name, each
  * conversion of one element a container policy takes becomes a method building it over the
- * services, and the bridge's {@code BridgeFn} holds them in final fields, with the {@code bind} and
+ * services, and the bridge's {@code MapperCode} holds them in final fields, with the {@code bind} and
  * {@code serviceNeeds} a mapper over it calls.
  *
  * <p>A service is passed by the same name in every bridge, {@link
- * FieldRows#serviceVariable(javax.lang.model.element.TypeElement, javax.lang.model.util.Elements)},
+ * ChainReader#serviceVariable(javax.lang.model.element.TypeElement, javax.lang.model.util.Elements)},
  * so a bridge hands a bridge it calls the services that one takes without renaming them. The text
  * the processor writes for a bridge is regular: one member per line at two spaces, each parameter
  * declared {@code final}, and no other construct of the shapes matched here.
@@ -33,7 +33,7 @@ final class ServiceThreading {
   /**
    * One need a bridge's {@code serviceNeeds()} lists, as Java source. A need with no row stands for
    * every need of the generated class {@code serviceType} names, a mapper compiled apart, read from
-   * its {@code BRIDGE_FN} as it runs, each in {@code in} unless it names a mapper of its own.
+   * its {@code CODE} as it runs, each in {@code in} unless it names a mapper of its own.
    */
   record Need(String serviceType, String row, String in, String explain, String referenced) {
     /** A need of a row that calls a service, which makes no reference. */
@@ -71,7 +71,7 @@ final class ServiceThreading {
    * {@code text}, the source of the bridge {@code simple} in {@code pkg}, threaded with {@code
    * services}; {@code callees} are the other classes whose methods take services, by qualified
    * name, or by the name a helper is called by, and {@code needs} what the bridge's {@code
-   * BridgeFn} lists.
+   * MapperCode} lists.
    *
    * <p>Every static method of the bridge, its nested classes' included, takes all of the bridge's
    * services, and every call or method reference to one hands them on, so nothing has to work out
@@ -424,11 +424,11 @@ final class ServiceThreading {
   }
 
   /**
-   * {@code text} with the bridge's {@code BridgeFn} class holding the services in final fields,
+   * {@code text} with the bridge's {@code MapperCode} class holding the services in final fields,
    * answering {@code serviceNeeds} and {@code bind}, and its constant built bound to none.
    */
   private static String boundFn(final String text, final List<Service> services, final List<Need> needs) {
-    final var header = text.indexOf("  private static final class Fn implements BridgeFn<");
+    final var header = text.indexOf("  private static final class Fn implements MapperCode<");
     if (header < 0) return text;
     final var open = text.indexOf("{\n", header) + 2;
     final var close = text.indexOf("\n  }\n", open);
@@ -455,7 +455,7 @@ final class ServiceThreading {
       }
       methods.append(");\n    }\n\n");
     } else {
-      // The needs of a mapper compiled apart are its own BRIDGE_FN's, in the mapper it is.
+      // The needs of a mapper compiled apart are its own CODE's, in the mapper it is.
       final var need = "io.github.eschizoid.telescope.conversion.ServiceNeeds.Need";
       methods.append("      final var needs = new java.util.ArrayList<").append(need).append(">();\n");
       for (final var each : needs) {
@@ -466,7 +466,7 @@ final class ServiceThreading {
         methods
           .append("      for (final var need : ")
           .append(each.serviceType())
-          .append(".BRIDGE_FN.serviceNeeds()) needs.add(new ")
+          .append(".CODE.serviceNeeds()) needs.add(new ")
           .append(need)
           .append("(need.service(), need.row(), need.in() == null ? ")
           .append(quoted(each.in()))
@@ -476,10 +476,10 @@ final class ServiceThreading {
     }
     methods
       .append("    @Override\n")
-      .append("    public BridgeFn<")
+      .append("    public MapperCode<")
       .append(
         text,
-        header + "  private static final class Fn implements BridgeFn<".length(),
+        header + "  private static final class Fn implements MapperCode<".length(),
         text.indexOf("> {", header)
       )
       .append("> bind(final Object[] services) {\n")

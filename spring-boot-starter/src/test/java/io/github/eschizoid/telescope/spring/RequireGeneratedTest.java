@@ -6,10 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.codegen.BridgeProcessor;
+import io.github.eschizoid.telescope.codegen.MapperProcessor;
 import io.github.eschizoid.telescope.codegen.ProcessorHarness;
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import java.io.IOException;
 import java.net.URL;
@@ -300,12 +300,12 @@ class RequireGeneratedTest {
   @BeforeAll
   static void compile() throws IOException {
     unprocessed = compiled(UNPROCESSED, List.of());
-    processed = compiled(PROCESSED, List.of(new BridgeProcessor()));
-    chains = compiled(CHAINS, List.of(new BridgeProcessor()));
-    generated = compiled(COINS, List.of(new BridgeProcessor()));
-    ungenerated = compiled(COINS, List.of(new BridgeProcessor()));
-    hidden = compiled(HIDDEN, List.of(new BridgeProcessor()));
-    Files.delete(ungenerated.resolve("META-INF/services/" + BridgeProvider.class.getName()));
+    processed = compiled(PROCESSED, List.of(new MapperProcessor()));
+    chains = compiled(CHAINS, List.of(new MapperProcessor()));
+    generated = compiled(COINS, List.of(new MapperProcessor()));
+    ungenerated = compiled(COINS, List.of(new MapperProcessor()));
+    hidden = compiled(HIDDEN, List.of(new MapperProcessor()));
+    Files.delete(ungenerated.resolve("META-INF/services/" + MapperProvider.class.getName()));
   }
 
   /**
@@ -335,7 +335,7 @@ class RequireGeneratedTest {
 
   @AfterEach
   void clear() {
-    System.clearProperty(BridgeRegistry.REQUIRE_GENERATED);
+    System.clearProperty(MapperRegistry.REQUIRE_GENERATED);
   }
 
   private static URLClassLoader loader(final Path dir) throws IOException {
@@ -356,7 +356,7 @@ class RequireGeneratedTest {
   @Test
   @DisplayName("required, an application whose chains all run generated code starts, a private updater's included")
   void requiredAllGeneratedStarts() throws Exception {
-    System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true");
+    System.setProperty(MapperRegistry.REQUIRE_GENERATED, "true");
     try (final var loader = loader(generated)) {
       application(loader, "nk").run(context -> assertNull(context.getStartupFailure()));
     }
@@ -368,7 +368,7 @@ class RequireGeneratedTest {
       " uses, and a private updater that finds its code passes"
   )
   void requiredRefusesTheChainsWithNoGeneratedCode() throws Exception {
-    System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true");
+    System.setProperty(MapperRegistry.REQUIRE_GENERATED, "true");
     final var coin = firstMapRefusal(ungenerated, "nk.Coins", "COIN", "nk.Coin");
     final var tag = firstMapRefusal(ungenerated, "nk.Coins", "TAG", "nk.Coin");
     try (final var loader = loader(ungenerated)) {
@@ -393,7 +393,7 @@ class RequireGeneratedTest {
   @Test
   @DisplayName("required, a mapper held by a private field fails startup saying the field must not be private")
   void requiredRefusesAPrivateMapper() throws Exception {
-    System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true");
+    System.setProperty(MapperRegistry.REQUIRE_GENERATED, "true");
     final var first = firstMapRefusal(hidden, "np.Hidden", "COIN", "np.Coin");
     try (final var loader = loader(hidden)) {
       application(loader, "np").run(context -> {

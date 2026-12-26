@@ -5,4 +5,4 @@ package io.github.eschizoid.telescope.codegen.lombok.fixtures;
  * Lombok-annotated, target is not — exercises the per-side detection (deferral fires because EITHER
  * side carries Lombok, even if only one).
  */
-public record BridgedRecordTarget(String id, String email) {}
+public record MappedRecordTarget(String id, String email) {}

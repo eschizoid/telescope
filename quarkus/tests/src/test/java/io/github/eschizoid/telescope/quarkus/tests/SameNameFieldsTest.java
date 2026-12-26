@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.quarkus.tests.samename.pa.Item;
 import io.github.eschizoid.telescope.quarkus.tests.samename.pa.ItemDto;
@@ -29,7 +29,7 @@ class SameNameFieldsTest {
     jar
       .addPackage(Items.class.getPackage())
       .addPackage(Parts.class.getPackage())
-      .addAsServiceProvider(BridgeProvider.class.getName(), Items.PROVIDER, Parts.PROVIDER)
+      .addAsServiceProvider(MapperProvider.class.getName(), Items.PROVIDER, Parts.PROVIDER)
   );
 
   @Inject

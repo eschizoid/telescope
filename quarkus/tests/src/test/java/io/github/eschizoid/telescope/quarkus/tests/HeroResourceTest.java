@@ -11,7 +11,7 @@ import io.github.eschizoid.telescope.consumer.Customer;
 import io.github.eschizoid.telescope.consumer.Delivery;
 import io.github.eschizoid.telescope.consumer.Order;
 import io.github.eschizoid.telescope.consumer.OrderLine;
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.restassured.http.ContentType;
@@ -51,7 +51,7 @@ class HeroResourceTest {
       jar
         .addPackage(Order.class.getPackage())
         .addClass(Catalogs.class)
-        .addAsServiceProvider(BridgeProvider.class.getName(), ShopProviders.ALL)
+        .addAsServiceProvider(MapperProvider.class.getName(), ShopProviders.ALL)
     )
     .overrideConfigKey("quarkus.datasource.db-kind", "h2")
     .overrideConfigKey("quarkus.datasource.jdbc.url", "jdbc:h2:mem:hero-resource;DB_CLOSE_DELAY=-1")

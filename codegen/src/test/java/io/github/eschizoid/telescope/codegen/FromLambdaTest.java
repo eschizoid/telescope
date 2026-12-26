@@ -199,7 +199,7 @@ class FromLambdaTest {
    * them.
    */
   private static List<String> refusals(final String mappers) {
-    final var compiled = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), clinic(mappers));
+    final var compiled = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), clinic(mappers));
     final var errors = new ArrayList<String>();
     for (final var d : compiled.diagnostics()) {
       if (d.getKind() == Diagnostic.Kind.ERROR) errors.add(d.getMessage(Locale.ROOT).replace("\n  ", "\n"));

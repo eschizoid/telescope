@@ -131,7 +131,7 @@ tasks.jacocoTestReport {
                     "io/github/eschizoid/telescope/internal/pairing/ReadsAll*.class",
                     "io/github/eschizoid/telescope/internal/pairing/ChainRules*.class",
                     "io/github/eschizoid/telescope/internal/pairing/ChainWording*.class",
-                    "io/github/eschizoid/telescope/internal/pairing/ExceptRules*.class",
+                    "io/github/eschizoid/telescope/internal/pairing/IgnoringRules*.class",
                     "io/github/eschizoid/telescope/internal/pairing/ReflectionProps*.class",
                 )
             }

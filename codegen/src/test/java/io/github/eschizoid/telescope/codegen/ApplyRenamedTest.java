@@ -373,7 +373,7 @@ class ApplyRenamedTest {
     final var runtime = ApplyColumns.run(ApplyColumns.loader(plain), "rt.Run", "run").split(" \\| ");
     assertEquals(runtime[0].replace("X.y", "Z.y2").replace("BY_NAME", "RENAMED"), runtime[1], "renamed as by name");
     final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sources.toArray(JavaFileObject[]::new)
     );

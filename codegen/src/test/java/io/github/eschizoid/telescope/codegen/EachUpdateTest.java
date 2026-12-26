@@ -103,7 +103,7 @@ class EachUpdateTest {
     final String model,
     final boolean processed
   ) {
-    final List<Processor> processors = processed ? List.of(new BridgeProcessor()) : List.of();
+    final List<Processor> processors = processed ? List.of(new MapperProcessor()) : List.of();
     return ProcessorHarness.compileFully(
       processors,
       List.of("-parameters"),

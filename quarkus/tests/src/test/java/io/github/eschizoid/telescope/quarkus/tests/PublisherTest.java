@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.publisher.OrderPlaced;
 import io.github.eschizoid.telescope.quarkus.tests.publisher.OrderPlacedMessage;
 import io.github.eschizoid.telescope.quarkus.tests.publisher.OrderShipped;
@@ -31,7 +31,7 @@ class PublisherTest {
   static final QuarkusExtensionTest APP = new QuarkusExtensionTest().withApplicationRoot(jar ->
     jar
       .addPackage(Publisher.class.getPackage())
-      .addAsServiceProvider(BridgeProvider.class.getName(), PublisherMappers.PROVIDERS)
+      .addAsServiceProvider(MapperProvider.class.getName(), PublisherMappers.PROVIDERS)
   );
 
   /** An event no mapper turns into a message. */

@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.shop;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.codegen.BridgeProcessor;
+import io.github.eschizoid.telescope.codegen.MapperProcessor;
 import io.github.eschizoid.telescope.codegen.ProcessorHarness;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import java.io.IOException;
@@ -43,7 +43,7 @@ class ReadmeTest {
 
   /** The processors the build runs; a processor instance serves one compilation. */
   static List<Processor> processors() {
-    return List.of(new BridgeProcessor());
+    return List.of(new MapperProcessor());
   }
 
   /** The words before each Java block that shows part of the mapper interface. */

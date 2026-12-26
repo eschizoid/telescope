@@ -108,7 +108,7 @@ class ChainColumnEdgesTest {
    */
   static List<String> bothColumns(final String q, final String[] files, final Column run)
     throws ReflectiveOperationException {
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sourcesOf(q, files));
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sourcesOf(q, files));
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sourcesOf(q + "r", files));
     assertTrue(plain.success(), plain::errorMessages);
     for (final var error : processed.errors()) {
@@ -174,14 +174,14 @@ class ChainColumnEdgesTest {
     for (final var processors : List.of(true, false)) {
       final var q = PACKAGE + ".celib" + (processors ? "" : "r");
       final var library = ProcessorHarness.compileFully(
-        processors ? List.of(new BridgeProcessor()) : List.of(),
+        processors ? List.of(new MapperProcessor()) : List.of(),
         List.of(),
         sourcesOf(q, join(SHARED_MODELS, holder("Lib", UP, LOUD)))
       );
       assertTrue(library.success(), library::errorMessages);
       final var classPath = written(library);
       final var application = ProcessorHarness.compileFully(
-        processors ? List.of(new BridgeProcessor()) : List.of(),
+        processors ? List.of(new MapperProcessor()) : List.of(),
         List.of("-classpath", classPath + File.pathSeparator + System.getProperty("java.class.path")),
         sourcesOf(q, holder("App", QUIET))
       );
@@ -356,7 +356,7 @@ class ChainColumnEdgesTest {
   void aRefusalOnACycleProposesALambda() throws ReflectiveOperationException {
     final var q = PACKAGE + ".cerc";
     final var refused = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sourcesOf(
         q,

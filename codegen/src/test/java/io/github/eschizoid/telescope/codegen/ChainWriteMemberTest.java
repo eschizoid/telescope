@@ -152,7 +152,7 @@ class ChainWriteMemberTest {
   private static List<String> columns(final String q, final String[] files, final String holder)
     throws ReflectiveOperationException {
     final var options = List.of("-parameters");
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), options, sourcesOf(q, files));
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), options, sourcesOf(q, files));
     final var plain = ProcessorHarness.compileFully(List.of(), options, sourcesOf(q + "r", files));
     assertTrue(plain.success(), plain::errorMessages);
     final var generated = processed.success()

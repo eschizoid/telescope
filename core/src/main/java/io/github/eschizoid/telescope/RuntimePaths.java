@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.NativeImage;
@@ -37,7 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * code: the processor did not compile the class, it did and {@code ServiceLoader} finds no provider
  * for it, or the code on the class path was generated from other words.
  *
- * <p>With the system property {@value BridgeRegistry#REQUIRE_GENERATED} set to {@code true} on the
+ * <p>With the system property {@value MapperRegistry#REQUIRE_GENERATED} set to {@code true} on the
  * JVM, every such chain is refused with an {@link IllegalStateException} naming the field, the pair
  * and the fix.
  *
@@ -105,7 +105,7 @@ final class RuntimePaths {
     @Override
     protected List<Recorded> computeValue(final Class<?> type) {
       final var loader = type.getClassLoader() != null ? type.getClassLoader() : RuntimePaths.class.getClassLoader();
-      final var resource = loader.getResource(BridgeProvider.BRIDGE_FIELDS_PREFIX + type.getName());
+      final var resource = loader.getResource(MapperProvider.MAPPER_FIELDS_PREFIX + type.getName());
       if (resource == null) return List.of();
       try (final var in = resource.openStream()) {
         final var found = new ArrayList<Recorded>();
@@ -132,7 +132,7 @@ final class RuntimePaths {
    */
   private static String providerFix(final Class<?> caller, final String provider) {
     final var module = caller.getModule();
-    final var service = BridgeProvider.class.getName();
+    final var service = MapperProvider.class.getName();
     if (!module.isNamed()) {
       return (
         "Keep META-INF/services/" +
@@ -186,7 +186,7 @@ final class RuntimePaths {
    * such file. The file is no package's, so a named module does not encapsulate it.
    */
   private static List<String> registered(final Module module) {
-    try (final var in = module.getResourceAsStream("META-INF/services/" + BridgeProvider.class.getName())) {
+    try (final var in = module.getResourceAsStream("META-INF/services/" + MapperProvider.class.getName())) {
       if (in == null) return List.of();
       final var found = new ArrayList<String>();
       for (final var line : new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
@@ -265,7 +265,7 @@ final class RuntimePaths {
   static String chainField(final Class<?> caller, final Object chain, final Class<?> source, final Class<?> target) {
     if (caller == null) return null;
     if (NativeImage.IN_IMAGE) {
-      for (final var provider : BridgeRegistry.fields(caller.getClassLoader())) {
+      for (final var provider : MapperRegistry.fields(caller.getClassLoader())) {
         if (provider.declaringType() == caller && provider.field() == chain) return provider.fieldName();
       }
       return null;
@@ -288,7 +288,7 @@ final class RuntimePaths {
    * is the node the declaration found, when it found a reason already. A chain no field holds is
    * said nothing of. Returns the node {@code explain()} reports.
    *
-   * @throws IllegalStateException when {@value BridgeRegistry#REQUIRE_GENERATED} is set and a field
+   * @throws IllegalStateException when {@value MapperRegistry#REQUIRE_GENERATED} is set and a field
    *     holds the chain
    */
   static OpticNode.Declared onChainRuntimePath(
@@ -319,7 +319,7 @@ final class RuntimePaths {
     final var reason = noCode(caller, field, source, target, declared);
     final var why = reason[0];
     final var fix = reason[1];
-    if (Boolean.getBoolean(BridgeRegistry.REQUIRE_GENERATED)) throw new IllegalStateException(
+    if (Boolean.getBoolean(MapperRegistry.REQUIRE_GENERATED)) throw new IllegalStateException(
       PairingMessages.requireGeneratedChainRefusal(subject + " (" + pair + ")", why + "." + fix)
     );
     if (WARNED.get(caller).add(source.getName() + " -> " + target.getName())) LOGGER.log(
@@ -415,7 +415,7 @@ final class RuntimePaths {
    * no generated code, a line each, as {@link Telescope#refuseUngenerated} describes.
    */
   static void refuseUngenerated(final Iterable<String> classes, final ClassLoader loader) {
-    if (!Boolean.getBoolean(BridgeRegistry.REQUIRE_GENERATED)) return;
+    if (!Boolean.getBoolean(MapperRegistry.REQUIRE_GENERATED)) return;
     final var effective = loader != null ? loader : RuntimePaths.class.getClassLoader();
     final var refusals = new ArrayList<String>();
     final var seen = new HashSet<String>();
@@ -458,7 +458,7 @@ final class RuntimePaths {
     @Override
     protected List<String> computeValue(final Class<?> type) {
       final var loader = type.getClassLoader() != null ? type.getClassLoader() : RuntimePaths.class.getClassLoader();
-      final var resource = loader.getResource(BridgeProvider.CHAINS_LEFT_PREFIX + type.getName());
+      final var resource = loader.getResource(MapperProvider.CHAINS_LEFT_PREFIX + type.getName());
       if (resource == null) return List.of();
       try (final var in = resource.openStream()) {
         return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList();

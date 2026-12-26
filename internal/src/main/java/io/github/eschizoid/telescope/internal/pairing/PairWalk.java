@@ -110,7 +110,7 @@ public final class PairWalk<T> {
      * around it, the innermost first, and reads them only for the length of the call. Never asked
      * of the mapper's own pair.
      */
-    boolean ownBridge(T source, T target, List<Pair<T>> around);
+    boolean ownMapper(T source, T target, List<Pair<T>> around);
 
     /**
      * The pairs the cases of the sealed {@code sourceRoot} make with the cases of the sealed {@code
@@ -609,7 +609,7 @@ public final class PairWalk<T> {
         case PairDecision.RecursePair<T> __ -> {
           final var sourceClass = props.rawType(source);
           final var targetClass = props.rawType(target);
-          if (!decisions.ownBridge(sourceClass, targetClass, inward)) pair(sourceClass, targetClass);
+          if (!decisions.ownMapper(sourceClass, targetClass, inward)) pair(sourceClass, targetClass);
         }
         case PairDecision.DispatchCases<T> __ -> sealed(props.rawType(source), props.rawType(target));
         case PairDecision.OptionalToNullable<T> d -> types(d.elementSrc(), d.elementTgt(), componentName + "[*]");

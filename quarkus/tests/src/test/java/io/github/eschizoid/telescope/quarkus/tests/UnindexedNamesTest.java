@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.ownbins.StockMappers;
 import io.github.eschizoid.telescope.quarkus.tests.unindexed.BinNames;
 import io.github.eschizoid.telescope.quarkus.unindexed.stock.Bin;
@@ -25,7 +25,7 @@ class UnindexedNamesTest {
     jar
       .addClasses(BinNames.class)
       .addPackage(StockMappers.class.getPackage())
-      .addAsServiceProvider(BridgeProvider.class.getName(), StockMappers.PROVIDERS)
+      .addAsServiceProvider(MapperProvider.class.getName(), StockMappers.PROVIDERS)
   );
 
   @Inject

@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.quarkus.tests.chains.Box;
 import io.github.eschizoid.telescope.quarkus.tests.chains.ChainMappers;
@@ -38,7 +38,7 @@ class ChainBeansTest {
     jar
       .addClass(Pricers.class)
       .addPackage(ChainMappers.class.getPackage())
-      .addAsServiceProvider(BridgeProvider.class.getName(), ChainMappers.PROVIDERS)
+      .addAsServiceProvider(MapperProvider.class.getName(), ChainMappers.PROVIDERS)
   );
 
   @ApplicationScoped

@@ -19,7 +19,7 @@ import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
-import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
+import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
@@ -179,7 +179,7 @@ final class Applying implements ApplyCode<Object, Object> {
   static Plan plan(final String name, final Class<?> sent, final Class<?> held, final List<ChainWord> words) {
     final var ruleWords = new ArrayList<ApplyRules.Word<Type>>();
     final var protects = new ArrayList<ApplyRules.Protect>();
-    final var excepts = new ArrayList<ExceptRules.Named<Type>>();
+    final var excepts = new ArrayList<IgnoringRules.Named<Type>>();
     final var kept = new ArrayList<ChainWord>();
     final var own = new ArrayList<ServiceNeeds.Need>();
     final var nested = new ArrayList<Object>();
@@ -221,7 +221,7 @@ final class Applying implements ApplyCode<Object, Object> {
             }
             final Class<?> owner = LambdaIntrospection.receiverClassOf(accessor);
             excepts.add(
-              new ExceptRules.Named<>(
+              new IgnoringRules.Named<>(
                 owner,
                 propertyOf(accessor, owner),
                 owner.getSimpleName() + "::" + ApplyChain.nameOf(accessor)

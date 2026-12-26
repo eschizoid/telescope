@@ -18,16 +18,16 @@ import java.util.ServiceLoader;
 import java.util.Set;
 
 /**
- * Package-agnostic lookup of the code generated for a mapper field, over the {@link BridgeProvider}
+ * Package-agnostic lookup of the code generated for a mapper field, over the {@link MapperProvider}
  * {@link ServiceLoader} registry: by the class declaring the field, its name, or its pair. A
  * registration that cannot be loaded is reported and passed over, and every other provider is still
  * read.
  */
-public final class BridgeRegistry {
+public final class MapperRegistry {
 
-  private BridgeRegistry() {}
+  private MapperRegistry() {}
 
-  private static final Logger LOGGER = System.getLogger(BridgeRegistry.class.getName());
+  private static final Logger LOGGER = System.getLogger(MapperRegistry.class.getName());
 
   /**
    * The system property that, set to {@code true} on the JVM, refuses every mapper field that would
@@ -42,15 +42,15 @@ public final class BridgeRegistry {
   /**
    * Codegen-support seam: the binary names of the classes a container initialises at startup when
    * {@link #REQUIRE_GENERATED} is set: every class the processor listed in {@link
-   * BridgeProvider#BRIDGE_FIELD_CLASSES} on {@code loader}, and the class each provider {@code
+   * MapperProvider#MAPPER_FIELD_CLASSES} on {@code loader}, and the class each provider {@code
    * loader} lists declares its field in. A class the processor never ran on is in neither. Reading
    * them initialises no class.
    */
   public static Set<String> recordedClasses(final ClassLoader loader) {
-    final var effective = loader != null ? loader : BridgeRegistry.class.getClassLoader();
+    final var effective = loader != null ? loader : MapperRegistry.class.getClassLoader();
     final var names = new LinkedHashSet<String>();
     try {
-      for (final var list : Collections.list(effective.getResources(BridgeProvider.BRIDGE_FIELD_CLASSES))) {
+      for (final var list : Collections.list(effective.getResources(MapperProvider.MAPPER_FIELD_CLASSES))) {
         try (final var in = list.openStream()) {
           for (final var line : new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList())
             if (!line.isBlank()) names.add(line.strip());
@@ -85,7 +85,7 @@ public final class BridgeRegistry {
    */
   public static void initialiseRecorded(final ClassLoader loader) {
     if (!Boolean.getBoolean(REQUIRE_GENERATED)) return;
-    final var effective = loader != null ? loader : BridgeRegistry.class.getClassLoader();
+    final var effective = loader != null ? loader : MapperRegistry.class.getClassLoader();
     for (final var name : recordedClasses(effective)) {
       try {
         Class.forName(name, true, effective);
@@ -139,15 +139,15 @@ public final class BridgeRegistry {
    * a class's mapper fields are initialised together, so its first chain reads the registry for the
    * rest.
    */
-  private static final ClassValue<List<BridgeProvider>> DECLARED = new ClassValue<>() {
+  private static final ClassValue<List<MapperProvider>> DECLARED = new ClassValue<>() {
     @Override
-    protected List<BridgeProvider> computeValue(final Class<?> declaring) {
+    protected List<MapperProvider> computeValue(final Class<?> declaring) {
       final var loader =
-        declaring.getClassLoader() != null ? declaring.getClassLoader() : BridgeRegistry.class.getClassLoader();
-      final var found = new ArrayList<BridgeProvider>();
-      final var providers = ServiceLoader.load(BridgeProvider.class, loader).iterator();
+        declaring.getClassLoader() != null ? declaring.getClassLoader() : MapperRegistry.class.getClassLoader();
+      final var found = new ArrayList<MapperProvider>();
+      final var providers = ServiceLoader.load(MapperProvider.class, loader).iterator();
       while (true) {
-        final BridgeProvider provider;
+        final MapperProvider provider;
         try {
           if (!providers.hasNext()) break;
           provider = providers.next();
@@ -171,7 +171,7 @@ public final class BridgeRegistry {
     LOGGER.log(
       Level.WARNING,
       () ->
-        "A BridgeProvider registration on the class path cannot be loaded, so it is passed over: " + broken.getMessage()
+        "A MapperProvider registration on the class path cannot be loaded, so it is passed over: " + broken.getMessage()
     );
   }
 
@@ -179,12 +179,12 @@ public final class BridgeRegistry {
    * The mapper a field's chain returns: what {@code provider} makes of {@code built} where {@code
    * ServiceLoader} registered it for the class declaring the field, and {@code built} otherwise.
    */
-  public static Mapper<?, ?> specialise(final BridgeProvider provider, final Mapper<?, ?> built) {
-    return registered(provider) ? provider.forwardMapper(built, BridgeGrant.INSTANCE) : built;
+  public static Mapper<?, ?> specialise(final MapperProvider provider, final Mapper<?, ?> built) {
+    return registered(provider) ? provider.forwardMapper(built, MapperGrant.INSTANCE) : built;
   }
 
   /** Whether {@code provider} is the instance this registry read for its declaring class. */
-  private static boolean registered(final BridgeProvider provider) {
+  private static boolean registered(final MapperProvider provider) {
     final var declaring = provider.declaringType();
     if (declaring == null) return false;
     for (final var each : DECLARED.get(declaring)) if (each == provider) return true;
@@ -197,8 +197,8 @@ public final class BridgeRegistry {
    * which no provider can read. A registration that cannot be loaded says nothing of these fields
    * and is passed over. Reading them initialises no declaring class.
    */
-  public static List<BridgeProvider> fields(final ClassLoader loader) {
-    final var found = new ArrayList<BridgeProvider>();
+  public static List<MapperProvider> fields(final ClassLoader loader) {
+    final var found = new ArrayList<MapperProvider>();
     for (final var provider : providers(loader))
       if (provider.fieldName() != null && provider.fieldType() != null) found.add(provider);
     return List.copyOf(found);
@@ -209,14 +209,14 @@ public final class BridgeRegistry {
    * passed over. A null loader, which a bootstrap class reports, reads through the loader of this
    * class.
    */
-  private static List<BridgeProvider> providers(final ClassLoader loader) {
-    final var found = new ArrayList<BridgeProvider>();
+  private static List<MapperProvider> providers(final ClassLoader loader) {
+    final var found = new ArrayList<MapperProvider>();
     final var providers = ServiceLoader.load(
-      BridgeProvider.class,
-      loader != null ? loader : BridgeRegistry.class.getClassLoader()
+      MapperProvider.class,
+      loader != null ? loader : MapperRegistry.class.getClassLoader()
     ).iterator();
     while (true) {
-      final BridgeProvider provider;
+      final MapperProvider provider;
       try {
         if (!providers.hasNext()) break;
         provider = providers.next();
@@ -230,7 +230,7 @@ public final class BridgeRegistry {
   }
 
   /** The field {@code provider} records as its class writes it, {@code OrderMappers.EDITS}. */
-  public static String beanName(final BridgeProvider provider) {
+  public static String beanName(final MapperProvider provider) {
     return provider.declaringType().getSimpleName() + "." + provider.fieldName();
   }
 
@@ -238,7 +238,7 @@ public final class BridgeRegistry {
    * The field {@code provider} records by its class's binary name, {@code shop.OrderMappers.EDITS},
    * which no other field of the application shares.
    */
-  public static String fullBeanName(final BridgeProvider provider) {
+  public static String fullBeanName(final MapperProvider provider) {
     return provider.declaringType().getName() + "." + provider.fieldName();
   }
 
@@ -248,10 +248,10 @@ public final class BridgeRegistry {
    * does, so two classes of one simple name in two packages each name their beans in full. Iterates
    * in the order of {@code fields}.
    */
-  public static Map<BridgeProvider, String> beanNames(final List<BridgeProvider> fields) {
+  public static Map<MapperProvider, String> beanNames(final List<MapperProvider> fields) {
     final var counts = new HashMap<String, Integer>();
     for (final var field : fields) counts.merge(beanName(field), 1, Integer::sum);
-    final var names = new LinkedHashMap<BridgeProvider, String>();
+    final var names = new LinkedHashMap<MapperProvider, String>();
     for (final var field : fields)
       names.put(field, counts.get(beanName(field)) == 1 ? beanName(field) : fullBeanName(field));
     return names;
@@ -261,7 +261,7 @@ public final class BridgeRegistry {
    * Codegen-support seam: the provider of the mapper field {@code fieldName} of {@code declaring},
    * read through the loader of {@code declaring}, or null where the processor recorded none.
    */
-  public static BridgeProvider field(final Class<?> declaring, final String fieldName) {
+  public static MapperProvider field(final Class<?> declaring, final String fieldName) {
     for (final var provider : DECLARED.get(declaring)) if (fieldName.equals(provider.fieldName())) return provider;
     return null;
   }

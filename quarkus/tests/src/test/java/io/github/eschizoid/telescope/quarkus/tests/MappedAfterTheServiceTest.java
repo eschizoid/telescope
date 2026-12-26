@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.layered.LayeredOrders;
 import io.github.eschizoid.telescope.quarkus.tests.transactions.Customer;
 import io.github.eschizoid.telescope.quarkus.tests.transactions.Order;
@@ -33,7 +33,7 @@ class MappedAfterTheServiceTest {
       jar
         .addPackage(Order.class.getPackage())
         .addPackage(LayeredOrders.class.getPackage())
-        .addAsServiceProvider(BridgeProvider.class.getName(), OrderMappers.PROVIDERS)
+        .addAsServiceProvider(MapperProvider.class.getName(), OrderMappers.PROVIDERS)
     )
     .overrideConfigKey("quarkus.datasource.db-kind", "h2")
     .overrideConfigKey("quarkus.datasource.jdbc.url", "jdbc:h2:mem:mapped-after-the-service;DB_CLOSE_DELAY=-1")

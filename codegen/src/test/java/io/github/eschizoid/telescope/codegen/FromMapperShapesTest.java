@@ -321,7 +321,7 @@ class FromMapperShapesTest {
     // The processor refuses some cells; each refusal names its cell, and the rest are generated.
     final var refusedAt = new TreeMap<String, String>();
     final var all = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of("-Xmaxerrs", "100000"),
       sources(table, q, cells)
     );
@@ -337,7 +337,7 @@ class FromMapperShapesTest {
       .filter(cell -> !refusedAt.containsKey(cell))
       .toList();
     final var generated = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sources(table, q, accepted)
     );

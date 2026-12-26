@@ -123,7 +123,7 @@ the runtime path's speed, and on Spring and Quarkus the field has no bean. Three
   no provider for the class it wrote, or the class on the class path was generated from other words.
 - A mapper built in a method, a lambda or a test is the runtime mapper on purpose, and is not warned on.
 
-The processor records, under `META-INF/telescope/bridge-fields/`, the fields it generated code for, which is how a
+The processor records, under `META-INF/telescope/mapper-fields/`, the fields it generated code for, which is how a
 missing provider is told from a processor that never ran. Inside a native image the fields are not read; the record is,
 and `telescope-core` includes it in the image. So there a field is warned on, and refused when generated code is
 required, only when the record names its pair and no provider is found for it.
@@ -211,7 +211,7 @@ Maven:
 ### Annotation processor ordering with Lombok
 
 Lombok and the telescope processors can sit in any order on the processor path. `telescope-lombok` generates a navigator
-once Lombok has added the class's members, and `BridgeProcessor`, `FromMapProcessor` and `BeanFocusProcessor` wait until
+once Lombok has added the class's members, and `MapperProcessor`, `FromMapProcessor` and `BeanFocusProcessor` wait until
 the final round for a Lombok class. A class counts as a Lombok class when it, or one of its fields, carries a Lombok
 annotation that adds or changes members, e.g. `@Data`, `@Getter` or `@AllArgsConstructor`. The full set is
 `LOMBOK_SYNTHESIZING_ANNOTATIONS` in `AbstractTelescopeProcessor`. A class written in the final round can be called from

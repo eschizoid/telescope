@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.publisher.Publisher;
 import io.github.eschizoid.telescope.quarkus.tests.publisher.PublisherMappers;
 import io.quarkus.test.QuarkusExtensionTest;
@@ -25,7 +25,7 @@ class PublisherDuplicateTest {
     jar
       .addPackage(Publisher.class.getPackage())
       .addAsServiceProvider(
-        BridgeProvider.class.getName(),
+        MapperProvider.class.getName(),
         Stream.concat(Stream.of(PublisherMappers.PROVIDERS), Stream.of(PublisherMappers.SECOND_MESSAGE)).toArray(
           String[]::new
         )

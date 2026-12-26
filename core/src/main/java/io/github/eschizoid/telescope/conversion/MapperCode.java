@@ -12,7 +12,7 @@ import java.util.List;
  * @param <A> the class the chain maps from
  * @param <B> the class the chain maps to
  */
-public interface BridgeFn<A, B> {
+public interface MapperCode<A, B> {
   /** Converts {@code source}, null to null. */
   B forward(A source);
 
@@ -92,7 +92,7 @@ public interface BridgeFn<A, B> {
    *
    * @throws UnsupportedOperationException by default, for a bridge whose rows call no service
    */
-  default BridgeFn<A, B> bind(final Object[] services) {
+  default MapperCode<A, B> bind(final Object[] services) {
     throw new UnsupportedOperationException(getClass().getName() + " calls no service, so there is nothing to bind");
   }
 

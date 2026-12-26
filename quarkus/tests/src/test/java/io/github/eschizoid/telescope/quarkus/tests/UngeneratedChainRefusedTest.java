@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.quarkus.tests.ungenerated.CoinMappers;
 import io.quarkus.test.QuarkusExtensionTest;
 import org.junit.jupiter.api.DisplayName;
@@ -25,8 +25,8 @@ class UngeneratedChainRefusedTest {
   @RegisterExtension
   static final QuarkusExtensionTest APP = new QuarkusExtensionTest()
     .withApplicationRoot(jar -> jar.addPackage(CoinMappers.class.getPackage()))
-    .setBeforeAllCustomizer(() -> System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true"))
-    .setAfterAllCustomizer(() -> System.clearProperty(BridgeRegistry.REQUIRE_GENERATED))
+    .setBeforeAllCustomizer(() -> System.setProperty(MapperRegistry.REQUIRE_GENERATED, "true"))
+    .setAfterAllCustomizer(() -> System.clearProperty(MapperRegistry.REQUIRE_GENERATED))
     .assertException(failure -> {
       final var messages = new StringBuilder();
       for (Throwable cause = failure; cause != null; cause = cause.getCause()) {

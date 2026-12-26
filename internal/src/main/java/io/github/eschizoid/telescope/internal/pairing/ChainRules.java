@@ -424,7 +424,7 @@ public final class ChainRules<T> {
       rows,
       new PairWalk.Decisions<>() {
         @Override
-        public boolean ownBridge(final T s, final T t, final List<PairWalk.Pair<T>> around) {
+        public boolean ownMapper(final T s, final T t, final List<PairWalk.Pair<T>> around) {
           // The chain's own pair met again below it is converted by the chain itself,
           // every word
           // included, as the walk's visit of it already stands for.

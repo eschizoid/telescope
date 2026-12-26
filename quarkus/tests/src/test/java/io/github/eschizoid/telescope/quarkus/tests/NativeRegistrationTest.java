@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Order;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.SummaryMappers;
 import io.github.eschizoid.telescope.quarkus.unindexed.stock.StockMappers;
@@ -35,7 +35,7 @@ class NativeRegistrationTest {
   @RegisterExtension
   static final QuarkusExtensionTest APP = new QuarkusExtensionTest()
     .withApplicationRoot(jar ->
-      jar.addPackage(Order.class.getPackage()).addAsResource("META-INF/services/" + BridgeProvider.class.getName())
+      jar.addPackage(Order.class.getPackage()).addAsResource("META-INF/services/" + MapperProvider.class.getName())
     )
     .addBuildChainCustomizer(chain ->
       chain

@@ -13,7 +13,7 @@ import java.util.List;
  * <p>Implementations must expose a public no-argument constructor for {@code ServiceLoader}
  * instantiation.
  */
-public interface BridgeProvider {
+public interface MapperProvider {
   /**
    * Where the processor records, per class by its binary name, each chain it read and generated no
    * mapper for, as the field's name and why, which the runtime path's warning names.
@@ -25,13 +25,13 @@ public interface BridgeProvider {
    * mapper fields of the class it generated code for, one {@code FIELD source -> target provider}
    * line each, with the binary names of the pair and of the provider.
    */
-  String BRIDGE_FIELDS_PREFIX = "META-INF/telescope/bridge-fields/";
+  String MAPPER_FIELDS_PREFIX = "META-INF/telescope/mapper-fields/";
 
   /**
    * The resource under which the processor lists, one binary name per line, every class it wrote a
-   * record of under {@link #BRIDGE_FIELDS_PREFIX}, one list per compilation.
+   * record of under {@link #MAPPER_FIELDS_PREFIX}, one list per compilation.
    */
-  String BRIDGE_FIELD_CLASSES = "META-INF/telescope/bridge-field-classes";
+  String MAPPER_FIELD_CLASSES = "META-INF/telescope/mapper-field-classes";
 
   /** The bridge's source type — the {@code A} in {@code Telescope<A, B>}. */
   Class<?> sourceType();
@@ -40,10 +40,10 @@ public interface BridgeProvider {
   Class<?> targetType();
 
   /**
-   * The generated code: the {@link BridgeFn} of a {@code map(...).to(...)} chain, or the {@link
+   * The generated code: the {@link MapperCode} of a {@code map(...).to(...)} chain, or the {@link
    * ApplyCode} of an {@code apply(...).to(...)} mapper.
    */
-  Object bridge();
+  Object code();
 
   /**
    * The class whose field declared this mapper. A chain built in that class's static initialiser
@@ -82,7 +82,7 @@ public interface BridgeProvider {
   }
 
   /**
-   * Whether {@link #bridge()} is the {@link ApplyCode} generated for an {@code apply(...).to(...)}
+   * Whether {@link #code()} is the {@link ApplyCode} generated for an {@code apply(...).to(...)}
    * mapper, found only by the field that declares it. Such a provider is also a {@link #chain()}.
    */
   default boolean apply() {
@@ -130,7 +130,7 @@ public interface BridgeProvider {
    * The mapper a field's chain returns: {@code built}, the runtime mapper over the generated code,
    * or the generated class extending it, which {@code grant} lets it construct.
    */
-  default Mapper<?, ?> forwardMapper(final Mapper<?, ?> built, final BridgeGrant grant) {
+  default Mapper<?, ?> forwardMapper(final Mapper<?, ?> built, final MapperGrant grant) {
     return built;
   }
 }

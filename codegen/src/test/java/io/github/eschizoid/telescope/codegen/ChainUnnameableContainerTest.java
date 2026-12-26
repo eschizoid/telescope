@@ -198,7 +198,7 @@ class ChainUnnameableContainerTest {
       holder("M", "  Mapper<Src, Dst> R = map(Src.class).to(Dst.class);\n")
     );
     final var q = PACKAGE + ".cucw";
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sourcesOf(q, files));
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sourcesOf(q, files));
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sourcesOf(q + "r", files));
     assertTrue(plain.success(), plain::errorMessages);
     assertTrue(processed.success(), processed::errorMessages);
@@ -511,7 +511,7 @@ class ChainUnnameableContainerTest {
     final String srcPack,
     final boolean nested
   ) throws ReflectiveOperationException {
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sourcesOf(q, files));
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sourcesOf(q, files));
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sourcesOf(q + "r", files));
     assertTrue(plain.success(), plain::errorMessages);
     final var generated = processed.success()

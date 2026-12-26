@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.chain.Shop.Order;
 import io.github.eschizoid.telescope.chain.Shop.PickList;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.ArrayList;
 import java.util.List;
@@ -162,16 +162,16 @@ class MapChainRuntimePathTest {
   )
   void requiredIsRefused() {
     assumeFalse(IN_IMAGE, "inside a native image the fields of a class are not read, so no field is named");
-    final var previous = System.getProperty(BridgeRegistry.REQUIRE_GENERATED);
-    System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true");
+    final var previous = System.getProperty(MapperRegistry.REQUIRE_GENERATED);
+    System.setProperty(MapperRegistry.REQUIRE_GENERATED, "true");
     try {
       final var refused = assertThrows(IllegalStateException.class, () -> Required.PICK_LIST.map(new Order()));
       assertTrue(refused.getMessage().contains("MapChainRuntimePathTest$Required.PICK_LIST"), refused.getMessage());
       assertTrue(refused.getMessage().contains("telescope-codegen"), refused.getMessage());
       assertFalse(refused.getMessage().contains("@Bridge"), refused.getMessage());
     } finally {
-      if (previous == null) System.clearProperty(BridgeRegistry.REQUIRE_GENERATED);
-      else System.setProperty(BridgeRegistry.REQUIRE_GENERATED, previous);
+      if (previous == null) System.clearProperty(MapperRegistry.REQUIRE_GENERATED);
+      else System.setProperty(MapperRegistry.REQUIRE_GENERATED, previous);
     }
   }
 }

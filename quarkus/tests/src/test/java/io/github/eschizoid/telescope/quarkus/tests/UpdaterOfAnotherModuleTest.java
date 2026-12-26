@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.othermodule.NeedsShelves;
 import io.github.eschizoid.telescope.quarkus.tests.updaters.Shelf;
 import io.github.eschizoid.telescope.quarkus.tests.updaters.ShelfChanges;
@@ -26,7 +26,7 @@ class UpdaterOfAnotherModuleTest {
     .withAdditionalDependency(module ->
       module
         .addPackage(ShelfMappers.class.getPackage())
-        .addAsServiceProvider(BridgeProvider.class.getName(), ShelfMappers.PROVIDERS)
+        .addAsServiceProvider(MapperProvider.class.getName(), ShelfMappers.PROVIDERS)
         .addAsManifestResource(EmptyAsset.INSTANCE, "beans.xml")
     );
 

@@ -1,8 +1,8 @@
 package io.github.eschizoid.telescope.spring;
 
 import io.github.eschizoid.telescope.MapChain;
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import java.util.ArrayList;
@@ -77,7 +77,7 @@ public final class MissingMapperBeanAnalyzer
     if (fields.size() == 1) {
       final var field = fields.keySet().iterator().next();
       final var held = mapperName(field.fieldType(), source, target);
-      final var name = BridgeRegistry.fullBeanName(field);
+      final var name = MapperRegistry.fullBeanName(field);
       return new FailureAnalysis(
         missing + "The mapper " + name + " converts " + pair + ", and its bean is of type " + held + ".",
         "Inject " + held + ".",
@@ -135,7 +135,7 @@ public final class MissingMapperBeanAnalyzer
    * declared as another mapper type than {@code asked}, by the binary name of the field, each with
    * the name the starter gives its bean.
    */
-  private Map<BridgeProvider, String> fieldsOfThePair(
+  private Map<MapperProvider, String> fieldsOfThePair(
     final Class<?> asked,
     final Class<?> source,
     final Class<?> target
@@ -144,14 +144,14 @@ public final class MissingMapperBeanAnalyzer
       beanFactory instanceof ConfigurableBeanFactory configurable
         ? configurable.getBeanClassLoader()
         : MissingMapperBeanAnalyzer.class.getClassLoader();
-    final var beanNames = TelescopeBridgeFields.beanNames(BridgeRegistry.fields(loader), beanFactory);
-    final var found = new ArrayList<BridgeProvider>();
+    final var beanNames = TelescopeMapperFields.beanNames(MapperRegistry.fields(loader), beanFactory);
+    final var found = new ArrayList<MapperProvider>();
     for (final var provider : beanNames.keySet()) {
       if (provider.sourceType() != source || provider.targetType() != target) continue;
       if (provider.fieldType() != asked) found.add(provider);
     }
-    found.sort(Comparator.comparing(BridgeRegistry::fullBeanName));
-    final var named = new LinkedHashMap<BridgeProvider, String>();
+    found.sort(Comparator.comparing(MapperRegistry::fullBeanName));
+    final var named = new LinkedHashMap<MapperProvider, String>();
     for (final var provider : found) named.put(provider, beanNames.get(provider));
     return named;
   }
