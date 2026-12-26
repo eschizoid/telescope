@@ -1208,22 +1208,6 @@ final class ChainColumnRegisters {
       )
     ),
     Map.entry(
-      "SHARED_CONTAINED: Fsw public class FswSrc<T extends Integer> extends FswBase<FswBox<T>> {} into public class FswTgt extends FswBase<FswBox<? extends Number>> {}",
-      new Difference(
-        "refused: $SrcChain.CHAIN: Deep map: component 'v' is handed across unchanged from a side that holds it as io.github.eschizoid.telescope.codegen.$Box<? extends java.lang.Number> to a side that holds it as io.github.eschizoid.telescope.codegen.$Box<T>, whose class fixes the type arguments the value must fit. Nothing shows the value handed across to have arguments of those classes, and a value's type arguments, a container's elements included, are not checked as it is written, so the pair is refused. A value that is not copied across, a copied container's elements included, is held by both sides, so its arguments have to be the receiving side's own or contained by a wildcard there. Give both sides the same type arguments, hold the value through a wildcard such as ? extends, or convert it with a step on 'v', set(...).from(..., step).",
-        "v=$Box[items=[1]], the input's own",
-        "DEFECT: the processor refuses the chain for a value handed back from the target to the source, a direction a chain does not convert, where the runtime path converts it forward as the older lenient form does"
-      )
-    ),
-    Map.entry(
-      "SHARED_CONTAINED: Fsx public class FsxSrc<T extends FsxBox<Integer>> extends FsxBase<T> {} into public class FsxTgt extends FsxBase<FsxBox<? extends Number>> {}",
-      new Difference(
-        "refused: $SrcChain.CHAIN: Deep map: component 'v' is handed across unchanged from a side that holds it as io.github.eschizoid.telescope.codegen.$Box<? extends java.lang.Number> to a side that holds it as T, whose class fixes the type arguments the value must fit. Nothing shows the value handed across to have arguments of those classes, and a value's type arguments, a container's elements included, are not checked as it is written, so the pair is refused. A value that is not copied across, a copied container's elements included, is held by both sides, so its arguments have to be the receiving side's own or contained by a wildcard there. Give both sides the same type arguments, hold the value through a wildcard such as ? extends, or convert it with a step on 'v', set(...).from(..., step).",
-        "v=$Box[items=[1]], the input's own",
-        "DEFECT: the processor refuses the chain for a value handed back from the target to the source, a direction a chain does not convert, where the runtime path converts it forward as the older lenient form does"
-      )
-    ),
-    Map.entry(
       "SOURCES_CLAIMED_TWICE: a fan-out through one two-way conversion, with the runtime rows given the other way round",
       new Difference(
         "#0(x=null, y=null)",
