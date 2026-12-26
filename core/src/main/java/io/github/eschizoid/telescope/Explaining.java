@@ -5,6 +5,7 @@ import io.github.eschizoid.telescope.conversion.Checks;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Traced;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
@@ -134,6 +135,9 @@ final class Explaining {
 
   /** A step of a {@code from} that is a lambda, which a table names and never quotes. */
   static final String LAMBDA = "a lambda";
+
+  /** The note of an {@code each} whose every element sent {@code update} refuses. */
+  static final String UNMATCHED = "unmatched";
 
   /** A value given to an {@code orElse} the running program does not print. */
   static final String A_DEFAULT = "a default";
@@ -456,38 +460,27 @@ final class Explaining {
    * becomes, in the order the target declares them, the word naming it or {@code by name}.
    */
   private static List<Line> constantLines(final MapChain<?, ?> chain, final Context context) {
-    final var named = new LinkedHashMap<String, ChainWord.Constants>();
     final var words = new ArrayList<ChainRules.ConstantWord>();
     for (final var word : chain.words()) {
       if (!(word instanceof ChainWord.Constants constants)) continue;
       final var sources = new ArrayList<String>(constants.sources().size());
       for (final var each : constants.sources()) sources.add(((Enum<?>) each).name());
-      named.put(((Enum<?>) constants.constant()).name(), constants);
       words.add(new ChainRules.ConstantWord(((Enum<?>) constants.constant()).name(), sources));
     }
+    // What the mapper does with each source constant: the row of a target constant names every
+    // source constant the table sends to it, those its words name first, in their order.
     final var table = CHAIN_RULES.constantTable(chain.source(), words);
-    final var renamed = new HashSet<String>();
-    for (final var word : words) renamed.addAll(word.sources());
     final var lines = new ArrayList<Line>();
     for (final var constant : chain.target().getEnumConstants()) {
       final var name = ((Enum<?>) constant).name();
-      final var word = named.get(name);
-      // The source constant of the target's name becomes it too, unless a word sends it elsewhere.
-      final var byName = name.equals(table.get(name)) && !renamed.contains(name);
-      if (word != null) {
-        final var also = byName ? ", and " + chain.source().getSimpleName() + "." + name + " by name" : "";
-        final var sources = new ArrayList<>(
-          words
-            .stream()
-            .filter(w -> w.target().equals(name))
-            .findFirst()
-            .orElseThrow()
-            .sources()
-        );
-        if (byName) sources.add(name);
-        lines.add(new Line(name, List.of(), Comes.of(Kind.CONSTANT, sources).reading(chain.source())));
-      } else if (table.containsValue(name)) lines.add(
-        new Line(name, List.of(), Comes.of(Kind.CONSTANT, List.of(name)).reading(chain.source()))
+      final var sources = new ArrayList<String>();
+      for (final var word : words) if (word.target().equals(name)) sources.addAll(word.sources());
+      for (final var each : chain.source().getEnumConstants()) {
+        final var source = ((Enum<?>) each).name();
+        if (name.equals(table.get(source)) && !sources.contains(source)) sources.add(source);
+      }
+      if (!sources.isEmpty()) lines.add(
+        new Line(name, List.of(), Comes.of(Kind.CONSTANT, sources).reading(chain.source()))
       );
     }
     return lines;
@@ -757,8 +750,24 @@ final class Explaining {
         context,
         pairs
       );
-      case ApplyRules.Each<Type> each -> eachLine(name, plan.words().get(each.word()), held, sent, chain, context);
-      case ApplyRules.EachValue<Type> each -> eachLine(name, plan.words().get(each.word()), held, sent, chain, context);
+      case ApplyRules.Each<Type> each -> eachLine(
+        name,
+        each,
+        plan.words().get(each.word()),
+        held,
+        sent,
+        chain,
+        context
+      );
+      case ApplyRules.EachValue<Type> each -> eachLine(
+        name,
+        each,
+        plan.words().get(each.word()),
+        held,
+        sent,
+        chain,
+        context
+      );
     };
   }
 
@@ -784,19 +793,25 @@ final class Explaining {
     );
   }
 
-  /** The line of the {@code each} {@code word} writing held property {@code name}. */
+  /**
+   * The line of the {@code each} {@code word}, the plan's {@code step}, writing held property
+   * {@code name}; where {@code update} refuses whatever the step sends, the line says so.
+   */
   private static Line eachLine(
     final String name,
+    final ApplyRules.Step<Type> step,
     final ChainWord word,
     final Class<?> held,
     final Class<?> sent,
     final ApplyChain<?, ?> chain,
     final Context context
   ) {
+    final var comes = comes(word, held, sent, chain.caller(), null, null, context.bound);
+    final var element = word instanceof ChainWord.EachEdit each ? each.mapper() : null;
     return new Line(
       name,
       belowWord(word, held, context),
-      comes(word, held, sent, chain.caller(), null, null, context.bound)
+      Applying.updateRefuses(step, element) ? comes.noted(UNMATCHED) : comes
     );
   }
 
@@ -1481,7 +1496,9 @@ final class Explaining {
       );
       return fields;
     }
-    new Walk(recording, fields).block(root(chain, context, new ArrayList<>()), "", null, 0);
+    final var walk = new Walk(recording, fields);
+    walk.block(root(chain, context, new ArrayList<>()), "", null, 0);
+    walk.markRefused();
     // A conversion that records no place, as one that is map itself, shows what it made, whole.
     final var made = recording.result();
     if (fields.isEmpty() && recording.escaped() == null && made != null && made != CheckPlaces.REFUSED) fields.add(
@@ -1510,6 +1527,8 @@ final class Explaining {
 
     private final Checks.Recording recording;
     private final List<Field> fields;
+    // The problems each failed row's place raised, by the row's index.
+    private final Map<Integer, List<Problem>> raised = new HashMap<>();
     // The blocks walked into, by the pair or mapper each is of, for a block met again below itself.
     private final Map<String, List<Line>> above = new HashMap<>();
     private final Set<String> done = new HashSet<>();
@@ -1565,9 +1584,10 @@ final class Explaining {
         final var seen = recording.at(element);
         final var deeper = deeper(element);
         if (nested.isEmpty() || deeper == 0 || (seen != null && seen.failed())) {
-          if (seen != null && done.add(element)) fields.add(
-            field(element, line, seen, read == null ? null : read + element.substring(path.length()), from)
-          );
+          if (seen != null && done.add(element)) {
+            fields.add(field(element, line, seen, read == null ? null : read + element.substring(path.length()), from));
+            if (!seen.problems().isEmpty()) raised.put(fields.size() - 1, seen.problems());
+          }
           if (nested.isEmpty() || deeper == 0) continue;
         }
         if (depth + 1 >= DEPTH) {
@@ -1635,6 +1655,64 @@ final class Explaining {
         if (!outer || (seen != null && seen.failed())) elements.add(each);
       }
       return elements;
+    }
+
+    /**
+     * Moves each problem a row raised to the row of the place it names, where that is another row:
+     * a value refused is marked where it stands, as a service refusing {@code items[1].sku} while
+     * it fills {@code items[1].price} marks {@code items[1].sku}, and the row that raised it says
+     * it was not made for that refusal.
+     */
+    void markRefused() {
+      final var byPlace = new HashMap<String, List<Integer>>();
+      for (var i = 0; i < fields.size(); i++) {
+        final var key = placeKey(fields.get(i).place());
+        if (key != null) byPlace.computeIfAbsent(key, __ -> new ArrayList<>()).add(i);
+      }
+      for (final var entry : raised.entrySet()) {
+        final int origin = entry.getKey();
+        final var own = placeKey(fields.get(origin).place());
+        var kept = false;
+        String movedTo = null;
+        for (final var problem : entry.getValue()) {
+          final var rows = problem.field() == null || problem.field().equals(own) ? null : byPlace.get(problem.field());
+          if (rows == null) {
+            kept = true;
+            continue;
+          }
+          for (final int row : rows) {
+            final var held = fields.get(row);
+            fields.set(
+              row,
+              new Field(
+                Columns.Mark.FAILED,
+                held.path(),
+                held.comes(),
+                null,
+                held.place(),
+                held.value(),
+                problem.reason(),
+                null
+              )
+            );
+            movedTo = held.place();
+          }
+        }
+        if (!kept && movedTo != null) {
+          final var raising = fields.get(origin);
+          fields.set(
+            origin,
+            new Field(Columns.Mark.EMPTY, raising.path(), raising.comes(), null, raising.place(), null, movedTo, null)
+          );
+        }
+      }
+    }
+
+    /** {@code place}, a source place as {@code Order.items[1].sku}, below its class; or null. */
+    private static String placeKey(final String place) {
+      if (place == null) return null;
+      final var dot = place.indexOf('.');
+      return dot < 0 ? null : place.substring(dot + 1);
     }
 
     /** How many places were recorded below {@code path}. */
