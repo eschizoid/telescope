@@ -469,6 +469,18 @@ final class LawsMachine {
     );
   }
 
+  /**
+   * {@code result} with the chain a refused value is led by taken out: inside a native image the
+   * runtime path names a chain by its words, as {@code map(S.class).to(T.class)}, where the
+   * generated code names it by its field.
+   */
+  private static String unled(final String result) {
+    return result.replaceAll(
+      "[\\w$.]+(?:\\([\\w$.]+\\.class\\)\\.to\\([\\w$.]+\\.class\\))? could not make ",
+      "could not make "
+    );
+  }
+
   /** Whether {@code field}, positions taken out, is {@code property} or ends in it at a dot. */
   private static boolean names(final String field, final String property) {
     return field.equals(property) || field.endsWith("." + property);
@@ -585,7 +597,7 @@ final class LawsMachine {
         shown + "\n" + (column == columns.runtime() ? "runtime" : "generated") + " trace: " + wrong
       );
     }
-    if (!rt.result().equals(gen.result())) {
+    if (!unled(rt.result()).equals(unled(gen.result()))) {
       // Two refusals of one value naming different properties break a law of their own.
       final var law = rt.refused() && gen.refused() && expected.startsWith("!") ? "map.paths.first" : "map.paths";
       holds &= fail(report, law, seed, m.pkg(), source, shown);
