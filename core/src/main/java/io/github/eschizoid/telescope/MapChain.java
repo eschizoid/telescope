@@ -708,7 +708,10 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     if (message == null || !(message.contains(" a rebuild can call") || message.startsWith("Cannot write "))) {
       return refused;
     }
-    return new IllegalStateException(ChainWording.inChainWords(label(), message), refused);
+    return new IllegalStateException(
+      ChainWording.inChainWords(label(), message, null, ignoringFrom(), writtenFrom),
+      refused
+    );
   }
 
   /**
@@ -1123,7 +1126,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         }
       );
     }
-    final var checked = RULES.check(name, source, target, keyed, (owner, property) ->
+    final var checked = ignoringRules().check(name, source, target, keyed, (owner, property) ->
       Beans.noWriteMember((Class<?>) owner, property)
     );
     return checked.byName().and(wordReads(name, lambdas, new HashSet<>()));
@@ -1303,7 +1306,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         )
       );
     }
-    final var checked = RULES.check(unheldName(), source, target, keyed, (owner, property) ->
+    final var checked = ignoringRules().check(unheldName(), source, target, keyed, (owner, property) ->
       Beans.noWriteMember((Class<?>) owner, property)
     );
     return checked.byName().and(wordReads(name, lambdas, seen).placedIn(" of " + name));
@@ -1373,7 +1376,10 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       return DeepMap.resolveChainMapper(source, target, all, rows(name, true, false), node, name);
     } catch (final IllegalStateException | IllegalArgumentException refused) {
       if (refused.getMessage() == null || ChainWording.ledBy(name, refused.getMessage())) throw refused;
-      throw new IllegalStateException(ChainWording.inChainWords(name, refused.getMessage()), refused);
+      throw new IllegalStateException(
+        ChainWording.inChainWords(name, refused.getMessage(), null, ignoringFrom(), writtenFrom),
+        refused
+      );
     }
   }
 
@@ -1497,11 +1503,14 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       generated ? null : classMappers(name)
     );
     if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
+    writtenFrom = checked.writtenFrom();
     // The processor has checked what generated code reads, the reads of its lambdas included, so
     // the conversion check runs for it, built here, has nothing of its reads to say.
     if (!generated) refuseUnread(name, checked.byName());
     final var all = inDeclaredOrder(rows, filled);
     for (final var pair : checked.casePairs()) all.add(Cases.cases((Class<?>) pair.source(), (Class<?>) pair.target()));
+    if (reading.all()) for (final var named : exceptNamed())
+      all.add(new LeftAlone((Class<?>) named.owner(), named.property()));
     return all.toArray(MapStep[]::new);
   }
 
@@ -1567,8 +1576,32 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * the refusal proposes must not take, as the processor checks it.
    */
   private ChainRules<Type> rules(final String name) {
-    if (caller == null || name.indexOf('.') < 0) return RULES;
-    return RULES.namesTaken(RuntimePaths.fieldNames(caller)::contains).inClass(caller.getName());
+    final var rules = ignoringRules();
+    if (caller == null || name.indexOf('.') < 0) return rules;
+    return rules.namesTaken(RuntimePaths.fieldNames(caller)::contains).inClass(caller.getName());
+  }
+
+  /**
+   * The source properties, as {@code OrderDto.total}, the chain's last check found filling a
+   * property the target can write, whose {@code ignoring} a refusal therefore does not offer.
+   */
+  private volatile Set<String> writtenFrom = Set.of();
+
+  /**
+   * What comes before the {@code .ignoring(...)} a refusal offers for a property the target gives
+   * no way to write: nothing on a {@code mapStrict} chain, which takes the word, and the chain
+   * written as one on a plain {@code map}.
+   */
+  private String ignoringFrom() {
+    return reading.all() ? "" : "mapStrict(" + source.getSimpleName() + ".class) … ";
+  }
+
+  /**
+   * The shared rules, where a {@code mapStrict} chain's {@code ignoring} names a source property
+   * whose target namesake has no way to be written, which is then left alone.
+   */
+  private ChainRules<Type> ignoringRules() {
+    return reading.all() && !reading.excepted().isEmpty() ? RULES.ignoring(exceptNamed()) : RULES;
   }
 
   /**

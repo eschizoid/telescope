@@ -53,6 +53,9 @@ public final class ChainRules<T> {
    *     processor notes unless an owner's {@code each} in the compilation names the chain, whose
    *     collection fills them
    * @param byName what the chain's pairs of one name read, for a {@code mapStrict}
+   * @param writtenFrom the source properties, each as {@code OrderDto.total} by the simple name of
+   *     its class, that fill a target property the target can write, which no {@code ignoring} may
+   *     name
    * @param <T> the world's type handle
    */
   public record Checked<T>(
@@ -61,16 +64,17 @@ public final class ChainRules<T> {
     List<String> unnamed,
     List<String> notes,
     List<String> elementNotes,
-    ReadsAll.Reads<T> byName
+    ReadsAll.Reads<T> byName,
+    Set<String> writtenFrom
   ) {
     /** What a check found where no pair below the chain is another mapper's. */
     public Checked(final String refusal, final List<PairWalk.Pair<T>> casePairs) {
-      this(refusal, casePairs, List.of(), List.of(), List.of(), ReadsAll.Reads.none());
+      this(refusal, casePairs, List.of(), List.of(), List.of(), ReadsAll.Reads.none(), Set.of());
     }
 
     /** What a check found where another mapper's pairs are refused, with no notes. */
     public Checked(final String refusal, final List<PairWalk.Pair<T>> casePairs, final List<String> unnamed) {
-      this(refusal, casePairs, unnamed, List.of(), List.of(), ReadsAll.Reads.none());
+      this(refusal, casePairs, unnamed, List.of(), List.of(), ReadsAll.Reads.none(), Set.of());
     }
   }
 
@@ -107,22 +111,34 @@ public final class ChainRules<T> {
   private final Predicate<String> taken;
   private final EntityFacts<T> entities;
   private final String carrier;
+  private final List<IgnoringRules.Named<T>> ignored;
 
   public ChainRules(final PropertySystem<T> props) {
-    this(props, name -> false, null, null);
+    this(props, name -> false, null, null, List.of());
   }
 
   private ChainRules(
     final PropertySystem<T> props,
     final Predicate<String> taken,
     final EntityFacts<T> entities,
-    final String carrier
+    final String carrier,
+    final List<IgnoringRules.Named<T>> ignored
   ) {
     this.props = props;
     this.rules = new PairingRules<>(props);
     this.taken = taken;
     this.entities = entities;
     this.carrier = carrier;
+    this.ignored = ignored;
+  }
+
+  /**
+   * These rules, for a {@code mapStrict} chain whose {@code ignoring} names {@code ignored}: a
+   * property of the target that it has no way to write, whose source namesake is named there, is
+   * left alone, pairing with nothing.
+   */
+  public ChainRules<T> ignoring(final List<IgnoringRules.Named<T>> ignored) {
+    return new ChainRules<>(props, taken, entities, carrier, List.copyOf(ignored));
   }
 
   /**
@@ -131,7 +147,7 @@ public final class ChainRules<T> {
    * simple name in two packages are told apart.
    */
   public ChainRules<T> inClass(final String carrier) {
-    return new ChainRules<>(props, taken, entities, carrier);
+    return new ChainRules<>(props, taken, entities, carrier, ignored);
   }
 
   /** Whether {@code other} is declared in the class of the chain labelled {@code field}. */
@@ -161,7 +177,7 @@ public final class ChainRules<T> {
    * field of a name, so a mapper a refusal proposes to declare there takes another.
    */
   public ChainRules<T> namesTaken(final Predicate<String> taken) {
-    return new ChainRules<>(props, taken, entities, carrier);
+    return new ChainRules<>(props, taken, entities, carrier, ignored);
   }
 
   /**
@@ -173,7 +189,7 @@ public final class ChainRules<T> {
    * reference.
    */
   public ChainRules<T> withEntities(final EntityFacts<T> entities) {
-    return new ChainRules<>(props, taken, entities, carrier);
+    return new ChainRules<>(props, taken, entities, carrier, ignored);
   }
 
   /**
@@ -402,6 +418,56 @@ public final class ChainRules<T> {
   }
 
   /**
+   * Whether the property {@code written} of {@code target}, filled by name from {@code read} of
+   * {@code source}, is a class of the JDK the walk would build from the source's properties, as it
+   * builds a record or a bean of its own, and which offers no constructor taking nothing to begin
+   * with: a class of the JDK is compiled without its parameter names and has no {@code builder()},
+   * so such a class is built no way at all, and no one can give it one.
+   */
+  private boolean unmade(final T source, final T target, final Property<T> read, final Property<T> written) {
+    final var made = props.rawType(written.member());
+    if (props.isRecordType(made) || !jdk(made)) return false;
+    if (props.noArgConstructorAccess(made) == PropertySystem.Access.PUBLIC) return false;
+    return rules.decidePair(read.member(), written.member(), written.name()) instanceof PairDecision.RecursePair;
+  }
+
+  /** Whether {@code type} is a class of the JDK. */
+  private boolean jdk(final T type) {
+    final var name = props.typeName(type);
+    return name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("jdk.");
+  }
+
+  /**
+   * The refusal of the chain {@code field} making the JDK class of {@code written} of {@code
+   * target} from {@code read} of {@code source}, which a step of the chain makes instead: written
+   * on the chain itself where the pair is its own, {@code rootSource} into {@code rootTarget}.
+   */
+  private String unmadeRefusal(
+    final String field,
+    final T source,
+    final T target,
+    final Property<T> read,
+    final Property<T> written,
+    final T rootSource,
+    final T rootTarget
+  ) {
+    final var top =
+      props.sameType(props.rawType(source), rootSource) && props.sameType(props.rawType(target), rootTarget);
+    return ChainWording.jdkClassUnmade(
+      field,
+      props.simpleName(target),
+      written.name(),
+      ChainWording.accessor(written.name(), props.isRecordType(target), false),
+      props.simpleName(source),
+      read.name(),
+      ChainWording.accessor(read.name(), props.isRecordType(source), false),
+      props.simpleName(props.rawType(read.member())),
+      props.simpleName(props.rawType(written.member())),
+      top
+    );
+  }
+
+  /**
    * The refusal of a word of {@code field} writing the version of {@code target}, which its
    * persistence provider increments, or null where none does.
    */
@@ -451,6 +517,7 @@ public final class ChainRules<T> {
     if (version != null) return new Checked<>(version, List.of());
     final var filled = new LinkedHashMap<String, Set<String>>();
     final var byName = new HashMap<String, Set<String>>();
+    final var writtenFrom = new HashSet<String>();
     final var otherRefusals = new ArrayList<String>();
     final var refusedPairs = new HashSet<String>();
     final var rootSource = props.rawType(source);
@@ -460,6 +527,7 @@ public final class ChainRules<T> {
     final String[] typesRefusal = { null };
     final List<ChainWording.TypesAt> typesAt = new ArrayList<>(1);
     final String[] referenceRefusal = { null };
+    final String[] unmadeRefusal = { null };
     final var walk = new PairWalk<>(props).walk(
       source,
       target,
@@ -549,6 +617,18 @@ public final class ChainRules<T> {
           final Property<T> written,
           final PairWalk.Via<T> via
         ) {
+          if (unmade(s, t, read, written)) {
+            if (unmadeRefusal[0] == null) unmadeRefusal[0] = unmadeRefusal(
+              field,
+              s,
+              t,
+              read,
+              written,
+              rootSource,
+              rootTarget
+            );
+            return true;
+          }
           if (entities == null) return false;
           // Reached through the owner's collection that points its elements back, the
           // back-reference is the owner's to fill: what the source sends under its name
@@ -593,7 +673,17 @@ public final class ChainRules<T> {
         }
 
         @Override
+        public boolean leftAlone(final T s, final T t, final String name) {
+          if (ignored.isEmpty()) return false;
+          final var ignoring = new IgnoringRules<>(props);
+          return ignoring.cannotBeWritten(t, name, unwritable) && ignoring.names(ignored, s, name);
+        }
+
+        @Override
         public void fills(final T s, final T t, final String sourceProperty, final String targetProperty) {
+          if (!new IgnoringRules<>(props).cannotBeWritten(t, targetProperty, unwritable)) {
+            writtenFrom.add(props.simpleName(props.rawType(s)) + "." + sourceProperty);
+          }
           filled.computeIfAbsent(key(s, t), __ -> new HashSet<>()).add(targetProperty);
           if (sourceProperty.equals(targetProperty)) {
             byName.computeIfAbsent(key(s, t), __ -> new HashSet<>()).add(targetProperty);
@@ -629,6 +719,7 @@ public final class ChainRules<T> {
       );
     }
     if (referenceRefusal[0] != null) return new Checked<>(referenceRefusal[0], List.copyOf(cases));
+    if (unmadeRefusal[0] != null) return new Checked<>(unmadeRefusal[0], List.copyOf(cases));
     if (walk.open()) return new Checked<>(null, List.copyOf(cases));
     final var claimedAtTop = new HashSet<String>();
     for (final var row : rows) {
@@ -754,7 +845,8 @@ public final class ChainRules<T> {
       List.of(),
       List.copyOf(notes),
       List.copyOf(elementNotes),
-      readByName(walk, byName)
+      readByName(walk, byName),
+      Set.copyOf(writtenFrom)
     );
   }
 

@@ -31,6 +31,7 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -1636,12 +1637,29 @@ public final class PairingRules<T> {
     final Set<String> claimedSource,
     final Set<String> claimedTarget
   ) {
+    return matchFields(sourceNames, targetNames, claimedSource, claimedTarget, name -> false);
+  }
+
+  /**
+   * As {@link #matchFields(List, List, Set, Set)}, where a target property no row writes that
+   * {@code leftAlone} answers true for is the target's own: it pairs with nothing and is no
+   * unmatched target either, and the source property of its name stays unread. It is a property the
+   * target has no way to write whose source namesake {@code ignoring} names.
+   */
+  public static MatchResult matchFields(
+    final List<String> sourceNames,
+    final List<String> targetNames,
+    final Set<String> claimedSource,
+    final Set<String> claimedTarget,
+    final Predicate<String> leftAlone
+  ) {
     final var srcNameSet = new LinkedHashSet<>(sourceNames);
     final var matched = new ArrayList<String>();
     final var unmatchedTargets = new ArrayList<String>();
     final var claimedSrcNow = new LinkedHashSet<>(claimedSource);
     for (final var name : targetNames) {
       if (claimedTarget.contains(name)) continue;
+      if (srcNameSet.contains(name) && !claimedSource.contains(name) && leftAlone.test(name)) continue;
       if (srcNameSet.contains(name) && !claimedSource.contains(name)) {
         matched.add(name);
         claimedSrcNow.add(name);

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -468,7 +469,55 @@ public final class ChainWording {
    * null.
    */
   public static String inChainWords(final String field, final String message, final TypesAt at) {
+    return inChainWords(field, message, at, null);
+  }
+
+  /**
+   * {@code message} in the chain's words, as {@link #inChainWords(String, String, TypesAt)}, where
+   * a property the target gives no way to write, filled by name, is offered to {@code ignoring}:
+   * {@code ignoringFrom} is what comes before the {@code .ignoring(...)} the refusal offers, empty
+   * for a {@code mapStrict} chain and {@code mapStrict(Source.class) … } for a plain {@code map},
+   * or null where no {@code ignoring} answers it.
+   */
+  public static String inChainWords(
+    final String field,
+    final String message,
+    final TypesAt at,
+    final String ignoringFrom
+  ) {
+    return inChainWords(field, message, at, ignoringFrom, Set.of());
+  }
+
+  /**
+   * As {@link #inChainWords(String, String, TypesAt, String)}, where {@code writtenFrom} holds the
+   * source properties, as {@code OrderDto.total}, that fill a property the target can write
+   * elsewhere in the chain: an {@code ignoring} of one is refused, so none is offered.
+   */
+  public static String inChainWords(
+    final String field,
+    final String message,
+    final TypesAt at,
+    final String ignoringFrom,
+    final Set<String> writtenFrom
+  ) {
     final var unled = ENGINE_LEAD.matcher(message).replaceFirst("");
+    final var unwritable = UNWRITABLE.matcher(unled);
+    final var byName = READ_BY_NAME.matcher(unled);
+    if (
+      ignoringFrom != null &&
+      at == null &&
+      unwritable.lookingAt() &&
+      byName.find() &&
+      !writtenFrom.contains(byName.group(1).substring(0, byName.group(1).indexOf("::")) + "." + unwritable.group(1))
+    ) {
+      final var property = unwritable.group(1);
+      final var bean = simple(unwritable.group(2));
+      final var setter = "set" + Character.toUpperCase(property.charAt(0)) + property.substring(1);
+      return RefusalLayout.of(field + " cannot write " + property + ": " + bean + " has no " + setter)
+        .write(ignoringFrom + ".ignoring(" + byName.group(1) + ")", bean + " works it out itself")
+        .write("public void " + setter + "(" + UNKNOWN + " " + property + ")", "in " + bean)
+        .text();
+    }
     final var narrowed = NARROWING.matcher(unled);
     if (narrowed.lookingAt()) return narrowing(field, narrowed.group(1), narrowed.group(2), narrowed.group(3), at);
     final var unformatted = TEXT_NEEDS_FORMAT.matcher(unled);
@@ -917,7 +966,7 @@ public final class ChainWording {
    * A class {@code bean} built through its builder, {@code builder}, which has no member taking the
    * properties {@code missing}, with no constructor or setters to write them instead.
    */
-  static String builderCannotCarry(
+  public static String builderCannotCarry(
     final String field,
     final String bean,
     final String builder,
@@ -933,6 +982,9 @@ public final class ChainWording {
     }
     return layout.write(UNKNOWN, "a constructor of every property of " + bean + ", or setters").text();
   }
+
+  /** The source property an unwritable property is read from by name, as the engine names it. */
+  private static final Pattern READ_BY_NAME = Pattern.compile(" It is read by name from (\\S+)\\.$");
 
   /** {@link PairingMessages#beanPropertyUnwritable}, built the one way a chain builds it. */
   private static final Pattern UNWRITABLE = Pattern.compile(
@@ -1194,6 +1246,53 @@ public final class ChainWording {
       "each case mapped to a case"
     );
     return layout.text();
+  }
+
+  /**
+   * The JDK class {@code type} the chain {@code field} would make for the property {@code written}
+   * of {@code owner} from {@code read} of {@code source}, a {@code sourceType}, as it makes a
+   * record or a bean of its own: nobody can give a JDK class a way to be built, so the value is
+   * made in a step, written on the chain where {@code top} says the pair is its own, and in a
+   * mapper of the pair the chain names otherwise. {@code writer} and {@code reader} are the
+   * accessors naming the two properties.
+   */
+  public static String jdkClassUnmade(
+    final String field,
+    final String owner,
+    final String written,
+    final String writer,
+    final String source,
+    final String read,
+    final String reader,
+    final String sourceType,
+    final String type,
+    final boolean top
+  ) {
+    final var step = ".set(" + owner + "::" + writer + ").from(" + source + "::" + reader + ", " + UNKNOWN + ")";
+    return RefusalLayout.of(
+      field +
+        " cannot make " +
+        withArticle(type) +
+        " for " +
+        owner +
+        "." +
+        written +
+        ": telescope builds no class of the JDK from the properties of another"
+    )
+      .side(source + "." + read, sourceType)
+      .side(owner + "." + written, type)
+      .write(
+        step,
+        top
+          ? "a step of yours that makes the " + type
+          : "in the mapper of " +
+            source +
+            " into " +
+            owner +
+            " this chain names, a step of yours that makes the " +
+            type
+      )
+      .text();
   }
 
   /**

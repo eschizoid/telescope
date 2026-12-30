@@ -68,10 +68,27 @@ public final class ApplyWording {
     final String type,
     final String other
   ) {
+    return noSetter(field, path, owner, setter, type, other, null);
+  }
+
+  /**
+   * As {@link #noSetter(String, String, String, String, String, String)}, where the held property
+   * is written from its sent namesake, {@code sent}, as {@code OrderDto::total}, which {@code
+   * ignoring} may name so the held property is left alone; null where a word writes it.
+   */
+  public static String noSetter(
+    final String field,
+    final String path,
+    final String owner,
+    final String setter,
+    final String type,
+    final String other,
+    final String sent
+  ) {
     final var property = path.substring(path.lastIndexOf('.') + 1);
-    final var layout = RefusalLayout.of(
-      field + " cannot write " + place(path) + ": " + owner + " has no " + setter
-    ).write("public void " + setter + "(" + type + " " + property + ")", "in " + owner);
+    final var layout = RefusalLayout.of(field + " cannot write " + place(path) + ": " + owner + " has no " + setter);
+    if (sent != null) layout.write(".ignoring(" + sent + ")", owner + " works it out itself");
+    layout.write("public void " + setter + "(" + type + " " + property + ")", "in " + owner);
     if (other != null) layout.write(other, "");
     return layout.text();
   }
@@ -400,11 +417,19 @@ public final class ApplyWording {
 
   /**
    * A sent property, {@code path}, whose held namesake {@code protect} names: a protect guards its
-   * property, which what is sent never names.
+   * property, which what is sent never names unless {@code ignoring} says nothing reads it; {@code
+   * accessor} names the sent property.
    */
-  public static String protectedSent(final String field, final String path, final String protect, final String sent) {
+  public static String protectedSent(
+    final String field,
+    final String path,
+    final String protect,
+    final String sent,
+    final String accessor
+  ) {
     final var property = path.substring(path.lastIndexOf('.') + 1);
     return RefusalLayout.of(field + " cannot use " + path + ": protect(" + protect + ") says no change writes it")
+      .write(".ignoring(" + accessor + ")", "nothing reads it")
       .write("take " + property + " out of " + sent, "")
       .write("take it out of protect", "")
       .text();

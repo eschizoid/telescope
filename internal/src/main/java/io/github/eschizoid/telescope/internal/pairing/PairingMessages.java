@@ -617,6 +617,21 @@ public final class PairingMessages {
     final String bean,
     final String property
   ) {
+    return beanPropertyUnwritable(source, target, bean, property, null);
+  }
+
+  /**
+   * As {@link #beanPropertyUnwritable(String, String, String, String)}, where {@code read}, as
+   * {@code OrderDto::total}, is the source property of its name the value is read from by name, or
+   * null where a word writes it.
+   */
+  public static String beanPropertyUnwritable(
+    final String source,
+    final String target,
+    final String bean,
+    final String property,
+    final String read
+  ) {
     return (
       source +
       " → " +
@@ -635,7 +650,8 @@ public final class PairingMessages {
       property +
       "', or make it in a step, " +
       STEP +
-      "."
+      "." +
+      (read == null ? "" : " It is read by name from " + read + ".")
     );
   }
 

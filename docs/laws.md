@@ -31,7 +31,8 @@ A chain in a nested class or built in a method runs on the runtime path on purpo
 with the line to write.
 
 **Each property holds what its rule says.** A word fills its property; every other property is filled from the source
-property of its name, by the conversions of [what maps itself](mapping.md#what-maps-itself).
+property of its name, by the conversions of [what maps itself](mapping.md#what-maps-itself). A property the target gives
+no way to write is refused, unless `ignoring` names it: no value is dropped.
 
 ```java
 assertEquals(rule(s), MAP.map(s));

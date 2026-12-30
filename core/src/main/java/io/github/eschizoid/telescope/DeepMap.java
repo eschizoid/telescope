@@ -17,11 +17,13 @@ import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.ResultCheck;
 import io.github.eschizoid.telescope.internal.optics.Iso;
 import io.github.eschizoid.telescope.internal.pairing.BeanWriteStrategy;
+import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.CollectionLinks;
 import io.github.eschizoid.telescope.internal.pairing.ContainerView;
 import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
 import io.github.eschizoid.telescope.internal.pairing.FixedFit;
+import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.PairDecision;
 import io.github.eschizoid.telescope.internal.pairing.Paired;
 import io.github.eschizoid.telescope.internal.pairing.PairedTypes;
@@ -293,6 +295,13 @@ public final class DeepMap {
   /** The classes of a chain as the shared rules read them, to ask whether it makes references. */
   private static final ReflectionProps CHAIN_PROPS = new ReflectionProps();
 
+  private static final IgnoringRules<Type> IGNORING = new IgnoringRules<>(CHAIN_PROPS);
+
+  /** Whether the class {@code owner} has no member that writes {@code property}. */
+  private static boolean noWriteMember(final Type owner, final String property) {
+    return owner instanceof Class<?> cls && Beans.noWriteMember(cls, property);
+  }
+
   /**
    * The forward mapper of a chain's rows: as {@link #resolveForwardMapper(Class, Class, MapStep[],
    * OpticNode, Class)}, with every pair below the chain's own converted by its names, and a refusal
@@ -430,15 +439,18 @@ public final class DeepMap {
   ) {
     final var overrides = new ArrayList<Mapping<?, ?>>();
     final var caseRows = new ArrayList<Cases>();
+    final var leftAlone = new ArrayList<LeftAlone>();
     for (final var step : steps) {
       switch (step) {
         case Mapping<?, ?> m -> overrides.add(m);
         case Cases c -> caseRows.add(c);
+        case LeftAlone l -> leftAlone.add(l);
       }
     }
     final var beanRefl = Reflective.BEANS;
     final var overrideTable = groupOverridesByPair(overrides.toArray(Mapping<?, ?>[]::new), source, target);
     final var cache = new PairCache();
+    cache.leftAlone = List.copyOf(leftAlone);
     cache.services = services;
     cache.checks = checks;
     cache.top = new TypePair(source, target);
@@ -792,7 +804,8 @@ public final class DeepMap {
     final Map<TypePair, List<Mapping<?, ?>>> overrides,
     final Reflective beanRefl,
     final List<OpticNode> out,
-    final Set<TypePair> seen
+    final Set<TypePair> seen,
+    final PairCache cache
   ) {
     final var srcRefl = pickReflective(srcCls, beanRefl);
     final var tgtRefl = pickReflective(tgtCls, beanRefl);
@@ -800,7 +813,8 @@ public final class DeepMap {
       List.of(srcRefl.names(srcCls)),
       List.of(tgtRefl.names(tgtCls)),
       Set.of(),
-      Set.of()
+      Set.of(),
+      name -> cache.leftAlone(srcCls, tgtCls, name)
     );
     for (final var name : match.matched()) {
       final var paired = Reflective.pairedTypes(srcRefl, srcCls, name, tgtRefl, tgtCls, name);
@@ -815,7 +829,7 @@ public final class DeepMap {
         isNestedAutoPair(st, tt, overrides) &&
         seen.add(new TypePair(sc, tc))
       ) {
-        collectNested(sc, tc, prefix + name + ".", overrides, beanRefl, out, seen);
+        collectNested(sc, tc, prefix + name + ".", overrides, beanRefl, out, seen, cache);
         seen.remove(new TypePair(sc, tc));
       } else out.add(fieldNode(prefix + name, prefix + name, st, tt));
     }
@@ -999,7 +1013,13 @@ public final class DeepMap {
           tgtRefl.normalize(written.firstHopName())
         );
       }
-      final var match = PairingRules.matchFields(List.of(srcNames), List.of(tgtNames), claimedSrc, pairedTargets);
+      final var match = PairingRules.matchFields(
+        List.of(srcNames),
+        List.of(tgtNames),
+        claimedSrc,
+        pairedTargets,
+        name -> cache.leftAlone(source, target, name)
+      );
       final var byName = new HashSet<>(match.matched());
       for (final var name : tgtNames) {
         if (claimedTgt.contains(name)) continue;
@@ -1087,7 +1107,8 @@ public final class DeepMap {
             overrides,
             beanRefl,
             trailOut,
-            seen
+            seen,
+            cache
           );
         } else if (trailOut != null) {
           trailOut.add(fieldNode(name, name, autoSrcType, autoTgtType));
@@ -1114,7 +1135,17 @@ public final class DeepMap {
       // writes is tied to its owner, through the owner's adder, remover and the element's
       // back-reference, is decided once here.
       final var ties = PairTies.of(target, source, tgtRefl, srcRefl, byTargetName.values(), overrides, trailOut);
-      refuseUnwritableSetters(source, target, tgtRefl, byTargetName, telescopeWritesTgt, ties.writer(), handedForward);
+      refuseUnwritableSetters(
+        source,
+        target,
+        tgtRefl,
+        byTargetName,
+        telescopeWritesTgt,
+        ties.writer(),
+        handedForward,
+        byName,
+        srcRefl
+      );
       // At a pair building a record, the chain's words are slots of the record's one build.
       final var folded = !cache.checks ? foldedWords(telescopeFixups, byTargetName, source, target, tgtRefl) : null;
       final Iso<S, T> baseIso = assembleIso(
@@ -2754,6 +2785,21 @@ public final class DeepMap {
     private transient String reachingBack;
     // The pair the mapper converts, whose words apply wherever it is reached.
     transient TypePair top;
+    // The source properties a mapStrict chain's ignoring names.
+    transient List<LeftAlone> leftAlone = List.of();
+
+    /**
+     * Whether {@code name} of {@code target} is left alone at the pair of {@code source} and {@code
+     * target}: the target has no way to write it, and the chain's ignoring names the source's
+     * property of its name.
+     */
+    boolean leftAlone(final Class<?> source, final Class<?> target, final String name) {
+      if (leftAlone.isEmpty() || !IGNORING.cannotBeWritten(target, name, DeepMap::noWriteMember)) return false;
+      for (final var each : leftAlone) {
+        if (each.property().equals(name) && each.owner().isAssignableFrom(source)) return true;
+      }
+      return false;
+    }
 
     /**
      * Records that the property being converted is an owner's collection whose elements, of the
@@ -2792,7 +2838,9 @@ public final class DeepMap {
    * property's own type is refused for a property a step fills, and then a setters strategy that
    * has no setter for a property the chain writes, which would drop the value. A property nothing
    * writes is left as the strategy leaves it. A property {@code handed} names is filled by the
-   * source's property of its name, whose type it gives, and its setter is judged by that type.
+   * source's property of its name, whose type it gives, and its setter is judged by that type. A
+   * property in {@code byName} is filled from the source property of its name, which {@code
+   * sourceRefl} reads, and the refusal names that property.
    */
   private static void refuseUnwritableSetters(
     final Class<?> source,
@@ -2801,7 +2849,9 @@ public final class DeepMap {
     final Map<String, FieldStep> steps,
     final Set<String> rowWritten,
     final Beans.BeanWriter<?> narrowed,
-    final Map<String, Type> handed
+    final Map<String, Type> handed,
+    final Set<String> byName,
+    final Reflective sourceRefl
   ) {
     final var writer = narrowed != null ? narrowed : refl.writerFor(target);
     if (writer == null) return;
@@ -2817,18 +2867,31 @@ public final class DeepMap {
       written.add(name);
     }
     written.addAll(rowWritten);
+    if (Beans.strategyOf(writer) == BeanWriteStrategy.BUILDER) {
+      // A property the mapper writes and the builder has no member for would be dropped.
+      final var missing = new ArrayList<String>();
+      for (final var name : written) if (!writer.writes(name)) missing.add(name);
+      if (!missing.isEmpty()) throw new IllegalStateException(Beans.builderCannotCarry(target, missing));
+      return;
+    }
     if (Beans.strategyOf(writer) != BeanWriteStrategy.SETTERS) return;
     for (final var name : written) {
       if (!writer.writes(name)) {
         // A setter left out because it takes no value of the property's type is named for that.
         final var refusal = Beans.setterRefusal(writer, target, name);
         if (refusal != null) throw new IllegalStateException(refusal);
+        final var read = byName.contains(name)
+          ? source.getSimpleName() +
+            "::" +
+            ChainWording.accessor(name, source.isRecord(), sourceRefl.genericType(source, name) == boolean.class)
+          : null;
         throw new IllegalArgumentException(
           PairingMessages.beanPropertyUnwritable(
             source.getSimpleName(),
             target.getSimpleName(),
             PairingMessages.className(target),
-            name
+            name,
+            read
           )
         );
       }

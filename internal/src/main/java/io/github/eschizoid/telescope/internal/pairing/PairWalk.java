@@ -126,6 +126,15 @@ public final class PairWalk<T> {
     default void fills(final T source, final T target, final String sourceProperty, final String targetProperty) {}
 
     /**
+     * Whether the property {@code name} of {@code target} is left alone at the pair of {@code
+     * source} and {@code target}: the target has no way to write it, and {@code ignoring} names the
+     * source's property of its name, which then pairs with nothing.
+     */
+    default boolean leftAlone(final T source, final T target, final String name) {
+      return false;
+    }
+
+    /**
      * Told of each pair of types the shared decision refuses, with its refusal, which leaves the
      * walk open.
      */
@@ -579,7 +588,9 @@ public final class PairWalk<T> {
           }
         }
         final var byName = new HashSet<>(
-          PairingRules.matchFields(names(sourceProperties), names(targetProperties), read, claimed).matched()
+          PairingRules.matchFields(names(sourceProperties), names(targetProperties), read, claimed, name ->
+            decisions.leftAlone(source, target, name)
+          ).matched()
         );
         for (final var targetProperty : targetProperties) {
           final var name = targetProperty.name();

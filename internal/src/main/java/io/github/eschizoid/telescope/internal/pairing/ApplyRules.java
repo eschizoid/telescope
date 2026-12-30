@@ -698,10 +698,19 @@ public final class ApplyRules<T> {
     // A protect guards its property: what is sent never names it.
     final var guarded = new HashSet<String>();
     for (final var entry : protectedHeld.entrySet()) {
-      if (same || !sentProps.containsKey(entry.getKey())) continue;
-      guarded.add(entry.getKey());
-      if (protectedWritten.contains(entry.getKey())) continue;
-      refusals.add(ApplyWording.protectedSent(field, sentName + "." + entry.getKey(), entry.getValue(), sentName));
+      final var name = entry.getKey();
+      if (same || !sentProps.containsKey(name) || excepted.contains(exceptKey(sent, name))) continue;
+      guarded.add(name);
+      if (protectedWritten.contains(name)) continue;
+      refusals.add(
+        ApplyWording.protectedSent(
+          field,
+          sentName + "." + name,
+          entry.getValue(),
+          sentName,
+          sentName + "::" + facts.accessor(sent, name)
+        )
+      );
     }
     for (final var property : sentProps.values()) {
       final var name = property.name();
@@ -732,7 +741,7 @@ public final class ApplyRules<T> {
     if (!refusals.isEmpty()) {
       final var named = new IgnoringRules<>(props).refusal(field, sent, declared.excepts(), List.of());
       if (named != null) refusals.add(named);
-      return new Checked<>(null, String.join("\n\n", refusals));
+      return new Checked<>(null, String.join("\n\n", offered(refusals, sent, steps, pairs)));
     }
     var zeroIsNone = false;
     T keyConverts = null;
@@ -1523,23 +1532,14 @@ public final class ApplyRules<T> {
       final var widen = props.sameType(boxedSent, boxedHeld) ? null : widens(sentType, heldType);
       if (widen == null && !props.sameType(boxedSent, boxedHeld)) {
         if (chains.convertsAsValue(sentType, heldType, name)) {
-          converted(field, path, held, property, sentKey, sentType, protect, refusals, steps);
+          converted(field, path, held, sent, property, sentKey, sentType, protect, refusals, steps, excepted);
           return;
         }
         differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, top, sentKey, refusals);
         return;
       }
       if (!facts.setter(held, name)) {
-        refusals.add(
-          ApplyWording.noSetter(
-            field,
-            path,
-            props.simpleName(held),
-            setter(name),
-            chains.shown(property.declared()),
-            protect
-          )
-        );
+        unwritable(field, path, held, sent, property, sentKey, protect, refusals, excepted);
         return;
       }
       steps.add(new Copy<>(name, sentKey, heldType, props.isPrimitive(heldType), false, widen, null));
@@ -1547,16 +1547,7 @@ public final class ApplyRules<T> {
     }
     if (props.isAssignable(sentType, heldType) && !nestable(heldType)) {
       if (!facts.setter(held, name)) {
-        refusals.add(
-          ApplyWording.noSetter(
-            field,
-            path,
-            props.simpleName(held),
-            setter(name),
-            chains.shown(property.declared()),
-            protect
-          )
-        );
+        unwritable(field, path, held, sent, property, sentKey, protect, refusals, excepted);
         return;
       }
       steps.add(new Copy<>(name, sentKey, heldType, false, false, null, null));
@@ -1566,7 +1557,7 @@ public final class ApplyRules<T> {
     // text into an enum, a number or a boolean, an enum by its constants' names, a wider number, a
     // value into an Optional and out of one.
     if (!(nestable(heldType) && nestable(sentType)) && chains.convertsAsValue(sentType, heldType, name)) {
-      converted(field, path, held, property, sentKey, sentType, protect, refusals, steps);
+      converted(field, path, held, sent, property, sentKey, sentType, protect, refusals, steps, excepted);
       return;
     }
     if (nestable(heldType) && nestable(sentType)) {
@@ -1590,16 +1581,7 @@ public final class ApplyRules<T> {
         return;
       }
       if (!facts.setter(held, name)) {
-        refusals.add(
-          ApplyWording.noSetter(
-            field,
-            path,
-            props.simpleName(held),
-            setter(name),
-            chains.shown(property.declared()),
-            protect
-          )
-        );
+        unwritable(field, path, held, sent, property, sentKey, protect, refusals, excepted);
         return;
       }
       // Below the mapper's own pair no word reaches. A mutable object of the sender's becomes part
@@ -1658,29 +1640,112 @@ public final class ApplyRules<T> {
     final String field,
     final String path,
     final T held,
+    final T sent,
     final Property<T> property,
     final String sentKey,
     final T sentType,
     final String protect,
     final List<String> refusals,
-    final List<Step<T>> steps
+    final List<Step<T>> steps,
+    final Set<String> excepted
   ) {
     final var name = property.name();
     final var heldType = property.member();
     if (!facts.setter(held, name)) {
-      refusals.add(
-        ApplyWording.noSetter(
-          field,
-          path,
-          props.simpleName(held),
-          setter(name),
-          chains.shown(property.declared()),
-          protect
-        )
-      );
+      unwritable(field, path, held, sent, property, sentKey, protect, refusals, excepted);
       return;
     }
     steps.add(new Copy<>(name, sentKey, heldType, props.isPrimitive(heldType), false, null, sentType));
+  }
+
+  /**
+   * The held {@code property} of {@code held}, which has no setter for it, written from its sent
+   * namesake {@code sentKey} of {@code sent}: left alone where {@code ignoring} names the sent
+   * property, which nothing then reads, and refused otherwise, offering that {@code ignoring}.
+   */
+  private void unwritable(
+    final String field,
+    final String path,
+    final T held,
+    final T sent,
+    final Property<T> property,
+    final String sentKey,
+    final String protect,
+    final List<String> refusals,
+    final Set<String> excepted
+  ) {
+    final var key = exceptKey(sent, sentKey);
+    if (excepted.contains(key)) return;
+    final var shown = chains.shown(property.declared());
+    final var owner = props.simpleName(held);
+    final var setter = setter(property.name());
+    final var named = props.simpleName(sent) + "::" + facts.accessor(sent, sentKey);
+    refusals.add(
+      OFFER +
+        key +
+        OFFER +
+        ApplyWording.noSetter(field, path, owner, setter, shown, protect, named) +
+        OFFER +
+        ApplyWording.noSetter(field, path, owner, setter, shown, protect)
+    );
+  }
+
+  /**
+   * Leads a refusal offering {@code ignoring} for a sent property, then the sent property's key,
+   * the refusal with the offer and the refusal without it, each after another: an {@code ignoring}
+   * answers it only where nothing else reads that property.
+   */
+  private static final String OFFER = "\u0000";
+
+  /**
+   * {@code refusals} of the change of {@code sent}, each a refusal {@link #OFFER} leads offering
+   * its {@code ignoring} only where no step of {@code steps}, or of a plan among {@code pairs},
+   * reads the sent property it names: there the {@code ignoring} leaves the held property alone and
+   * is refused nowhere else.
+   */
+  private List<String> offered(
+    final List<String> refusals,
+    final T sent,
+    final List<Step<T>> steps,
+    final Map<String, Plan<T>> pairs
+  ) {
+    final var reads = new HashSet<String>();
+    for (final var step : steps) {
+      final var read = sentOf(step);
+      if (read != null) reads.add(exceptKey(sent, read));
+    }
+    for (final var plan : pairs.values()) {
+      if (plan == null) continue;
+      for (final var step : plan.steps()) {
+        final var read = sentOf(step);
+        if (read != null) reads.add(exceptKey(plan.sent(), read));
+      }
+    }
+    final var out = new ArrayList<String>(refusals.size());
+    for (final var refusal : refusals) {
+      if (!refusal.startsWith(OFFER)) {
+        out.add(refusal);
+        continue;
+      }
+      final var parts = refusal.substring(OFFER.length()).split(OFFER, -1);
+      out.add(reads.contains(parts[0]) ? parts[2] : parts[1]);
+    }
+    return out;
+  }
+
+  /** The sent property {@code step} reads, or null where it reads none by name. */
+  private static <T> String sentOf(final Step<T> step) {
+    return switch (step) {
+      case Copy<T> copy -> copy.sent();
+      case Nested<T> nested -> nested.sent();
+      case Values<T> values -> values.sent();
+      case Entries<T> entries -> entries.sent();
+      case Refer<T> refer -> refer.sent();
+      case Each<T> written -> written.sent();
+      case EachValue<T> written -> written.sent();
+      case Worded<T> __ -> null;
+      case Defaulted<T> defaulted -> defaulted.sent();
+    };
   }
 
   /**

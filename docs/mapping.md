@@ -137,6 +137,12 @@ getter does, are judged by the value the source hands the setter: a check of a v
 so `setTags(List<String>)` behind an `Object` getter refuses an `Object` source by name. A setter taking a primitive
 behind a boxed getter refuses a null.
 
+A property the target gives no way to write is refused, unless `ignoring` names it. A way to write it is a setter, a
+constructor parameter or a builder method. Where the target has none, the build stops and names it, and no value is
+dropped. Where the target works the value out itself, as a total adding up its lines, `mapStrict` with
+`.ignoring(OrderDto::total)` leaves the target's getter alone and reads nothing from `OrderDto.total`; `apply` takes the
+same `ignoring`.
+
 A class with no public way in is built through a constructor or a `builder()` only its own package calls when the mapper
 is declared in that package. Without the processor the mapper calls one from any package: generated Java can only call
 what Java can, and the runtime path may reach further.

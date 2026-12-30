@@ -165,7 +165,8 @@ class ApplyProposalTest {
       ),
       "M.U cannot use S.n: protect(H::getN) says no change writes it\n" +
         "\n" +
-        "    Write  take n out of S\n" +
+        "    Write  .ignoring(S::n)         nothing reads it\n" +
+        "    or     take n out of S\n" +
         "    or     take it out of protect"
     );
     works(
@@ -334,7 +335,8 @@ class ApplyProposalTest {
       ),
       "M.U cannot write count: H has no setCount\n" +
         "\n" +
-        "    Write  public void setCount(int count)  in H\n" +
+        "    Write  .ignoring(S::count)              H works it out itself\n" +
+        "    or     public void setCount(int count)  in H\n" +
         "    or     take count out of S"
     );
     works(

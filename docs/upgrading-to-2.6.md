@@ -87,6 +87,13 @@ test that maps a source of nulls only through each mapper finds the first such p
 answered as null: write `.set(OrderDto::giftNote).to(null)` where null was meant. Without the processor the mapper
 throws the same words the first time it runs.
 
+**A property the builder cannot take stops the build.** Where a class is built through its `builder()` and the source
+fills a property the builder has no method for, 2.5.0 built the class without it, a `final` field given its value where
+it is declared included, and without the processor any `final` field. 2.6.0 stops the build and names the method to add,
+`public Builder z(… z)`, on both paths. A property the target gives no way to write is refused, unless `ignoring` names
+it: a getter the class works out itself, such as a total adding up its lines, takes `.ignoring(OrderDto::total)` under
+`mapStrict` and `apply`, which leaves it alone.
+
 **A mapper of another pair is used only where you name it.** 2.5.0 converted a nested pair through the `@Bridge` field
 of that pair. In 2.6.0 a nested value maps by the names of its properties unless a word names a mapper:
 `each(Order::getLines, LINE)`, or `from(Order::getStatus, STATUS)` for one value. The processor stops the build where a

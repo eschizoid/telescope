@@ -5,6 +5,8 @@ import static io.github.eschizoid.telescope.codegen.ChainColumnEdgesTest.join;
 import static io.github.eschizoid.telescope.codegen.CrossPathCorpusTest.PACKAGE;
 import static io.github.eschizoid.telescope.codegen.CrossPathCorpusTest.sourcesOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
@@ -107,7 +109,7 @@ class ChainBeanRoutesTest {
     "memberless-builder",
     REFUSED + ": its builder has no method for p",
     "memberless-builder-final",
-    REFUSED,
+    REFUSED + ": its builder has no method for p",
     "constructor",
     ""
   );
@@ -115,18 +117,9 @@ class ChainBeanRoutesTest {
   /**
    * Routes only the runtime path takes, by the limits both paths keep, and what it gives: a private
    * constructor, which the runtime calls through a private lookup and the generated class in
-   * another file cannot, and which builds the value; and a builder with no member for a {@code
-   * final} field that has no initializer, which the processor sees from source is given its value
-   * by no member, while the class file of such a field looks as one given a value where it is
-   * declared, so the runtime builds the bean through the builder and the value is lost. The
-   * generated path refuses both.
+   * another file cannot, and which builds the value. The generated path refuses it.
    */
-  private static final Map<String, Boolean> RUNTIME_ONLY = Map.of(
-    "private-setters",
-    true,
-    "memberless-builder-final",
-    false
-  );
+  private static final Map<String, Boolean> RUNTIME_ONLY = Map.of("private-setters", true);
 
   @Test
   @DisplayName("every way a bean target offers to be built is taken alike by both paths, or refused by both")
@@ -223,10 +216,10 @@ class ChainBeanRoutesTest {
   }
 
   @Test
-  @DisplayName("a builder with no member for a final field given its value where declared builds on both paths")
-  void aFinalGivenItsValueInPlaceAsksNothingOfTheBuilder() throws ReflectiveOperationException {
-    // No member writes kind, so it is derived state: the builder still carries the bean, the
-    // source's kind is read by nothing, and both paths keep "K".
+  @DisplayName("a builder with no member for a final field given its value where declared is refused on both paths")
+  void aFinalGivenItsValueInPlaceIsRefusedWhereTheSourceFillsIt() throws ReflectiveOperationException {
+    // The source has a kind, so the mapper writes it, and no member of the builder takes it: the
+    // value would be dropped, whatever the field is given where it is declared.
     final String[] files = join(
       new String[] {
         "$.Src",
@@ -241,19 +234,27 @@ class ChainBeanRoutesTest {
       },
       holder("M", "  Mapper<Src, Tgt> R = map(Src.class).to(Tgt.class);\n")
     );
-    final var answers = new ArrayList<String>();
     final var q = PACKAGE + ".cbk";
     final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sourcesOf(q, files));
+    assertFalse(processed.success(), "the processor took the builder");
+    assertTrue(
+      processed.errorMessages().contains("M.R cannot build Tgt: its builder has no method for kind"),
+      processed::errorMessages
+    );
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sourcesOf(q + "r", files));
-    assertTrue(processed.success(), processed::errorMessages);
-    for (final var pair : List.of(Map.entry(q, processed), Map.entry(q + "r", plain))) {
-      final var loader = new CompiledLoader(pair.getValue());
-      final var source = loader.loadClass(pair.getKey() + ".Src").getConstructors()[0].newInstance(7, "ignored");
+    assertTrue(plain.success(), plain::errorMessages);
+    final var loader = new CompiledLoader(plain);
+    final var source = loader.loadClass(q + "r.Src").getConstructors()[0].newInstance(7, "sent");
+    final var thrown = assertThrows(Throwable.class, () -> {
       @SuppressWarnings("unchecked")
-      final var mapper = (Mapper<Object, Object>) loader.loadClass(pair.getKey() + ".M").getField("R").get(null);
-      answers.add(String.valueOf(mapper.map(source)));
-    }
-    assertEquals(List.of("7,K", "7,K"), answers);
+      final var mapper = (Mapper<Object, Object>) loader.loadClass(q + "r.M").getField("R").get(null);
+      mapper.map(source);
+    });
+    final var refused = thrown instanceof ExceptionInInitializerError e && e.getCause() != null ? e.getCause() : thrown;
+    assertTrue(
+      String.valueOf(refused.getMessage()).startsWith("M.R cannot build Tgt: its builder has no method for kind"),
+      refused::getMessage
+    );
   }
 
   private static String[] files(final String body, final Shape shape) {
