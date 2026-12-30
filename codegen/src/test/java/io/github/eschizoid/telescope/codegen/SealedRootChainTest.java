@@ -192,7 +192,10 @@ class SealedRootChainTest {
     );
   }
 
-  /** The refusal of Mappers.VIEW, which never uses {@code card}, a mapper of Card with a line of its own. */
+  /**
+   * The refusal of Mappers.VIEW, which never uses {@code card}, a mapper of Card with a line of its
+   * own.
+   */
   private static String caseMappedElsewhere(final String card) {
     final var write = "case Card card -> " + card + ".map(card);";
     final var take = "take the set(...) lines out of " + card;
@@ -511,12 +514,7 @@ class SealedRootChainTest {
     final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sources);
     final var errors = new ArrayList<String>();
     for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));
-    assertEquals(
-      List.of(
-        caseMappedElsewhere(card)
-      ),
-      errors
-    );
+    assertEquals(List.of(caseMappedElsewhere(card)), errors);
   }
 
   @Test

@@ -2612,8 +2612,8 @@ public final class ChainRules<T> {
       outer(entry),
       cases == null ? null : List.copyOf(cases),
       props.isInterfaceType(writtenClass) &&
-      !props.isSealedInterfaceType(writtenClass) &&
-      !props.packageName(writtenClass).startsWith("java.")
+        !props.isSealedInterfaceType(writtenClass) &&
+        !props.packageName(writtenClass).startsWith("java.")
     );
   }
 

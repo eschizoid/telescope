@@ -676,8 +676,12 @@ public final class ChainWording {
         )
         .text();
       // Maps a container holds are keyed by the first type argument of what it holds.
-      final var targetKeys = at.element() ? firstArgument(firstArgument(at.targetType())) : firstArgument(at.targetType());
-      final var sourceKeys = at.element() ? firstArgument(firstArgument(at.sourceType())) : firstArgument(at.sourceType());
+      final var targetKeys = at.element()
+        ? firstArgument(firstArgument(at.targetType()))
+        : firstArgument(at.targetType());
+      final var sourceKeys = at.element()
+        ? firstArgument(firstArgument(at.sourceType()))
+        : firstArgument(at.sourceType());
       return typesLayout(
         field +
           " cannot fill " +
@@ -2660,11 +2664,7 @@ public final class ChainWording {
    * inside}.
    */
   public static String unseenRead(final String field, final String place, final String method, final String inside) {
-    return (
-      field +
-      ": " +
-      unchecked(place, referenced(method) + " does not say what it reads of " + inside)
-    );
+    return (field + ": " + unchecked(place, referenced(method) + " does not say what it reads of " + inside));
   }
 
   /**

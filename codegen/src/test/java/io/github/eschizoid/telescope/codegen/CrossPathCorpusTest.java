@@ -5476,10 +5476,7 @@ class CrossPathCorpusTest {
       "$Mappers.EACH cannot convert items: the mapper each names takes $Item, and $Checkout.items is a" +
         " List<$CartItem>"
     ),
-    Map.entry(
-      "LAMBDA",
-      "$Mappers.LAMBDA cannot read the lambda for label: its parameter has a type"
-    ),
+    Map.entry("LAMBDA", "$Mappers.LAMBDA cannot read the lambda for label: its parameter has a type"),
     Map.entry(
       "OR_ELSE_NULL",
       "$Mappers.OR_ELSE_NULL cannot use orElse(null) for label: the field is null already when nothing fills it"
