@@ -442,13 +442,18 @@ public final class ApplyRules<T> {
     for (final var named : declared.excepts()) excepted.add(exceptKey(named.owner(), named.property()));
     final var read = new HashSet<String>(versionReads);
     String keySent = null;
+    // A matching whose key is not sent either, refused where nothing else is: an updater that makes
+    // a new object for every change is refused once, saying to take the matching out.
+    String keyMissing = null;
+    var keyMissingAt = -1;
     if (declared.keyHeld() != null) {
       keySent = declared.keySent() != null ? declared.keySent() : declared.keyHeld();
       final var heldKey = heldProps.get(declared.keyHeld());
       final var sentKey = sentProps.get(keySent);
       final var heldAccessor = heldName + "::" + facts.accessor(held, declared.keyHeld());
       if (sentKey == null) {
-        refusals.add(ApplyWording.keyNotSent(field, heldAccessor, keySent, sentName));
+        keyMissing = heldAccessor;
+        keyMissingAt = refusals.size();
       } else if (
         heldKey != null &&
         !comparable(heldKey.member(), sentKey.member()) &&
@@ -581,7 +586,7 @@ public final class ApplyRules<T> {
     // sent, a word, or named in protect; what the persistence mapping fills and the owner's
     // back-reference aside. One with a matching makes elements; one without makes an object only
     // where another names it, which refuses what this one gives nowhere.
-    final var incomplete = new ArrayList<String>();
+    final var missing = new ArrayList<Property<T>>();
     for (final var property : heldProps.values()) {
       final var name = property.name();
       if (
@@ -593,23 +598,33 @@ public final class ApplyRules<T> {
         !facts.setter(held, name) ||
         EntityFacts.pointsBack(props, facts, held, name)
       ) continue;
-      incomplete.add(
-        ApplyWording.newGetsNone(
-          field,
-          heldName,
-          name,
-          heldName + "::" + facts.accessor(held, name),
-          facts.buildable(held),
-          sentName,
-          chains.shown(property.declared())
-        )
-      );
+      missing.add(property);
     }
-    if (declared.keyHeld() != null) refusals.addAll(incomplete);
+    final var incomplete = new ArrayList<String>();
+    if (!missing.isEmpty()) incomplete.add(
+      ApplyWording.newGetsNone(
+        field,
+        heldName,
+        names(missing),
+        accessors(held, missing),
+        facts.buildable(held),
+        sentName,
+        missing.size() == 1 ? chains.shown(missing.getFirst().declared()) : null,
+        keyMissing != null && declared.keyHeld() != null ? keyMissing : null
+      )
+    );
+    if (declared.keyHeld() != null) {
+      if (keyMissing != null && incomplete.isEmpty()) refusals.add(
+        keyMissingAt,
+        ApplyWording.keyNotSent(field, keyMissing, keySent, sentName)
+      );
+      refusals.addAll(incomplete);
+    }
     // A change makes an object of the own pair where it comes up below it, which the words of this
-    // chain write: each property they give it nowhere is refused, naming where it is made.
+    // chain write: the properties they give it nowhere are refused, naming where it is made.
     final var below = reaching(own, steps, pairs);
     if (below != null && declared.keyHeld() == null) {
+      final var unset = new ArrayList<Property<T>>();
       for (final var property : heldProps.values()) {
         final var name = property.name();
         if (
@@ -620,17 +635,20 @@ public final class ApplyRules<T> {
           !facts.setter(held, name) ||
           EntityFacts.pointsBack(props, facts, held, name)
         ) continue;
-        refusals.add(
-          ApplyWording.ownGetsNone(
-            field,
-            heldName,
-            name,
-            below,
-            heldName + "::" + facts.accessor(held, name),
-            facts.buildable(held)
-          )
-        );
+        unset.add(property);
       }
+      if (!unset.isEmpty()) refusals.add(
+        ApplyWording.ownGetsNone(
+          field,
+          heldName,
+          below,
+          names(unset),
+          accessors(held, unset),
+          sentName,
+          unset.size() == 1 ? chains.shown(unset.getFirst().declared()) : null,
+          facts.buildable(held)
+        )
+      );
     }
     for (final var name : written.keySet()) {
       final var word = words.get(written.get(name));
@@ -711,6 +729,22 @@ public final class ApplyRules<T> {
     final var named = new IgnoringRules<>(props).refusal(field, sent, declared.excepts(), reads(plan, words));
     if (named != null) return new Checked<>(null, named);
     return new Checked<>(plan, null);
+  }
+
+  /** The names of {@code properties}, in their order. */
+  private static <T> List<String> names(final List<Property<T>> properties) {
+    final var names = new ArrayList<String>(properties.size());
+    for (final var property : properties) names.add(property.name());
+    return names;
+  }
+
+  /** The accessors of {@code properties} of {@code owner}, as {@code Order::getNote}. */
+  private List<String> accessors(final T owner, final List<Property<T>> properties) {
+    final var accessors = new ArrayList<String>(properties.size());
+    for (final var property : properties) {
+      accessors.add(props.simpleName(owner) + "::" + facts.accessor(owner, property.name()));
+    }
+    return accessors;
   }
 
   /**
@@ -1563,6 +1597,7 @@ public final class ApplyRules<T> {
         excepted
       );
     }
+    final var unset = new ArrayList<Property<T>>();
     for (final var nested : byName(held).values()) {
       final var name = nested.name();
       if (
@@ -1571,18 +1606,22 @@ public final class ApplyRules<T> {
         !facts.setter(held, name) ||
         EntityFacts.pointsBack(props, facts, held, name)
       ) continue;
-      refusals.add(
-        ApplyWording.nestedGetsNone(
-          field,
-          props.simpleName(held),
-          name,
-          props.simpleName(sent),
-          props.simpleName(held) + "::" + facts.accessor(held, name),
-          facts.buildable(held),
-          naming
-        )
-      );
+      unset.add(nested);
     }
+    if (!unset.isEmpty()) refusals.add(
+      ApplyWording.nestedGetsNone(
+        field,
+        props.simpleName(held),
+        path.substring(path.indexOf('.') + 1),
+        names(unset),
+        accessors(held, unset),
+        props.simpleName(sent),
+        unset.size() == 1 ? chains.shown(unset.getFirst().declared()) : null,
+        facts.buildable(held),
+        naming,
+        naming.substring(naming.indexOf('(') + 1, naming.indexOf("::"))
+      )
+    );
     for (final var sentOne : nestedSent.values()) {
       final var except = !nestedRead.contains(sentOne.name()) && excepted.contains(exceptKey(sent, sentOne.name()));
       if (props.isPrimitive(sentOne.member()) && !except) refusals.add(

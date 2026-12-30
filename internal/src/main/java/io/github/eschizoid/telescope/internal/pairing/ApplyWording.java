@@ -1,5 +1,7 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
+import java.util.List;
+
 /**
  * The words a refusal of a mapper declared by {@code apply(Sent.class).to(Held.class)} reads in,
  * laid out by {@link RefusalLayout}: the first line names the field holding the mapper, as {@code
@@ -344,61 +346,84 @@ public final class ApplyWording {
   }
 
   /**
-   * A property {@code property} of {@code held}, whose accessor is {@code accessor}, that a change
-   * making a {@code held} from a {@code sent} gives nowhere, since no updater of the pair is named
-   * where the mapper reaches it below the mapper's own pair. {@code naming} is the word naming an
-   * updater of the pair in its place, which says where the property comes from; {@code constructed}
-   * where a change builds a {@code held} by a constructor taking nothing, whose value it can keep.
+   * The properties of {@code held}, by name in {@code properties} and by accessor in {@code
+   * accessors}, that a change making a {@code held} from a {@code sent} for {@code place}, below the
+   * mapper's own pair, gives nowhere: no updater of the pair is named there. {@code type} is the
+   * declared type of the one property, null where there are several. {@code naming} is the word
+   * naming an updater of the pair in its place, written in an updater of {@code owner}, the class
+   * holding {@code place}; {@code constructed} where a change builds a {@code held} by a
+   * constructor taking nothing, whose values {@code protect} can keep.
    */
   public static String nestedGetsNone(
     final String field,
     final String held,
-    final String property,
+    final String place,
+    final List<String> properties,
+    final List<String> accessors,
     final String sent,
-    final String accessor,
+    final String type,
     final boolean constructed,
-    final String naming
+    final String naming,
+    final String owner
   ) {
     final var name = naming.substring(naming.lastIndexOf(", ") + 2, naming.lastIndexOf(')'));
+    final var self = field.contains("(") ? "this updater" : field.substring(field.lastIndexOf('.') + 1);
+    final var top = !place.contains(".");
+    final var one = properties.size() == 1;
     final var layout = RefusalLayout.of(
-      field + " cannot make a new " + held + ": nothing gives it " + ChainWording.withArticle(property)
-    )
-      .side(sent, "has no " + property)
+      field + " cannot make a new " + held + " for " + place + ": nothing sets its " + listed(properties)
+    );
+    if (one) layout.side(sent, "has no " + properties.getFirst()).side(held + "." + properties.getFirst(), type);
+    final var declared =
+      "static final Updater<" + sent + ", " + held + "> " + name + " = apply(" + sent + ".class).to(" + held + ".class)";
+    final var once =
+      ".setOnce(" +
+      (one ? accessors.getFirst() : held + "::" + RefusalLayout.UNKNOWN) +
+      ").fromService(" +
+      RefusalLayout.UNKNOWN +
+      ")";
+    final var into = top ? "in " + self : "in an updater of " + owner;
+    if (constructed) return layout
       .write(
-        ".setOnce(" + accessor + ").fromService(" + RefusalLayout.UNKNOWN + ")",
-        "in " + name + ", an updater of " + sent + " into " + held + ", or .from(…), or .to(null)"
-      );
-    if (constructed) layout.write(".protect(" + accessor + ")", "in " + name + ", what new " + held + "() gives it");
-    return layout.and("." + naming, "naming " + name + " here").text();
+        declared + ".protect(" + String.join(", ", accessors) + ")",
+        "above " + self + "; protect leaves " + (one ? properties.getFirst() : "each") + " as new " + held + "() makes it"
+      )
+      .and("." + naming, into)
+      .write(once, "in " + name + ", in place of protect" + (one ? "" : ", for each one") + ": a method of a service of yours")
+      .text();
+    return layout
+      .write(declared + once, "above " + self + (one ? "" : ", one setOnce for each") + ": a method of a service of yours")
+      .and("." + naming, into)
+      .text();
   }
 
   /**
-   * A property {@code property} of {@code held}, the mapper's own class, that an object of the
-   * mapper's own pair made below it, through {@code below}, gets nowhere: the chain's words, which
-   * write that pair at every depth, give it none.
+   * The properties of {@code held}, the mapper's own class, by name in {@code properties} and by
+   * accessor in {@code accessors}, that an object of the mapper's own pair made below it, for
+   * {@code below}, gets nowhere: the chain's words, which write that pair at every depth, give it
+   * none. {@code type} is the declared type of the one property, null where there are several.
    */
   public static String ownGetsNone(
     final String field,
     final String held,
-    final String property,
     final String below,
-    final String accessor,
+    final List<String> properties,
+    final List<String> accessors,
+    final String sent,
+    final String type,
     final boolean constructed
   ) {
     return gets(
       RefusalLayout.of(
-        field +
-          " cannot make a new " +
-          held +
-          " where " +
-          below +
-          " is made: nothing gives it " +
-          ChainWording.withArticle(property)
+        field + " cannot make a new " + held + " for " + below + ": nothing sets its " + listed(properties)
       ),
       held,
-      accessor,
+      properties,
+      accessors,
+      sent,
+      type,
       constructed,
-      "in this updater, "
+      null
     ).text();
   }
 
@@ -562,51 +587,82 @@ public final class ApplyWording {
   }
 
   /**
-   * A property {@code property} of {@code held}, whose accessor is {@code accessor} and declared
-   * type {@code type}, that an updater able to make an element, one with a {@code matching}, gives
-   * a new one nowhere: {@code sent} names it not, no word writes it, and no {@code protect} names
-   * it. {@code constructed} where a new {@code held} is built by a constructor taking nothing.
+   * The properties of {@code held}, by name in {@code properties} and by accessor in {@code
+   * accessors}, that an updater able to make an element, one with a {@code matching}, gives a new
+   * one nowhere: {@code sent} names them not, no word writes them, and no {@code protect} names
+   * them. {@code type} is the declared type of the one property, null where there are several;
+   * {@code constructed} where a new {@code held} is built by a constructor taking nothing. {@code
+   * matching} is the key of a {@code matching} whose key is not sent either, so that the updater
+   * makes a new {@code held} for every change, else null.
    */
   public static String newGetsNone(
     final String field,
     final String held,
-    final String property,
-    final String accessor,
+    final List<String> properties,
+    final List<String> accessors,
     final boolean constructed,
     final String sent,
-    final String type
+    final String type,
+    final String matching
   ) {
     return gets(
-      RefusalLayout.of(
-        field + " cannot make a new " + held + ": nothing gives it " + ChainWording.withArticle(property)
-      )
-        .side(sent, "has no " + property)
-        .side(held + "." + property, type),
+      RefusalLayout.of(field + " cannot make a new " + held + ": nothing sets its " + listed(properties)),
       held,
-      accessor,
+      properties,
+      accessors,
+      sent,
+      type,
       constructed,
-      ""
+      matching
     ).text();
   }
 
   /**
-   * The lines giving a new {@code held} the property {@code accessor} reads, added to {@code
-   * layout}: {@code setOnce} where a change makes one, {@code where} saying where that is, and,
-   * where {@code constructed}, {@code protect} keeping what its constructor gives it.
+   * The lines giving a new {@code held} the properties {@code accessors} read, added to {@code
+   * layout}: the sides where there is one property, {@code setOnce} and, where {@code
+   * constructed}, {@code protect}, which keeps what its constructor gives; first, where {@code
+   * matching} names a key, taking the {@code matching} out.
    */
   private static RefusalLayout gets(
     final RefusalLayout layout,
     final String held,
-    final String accessor,
+    final List<String> properties,
+    final List<String> accessors,
+    final String sent,
+    final String type,
     final boolean constructed,
-    final String where
+    final String matching
   ) {
-    layout.write(
-      ".setOnce(" + accessor + ").fromService(" + RefusalLayout.UNKNOWN + ")",
-      where + "a method of an object of yours, or .from(" + RefusalLayout.UNKNOWN + "), or .to(null)"
+    final var one = properties.size() == 1;
+    if (one) layout.side(sent, "has no " + properties.getFirst()).side(held + "." + properties.getFirst(), type);
+    if (matching != null) layout.write(
+      "take .matching(" + matching + ") out",
+      "the updater then only changes " + article(held) + " you hold"
     );
-    if (constructed) layout.write(".protect(" + accessor + ")", "what new " + held + "() gives it");
-    return layout;
+    if (one) {
+      layout
+        .write(
+          ".setOnce(" + accessors.getFirst() + ").fromService(" + RefusalLayout.UNKNOWN + ")",
+          "a method of a service of yours"
+        )
+        .write(".setOnce(" + accessors.getFirst() + ").to(" + RefusalLayout.UNKNOWN + ")", "a fixed value");
+      if (constructed) layout.write(".protect(" + accessors.getFirst() + ")", "leaves it as new " + held + "() makes it");
+      return layout;
+    }
+    if (constructed) layout.write(
+      ".protect(" + String.join(", ", accessors) + ")",
+      "leaves each as new " + held + "() makes it"
+    );
+    return layout.write(
+      ".setOnce(" + held + "::" + RefusalLayout.UNKNOWN + ").fromService(" + RefusalLayout.UNKNOWN + ")",
+      "for each one a new " + held + " needs"
+    );
+  }
+
+  /** {@code names} as a sentence lists them: {@code a}, {@code a or b}, {@code a, b or c}. */
+  private static String listed(final List<String> names) {
+    if (names.size() == 1) return names.getFirst();
+    return String.join(", ", names.subList(0, names.size() - 1)) + " or " + names.getLast();
   }
 
   /**

@@ -761,14 +761,18 @@ class ApplyNestedTest {
   void mapByNameMissesAProperty() {
     assertEquals(
       """
-      Mappers.M cannot make a new Pet: nothing gives it a since
+      Mappers.M cannot make a new Pet for pets: nothing sets its since
 
           PetChanges  has no since
+          Pet.since   String
 
-          Write  .setOnce(Pet::getSince).fromService(…)  in PETS, an updater of PetChanges into Pet, or .from(…), or \
-      .to(null)
-          or     .protect(Pet::getSince)                 in PETS, what new Pet() gives it
-          and    .each(Keeper::getPets, PETS)            naming PETS here""",
+          Write  static final Updater<PetChanges, Pet> PETS = \
+      apply(PetChanges.class).to(Pet.class).protect(Pet::getSince)  above M; protect leaves since as new Pet() makes it
+          and    .each(Keeper::getPets, \
+      PETS)                                                                               in M
+          or     \
+      .setOnce(Pet::getSince).fromService(…)                                                                     in \
+      PETS, in place of protect: a method of a service of yours""",
       refused(
         "Updater<KeeperChanges, Keeper> M = apply(KeeperChanges.class).to(Keeper.class);",
         KEEPER,
@@ -783,13 +787,14 @@ class ApplyNestedTest {
   void mapUpdaterRules() {
     assertEquals(
       """
-      Mappers.PET cannot make a new Pet: nothing gives it a since
+      Mappers.PET cannot make a new Pet: nothing sets its since
 
           PetChanges  has no since
           Pet.since   String
 
-          Write  .setOnce(Pet::getSince).fromService(…)  a method of an object of yours, or .from(…), or .to(null)
-          or     .protect(Pet::getSince)                 what new Pet() gives it""",
+          Write  .setOnce(Pet::getSince).fromService(…)  a method of a service of yours
+          or     .setOnce(Pet::getSince).to(…)           a fixed value
+          or     .protect(Pet::getSince)                 leaves it as new Pet() makes it""",
       refused(
         """
         Updater<PetChanges, Pet> PET = apply(PetChanges.class).to(Pet.class);
@@ -1060,15 +1065,19 @@ class ApplyNestedTest {
   void byNameMissesAProperty() {
     assertEquals(
       """
-      Mappers.M cannot make a new Settings: nothing gives it a since
+      Mappers.M cannot make a new Settings for settings: nothing sets its since
 
           SettingsChanges  has no since
+          Settings.since   String
 
-          Write  .setOnce(Settings::getSince).fromService(…)                        in SETTINGS, an updater of \
-      SettingsChanges into Settings, or .from(…), or .to(null)
-          or     .protect(Settings::getSince)                                       in SETTINGS, what new \
-      Settings() gives it
-          and    .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)  naming SETTINGS here""",
+          Write  static final Updater<SettingsChanges, Settings> SETTINGS = \
+      apply(SettingsChanges.class).to(Settings.class).protect(Settings::getSince)  above M; protect leaves since as \
+      new Settings() makes it
+          and    .set(Player::getSettings).from(PlayerChanges::settings, \
+      SETTINGS)                                                                       in M
+          or     \
+      .setOnce(Settings::getSince).fromService(…)                                                                      \
+                             in SETTINGS, in place of protect: a method of a service of yours""",
       refused(
         "Updater<PlayerChanges, Player> M = apply(PlayerChanges.class).to(Player.class);",
         PLAYER,
@@ -1107,13 +1116,14 @@ class ApplyNestedTest {
   void aNamedUpdaterIsComplete() {
     assertEquals(
       """
-      Mappers.SETTINGS cannot make a new Settings: nothing gives it a since
+      Mappers.SETTINGS cannot make a new Settings: nothing sets its since
 
           SettingsChanges  has no since
           Settings.since   String
 
-          Write  .setOnce(Settings::getSince).fromService(…)  a method of an object of yours, or .from(…), or .to(null)
-          or     .protect(Settings::getSince)                 what new Settings() gives it""",
+          Write  .setOnce(Settings::getSince).fromService(…)  a method of a service of yours
+          or     .setOnce(Settings::getSince).to(…)           a fixed value
+          or     .protect(Settings::getSince)                 leaves it as new Settings() makes it""",
       refused(
         """
         Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class);
@@ -1241,11 +1251,14 @@ class ApplyNestedTest {
       "public final class Changes {\n  public record NodeChanges(String name, NodeChanges child) {}\n}\n";
     assertEquals(
       """
-      Mappers.M cannot make a new Node where child is made: nothing gives it a made
+      Mappers.M cannot make a new Node for child: nothing sets its made
 
-          Write  .setOnce(Node::getMade).fromService(…)  in this updater, a method of an object of yours, or .from(…), or \
-      .to(null)
-          or     .protect(Node::getMade)                 what new Node() gives it""",
+          NodeChanges  has no made
+          Node.made    String
+
+          Write  .setOnce(Node::getMade).fromService(…)  a method of a service of yours
+          or     .setOnce(Node::getMade).to(…)           a fixed value
+          or     .protect(Node::getMade)                 leaves it as new Node() makes it""",
       refused("Updater<NodeChanges, Node> M = apply(NodeChanges.class).to(Node.class);", NODE, changes)
     );
     for (final var word : List.of(".setOnce(Node::getMade).to(\"today\")", ".setOnce(Node::getMade).to(null)")) {

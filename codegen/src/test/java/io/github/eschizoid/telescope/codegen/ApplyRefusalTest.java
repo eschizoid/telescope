@@ -198,6 +198,59 @@ class ApplyRefusalTest {
   }
 
   @Test
+  @DisplayName(
+    "a matching whose key is not sent, on an updater whose new objects would miss several properties, is one refusal"
+  )
+  void matchingNothingSendsIsOneRefusal() {
+    final var order = """
+      public class Order {
+        private Long id;
+        private String note;
+        private String giftNote;
+        private String total;
+        public Long getId() { return id; }
+        public void setId(Long v) { id = v; }
+        public String getNote() { return note; }
+        public void setNote(String v) { note = v; }
+        public String getGiftNote() { return giftNote; }
+        public void setGiftNote(String v) { giftNote = v; }
+        public String getTotal() { return total; }
+        public void setTotal(String v) { total = v; }
+      }
+      """;
+    assertEquals(
+      """
+      Mappers.M cannot make a new Order: nothing sets its giftNote or total
+
+          Write  take .matching(Order::getId) out               the updater then only changes an Order you hold
+          or     .protect(Order::getGiftNote, Order::getTotal)  leaves each as new Order() makes it
+          or     .setOnce(Order::…).fromService(…)              for each one a new Order needs""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
+        order,
+        "public record OrderChanges(String note) {}"
+      )
+    );
+    assertEquals(
+      "[]",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class);",
+        order,
+        "public record OrderChanges(String note) {}"
+      )
+    );
+    assertEquals(
+      "[]",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId)" +
+          ".protect(Order::getGiftNote, Order::getTotal);",
+        order,
+        "public record OrderChanges(Long id, String note) {}"
+      )
+    );
+  }
+
+  @Test
   @DisplayName("a held key and a sent key that can never be equal are refused as the mapper is declared")
   void keysNeverEqualRefused() {
     assertEquals(
@@ -277,13 +330,14 @@ class ApplyRefusalTest {
   void aNewElementGetsEveryProperty() {
     assertEquals(
       """
-      Mappers.M cannot make a new Order: nothing gives it a giftNote
+      Mappers.M cannot make a new Order: nothing sets its giftNote
 
           OrderChanges    has no giftNote
           Order.giftNote  String
 
-          Write  .setOnce(Order::getGiftNote).fromService(…)  a method of an object of yours, or .from(…), or .to(null)
-          or     .protect(Order::getGiftNote)                 what new Order() gives it""",
+          Write  .setOnce(Order::getGiftNote).fromService(…)  a method of a service of yours
+          or     .setOnce(Order::getGiftNote).to(…)           a fixed value
+          or     .protect(Order::getGiftNote)                 leaves it as new Order() makes it""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
         ORDER,
@@ -310,12 +364,13 @@ class ApplyRefusalTest {
     );
     assertEquals(
       """
-      Mappers.M cannot make a new Order: nothing gives it a giftNote
+      Mappers.M cannot make a new Order: nothing sets its giftNote
 
           OrderChanges    has no giftNote
           Order.giftNote  String
 
-          Write  .setOnce(Order::getGiftNote).fromService(…)  a method of an object of yours, or .from(…), or .to(null)""",
+          Write  .setOnce(Order::getGiftNote).fromService(…)  a method of a service of yours
+          or     .setOnce(Order::getGiftNote).to(…)           a fixed value""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
         ORDER.replace("private Long id;", "private Long id; public Order(Long id) { this.id = id; }"),
