@@ -455,11 +455,11 @@ class RenamedEachTest {
   @DisplayName("a mapper making a whole container is refused by name, proposing the lambda Java checks")
   void aMapperOfAWholeContainerIsRefused() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG cannot check what fills T.lines: the mapper of List to List does not say the type arguments of List<L>\n" +
+      "W.WRONG cannot check T.lines: a mapper of List to List cannot say that it gives a List<L>\n" +
       "\n" +
       "    T.lines  List<L>\n" +
       "\n" +
-      "    Write  .set(T::lines).from(s -> ….map(s.items()))  a lambda, whose result Java checks against the property";
+      "    Write  .set(T::lines).from(s -> ….map(s.items()))  a lambda, which Java checks against the List<L>";
     assertEquals(
       List.of(owed, owed),
       refusals(

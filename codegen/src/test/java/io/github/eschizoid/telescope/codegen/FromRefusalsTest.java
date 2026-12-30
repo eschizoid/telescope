@@ -90,12 +90,12 @@ class FromRefusalsTest {
   void typeVariableRefused() {
     assertEquals(
       """
-      M.A cannot check what fills v: List::copyOf does not say the type it gives, and v is a List<String>
+      M.A cannot check v: List::copyOf is generic, so Java does not say what it gives here, and v is a List<String>
 
           .set(Tl::v).from(Row::li, List::copyOf)
 
           Write  .set(Tl::v).from(…)       a static method of yours that takes a Row and gives the List<String>
-          or     .set(Tl::v).from(s -> …)  a lambda from the source""",
+          or     .set(Tl::v).from(s -> …)  a lambda, which Java checks against the List<String>""",
       refusal("  Mapper<Row, Tl> A = map(Row.class).to(Tl.class).set(Tl::v).from(Row::li, List::copyOf);")
     );
   }

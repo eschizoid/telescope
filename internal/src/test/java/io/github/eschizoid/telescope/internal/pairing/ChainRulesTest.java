@@ -295,11 +295,11 @@ class ChainRulesTest {
     );
     // A mapper making List says nothing of what the list holds, whatever it takes.
     assertEquals(
-      "M.X cannot check what fills PickList.lines: the mapper of Object to List does not say the type arguments of List<PickLine>\n" +
+      "M.X cannot check PickList.lines: a mapper of Object to List cannot say that it gives a List<PickLine>\n" +
         "\n" +
         "    PickList.lines  List<PickLine>\n" +
         "\n" +
-        "    Write  .set(PickList::lines).from(s -> MAPPER.map(s.lines()))  a lambda, whose result Java checks against the property",
+        "    Write  .set(PickList::lines).from(s -> MAPPER.map(s.lines()))  a lambda, which Java checks against the List<PickLine>",
       RULES.wholeRefusal("M.X", Order.class, PickList.class, "lines", "lines", Object.class, List.class, "MAPPER")
     );
   }

@@ -3576,13 +3576,7 @@ final class ChainReader {
         ) {
           return new Refused(
             arg,
-            ChainWording.receiverUnreachable(
-              fieldName,
-              shownStep,
-              written,
-              receiver,
-              "is no static final field"
-            )
+            ChainWording.receiverUnreachable(fieldName, shownStep, written, receiver, "is no static final field")
           );
         }
         final var types = env.getTypeUtils();
@@ -4003,15 +3997,7 @@ final class ChainReader {
           mapperArg,
           ChainWording.mapperNotAField(
             fieldName,
-            "set(" +
-              simple(target) +
-              "::" +
-              t.method() +
-              ").from(" +
-              stepArg +
-              ", " +
-              ChainWording.UNKNOWN +
-              ")",
+            "set(" + simple(target) + "::" + t.method() + ").from(" + stepArg + ", " + ChainWording.UNKNOWN + ")",
             heldName(s.type()),
             heldName(t.type())
           )
