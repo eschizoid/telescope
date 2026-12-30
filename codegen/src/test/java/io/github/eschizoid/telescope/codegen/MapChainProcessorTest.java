@@ -968,13 +968,12 @@ class MapChainProcessorTest {
     final var refusals = new TreeMap<String, String>();
     refusals.put(
       ".set(Receipt::customerName).from(Order::getCustomer, Customer::name, Texts.day::format)",
-      "OrderMappers.RECEIPT cannot call Texts.day::format for customerName: Texts.day is not a static final field," +
-        " so the generated mapper cannot call it on the same object"
+      "OrderMappers.RECEIPT cannot call Texts.day::format for customerName: Texts.day is no static final field"
     );
     refusals.put(
       ".set(Receipt::customerName).from(Order::getCustomer, Customer::name).orElse(Texts.later())",
-      "OrderMappers.RECEIPT cannot use orElse(Texts.later()) for customerName: it is no method reference, and may be" +
-        " a lambda"
+      "OrderMappers.RECEIPT cannot read orElse(Texts.later()) for customerName: orElse takes a value or a method" +
+        " reference, written here"
     );
     for (final var refusal : refusals.entrySet()) {
       final var compiled = compile(

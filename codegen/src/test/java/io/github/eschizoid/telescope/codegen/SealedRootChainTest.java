@@ -198,13 +198,14 @@ class SealedRootChainTest {
   )
   void caseOfACase() {
     assertEquals(
-      "REFUSED Mappers.VIEW cannot choose a case for Card: it fits both CardView and VoucherView\n" +
+      "REFUSED Mappers.VIEW cannot choose a case for Card: it has every property of CardView and of VoucherView\n" +
         "\n" +
         "    Card         number, holder\n" +
         "    CardView     number, holder\n" +
         "    VoucherView  no properties\n" +
         "\n" +
-        "    Write  a property in VoucherView that Card lacks",
+        "    Write  static PaymentView paymentView(Payment payment)  a method of yours that switches on Payment, named in from(…)\n" +
+        "    or     a property in VoucherView that Card lacks",
       both(
         model(
           MAPPER,
@@ -237,13 +238,14 @@ class SealedRootChainTest {
   )
   void enumAndRecord() {
     assertEquals(
-      "REFUSED Mappers.VIEW cannot choose a case for Card: it fits both CardView and NoneView\n" +
+      "REFUSED Mappers.VIEW cannot choose a case for Card: it has every property of CardView and of NoneView\n" +
         "\n" +
         "    Card      number, holder\n" +
         "    CardView  number, holder\n" +
         "    NoneView  no properties\n" +
         "\n" +
-        "    Write  a property in NoneView that Card lacks",
+        "    Write  static PaymentView paymentView(Payment payment)  a method of yours that switches on Payment, named in from(…)\n" +
+        "    or     a property in NoneView that Card lacks",
       both(
         model(
           MAPPER,

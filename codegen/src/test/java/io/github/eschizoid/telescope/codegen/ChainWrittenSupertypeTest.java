@@ -691,7 +691,7 @@ class ChainWrittenSupertypeTest {
           """
       ),
     };
-    final var refusal = "cannot choose a case for CwSsLead: it fits both CwSsFull and CwSsPart";
+    final var refusal = "cannot choose a case for CwSsLead: it has every property of CwSsFull and of CwSsPart";
     final var generated = compile(written, true, List.of(), sources);
     assertTrue(
       errors(generated)

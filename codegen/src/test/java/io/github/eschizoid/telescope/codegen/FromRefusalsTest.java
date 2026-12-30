@@ -160,19 +160,41 @@ class FromRefusalsTest {
   }
 
   @Test
-  @DisplayName("a mapper named before it is set is refused in one text on both paths")
+  @DisplayName(
+    "a mapper named before it is set is refused by name by the processor, and as a null field when it runs"
+  )
   void mapperDeclaredLater() {
+    final var sources = model(
+      "  Mapper<Row, Ti> A = map(Row.class).to(Ti.class).set(Ti::v).from(M.LATER);\n" +
+        "  Mapper<Row, Inner> LATER = map(Row.class).to(Inner.class);"
+    ).toArray(JavaFileObject[]::new);
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sources);
+    final var errors = processed
+      .diagnostics()
+      .stream()
+      .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
+      .map(d -> d.getMessage(Locale.ROOT).replace("\n  ", "\n"))
+      .toList();
+    assertEquals(
+      List.of(
+        """
+        M.A cannot use M.LATER: LATER is declared below A, so it is null when A is built
+
+            .set(Ti::v).from(LATER)
+
+            Write  LATER above A  in M"""
+      ),
+      errors
+    );
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
+    assertTrue(plain.success(), () -> "compiles without the processor: " + plain.errorMessages());
     assertEquals(
       """
-      M.A cannot use the mapper set(Ti::v).from(...) names: it is still null
+      M.A cannot use the mapper in set(Ti::v).from(…): the field that holds it is null when A is built
 
-          set(Ti::v).from(...)  names a mapper declared after this one, this one, or one of a class this one's started
-
-          Write  …  the mapper it names, declared above M.A or in a class that does not use M""",
-      refusal(
-        "  Mapper<Row, Ti> A = map(Row.class).to(Ti.class).set(Ti::v).from(M.LATER);\n" +
-          "  Mapper<Row, Inner> LATER = map(Row.class).to(Inner.class);"
-      )
+          Write  that mapper above A                if M declares it below A
+          or     that mapper in a class of its own  if its class and M use each other""",
+      ApplyColumns.run(ApplyColumns.loader(plain), "fr.M", "run")
     );
   }
 

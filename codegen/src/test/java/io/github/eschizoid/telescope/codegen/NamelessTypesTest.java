@@ -135,7 +135,7 @@ class NamelessTypesTest {
       .anyMatch(
         d ->
           d.getKind() == Diagnostic.Kind.NOTE &&
-          d.getMessage(Locale.ROOT).contains("has no type Java can name here") &&
+          d.getMessage(Locale.ROOT).contains(" no type in ") &&
           d.getMessage(Locale.ROOT).contains(line)
       ), () -> String.valueOf(compiled.diagnostics()));
     assertTrue(!bridged(compiled), () -> String.valueOf(compiled.generated().keySet()));

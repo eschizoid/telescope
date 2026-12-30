@@ -169,13 +169,14 @@ class ChainRulesTest {
   @DisplayName("a source case that has every property of two target cases is refused")
   void ambiguousCase() {
     assertEquals(
-      "Mappers.X cannot choose a case for Card: it fits both Masked and Plain\n" +
+      "Mappers.X cannot choose a case for Card: it has every property of Masked and of Plain\n" +
         "\n" +
         "    Card    last4, token\n" +
         "    Masked  last4\n" +
         "    Plain   last4\n" +
         "\n" +
-        "    Write  a property in Plain that Card lacks",
+        "    Write  static Twice twice(Pay pay)          a method of yours that switches on Pay, named in from(…)\n" +
+        "    or     a property in Plain that Card lacks",
       check(Order.class, Ambiguous.class, List.of()).refusal()
     );
   }
@@ -189,7 +190,9 @@ class ChainRulesTest {
         "    Card  last4, token\n" +
         "    Iban  iban          Card has no iban\n" +
         "\n" +
-        "    Write  String iban  in Card",
+        "    Write  String iban                          in Card\n" +
+        "    or     take iban out of Iban\n" +
+        "    or     static Elsewhere elsewhere(Pay pay)  a method of yours that switches on Pay, named in from(…)",
       RULES.casePairs("Mappers.X", Pay.class, Elsewhere.class)
     );
   }

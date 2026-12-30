@@ -5465,7 +5465,7 @@ class CrossPathCorpusTest {
   private static final Map<String, String> CHAIN_REFUSALS = Map.ofEntries(
     Map.entry("GIFT", "$Mappers.GIFT cannot fill giftNote: $Order has no giftNote"),
     Map.entry("BOXED", "$Mappers.BOXED cannot fill items.bin: $Item has no bin"),
-    Map.entry("AMBIGUOUS", "$Mappers.AMBIGUOUS cannot choose a case for $Card: it fits both $Masked and $Plain"),
+    Map.entry("AMBIGUOUS", "$Mappers.AMBIGUOUS cannot choose a case for $Card: it has every property of $Masked and of $Plain"),
     Map.entry("UNPAIRED", "$Mappers.UNPAIRED cannot map $Card: no case of $Elsewhere takes it"),
     Map.entry("TWICE", "$Mappers.TWICE fills label twice"),
     Map.entry(
@@ -5871,7 +5871,7 @@ class CrossPathCorpusTest {
     "MISSING",
     "$Mappers.MISSING cannot map $Status.ARCHIVED and $Status.DELETED: $StatusView has no ARCHIVED or DELETED",
     "TWICE",
-    "$Mappers.TWICE cannot map $Status.ARCHIVED: two words name it",
+    "$Mappers.TWICE maps $Status.ARCHIVED twice",
     "OFF_ENUM",
     "$Mappers.OFF_ENUM cannot set a constant of $Labelled: it is no enum",
     "FROM_TEXT",
