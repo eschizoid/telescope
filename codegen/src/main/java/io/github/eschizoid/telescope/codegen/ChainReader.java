@@ -3001,7 +3001,7 @@ final class ChainReader {
       final var called = inPlace ? "switch (0) { default -> {\n" + body + "    } }" : method + "(" + SOURCE + ")";
       final var filled = defaultedOr(called, helper);
       final var into = writtenPrimitive(t);
-      final var valueText = into != null ? intoPrimitive(filled, t, readField(args.getFirst(), t), into) : filled;
+      final var valueText = into != null ? intoPrimitive(filled, t, sentPlace(args, t), into) : filled;
       if (!writes(word, t.property())) {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
@@ -3075,7 +3075,7 @@ final class ChainReader {
               ", " +
               typeExpression(shown(t)) +
               ", \"" +
-              t.property() +
+              sentPlace(args, t) +
               "\");\n"
           );
           yield "(" + typeText(t.type()) + ") " + converter + ".apply(%s)";
@@ -4397,6 +4397,35 @@ final class ChainReader {
       final var parameter = writers.apply(target, t.property());
       if (parameter == null) return t.primitive() ? shown(t) : null;
       return parameter.getKind().isPrimitive() ? parameter : null;
+    }
+
+    /**
+     * Where the value {@code args}, the steps of a {@code from}, give was sent, as a refusal of it
+     * names it: the source properties they read, joined by dots while each is a property of what
+     * the one before gave, as {@code addr.country}; the target property {@code t} where the first
+     * reads none, as the runtime path names it.
+     */
+    private String sentPlace(final List<? extends ExpressionTree> args, final Accessor t) {
+      final var types = env.getTypeUtils();
+      final var props = new MirrorProps(types, env.getElementUtils());
+      final var names = new ArrayList<String>(args.size());
+      TypeMirror receiver = types.erasure(source.asType());
+      for (final var arg : args) {
+        if (
+          receiver == null ||
+          !(arg instanceof MemberReferenceTree reference) ||
+          !(trees.getElement(TreePath.getPath(unit, arg)) instanceof ExecutableElement method)
+        ) break;
+        final var called = methodName(arg);
+        final var owner = types.asElement(receiver);
+        final var name = owner != null && owner.getKind() == ElementKind.RECORD
+          ? called
+          : PropertyNames.property(called);
+        if (props.properties(receiver).stream().noneMatch(p -> p.name().equals(name))) break;
+        names.add(name);
+        receiver = referenceGives(reference, method, receiver);
+      }
+      return names.isEmpty() ? t.property() : String.join(".", names);
     }
 
     /**
