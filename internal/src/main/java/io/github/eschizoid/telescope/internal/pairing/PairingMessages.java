@@ -98,6 +98,21 @@ public final class PairingMessages {
     final List<String> missing,
     final String simpleName
   ) {
+    return builderCannotCarry(binaryName, builderBinaryName, missing, simpleName, null);
+  }
+
+  /**
+   * As {@link #builderCannotCarry(String, String, List, String)}, where {@code read} holds, for
+   * each property {@code missing} names, the source property it is read from by name, as {@code
+   * OrderDto::total}, or null where no such list is known or a word writes one of them.
+   */
+  public static String builderCannotCarry(
+    final String binaryName,
+    final String builderBinaryName,
+    final List<String> missing,
+    final String simpleName,
+    final List<String> read
+  ) {
     return (
       "Cannot write " +
       binaryName +
@@ -111,7 +126,8 @@ public final class PairingMessages {
       simpleName +
       " in a step, " +
       STEP +
-      "."
+      "." +
+      (read == null ? "" : " It is read by name from " + String.join(",", read) + ".")
     );
   }
 

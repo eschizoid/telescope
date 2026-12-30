@@ -87,7 +87,7 @@ public final class ApplyWording {
   ) {
     final var property = path.substring(path.lastIndexOf('.') + 1);
     final var layout = RefusalLayout.of(field + " cannot write " + place(path) + ": " + owner + " has no " + setter);
-    if (sent != null) layout.write(".ignoring(" + sent + ")", owner + " works it out itself");
+    if (sent != null) layout.write(".ignoring(" + sent + ")", "leaves " + owner + "." + property + " alone");
     layout.write("public void " + setter + "(" + type + " " + property + ")", "in " + owner);
     if (other != null) layout.write(other, "");
     return layout.text();

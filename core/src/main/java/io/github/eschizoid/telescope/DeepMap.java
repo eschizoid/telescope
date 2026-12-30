@@ -2871,8 +2871,16 @@ public final class DeepMap {
       // A property the mapper writes and the builder has no member for would be dropped.
       final var missing = new ArrayList<String>();
       for (final var name : written) if (!writer.writes(name)) missing.add(name);
-      if (!missing.isEmpty()) throw new IllegalStateException(Beans.builderCannotCarry(target, missing));
-      return;
+      if (missing.isEmpty()) return;
+      final var read = new ArrayList<String>(missing.size());
+      for (final var name : missing) {
+        final var from = readByName(source, sourceRefl, byName, name);
+        if (from == null) break;
+        read.add(from);
+      }
+      throw new IllegalStateException(
+        Beans.builderCannotCarry(target, missing, read.size() == missing.size() ? read : null)
+      );
     }
     if (Beans.strategyOf(writer) != BeanWriteStrategy.SETTERS) return;
     for (final var name : written) {
@@ -2880,11 +2888,7 @@ public final class DeepMap {
         // A setter left out because it takes no value of the property's type is named for that.
         final var refusal = Beans.setterRefusal(writer, target, name);
         if (refusal != null) throw new IllegalStateException(refusal);
-        final var read = byName.contains(name)
-          ? source.getSimpleName() +
-            "::" +
-            ChainWording.accessor(name, source.isRecord(), sourceRefl.genericType(source, name) == boolean.class)
-          : null;
+        final var read = readByName(source, sourceRefl, byName, name);
         throw new IllegalArgumentException(
           PairingMessages.beanPropertyUnwritable(
             source.getSimpleName(),
@@ -2896,6 +2900,21 @@ public final class DeepMap {
         );
       }
     }
+  }
+
+  /**
+   * The source property {@code name} is filled from by name, as {@code OrderDto::total}, where
+   * {@code byName} holds it, or null where a word fills it.
+   */
+  private static String readByName(
+    final Class<?> source,
+    final Reflective sourceRefl,
+    final Set<String> byName,
+    final String name
+  ) {
+    if (!byName.contains(name)) return null;
+    final var primitiveBoolean = sourceRefl.genericType(source, name) == boolean.class;
+    return source.getSimpleName() + "::" + ChainWording.accessor(name, source.isRecord(), primitiveBoolean);
   }
 
   /**

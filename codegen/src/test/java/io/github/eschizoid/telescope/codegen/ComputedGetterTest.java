@@ -57,7 +57,7 @@ class ComputedGetterTest {
     final var refusal =
       "M.R cannot write total: Order has no setTotal\n" +
       "\n" +
-      "    Write  mapStrict(OrderDto.class) … .ignoring(OrderDto::total)  Order works it out itself\n" +
+      "    Write  mapStrict(OrderDto.class) … .ignoring(OrderDto::total)  leaves Order.total alone\n" +
       "    or     public void setTotal(… total)                           in Order";
     assertEquals(
       List.of(refusal, refusal),
@@ -75,7 +75,7 @@ class ComputedGetterTest {
     final var refusal =
       "M.R cannot write total: Order has no setTotal\n" +
       "\n" +
-      "    Write  .ignoring(OrderDto::total)     Order works it out itself\n" +
+      "    Write  .ignoring(OrderDto::total)     leaves Order.total alone\n" +
       "    or     public void setTotal(… total)  in Order";
     assertEquals(
       List.of(refusal, refusal),
@@ -102,7 +102,7 @@ class ComputedGetterTest {
     final var refusal =
       "M.R cannot write total: Order has no setTotal\n" +
       "\n" +
-      "    Write  .ignoring(OrderDto::total)              Order works it out itself\n" +
+      "    Write  .ignoring(OrderDto::total)              leaves Order.total alone\n" +
       "    or     public void setTotal(BigDecimal total)  in Order\n" +
       "    or     take total out of OrderDto";
     assertEquals(

@@ -32,17 +32,17 @@ ALLOCATIONS: an interface of the adopter's own
 AUTO_DROPS: an unhinted target built through its setters, with no setter for a property paired by name
     $SrcCarrier.MAPPER cannot write value: $Tgt has no setValue
     
-        Write  mapStrict($Src.class) … .ignoring($Src::value)  $Tgt works it out itself
+        Write  mapStrict($Src.class) … .ignoring($Src::value)  leaves $Tgt.value alone
         or     public void setValue(… value)                               in $Tgt
 AUTO_DROPS: an unhinted target of a forward-only mapper with no setter for a property paired by name
     $SrcCarrier.MAPPER cannot write value: $Tgt has no setValue
     
-        Write  mapStrict($Src.class) … .ignoring($Src::value)  $Tgt works it out itself
+        Write  mapStrict($Src.class) … .ignoring($Src::value)  leaves $Tgt.value alone
         or     public void setValue(… value)                               in $Tgt
 AUTO_DROPS: an unhinted target of a nested pair with no setter for a property paired by name
     $SrcCarrier.MAPPER cannot write value: $Out has no setValue
     
-        Write  mapStrict($Src.class) … .ignoring($In::value)  $Out works it out itself
+        Write  mapStrict($Src.class) … .ignoring($In::value)  leaves $Out.value alone
         or     public void setValue(… value)                              in $Out
 AUTO_DROPS: an unhinted target with no setter for a property a constant row fills
     $SrcCarrier.MAPPER cannot write value: $Tgt has no setValue

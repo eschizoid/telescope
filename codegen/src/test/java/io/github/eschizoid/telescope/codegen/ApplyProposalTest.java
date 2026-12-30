@@ -335,7 +335,7 @@ class ApplyProposalTest {
       ),
       "M.U cannot write count: H has no setCount\n" +
         "\n" +
-        "    Write  .ignoring(S::count)              H works it out itself\n" +
+        "    Write  .ignoring(S::count)              leaves H.count alone\n" +
         "    or     public void setCount(int count)  in H\n" +
         "    or     take count out of S"
     );

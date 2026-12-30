@@ -129,7 +129,7 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot write total: Order has no setTotal
 
-          Write  .ignoring(OrderChanges::total)      Order works it out itself
+          Write  .ignoring(OrderChanges::total)      leaves Order.total alone
           or     public void setTotal(String total)  in Order
           or     take total out of OrderChanges""",
       refused(

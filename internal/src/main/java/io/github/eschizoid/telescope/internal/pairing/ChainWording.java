@@ -514,7 +514,7 @@ public final class ChainWording {
       final var bean = simple(unwritable.group(2));
       final var setter = "set" + Character.toUpperCase(property.charAt(0)) + property.substring(1);
       return RefusalLayout.of(field + " cannot write " + property + ": " + bean + " has no " + setter)
-        .write(ignoringFrom + ".ignoring(" + byName.group(1) + ")", bean + " works it out itself")
+        .write(ignoringFrom + ".ignoring(" + byName.group(1) + ")", "leaves " + bean + "." + property + " alone")
         .write("public void " + setter + "(" + UNKNOWN + " " + property + ")", "in " + bean)
         .text();
     }
@@ -539,12 +539,19 @@ public final class ChainWording {
     final var container = containerRefusal(field, unled, at);
     if (container != null) return container;
     final var unbuilt = BUILDER_CANNOT_CARRY.matcher(unled);
-    if (unbuilt.lookingAt()) return builderCannotCarry(
-      field,
-      simple(unbuilt.group(1)),
-      simple(unbuilt.group(2)),
-      List.of(unbuilt.group(3).split(", "))
-    );
+    if (unbuilt.lookingAt()) {
+      final var read = READ_BY_NAME.matcher(unled);
+      final var missing = List.of(unbuilt.group(3).split(", "));
+      final var reads = ignoringFrom != null && read.find() ? List.of(read.group(1).split(",")) : null;
+      return builderCannotCarry(
+        field,
+        simple(unbuilt.group(1)),
+        simple(unbuilt.group(2)),
+        missing,
+        reads != null && ignorable(reads, missing, writtenFrom) ? reads : null,
+        ignoringFrom
+      );
+    }
     final var unnamedParameters = CONSTRUCTOR_PARAMETERS.matcher(unled);
     if (unnamedParameters.lookingAt()) {
       final var bean = simple(unnamedParameters.group(1));
@@ -972,6 +979,25 @@ public final class ChainWording {
     final String builder,
     final List<String> missing
   ) {
+    return builderCannotCarry(field, bean, builder, missing, null, null);
+  }
+
+  /**
+   * As {@link #builderCannotCarry(String, String, String, List)}, where every property {@code
+   * missing} names is filled by name from the source property {@code read} names at its place, as
+   * {@code Order::total}, which {@code ignoring} may name so the target's getter is left alone;
+   * {@code ignoringFrom} is what comes before that {@code .ignoring(...)}, as {@link
+   * #inChainWords(String, String, TypesAt, String)} takes it. Either null offers no {@code
+   * ignoring}.
+   */
+  public static String builderCannotCarry(
+    final String field,
+    final String bean,
+    final String builder,
+    final List<String> missing,
+    final List<String> read,
+    final String ignoringFrom
+  ) {
     final var layout = RefusalLayout.of(
       field + " cannot build " + bean + ": its builder has no method for " + String.join(" and ", missing)
     ).side(builder, "has no " + String.join(", ", missing));
@@ -980,7 +1006,33 @@ public final class ChainWording {
       if (property.equals(missing.getFirst())) layout.write(line, "in " + builder);
       else layout.and(line, "in " + builder);
     }
+    if (read != null && ignoringFrom != null && read.size() == missing.size()) {
+      final var places = new ArrayList<String>(missing.size());
+      for (final var property : missing) places.add(bean + "." + property);
+      layout.write(
+        ignoringFrom + ".ignoring(" + String.join(", ", read) + ")",
+        "leaves " + String.join(" and ", places) + " alone"
+      );
+    }
     return layout.write(UNKNOWN, "a constructor of every property of " + bean + ", or setters").text();
+  }
+
+  /**
+   * Whether an {@code ignoring} of every source property {@code reads} names, as {@code
+   * OrderDto::total}, each filling the property of {@code missing} at its place, is taken: none of
+   * them, as {@code OrderDto.total}, is among {@code writtenFrom}, which fill a property the target
+   * can write elsewhere.
+   */
+  private static boolean ignorable(
+    final List<String> reads,
+    final List<String> missing,
+    final Set<String> writtenFrom
+  ) {
+    for (var i = 0; i < reads.size(); i++) {
+      final var read = reads.get(i);
+      if (writtenFrom.contains(read.substring(0, read.indexOf("::")) + "." + missing.get(i))) return false;
+    }
+    return true;
   }
 
   /** The source property an unwritable property is read from by name, as the engine names it. */
