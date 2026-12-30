@@ -406,7 +406,9 @@ The build stops as well, each time with the line to write, for:
 - a `set(...).to(null)`, which would clear the property on every change.
 
 Two held lines with one key, and an `update` through an `each` whose updater has no `matching`, are refused when they
-run, as errors in the program.
+run, as errors in the program. An `each` over a list or a set through such an updater is no refusal, since `replace`
+writes every element anew, and an updater used for `replace` alone is right to have none: the processor prints a note
+saying that `update` will refuse it.
 
 ## With telescope-jpa
 

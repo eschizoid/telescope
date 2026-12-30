@@ -851,18 +851,59 @@ public final class ApplyWording {
     final String sentElement,
     final String line
   ) {
-    final var layout = RefusalLayout.of(
-      field +
-        " cannot update " +
-        (path == null ? "the elements " + mapper + " changes" : path) +
-        ": " +
-        mapper +
-        " has no matching(...), so nothing says which held " +
-        (element == null ? "element" : element) +
-        " a sent " +
-        (sentElement == null ? "element" : sentElement) +
-        " means"
+    return unmatched(
+      RefusalLayout.of(
+        field +
+          " cannot update " +
+          (path == null ? "the elements " + mapper + " changes" : path) +
+          ": " +
+          unmatchedReason(mapper, element, sentElement)
+      ),
+      mapper,
+      line
     );
+  }
+
+  /**
+   * The note on an {@code each} writing collection {@code path} through {@code mapper}, an updater
+   * with no {@code matching}: {@code update} refuses it whenever an element is sent, as {@link
+   * #eachUnmatched} says, and {@code replace} writes every element anew, which an updater used for
+   * {@code replace} alone is right to rely on.
+   */
+  public static String eachUnmatchedNote(
+    final String field,
+    final String path,
+    final String mapper,
+    final String element,
+    final String sentElement,
+    final String line
+  ) {
+    return unmatched(
+      RefusalLayout.of(
+        field +
+          ": update will refuse " +
+          path +
+          " whenever an element is sent: " +
+          unmatchedReason(mapper, element, sentElement)
+      ),
+      mapper,
+      line
+    );
+  }
+
+  private static String unmatchedReason(final String mapper, final String element, final String sentElement) {
+    return (
+      mapper +
+      " has no matching(...), so nothing says which held " +
+      (element == null ? "element" : element) +
+      " a sent " +
+      (sentElement == null ? "element" : sentElement) +
+      " means"
+    );
+  }
+
+  /** The lines of a refusal or a note of an updater with no {@code matching}, {@code mapper}. */
+  private static String unmatched(final RefusalLayout layout, final String mapper, final String line) {
     return (
       line != null
         ? layout.write(line.startsWith(".") ? line : "." + line, "in " + mapper)

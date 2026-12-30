@@ -359,6 +359,7 @@ final class ApplyEmitter {
       error(field, checked.refusal());
       return;
     }
+    for (final var note : checked.notes()) env.getMessager().printMessage(Diagnostic.Kind.NOTE, note, field);
     // A class that contains itself makes an object of the own pair below it, which a setOnce
     // writes.
     final var ownBelow = checked

@@ -355,8 +355,21 @@ public final class ApplyRules<T> {
     return props.typeName(props.erasure(sent)) + ">" + props.typeName(props.erasure(held));
   }
 
-  /** The plan, or every refusal, joined by line breaks. */
-  public record Checked<T>(Plan<T> plan, String refusal) {}
+  /**
+   * The plan, or every refusal, joined by line breaks; and the notes on what the plan does that the
+   * build prints: an {@code each} over a collection whose updater has no {@code matching}, which
+   * {@code update} refuses whenever an element is sent and {@code replace} writes anew.
+   */
+  public record Checked<T>(Plan<T> plan, String refusal, List<String> notes) {
+    public Checked {
+      notes = List.copyOf(notes);
+    }
+
+    /** A plan with no notes, or a refusal. */
+    public Checked(final Plan<T> plan, final String refusal) {
+      this(plan, refusal, List.of());
+    }
+  }
 
   private final PropertySystem<T> props;
   private final Facts<T> facts;
@@ -472,6 +485,7 @@ public final class ApplyRules<T> {
       read.add(keySent);
     }
     final var steps = new ArrayList<Step<T>>();
+    final var notes = new ArrayList<String>();
     final var pairs = new LinkedHashMap<String, Plan<T>>();
     // What the chain says of its own pair holds wherever that pair comes up again below it, as in a
     // class that contains itself: the pair takes the mapper's own plan, held under its key.
@@ -485,7 +499,7 @@ public final class ApplyRules<T> {
       if (at != null) {
         final var word = words.get(at);
         if (word.kind() == Kind.EACH) {
-          each(field, word, at, held, property, sent, sentProps, heldName, sentName, refusals, steps, read);
+          each(field, word, at, held, property, sent, sentProps, heldName, sentName, refusals, steps, read, notes);
           continue;
         }
         if (!facts.setter(held, name)) {
@@ -728,7 +742,7 @@ public final class ApplyRules<T> {
     else pairs.remove(own);
     final var named = new IgnoringRules<>(props).refusal(field, sent, declared.excepts(), reads(plan, words));
     if (named != null) return new Checked<>(null, named);
-    return new Checked<>(plan, null);
+    return new Checked<>(plan, null, notes);
   }
 
   /** The names of {@code properties}, in their order. */
@@ -1054,7 +1068,8 @@ public final class ApplyRules<T> {
     final String sentName,
     final List<String> refusals,
     final List<Step<T>> steps,
-    final Set<String> read
+    final Set<String> read,
+    final List<String> notes
   ) {
     final var name = property.name();
     final var sentAs = word.reads() != null ? word.reads() : name;
@@ -1201,6 +1216,18 @@ public final class ApplyRules<T> {
       );
       return;
     }
+    // With no key to find a held element by, update refuses whatever elements are sent, and
+    // replace writes every element anew: an updater for replace alone is right to have none.
+    if (!word.elementKeyed()) notes.add(
+      ApplyWording.eachUnmatchedNote(
+        field,
+        heldName + "." + name,
+        word.mapper(),
+        props.simpleName(element),
+        props.simpleName(word.elementSent()),
+        matchingLine(element)
+      )
+    );
     steps.add(new Each<>(name, sentAs, at, writable ? mappedBy : null));
   }
 
