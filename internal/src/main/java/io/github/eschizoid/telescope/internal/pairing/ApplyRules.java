@@ -503,11 +503,20 @@ public final class ApplyRules<T> {
           continue;
         }
         if (!facts.setter(held, name)) {
-          refusals.add(ApplyWording.noSetter(field, heldName + "." + name, heldName, setter(name), null));
+          refusals.add(
+            ApplyWording.noSetter(
+              field,
+              heldName + "." + name,
+              heldName,
+              setter(name),
+              chains.shown(property.declared()),
+              null
+            )
+          );
           continue;
         }
         if (word.kind() == Kind.UPDATER) {
-          updater(field, word, at, held, property, sentProps, heldName, refusals, steps, read);
+          updater(field, word, at, held, sent, property, sentProps, heldName, refusals, steps, read);
           continue;
         }
         // A set(...).from(...) reading one sent property alone changes the held object, collection
@@ -548,7 +557,13 @@ public final class ApplyRules<T> {
         if (word.reads() != null) read.add(word.reads());
         if (word.once() && word.kind() == Kind.FROM && !facts.ownEquals(property.member())) {
           refusals.add(
-            ApplyWording.noOwnEquals(field, word.written(), name, props.simpleName(props.erasure(property.member())))
+            ApplyWording.noOwnEquals(
+              field,
+              word.written(),
+              name,
+              props.simpleName(props.erasure(property.member())),
+              heldName
+            )
           );
           continue;
         }
@@ -853,6 +868,7 @@ public final class ApplyRules<T> {
     final Word<T> word,
     final int at,
     final T held,
+    final T sent,
     final Property<T> property,
     final Map<String, Property<T>> sentProps,
     final String heldName,
@@ -901,7 +917,16 @@ public final class ApplyRules<T> {
       return;
     }
     if (word.elementKeyed()) {
-      refusals.add(ApplyWording.nestedKeyed(field, wordText, word.mapper()));
+      refusals.add(
+        ApplyWording.nestedKeyed(
+          field,
+          shown(word, sent),
+          word.mapper(),
+          heldName + "." + name,
+          props.simpleName(props.erasure(property.member())),
+          false
+        )
+      );
       return;
     }
     if (!facts.buildable(word.elementHeld())) {
@@ -932,6 +957,7 @@ public final class ApplyRules<T> {
     final String field,
     final Word<T> word,
     final int at,
+    final T sent,
     final Property<T> property,
     final Map<String, Property<T>> sentProps,
     final String heldName,
@@ -946,7 +972,20 @@ public final class ApplyRules<T> {
     final var heldType = property.member();
     final var sentProperty = sentProps.get(sentAs);
     if (sentProperty == null) {
-      refusals.add(ApplyWording.eachUnsent(field, wordText, sentAs, sentName));
+      final var heldArgs = props.typeArgumentsAs(heldType, PropertySystem.WellKnown.MAP);
+      refusals.add(
+        ApplyWording.eachUnsent(
+          field,
+          wordText,
+          sentAs,
+          sentName,
+          "Map<" +
+            (heldArgs.size() == 2 ? shownType(heldArgs.get(0)) : RefusalLayout.UNKNOWN) +
+            ", " +
+            props.simpleName(word.elementSent()) +
+            ">"
+        )
+      );
       return;
     }
     read.add(sentAs);
@@ -993,7 +1032,16 @@ public final class ApplyRules<T> {
       return;
     }
     if (word.elementKeyed()) {
-      refusals.add(ApplyWording.nestedKeyed(field, wordText, word.mapper()));
+      refusals.add(
+        ApplyWording.nestedKeyed(
+          field,
+          shown(word, sent),
+          word.mapper(),
+          heldName + "." + name,
+          props.simpleName(word.elementHeld()),
+          true
+        )
+      );
       return;
     }
     if (!facts.buildable(word.elementHeld())) {
@@ -1047,6 +1095,14 @@ public final class ApplyRules<T> {
     return props.simpleName(props.erasure(type)) + "<" + String.join(", ", shown) + ">";
   }
 
+  /** The kind of container {@code type} is, as a sentence names it: a list, a set or a map. */
+  private String kind(final T type) {
+    if (map(type)) return "map";
+    if (props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.SET)) return "set";
+    if (props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.LIST)) return "list";
+    return "collection";
+  }
+
   /** Whether {@code type} is a collection or a map. */
   private boolean container(final T type) {
     return map(type) || props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.COLLECTION);
@@ -1075,16 +1131,37 @@ public final class ApplyRules<T> {
     final var sentAs = word.reads() != null ? word.reads() : name;
     final var wordText = wordText(word);
     final var heldType = property.member();
+    // A word refused here reads what it names: the sent property is refused once, for the word.
+    if (word.once() || word.aloneOrElse()) read.add(sentAs);
     if (word.once()) {
-      refusals.add(ApplyWording.eachOnce(field, word.written(), word.mapper()));
+      refusals.add(
+        ApplyWording.eachOnce(
+          field,
+          name,
+          word.mapper(),
+          kind(heldType),
+          props.simpleName(word.elementHeld()),
+          word.reads() == null || word.reads().equals(name)
+            ? ".each(" + word.written() + ", " + word.mapper() + ")"
+            : ".set(" +
+              word.written() +
+              ").from(" +
+              sentName +
+              "::" +
+              name(sent, word.reads()) +
+              ", " +
+              word.mapper() +
+              ")"
+        )
+      );
       return;
     }
     if (word.aloneOrElse()) {
-      refusals.add(ApplyWording.eachOrElse(field, word.written(), word.mapper()));
+      refusals.add(ApplyWording.eachOrElse(field, shown(word, sent).substring(1), kind(heldType)));
       return;
     }
     if (map(heldType)) {
-      eachValue(field, word, at, property, sentProps, heldName, sentName, refusals, steps, read);
+      eachValue(field, word, at, sent, property, sentProps, heldName, sentName, refusals, steps, read);
       return;
     }
     if (!props.isSubtypeOf(props.rawType(heldType), PropertySystem.WellKnown.COLLECTION)) {
@@ -1093,7 +1170,17 @@ public final class ApplyRules<T> {
     }
     final var sentProperty = sentProps.get(sentAs);
     if (sentProperty == null) {
-      refusals.add(ApplyWording.eachUnsent(field, wordText, sentAs, sentName));
+      refusals.add(
+        ApplyWording.eachUnsent(
+          field,
+          wordText,
+          sentAs,
+          sentName,
+          (props.isSubtypeOf(props.rawType(heldType), PropertySystem.WellKnown.SET) ? "Set<" : "List<") +
+            props.simpleName(word.elementSent()) +
+            ">"
+        )
+      );
       return;
     }
     read.add(sentAs);
@@ -1196,24 +1283,7 @@ public final class ApplyRules<T> {
     final var writable = mappedBy != null && facts.setterTakes(element, mappedBy, held);
     if (mappedBy != null && !writable && !(facts.adder(held, name) && facts.remover(held, name))) {
       final var elementName = props.simpleName(element);
-      refusals.add(
-        ApplyWording.backReferenceUnwritable(
-          field,
-          heldName + "." + name,
-          elementName + "." + mappedBy,
-          setter(mappedBy) + "(" + heldName + ") to " + elementName,
-          "add" +
-            elementName +
-            "(" +
-            elementName +
-            ") and remove" +
-            elementName +
-            "(" +
-            elementName +
-            ") to " +
-            heldName
-        )
-      );
+      refusals.add(ApplyWording.backReferenceUnwritable(field, heldName, name, elementName, mappedBy));
       return;
     }
     // With no key to find a held element by, update refuses whatever elements are sent, and
@@ -1245,7 +1315,11 @@ public final class ApplyRules<T> {
       case UPDATER -> head + ".from(" + (read == null ? RefusalLayout.UNKNOWN : read) + ", " + word.mapper() + ")";
       case FROM -> head +
       ".from(" +
-      (read == null ? RefusalLayout.UNKNOWN : word.alone() || word.aloneOrElse() ? read : read + ", " + RefusalLayout.UNKNOWN) +
+      (read == null
+        ? RefusalLayout.UNKNOWN
+        : word.alone() || word.aloneOrElse()
+          ? read
+          : read + ", " + RefusalLayout.UNKNOWN) +
       ")" +
       (word.aloneOrElse() ? ".orElse(" + RefusalLayout.UNKNOWN + ")" : "");
       case USING -> head + ".fromService(" + word.mapper() + ")";
@@ -1449,14 +1523,23 @@ public final class ApplyRules<T> {
       final var widen = props.sameType(boxedSent, boxedHeld) ? null : widens(sentType, heldType);
       if (widen == null && !props.sameType(boxedSent, boxedHeld)) {
         if (chains.convertsAsValue(sentType, heldType, name)) {
-          converted(field, path, held, name, sentKey, heldType, sentType, protect, refusals, steps);
+          converted(field, path, held, property, sentKey, sentType, protect, refusals, steps);
           return;
         }
         differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, top, sentKey, refusals);
         return;
       }
       if (!facts.setter(held, name)) {
-        refusals.add(ApplyWording.noSetter(field, path, props.simpleName(held), setter(name), protect));
+        refusals.add(
+          ApplyWording.noSetter(
+            field,
+            path,
+            props.simpleName(held),
+            setter(name),
+            chains.shown(property.declared()),
+            protect
+          )
+        );
         return;
       }
       steps.add(new Copy<>(name, sentKey, heldType, props.isPrimitive(heldType), false, widen, null));
@@ -1464,7 +1547,16 @@ public final class ApplyRules<T> {
     }
     if (props.isAssignable(sentType, heldType) && !nestable(heldType)) {
       if (!facts.setter(held, name)) {
-        refusals.add(ApplyWording.noSetter(field, path, props.simpleName(held), setter(name), protect));
+        refusals.add(
+          ApplyWording.noSetter(
+            field,
+            path,
+            props.simpleName(held),
+            setter(name),
+            chains.shown(property.declared()),
+            protect
+          )
+        );
         return;
       }
       steps.add(new Copy<>(name, sentKey, heldType, false, false, null, null));
@@ -1474,7 +1566,7 @@ public final class ApplyRules<T> {
     // text into an enum, a number or a boolean, an enum by its constants' names, a wider number, a
     // value into an Optional and out of one.
     if (!(nestable(heldType) && nestable(sentType)) && chains.convertsAsValue(sentType, heldType, name)) {
-      converted(field, path, held, name, sentKey, heldType, sentType, protect, refusals, steps);
+      converted(field, path, held, property, sentKey, sentType, protect, refusals, steps);
       return;
     }
     if (nestable(heldType) && nestable(sentType)) {
@@ -1487,9 +1579,9 @@ public final class ApplyRules<T> {
               sentName +
               "::" +
               name(sent, sentKey) +
-              "), which hands the sent " +
+              "), puts the " +
               props.simpleName(heldType) +
-              " across, or " +
+              " that was sent in its place, or " +
               protect
             : null;
         refusals.add(
@@ -1498,7 +1590,16 @@ public final class ApplyRules<T> {
         return;
       }
       if (!facts.setter(held, name)) {
-        refusals.add(ApplyWording.noSetter(field, path, props.simpleName(held), setter(name), protect));
+        refusals.add(
+          ApplyWording.noSetter(
+            field,
+            path,
+            props.simpleName(held),
+            setter(name),
+            chains.shown(property.declared()),
+            protect
+          )
+        );
         return;
       }
       // Below the mapper's own pair no word reaches. A mutable object of the sender's becomes part
@@ -1557,16 +1658,26 @@ public final class ApplyRules<T> {
     final String field,
     final String path,
     final T held,
-    final String name,
+    final Property<T> property,
     final String sentKey,
-    final T heldType,
     final T sentType,
     final String protect,
     final List<String> refusals,
     final List<Step<T>> steps
   ) {
+    final var name = property.name();
+    final var heldType = property.member();
     if (!facts.setter(held, name)) {
-      refusals.add(ApplyWording.noSetter(field, path, props.simpleName(held), setter(name), protect));
+      refusals.add(
+        ApplyWording.noSetter(
+          field,
+          path,
+          props.simpleName(held),
+          setter(name),
+          chains.shown(property.declared()),
+          protect
+        )
+      );
       return;
     }
     steps.add(new Copy<>(name, sentKey, heldType, props.isPrimitive(heldType), false, null, sentType));

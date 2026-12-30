@@ -127,9 +127,9 @@ class ApplyRefusalTest {
   void noSetterRefused() {
     assertEquals(
       """
-      Mappers.M cannot write Order.total: Order has no setTotal
+      Mappers.M cannot write total: Order has no setTotal
 
-          Write  public void setTotal(… total)   in Order
+          Write  public void setTotal(String total)  in Order
           or     take total out of OrderChanges""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
@@ -305,10 +305,11 @@ class ApplyRefusalTest {
       ".setOnce(Order::getSpot).from(OrderChanges::spot);";
     assertEquals(
       """
-      Mappers.M cannot compare a spot sent again: Point has no equals of its own
+      Mappers.M cannot tell whether a spot sent for a held Order is the one it has: setOnce(Order::getSpot) refuses \
+      another value, and Point has no equals
 
-          Write  public boolean equals(Object other)      in Point
-          or     .setOnce(Order::getSpot).fromService(…)""",
+          Write  public boolean equals(Object other)      and hashCode(), in Point; or make Point a record
+          or     .setOnce(Order::getSpot).fromService(…)  a method of a service of yours""",
       refused(
         mapper,
         order,
@@ -319,6 +320,16 @@ class ApplyRefusalTest {
     assertEquals(
       "[]",
       refused(mapper, order, "public record Point(int x) {}", "public record OrderChanges(Long id, Point spot) {}")
+    );
+    assertEquals(
+      "[]",
+      refused(
+        mapper,
+        order,
+        "public class Point { public int x; public boolean equals(Object other) { return other instanceof Point p &&" +
+          " p.x == x; } public int hashCode() { return x; } }",
+        "public record OrderChanges(Long id, Point spot) {}"
+      )
     );
   }
 
@@ -411,9 +422,9 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot write .set(Order::getGiftNote).to(null): it would clear the property on every change
 
-          Write  take .set(Order::getGiftNote).to(null) out  what nothing names is left as it is
+          Write  take .set(Order::getGiftNote).to(null) out  a property no line names is left as it is
 
-          Clear it in your service, where a change should.""",
+          To clear it in one change, call order.setGiftNote(null) in your service.""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).set(Order::getGiftNote)" +
           ".to(null);",

@@ -303,13 +303,7 @@ final class ApplyEmitter {
     metadata.chain(field, read.sent().asType(), read.held().asType(), readFrom);
     metadata.held(read.held().asType());
     if (read.runtime() != null) {
-      warn(
-        field,
-        read.label() +
-          ": no code is generated for this updater, since " +
-          read.runtime() +
-          ", so it works out each change as it runs, which is slower"
-      );
+      warn(field, read.label() + " is not checked at compile time, and runs slower: " + read.runtime());
       return;
     }
     if (field.getEnclosingElement().getEnclosingElement().getKind() != ElementKind.PACKAGE) return;
@@ -370,7 +364,18 @@ final class ApplyEmitter {
       for (final var word : read.words()) {
         if (word.once()) notes
           .computeIfAbsent(keyOf(field), __ -> new ArrayList<>())
-          .add(ApplyWording.onceUnmatched(read.label(), word.written()));
+          .add(
+            ApplyWording.onceUnmatched(
+              read.label(),
+              word.written(),
+              read.held().getSimpleName().toString(),
+              word.property(),
+              word.filler() == null || word.filler().equals("to(null)")
+                ? null
+                : ".set(" + word.written() + ")." + word.filler(),
+              ".setOnce(" + word.written() + ")." + word.filler()
+            )
+          );
       }
     }
     final var pkg = env.getElementUtils().getPackageOf(read.declaring()).getQualifiedName().toString();
@@ -384,9 +389,11 @@ final class ApplyEmitter {
         warn(
           field,
           read.label() +
-            ": no code is generated for this updater, since " +
+            " runs slower: " +
             label(word.element()) +
-            ", which it names, has none, so it works out each change as it runs, which is slower"
+            ", which it names, has no generated code, so " +
+            read.label() +
+            " works out each change as it runs"
         );
         return;
       }

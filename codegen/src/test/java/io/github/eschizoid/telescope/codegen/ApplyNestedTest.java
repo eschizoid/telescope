@@ -807,11 +807,12 @@ class ApplyNestedTest {
     );
     assertEquals(
       """
-      Mappers.M cannot change a nested object through Mappers.PET: it has a matching
+      Mappers.M cannot use Mappers.PET for pets: PET has matching(...), which finds one element of a list, and \
+      Keeper.pets finds each Pet by its key
 
           .each(Keeper::getPets, Mappers.PET)
 
-          Write  take .matching(...) out  in Mappers.PET; a nested object is found by its place""",
+          Write  take .matching(...) out of Mappers.PET""",
       refused(
         """
         Updater<PetChanges, Pet> PET = apply(PetChanges.class).to(Pet.class)
@@ -1088,6 +1089,36 @@ class ApplyNestedTest {
   }
 
   @Test
+  @DisplayName("the updater the refusal of a nested object proposes, declared as written, compiles and runs")
+  void theDeclaredProposalWorks() {
+    assertEquals(
+      new Outcome("none", List.of(), List.of()),
+      outcome(
+        """
+        static final Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class).protect(Settings::getSince);
+        Updater<PlayerChanges, Player> M = apply(PlayerChanges.class).to(Player.class)
+          .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS);
+        """,
+        PLAYER,
+        SETTINGS,
+        CHANGES
+      )
+    );
+    assertEquals(
+      new Outcome("none", List.of(), List.of()),
+      outcome(
+        """
+        static final Updater<PetChanges, Pet> PETS = apply(PetChanges.class).to(Pet.class).protect(Pet::getSince);
+        Updater<KeeperChanges, Keeper> M = apply(KeeperChanges.class).to(Keeper.class).each(Keeper::getPets, PETS);
+        """,
+        KEEPER,
+        PET,
+        KEEPER_CHANGES
+      )
+    );
+  }
+
+  @Test
   @DisplayName("the updater the refusal proposes compiles and runs, with no note")
   void theProposalWorks() {
     for (final var word : List.of(
@@ -1142,11 +1173,12 @@ class ApplyNestedTest {
   void aMatchingIsRefused() {
     assertEquals(
       """
-      Mappers.M cannot change a nested object through Mappers.SETTINGS: it has a matching
+      Mappers.M cannot use Mappers.SETTINGS for settings: SETTINGS has matching(...), which finds one element of a \
+      list, and Player.settings is one Settings
 
-          .set(Player::getSettings).from(..., Mappers.SETTINGS)
+          .set(Player::getSettings).from(PlayerChanges::settings, Mappers.SETTINGS)
 
-          Write  take .matching(...) out  in Mappers.SETTINGS; a nested object is found by its place""",
+          Write  take .matching(...) out of Mappers.SETTINGS""",
       refused(
         """
         Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)
@@ -1199,24 +1231,52 @@ class ApplyNestedTest {
         "none",
         List.of(),
         List.of(
-          "Mappers.M: setOnce(Settings::getSince) runs only where another updater names this one, or beside matching"
+          """
+          Mappers.M: setOnce(Settings::getSince) never runs here: setOnce is for a new Settings, and M makes none
+
+              It makes one with matching(...), or where another chain names M.
+
+              Write  .set(Settings::getSince).to("today")  to write the since on every change"""
         )
       ),
       alone
     );
+    assertEquals(
+      new Outcome("none", List.of(), List.of()),
+      outcome(
+        """
+        Updater<SettingsChanges, Settings> M = apply(SettingsChanges.class).to(Settings.class)
+          .set(Settings::getSince).to("today");
+        """,
+        SETTINGS,
+        CHANGES
+      )
+    );
   }
 
   @Test
-  @DisplayName("an updater naming itself for a nested object of its own kind is refused")
+  @DisplayName(
+    "an updater naming itself for a nested object of its own kind is refused, the processor saying it names itself"
+  )
   void namingItself() {
     assertEquals(
-      """
-      Mappers.M cannot use the updater set(Node::getChild).from(..., ...) names: it is still null
+      new Outcome(
+        """
+        Mappers.M cannot use the updater in set(Node::getChild).from(NodeChanges::child, …): that field is still null
 
-          set(Node::getChild).from(..., ...)  names Mappers.M itself, or an updater declared after it
+            Write  that updater above M                if Mappers declares it below M
+            or     that updater in a class of its own  if its class and Mappers use each other
+            or     take child out of NodeChanges       if it is M itself""",
+        List.of(
+          """
+          Mappers.M cannot use itself in set(Node::getChild).from(NodeChanges::child, …): M is still null while it is \
+          made
 
-          Write  take child out of NodeChanges  and change that object in your service""",
-      refused(
+              Write  take child out of NodeChanges  and change that object in your service"""
+        ),
+        List.of()
+      ),
+      outcome(
         """
         Updater<NodeChanges, Node> M = apply(NodeChanges.class).to(Node.class)
           .set(Node::getChild).from(NodeChanges::child, Mappers.M);

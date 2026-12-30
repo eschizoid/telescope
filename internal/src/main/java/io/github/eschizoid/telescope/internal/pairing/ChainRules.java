@@ -185,6 +185,21 @@ public final class ChainRules<T> {
   }
 
   /**
+   * The getter of the collection of {@code owner} whose {@code mappedBy} names {@code property}, as
+   * {@code getLines}, or null where none does.
+   */
+  private String mappedByOf(final T owner, final String property) {
+    for (final var collection : props.properties(owner)) {
+      if (property.equals(entities.mappedBy(owner, collection.name()))) return ChainWording.accessor(
+        collection.name(),
+        false,
+        false
+      );
+    }
+    return null;
+  }
+
+  /**
    * Whether {@code property} of {@code owner} is a back-reference ({@link EntityFacts#pointsBack}):
    * below the chain's own pair the owner's collection points it at the owner, and at it, an
    * ordinary reference.
@@ -536,7 +551,13 @@ public final class ChainRules<T> {
                   props.simpleName(t) +
                   "::" +
                   ChainWording.accessor(written.name(), record, false) +
-                  ").from(...)"
+                  ").from(" +
+                  props.simpleName(s) +
+                  "::" +
+                  ChainWording.accessor(read.name(), props.isRecordType(s), false) +
+                  ", " +
+                  ChainWording.UNKNOWN +
+                  ")"
                 : null
             );
           }
@@ -616,7 +637,8 @@ public final class ChainRules<T> {
             field,
             props.simpleName(pair.target()),
             name,
-            props.simpleName(props.rawType(property.member()))
+            props.simpleName(props.rawType(property.member())),
+            mappedByOf(props.rawType(property.member()), name)
           )
         );
       }

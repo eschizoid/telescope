@@ -9,6 +9,7 @@ import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
+import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import java.lang.System.Logger.Level;
 import java.util.ArrayList;
@@ -562,7 +563,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
 
   @Override
   public E update(final E held, final P sent) {
-    Objects.requireNonNull(held, "held");
+    if (held == null) throw heldNull("update");
     requireBound();
     if (sent == null) return held;
     code().change(held, sent, true, values());
@@ -571,7 +572,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
 
   @Override
   public E replace(final E held, final P sent) {
-    Objects.requireNonNull(held, "held");
+    if (held == null) throw heldNull("replace");
     Objects.requireNonNull(sent, "sent");
     requireBound();
     code().change(held, sent, false, values());
@@ -593,6 +594,11 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
       plain,
       ServiceNeeds.of(chain).rebuilt(chain, bound -> builder((Updater<P, E>) bound))
     );
+  }
+
+  /** The exception {@code operation} throws where the object it changes is null. */
+  private NullPointerException heldNull(final String operation) {
+    return new NullPointerException(ApplyWording.heldNull(built().name(), operation, held.getSimpleName()));
   }
 
   private void requireBound() {

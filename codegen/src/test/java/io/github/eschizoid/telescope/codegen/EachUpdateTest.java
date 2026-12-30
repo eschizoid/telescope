@@ -164,13 +164,16 @@ class EachUpdateTest {
     final var says = explained.contains("update cannot tell which held element each one sent is");
     assertEquals(updated.startsWith("refused"), says, shape + ": " + updated + "\n" + explained);
     if (says) assertTrue(updated.contains("has no matching"), updated);
-    // The processor notes what update will refuse, which replace writes anew, where explain() says it.
+    // The processor notes what update will refuse, which replace writes anew, where explain() says
+    // it.
     if (processed) {
       final var noted = compiled
         .diagnostics()
         .stream()
         .anyMatch(
-          d -> d.getKind() == Diagnostic.Kind.NOTE && d.getMessage(Locale.ROOT).startsWith("M.X: update will refuse Order.")
+          d ->
+            d.getKind() == Diagnostic.Kind.NOTE &&
+            d.getMessage(Locale.ROOT).startsWith("M.X: update will refuse Order.")
         );
       assertEquals(says, noted, () -> shape + ": " + compiled.diagnostics());
     }

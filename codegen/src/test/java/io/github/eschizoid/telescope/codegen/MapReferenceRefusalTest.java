@@ -164,12 +164,10 @@ class MapReferenceRefusalTest {
   void wrongTypeByName() {
     assertEquals(
       """
-      Mappers.M cannot refer to a Customer for Order.customer: Sent.customer is a String, and its id is a Long
+      Mappers.M cannot find the Customer for Order.customer: Sent.customer is a String, and Customer.id is a Long
 
-          Sent.customer  String
-
-          Write  …                                  the id of the Customer, sent
-          or     set(Order::getCustomer).from(...)""",
+          Write  Long customer                                     in Sent
+          or     .set(Order::getCustomer).from(Sent::customer, …)  a method of yours that gives the Customer""",
       refused(
         "Mapper<Sent, Order> M = map(Sent.class).to(Order.class);",
         "public record Sent(String customer, String note) {}"
@@ -182,11 +180,10 @@ class MapReferenceRefusalTest {
   void wrongTypeThroughFrom() {
     assertEquals(
       """
-      Mappers.M cannot refer to a Customer for Order.customer: set(Order::getCustomer).from(Sent::name) is a String, and its id is a Long
+      Mappers.M cannot find the Customer for Order.customer: set(Order::getCustomer).from(Sent::name) is a String, and \
+      Customer.id is a Long
 
-          set(Order::getCustomer).from(Sent::name)  String
-
-          Write  …  the id of the Customer, sent""",
+          Write  …  a step that gives the Long id of the Customer""",
       refused(
         "Mapper<Sent, Order> M = map(Sent.class).to(Order.class).set(Order::getCustomer).from(Sent::name);",
         "public record Sent(String name, String note) {}"
@@ -215,7 +212,10 @@ class MapReferenceRefusalTest {
   void backReferenceUnfilledNotedUnlessNamed() {
     final var sent = "public record Sent(Integer quantity, java.util.List<Sent> lines) {}";
     assertEquals(
-      List.of("Mappers.M: Line.ord stays null unless an Ord's each adds the Line"),
+      List.of(
+        "Mappers.M: Line.ord is not set by M alone. It is set when a mapper of Ord names M in each(Ord::getLines," +
+          " Mappers.M)."
+      ),
       notes("Mapper<Sent, Line> M = map(Sent.class).to(Line.class);", sent)
     );
     assertEquals(

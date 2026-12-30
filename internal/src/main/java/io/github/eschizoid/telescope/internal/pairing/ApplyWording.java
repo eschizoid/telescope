@@ -33,7 +33,7 @@ public final class ApplyWording {
   ) {
     final var name = path.substring(path.lastIndexOf('.') + 1);
     final var layout = heldHas
-      ? RefusalLayout.of(field + " does not use " + path + ": no word reads it").side(path, "not used")
+      ? RefusalLayout.of(field + " does not use " + path + ": nothing in the chain reads it").side(path, "not used")
       : RefusalLayout.of(field + " cannot use " + path + ": " + held + " has no " + name).side(path, type);
     if (!heldHas) layout.side(held, "has no " + name).write(type + " " + name, "in " + held + ", with its setter");
     else if (read != null) layout.write(
@@ -56,21 +56,29 @@ public final class ApplyWording {
       .text();
   }
 
-  /** A held property a change writes, whose class, {@code owner}, has no setter for it. */
+  /**
+   * A held property a change writes, at {@code path} from the mapper's held class, whose class,
+   * {@code owner}, has no setter for it; {@code type} is the property's declared type.
+   */
   public static String noSetter(
     final String field,
     final String path,
     final String owner,
     final String setter,
+    final String type,
     final String other
   ) {
     final var property = path.substring(path.lastIndexOf('.') + 1);
-    final var layout = RefusalLayout.of(field + " cannot write " + path + ": " + owner + " has no " + setter).write(
-      "public void " + setter + "(" + RefusalLayout.UNKNOWN + " " + property + ")",
-      "in " + owner
-    );
+    final var layout = RefusalLayout.of(
+      field + " cannot write " + place(path) + ": " + owner + " has no " + setter
+    ).write("public void " + setter + "(" + type + " " + property + ")", "in " + owner);
     if (other != null) layout.write(other, "");
     return layout.text();
+  }
+
+  /** {@code path}, which starts at the mapper's held class, as a refusal names a place in it. */
+  private static String place(final String path) {
+    return path.substring(path.indexOf('.') + 1);
   }
 
   /**
@@ -159,41 +167,79 @@ public final class ApplyWording {
   }
 
   /**
-   * An {@code each} handed null for its element updater: the field it initialises, or one declared
-   * after it, which holds null while the initializer runs.
+   * The runtime path's refusal of {@code word}, an {@code each(...)} or a {@code
+   * set(...).from(step, ...)} written whole, handed null for its updater: the field it initialises,
+   * one declared after it, or one of a class whose initialisation started this one, which it cannot
+   * tell apart. {@code property} is the held property, sent by {@code sent}.
    */
-  public static String eachOfItself(
+  public static String updaterStillNull(
     final String field,
-    final String accessor,
+    final String word,
     final String property,
     final String sent
   ) {
-    return RefusalLayout.of(field + " cannot use the updater each(" + accessor + ", ...) names: it is still null")
-      .side("each(" + accessor + ", ...)", "names " + field + " itself, or an updater declared after it")
-      .write(RefusalLayout.UNKNOWN, "the updater it names, declared above " + field)
-      .write(
-        "take " + property + " out of " + sent,
-        "where it is " + field + " itself; change that collection in your service"
-      )
+    final var self = shortName(field);
+    final var owner = ownerOf(field);
+    return RefusalLayout.of(field + " cannot use the updater in " + word + ": that field is still null")
+      .write("that updater above " + self, "if " + owner + " declares it below " + self)
+      .write("that updater in a class of its own", "if its class and " + owner + " use each other")
+      .write("take " + property + " out of " + sent, "if it is " + self + " itself")
       .text();
   }
 
   /**
-   * A {@code set(accessor).from(step, ...)} handed null for its updater, as {@link #eachOfItself}
-   * says of an {@code each}.
+   * The processor's refusal of {@code word}, an {@code each(...)} or a {@code set(...).from(step,
+   * ...)} written whole, naming the field it initialises, which holds null while it is made. {@code
+   * property}, sent by {@code sent}, holds a {@code kind}, as {@code list}.
    */
-  public static String nestedOfItself(
+  public static String usesItself(
     final String field,
-    final String accessor,
+    final String word,
     final String property,
-    final String sent
+    final String sent,
+    final String kind
   ) {
-    return RefusalLayout.of(
-      field + " cannot use the updater set(" + accessor + ").from(..., ...) names: it is still null"
-    )
-      .side("set(" + accessor + ").from(..., ...)", "names " + field + " itself, or an updater declared after it")
-      .write("take " + property + " out of " + sent, "and change that object in your service")
+    final var self = shortName(field);
+    return RefusalLayout.of(field + " cannot use itself in " + word + ": " + self + " is still null while it is made")
+      .write("take " + property + " out of " + sent, "and change that " + kind + " in your service")
       .text();
+  }
+
+  /**
+   * The processor's refusal of a word naming {@code named}, an updater declared below {@code field}
+   * in {@code owner}, which holds null while {@code field} is made.
+   */
+  public static String updaterDeclaredBelow(final String field, final String named, final String owner) {
+    final var self = shortName(field);
+    final var other = shortName(named);
+    return RefusalLayout.of(
+      field +
+        " cannot use " +
+        named +
+        ": " +
+        other +
+        " is declared below " +
+        self +
+        ", and is still null when " +
+        self +
+        " is made"
+    )
+      .write(other + " above " + self, "in " + owner)
+      .text();
+  }
+
+  /**
+   * The field of {@code field}, {@code Mappers.OWNER}, by its own name, or {@code this updater}.
+   */
+  private static String shortName(final String field) {
+    return field.contains("(") ? "this updater" : field.substring(field.lastIndexOf('.') + 1);
+  }
+
+  /** The class declaring {@code field}, {@code Mappers.OWNER}, or {@code its class}. */
+  private static String ownerOf(final String field) {
+    if (field.contains("(") || !field.contains(".")) return "its class";
+    final var owner = field.substring(0, field.lastIndexOf('.'));
+    return owner.substring(owner.lastIndexOf('.') + 1);
   }
 
   /**
@@ -233,10 +279,38 @@ public final class ApplyWording {
     );
   }
 
-  /** A container telescope builds none of where none is held, as an {@code EnumSet}. */
+  /**
+   * A container telescope builds none of where none is held, of the class {@code kind}: a sorted
+   * one, whose order no change knows, an {@code EnumSet} or an {@code EnumMap}, whose element class
+   * nothing names, or another class it cannot make.
+   */
   public static String noneOfKind(final String field, final String path, final String kind) {
-    return RefusalLayout.of(field + " cannot make " + path + ": it is " + article(kind) + ", and none is held")
-      .write(RefusalLayout.UNKNOWN, "one given to " + path + " where the object is made")
+    final var property = path.substring(path.lastIndexOf('.') + 1);
+    final var owner = path.contains(".") ? path.substring(0, path.lastIndexOf('.')) : "";
+    final var where = owner.isEmpty()
+      ? "where the object is made"
+      : "where " + article(owner.substring(owner.lastIndexOf('.') + 1)) + " is made";
+    final var sorted = kind.startsWith("Sorted") || kind.startsWith("Navigable") || kind.startsWith("Tree");
+    final var enums = kind.startsWith("Enum");
+    final var made = sorted
+      ? "new Tree" + (kind.contains("Map") ? "Map" : "Set") + "<>(" + RefusalLayout.UNKNOWN + ")"
+      : enums
+        ? kind.contains("Map")
+          ? "new EnumMap<>(" + RefusalLayout.UNKNOWN + ".class)"
+          : "EnumSet.noneOf(" + RefusalLayout.UNKNOWN + ".class)"
+        : RefusalLayout.UNKNOWN;
+    return RefusalLayout.of(
+      field +
+        " cannot make " +
+        path +
+        ": it is null, and " +
+        (sorted
+          ? article(kind) + " needs its order"
+          : enums
+            ? article(kind) + " needs its element class"
+            : "telescope cannot make " + article(kind))
+    )
+      .write("this." + property + " = " + made, where)
       .text();
   }
 
@@ -337,19 +411,43 @@ public final class ApplyWording {
   }
 
   /**
-   * The note on a {@code setOnce} writing {@code written} in an updater with no {@code matching}:
-   * such an updater makes an object only where another updater names it, for a nested object or the
-   * value of a map, or where a {@code map}'s {@code each} builds an element through it.
+   * The note on a {@code setOnce} writing {@code written}, property {@code property} of {@code
+   * held}, in an updater with no {@code matching}: such an updater makes an object only where
+   * another chain names it, for a nested object, the value of a map or an element a {@code map}'s
+   * {@code each} builds through it. {@code word} is the same word written with {@code set}, which
+   * runs on every change, or null where that word is refused, as {@code set(...).to(null)} is.
    */
-  public static String onceUnmatched(final String field, final String written) {
-    return field + ": setOnce(" + written + ") runs only where another updater names this one, or beside matching";
+  public static String onceUnmatched(
+    final String field,
+    final String written,
+    final String held,
+    final String property,
+    final String word,
+    final String once
+  ) {
+    final var self = shortName(field);
+    final var layout = RefusalLayout.of(
+      field +
+        ": setOnce(" +
+        written +
+        ") never runs here: setOnce is for a new " +
+        held +
+        ", and " +
+        self +
+        " makes none"
+    ).side("It makes one with matching(...), or where another chain names " + self + ".");
+    return (
+      word != null
+        ? layout.write(word, "to write the " + property + " on every change")
+        : layout.write("take " + once + " out", "it never runs here")
+    ).text();
   }
 
   /**
    * The properties of {@code held}, by name in {@code properties} and by accessor in {@code
-   * accessors}, that a change making a {@code held} from a {@code sent} for {@code place}, below the
-   * mapper's own pair, gives nowhere: no updater of the pair is named there. {@code type} is the
-   * declared type of the one property, null where there are several. {@code naming} is the word
+   * accessors}, that a change making a {@code held} from a {@code sent} for {@code place}, below
+   * the mapper's own pair, gives nowhere: no updater of the pair is named there. {@code type} is
+   * the declared type of the one property, null where there are several. {@code naming} is the word
    * naming an updater of the pair in its place, written in an updater of {@code owner}, the class
    * holding {@code place}; {@code constructed} where a change builds a {@code held} by a
    * constructor taking nothing, whose values {@code protect} can keep.
@@ -375,7 +473,17 @@ public final class ApplyWording {
     );
     if (one) layout.side(sent, "has no " + properties.getFirst()).side(held + "." + properties.getFirst(), type);
     final var declared =
-      "static final Updater<" + sent + ", " + held + "> " + name + " = apply(" + sent + ".class).to(" + held + ".class)";
+      "static final Updater<" +
+      sent +
+      ", " +
+      held +
+      "> " +
+      name +
+      " = apply(" +
+      sent +
+      ".class).to(" +
+      held +
+      ".class)";
     final var once =
       ".setOnce(" +
       (one ? accessors.getFirst() : held + "::" + RefusalLayout.UNKNOWN) +
@@ -386,13 +494,25 @@ public final class ApplyWording {
     if (constructed) return layout
       .write(
         declared + ".protect(" + String.join(", ", accessors) + ")",
-        "above " + self + "; protect leaves " + (one ? properties.getFirst() : "each") + " as new " + held + "() makes it"
+        "above " +
+          self +
+          "; protect leaves " +
+          (one ? properties.getFirst() : "each") +
+          " as new " +
+          held +
+          "() makes it"
       )
       .and("." + naming, into)
-      .write(once, "in " + name + ", in place of protect" + (one ? "" : ", for each one") + ": a method of a service of yours")
+      .write(
+        once,
+        "in " + name + ", in place of protect" + (one ? "" : ", for each one") + ": a method of a service of yours"
+      )
       .text();
     return layout
-      .write(declared + once, "above " + self + (one ? "" : ", one setOnce for each") + ": a method of a service of yours")
+      .write(
+        declared + once,
+        "above " + self + (one ? "" : ", one setOnce for each") + ": a method of a service of yours"
+      )
       .and("." + naming, into)
       .text();
   }
@@ -428,20 +548,41 @@ public final class ApplyWording {
   }
 
   /**
-   * The updater {@code mapper}, named by {@code word} for a nested object or the values of a map,
-   * which has a {@code matching}: such an object is found by its place, never by a key.
+   * The updater {@code mapper}, named by {@code word}, quoted as the chain writes it, for {@code
+   * path}, a nested object of class {@code element}, or the values of a map where {@code map},
+   * which has a {@code matching}: such an object is found by its place or its key, never by a
+   * matching.
    */
-  public static String nestedKeyed(final String field, final String word, final String mapper) {
-    return RefusalLayout.of(field + " cannot change a nested object through " + mapper + ": it has a matching")
-      .side("." + word)
-      .write("take .matching(...) out", "in " + mapper + "; a nested object is found by its place")
+  public static String nestedKeyed(
+    final String field,
+    final String word,
+    final String mapper,
+    final String path,
+    final String element,
+    final boolean map
+  ) {
+    final var named = shortName(mapper);
+    return RefusalLayout.of(
+      field +
+        " cannot use " +
+        mapper +
+        " for " +
+        place(path) +
+        ": " +
+        named +
+        " has matching(...), which finds one element of a list, and " +
+        path +
+        (map ? " finds each " + element + " by its key" : " is one " + element)
+    )
+      .side(word)
+      .write("take .matching(...) out of " + mapper, "")
       .text();
   }
 
   /**
    * {@code word} naming {@code mapper}, an updater of {@code changes}, a generic class named raw,
    * for {@code place}, of {@code held}, which gives that class type arguments the updater says
-   * nothing of.
+   * nothing of: an updater changes a class, so only a class with none of its own fits.
    */
   public static String rawUpdater(
     final String field,
@@ -452,11 +593,27 @@ public final class ApplyWording {
     final String held
   ) {
     return RefusalLayout.of(
-      field + " cannot check " + mapper + " against " + place + ": it changes " + changes + " with no type arguments"
+      field +
+        " cannot check " +
+        mapper +
+        " for " +
+        place +
+        ": " +
+        mapper +
+        " is an Updater of " +
+        changes +
+        " without <" +
+        RefusalLayout.UNKNOWN +
+        ">, and " +
+        place +
+        " is " +
+        article(held)
     )
-      .side(place, held)
-      .side("." + word, "names " + mapper)
-      .write(RefusalLayout.UNKNOWN, "an updater of a class that is not generic, or the property with no type arguments")
+      .side("." + word)
+      .write(
+        RefusalLayout.UNKNOWN,
+        "a class that extends " + held + ", as the type of " + place + " and the class " + mapper + " changes"
+      )
       .text();
   }
 
@@ -490,18 +647,19 @@ public final class ApplyWording {
   }
 
   /**
-   * A {@code set(written).from(step, mapper)} whose updater changes each element of a collection or
-   * a map, given an {@code orElse}: a collection sent null changes nothing on an update and empties
-   * the held one on a replace, as an {@code each} does, so nothing is left for a default to fill.
+   * {@code word}, a {@code set(...).from(step, mapper)} quoted whole, whose updater changes each
+   * element of a {@code kind}, as {@code list}, given an {@code orElse}: a collection sent null
+   * changes nothing on an update and empties the held one on a replace, as an {@code each} does, so
+   * nothing is left for a default to fill.
    */
-  public static String eachOrElse(final String field, final String written, final String mapper) {
+  public static String eachOrElse(final String field, final String word, final String kind) {
     return RefusalLayout.of(
       field +
-        " cannot use orElse for " +
-        written +
+        " cannot use orElse with " +
+        word +
         ": " +
-        mapper +
-        " changes each element, and a collection sent null is no value"
+        article(kind) +
+        " that was not sent is left as it is on update, and emptied on replace"
     )
       .write("take .orElse(...) out", "")
       .text();
@@ -531,21 +689,32 @@ public final class ApplyWording {
   }
 
   /**
-   * A {@code setOnce(written).from(step, mapper)} whose updater changes each element of a
-   * collection or a map: the elements are matched, added and kept as an {@code each} says, and a
-   * {@code setOnce} of the updater's own says what only a new element takes.
+   * A {@code setOnce(...).from(step, mapper)} writing {@code property} whose updater changes each
+   * element of a {@code kind}, as {@code list}, of {@code element}: the elements are matched, added
+   * and kept as an {@code each} says, written as {@code each}, and a {@code setOnce} of the
+   * updater's own says what only a new element takes.
    */
-  public static String eachOnce(final String field, final String written, final String mapper) {
+  public static String eachOnce(
+    final String field,
+    final String property,
+    final String mapper,
+    final String kind,
+    final String element,
+    final String each
+  ) {
     return RefusalLayout.of(
       field +
-        " cannot setOnce " +
-        written +
-        " through " +
-        mapper +
-        ": it changes each element, and setOnce writes only an object a change makes"
+        " cannot use setOnce for " +
+        property +
+        ": setOnce writes a new object once, and " +
+        shortName(mapper) +
+        " changes the " +
+        (kind.equals("map") ? "values" : "elements") +
+        " of " +
+        article(kind)
     )
-      .write(".set(" + written + ").from(...)", "")
-      .and(".setOnce(" + RefusalLayout.UNKNOWN + ")", "in " + mapper + ", for what only a new element takes")
+      .write(each, "")
+      .and(".setOnce(" + RefusalLayout.UNKNOWN + ")", "in " + mapper + ", for what only a new " + element + " gets")
       .text();
   }
 
@@ -573,16 +742,31 @@ public final class ApplyWording {
   }
 
   /**
-   * The refusal of {@code setOnce(written).from(...)} where the property's class, {@code type}, has
-   * no {@code equals} of its own, so a value sent again for a held element cannot be told the same
-   * as the one held.
+   * The refusal of {@code setOnce(written).from(...)}, of a property {@code property} of {@code
+   * held}, where the property's class, {@code type}, has no {@code equals} of its own, so a value
+   * sent again for a held one cannot be told the same as the one held.
    */
-  public static String noOwnEquals(final String field, final String written, final String property, final String type) {
+  public static String noOwnEquals(
+    final String field,
+    final String written,
+    final String property,
+    final String type,
+    final String held
+  ) {
     return RefusalLayout.of(
-      field + " cannot compare a " + property + " sent again: " + type + " has no equals of its own"
+      field +
+        " cannot tell whether " +
+        article(property) +
+        " sent for a held " +
+        held +
+        " is the one it has: setOnce(" +
+        written +
+        ") refuses another value, and " +
+        type +
+        " has no equals"
     )
-      .write("public boolean equals(Object other)", "in " + type)
-      .write(".setOnce(" + written + ").fromService(" + RefusalLayout.UNKNOWN + ")", "")
+      .write("public boolean equals(Object other)", "and hashCode(), in " + type + "; or make " + type + " a record")
+      .write(".setOnce(" + written + ").fromService(" + RefusalLayout.UNKNOWN + ")", "a method of a service of yours")
       .text();
   }
 
@@ -619,9 +803,9 @@ public final class ApplyWording {
 
   /**
    * The lines giving a new {@code held} the properties {@code accessors} read, added to {@code
-   * layout}: the sides where there is one property, {@code setOnce} and, where {@code
-   * constructed}, {@code protect}, which keeps what its constructor gives; first, where {@code
-   * matching} names a key, taking the {@code matching} out.
+   * layout}: the sides where there is one property, {@code setOnce} and, where {@code constructed},
+   * {@code protect}, which keeps what its constructor gives; first, where {@code matching} names a
+   * key, taking the {@code matching} out.
    */
   private static RefusalLayout gets(
     final RefusalLayout layout,
@@ -646,7 +830,10 @@ public final class ApplyWording {
           "a method of a service of yours"
         )
         .write(".setOnce(" + accessors.getFirst() + ").to(" + RefusalLayout.UNKNOWN + ")", "a fixed value");
-      if (constructed) layout.write(".protect(" + accessors.getFirst() + ")", "leaves it as new " + held + "() makes it");
+      if (constructed) layout.write(
+        ".protect(" + accessors.getFirst() + ")",
+        "leaves it as new " + held + "() makes it"
+      );
       return layout;
     }
     if (constructed) layout.write(
@@ -666,16 +853,28 @@ public final class ApplyWording {
   }
 
   /**
-   * A {@code set(written).to(null)} in an updater: what nothing names is not written, so the word
-   * would only clear the property on every change.
+   * A {@code set(written).to(null)} in an updater, writing {@code property} of {@code held}: what
+   * nothing names is not written, so the word would only clear the property on every change.
    */
-  public static String toNull(final String field, final String written) {
+  public static String toNull(final String field, final String written, final String held, final String property) {
     return RefusalLayout.of(
       field + " cannot write .set(" + written + ").to(null): it would clear the property on every change"
     )
-      .write("take .set(" + written + ").to(null) out", "what nothing names is left as it is")
-      .then("Clear it in your service, where a change should.")
+      .write("take .set(" + written + ").to(null) out", "a property no line names is left as it is")
+      .then(
+        "To clear it in one change, call " +
+          Character.toLowerCase(held.charAt(0)) +
+          held.substring(1) +
+          "." +
+          setterOf(property) +
+          "(null) in your service."
+      )
       .text();
+  }
+
+  /** The setter of {@code property}, as a refusal names it: {@code setMargin}. */
+  private static String setterOf(final String property) {
+    return "set" + Character.toUpperCase(property.charAt(0)) + property.substring(1);
   }
 
   /**
@@ -710,22 +909,54 @@ public final class ApplyWording {
   }
 
   /**
-   * The refusal of a collection {@code collection} whose elements' back-reference {@code back}, the
-   * property {@code @OneToMany(mappedBy)} names, has no setter, and whose owner has no adder and
-   * remover to set and clear it: nothing can point an element at its owner.
+   * The refusal of a collection {@code collection} of {@code owner} whose elements, of {@code
+   * element}, point back through {@code back}, the property {@code @OneToMany(mappedBy)} names,
+   * which has no setter, and whose owner has no adder and remover to set and clear it: nothing can
+   * point an element at its owner.
    */
   public static String backReferenceUnwritable(
     final String field,
+    final String owner,
     final String collection,
-    final String back,
-    final String accessors,
-    final String members
+    final String element,
+    final String back
   ) {
+    final var variable = Character.toLowerCase(element.charAt(0)) + element.substring(1);
+    final var ownerVariable = Character.toLowerCase(owner.charAt(0)) + owner.substring(1);
     return RefusalLayout.of(
-      field + " cannot point an element at its owner: " + back + ", which " + collection + " names, has no setter"
+      field +
+        " cannot set " +
+        element +
+        "." +
+        back +
+        " when " +
+        article(element) +
+        " is added to " +
+        owner +
+        "." +
+        collection +
+        ": " +
+        element +
+        " has no " +
+        setterOf(back)
     )
-      .write(accessors, "")
-      .write(members, "")
+      .write("public void " + setterOf(back) + "(" + owner + " " + ownerVariable + ")", "in " + element)
+      .write(
+        "public void add" +
+          element +
+          "(" +
+          element +
+          " " +
+          variable +
+          ") and remove" +
+          element +
+          "(" +
+          element +
+          " " +
+          variable +
+          ")",
+        "in " + owner
+      )
       .text();
   }
 
@@ -737,6 +968,26 @@ public final class ApplyWording {
     return RefusalLayout.of(
       field + " cannot write " + path + ": " + called + " gave null for " + article(type) + "; nothing was written"
     ).text();
+  }
+
+  /**
+   * The message of the exception {@code operation}, {@code update} or {@code replace}, throws where
+   * the object it changes, a {@code held}, is null.
+   */
+  public static String heldNull(final String field, final String operation, final String held) {
+    final var variable = Character.toLowerCase(held.charAt(0)) + held.substring(1);
+    return (
+      field +
+      "." +
+      operation +
+      "(" +
+      variable +
+      ", changes): there is no " +
+      held +
+      " to change, " +
+      variable +
+      " is null"
+    );
   }
 
   /** A sent object that contains itself, which a change would follow without end. */
@@ -804,11 +1055,20 @@ public final class ApplyWording {
       .text();
   }
 
-  /** An {@code each} whose sent class has no property of the collection's name. */
-  public static String eachUnsent(final String field, final String word, final String property, final String sent) {
+  /**
+   * An {@code each} whose sent class has no property of the collection's name; {@code declared} is
+   * the type the sent class would declare it as, as {@code List<ItemChange>}.
+   */
+  public static String eachUnsent(
+    final String field,
+    final String word,
+    final String property,
+    final String sent,
+    final String declared
+  ) {
     return RefusalLayout.of(field + " cannot read " + property + ": " + sent + " has no " + property)
       .side("." + word, "reads " + property)
-      .write(RefusalLayout.UNKNOWN + " " + property, "in " + sent)
+      .write(declared + " " + property, "in " + sent)
       .text();
   }
 
@@ -915,8 +1175,9 @@ public final class ApplyWording {
   }
 
   /**
-   * An {@code each} over a collection of values, as strings or enums, which have no properties a
-   * change writes one by one. {@code fits} where the two collections write by name as values.
+   * An {@code each}, quoted as {@code word}, over collection {@code path} of values of class {@code
+   * element}, as strings or enums, which have no properties a change writes one by one. {@code
+   * fits} where the two collections write by name as values, sent as {@code sentPath}.
    */
   public static String eachOfValues(
     final String field,
@@ -926,18 +1187,23 @@ public final class ApplyWording {
     final String sentPath,
     final boolean fits
   ) {
+    final var property = place(path);
     final var layout = RefusalLayout.of(
       field +
-        " cannot change each element of " +
-        path +
-        ": " +
+        " cannot use each for " +
+        property +
+        ": its elements are " +
         element +
-        " has no properties a change writes one by one"
-    ).side("." + word, "names a mapper of " + element);
+        ", and an updater changes a class of yours"
+    );
+    final var sent = sentPath.substring(sentPath.lastIndexOf('.') + 1);
     return (
       fits
-        ? layout.write("take the each out", path + " is then written from " + sentPath + " as values")
-        : layout.write(RefusalLayout.UNKNOWN, path + " and " + sentPath + " of one class, and the each taken out")
+        ? layout.write(
+            "take ." + word + " out",
+            property + " is then replaced by the " + (sent.equals(property) ? property : sentPath) + " sent"
+          )
+        : layout.write(RefusalLayout.UNKNOWN, path + " and " + sentPath + " of one class, and ." + word + " taken out")
     ).text();
   }
 
@@ -1037,8 +1303,11 @@ public final class ApplyWording {
   }
 
   /**
-   * A held property that refers to another entity, whose sent namesake neither is its identifier
-   * nor carries it; {@code identifier} is null where the identifier has several properties.
+   * A held property that refers to another entity, whose sent namesake, at {@code sentPath}, or the
+   * word giving its value, quoted whole, neither is its identifier nor carries it; {@code
+   * identifier} is null where the identifier has several properties. {@code protect} is a line to
+   * write in its place: a {@code set(...).from(...)} of a mapper, offered with a method of the
+   * reader's, or advice, or null.
    */
   public static String referenceRefused(
     final String field,
@@ -1050,23 +1319,39 @@ public final class ApplyWording {
     final String identifierType,
     final String protect
   ) {
+    final var word = sentPath.contains("(");
     final var layout = RefusalLayout.of(
       field +
-        " cannot refer to " +
-        article(entity) +
+        " cannot find the " +
+        entity +
         " for " +
         path +
         ": " +
         (identifier == null
-          ? "its identifier has several properties, and a change refers to one by a single value"
-          : sentPath + " is " + article(sentType) + ", and its " + identifier + " is " + article(identifierType))
+          ? entity + "'s id is made of several properties, and a change names " + article(entity) + " by one value"
+          : sentPath +
+            " is " +
+            article(sentType) +
+            ", and " +
+            entity +
+            "." +
+            identifier +
+            " is " +
+            article(identifierType))
     );
-    if (identifier != null) layout.side(sentPath, sentType);
-    layout.write(
+    if (identifier != null && !word) layout.write(
+      identifierType + " " + sentPath.substring(sentPath.lastIndexOf('.') + 1),
+      "in " + sentPath.substring(0, sentPath.lastIndexOf('.'))
+    );
+    else if (identifier != null) layout.write(
       RefusalLayout.UNKNOWN,
-      "the " + (identifier == null ? "identifier" : identifier) + " of the " + entity + ", sent"
+      "a step that gives the " + identifierType + " " + identifier + " of the " + entity
     );
-    if (protect != null) layout.write(protect, "");
+    if (protect != null && protect.startsWith("set(")) layout.write(
+      "." + protect,
+      "a method of yours that gives the " + entity
+    );
+    else if (protect != null) layout.write(protect, "");
     return layout.text();
   }
 

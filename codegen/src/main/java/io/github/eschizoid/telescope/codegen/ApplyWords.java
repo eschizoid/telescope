@@ -96,7 +96,8 @@ final class ApplyWords {
     TypeElement elementSent,
     TypeElement elementHeld,
     boolean elementKeyed,
-    boolean once
+    boolean once,
+    String filler
   ) {}
 
   /** A value a word holds that the code reads from the field, the first time it needs it. */
@@ -406,15 +407,26 @@ final class ApplyWords {
               )
               .text()
           );
-          if (field.equals(named) || declaredAfter(field, named)) return refused(
+          if (field.equals(named)) return refused(
             field,
             declaring,
             label,
-            ApplyWording.eachOfItself(
+            ApplyWording.usesItself(
               label,
-              heldName + "::" + target.getSimpleName(),
+              "each(" + heldName + "::" + target.getSimpleName() + ", " + RefusalLayout.UNKNOWN + ")",
               property(target, held),
-              sent.getSimpleName().toString()
+              sent.getSimpleName().toString(),
+              kind(propertyType(held, property(target, held)))
+            )
+          );
+          if (declaredAfter(field, named)) return refused(
+            field,
+            declaring,
+            label,
+            ApplyWording.updaterDeclaredBelow(
+              label,
+              declaring.getSimpleName() + "." + named.getSimpleName(),
+              declaring.getSimpleName().toString()
             )
           );
           if (named == null || !applyFields.contains(key(named))) {
@@ -424,9 +436,7 @@ final class ApplyWords {
               label,
               sent,
               held,
-              "each names " +
-                call.getArguments().get(1) +
-                ", which is not a mapper of apply(...).to(...) this compilation declares"
+              notDeclared(call.getArguments().get(1), named, "each(...)")
             );
           }
           final var pair = (DeclaredType) named.asType();
@@ -448,7 +458,8 @@ final class ApplyWords {
               elementSent,
               elementHeld,
               keyed(named),
-              false
+              false,
+              null
             )
           );
           kinds.add("Each");
@@ -487,11 +498,24 @@ final class ApplyWords {
                   field,
                   declaring,
                   label,
-                  ApplyWording.nestedOfItself(
+                  ApplyWording.usesItself(
                     label,
-                    written,
-                    args.getFirst() instanceof MemberReferenceTree ref ? ref.getName().toString() : "...",
-                    sent.getSimpleName().toString()
+                    "set(" + written + ").from(" + args.getFirst() + ", " + RefusalLayout.UNKNOWN + ")",
+                    args.getFirst() instanceof MemberReferenceTree ref
+                      ? property(ref.getName().toString(), sent)
+                      : "...",
+                    sent.getSimpleName().toString(),
+                    "object"
+                  )
+                );
+                if (declaredAfter(field, updater)) return refused(
+                  field,
+                  declaring,
+                  label,
+                  ApplyWording.updaterDeclaredBelow(
+                    label,
+                    declaring.getSimpleName() + "." + updater.getSimpleName(),
+                    declaring.getSimpleName().toString()
                   )
                 );
                 if (!applyFields.contains(key(updater))) return leave(
@@ -500,9 +524,7 @@ final class ApplyWords {
                   label,
                   sent,
                   held,
-                  "from names " +
-                    args.get(1) +
-                    ", which is not a mapper of apply(...).to(...) this compilation declares"
+                  notDeclared(args.get(1), updater, "from(...)")
                 );
                 if (args.getFirst() instanceof LambdaExpressionTree) {
                   errors.add(
@@ -575,7 +597,8 @@ final class ApplyWords {
                     (TypeElement) elementSent.asElement(),
                     (TypeElement) elementHeld.asElement(),
                     keyed(updater),
-                    once
+                    once,
+                    written(filler)
                   )
                 );
                 kinds.add((once ? "Once" : "") + "Updating" + (orElse == null ? "" : "?"));
@@ -652,7 +675,8 @@ final class ApplyWords {
                   null,
                   null,
                   false,
-                  once
+                  once,
+                  written(filler)
                 )
               );
               kinds.add((once ? "Once" : "") + "From" + (orElse == null ? "" : "?"));
@@ -705,7 +729,8 @@ final class ApplyWords {
                   null,
                   null,
                   false,
-                  once
+                  once,
+                  written(filler)
                 )
               );
               kinds.add((once ? "Once" : "") + "Using" + (orElse == null ? "" : "?"));
@@ -716,7 +741,7 @@ final class ApplyWords {
               // setOnce(x).to(null) leaves a new object's property empty on purpose; on every
               // change it would clear what is held.
               if (empty && !once) {
-                errors.add(ApplyWording.toNull(label, written));
+                errors.add(ApplyWording.toNull(label, written, heldName, property));
                 continue;
               }
               final var value = empty
@@ -746,7 +771,8 @@ final class ApplyWords {
                   null,
                   null,
                   false,
-                  once
+                  once,
+                  written(filler)
                 )
               );
               kinds.add((once ? "Once" : "") + "To");
@@ -771,7 +797,7 @@ final class ApplyWords {
             field,
             declaring,
             label,
-            label + " cannot read " + word + "(...): it is not in its place in apply(...).to(...)"
+            label + " cannot read " + word + "(...) here: it comes right after " + placeOf(word)
           );
         }
       }
@@ -795,6 +821,53 @@ final class ApplyWords {
       errors.isEmpty() ? null : String.join("\n\n", errors),
       runtime
     );
+  }
+
+  /**
+   * Why the updater {@code named}, written as {@code written} in {@code word}, has no code this
+   * compilation writes: compiled before this build, or initialised otherwise than by {@code
+   * apply(...).to(...)}.
+   */
+  private String notDeclared(final ExpressionTree written, final VariableElement named, final String word) {
+    final var compiledBefore = named != null && trees.getTree(named) == null;
+    return (
+      written +
+      ", which " +
+      word +
+      " names, " +
+      (compiledBefore ? "was compiled before this build" : "is not initialised by apply(...).to(...) in this build")
+    );
+  }
+
+  /** Where a word that follows another comes in a chain, as a refusal says it. */
+  private static String placeOf(final String word) {
+    return switch (word) {
+      case "from" -> "set(...), setOnce(...) or matching(...)";
+      case "orElse" -> "from(...) or fromService(...)";
+      default -> "set(...) or setOnce(...)";
+    };
+  }
+
+  /**
+   * {@code call}, a word filling a {@code set}, as written: {@code fromService(Catalog::price)}.
+   */
+  private static String written(final MethodInvocationTree call) {
+    final var args = new ArrayList<String>();
+    for (final var arg : call.getArguments()) args.add(arg.toString());
+    return name(call) + "(" + String.join(", ", args) + ")";
+  }
+
+  /** The kind of container {@code type} is, as a sentence names it: a list, a set or a map. */
+  private String kind(final TypeMirror type) {
+    if (type == null) return "collection";
+    final var erased = types().erasure(type);
+    for (final var kind : List.of("Map", "Set", "List")) {
+      final var known = env.getElementUtils().getTypeElement("java.util." + kind);
+      if (known != null && types().isAssignable(erased, types().erasure(known.asType()))) return kind.toLowerCase(
+        Locale.ROOT
+      );
+    }
+    return "collection";
   }
 
   /** The key of {@code field}: the binary name of its class, {@code #} and its name. */
