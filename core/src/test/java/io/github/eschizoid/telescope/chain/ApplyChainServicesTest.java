@@ -90,11 +90,12 @@ class ApplyChainServicesTest {
     // Inside a native image a chain no processor compiled is named by its words, and a text
     // naming the field alone says "it".
     final var message = thrown.getClass().getSimpleName() + ": " + thrown.getMessage();
-    return message.contains("apply(Sent.class).to(Held.class)")
-      ? message
-          .replace("apply(Sent.class).to(Held.class)", field)
-          .replace(" it calls", " " + field.substring(field.lastIndexOf('.') + 1) + " calls")
-      : message;
+    for (final var words : List.of("apply(Sent.class).to(Held.class)", "map(Sent.class).to(Shown.class)")) {
+      if (message.contains(words)) return message
+        .replace(words, field)
+        .replace(" it calls", " " + field.substring(field.lastIndexOf('.') + 1) + " calls");
+    }
+    return message;
   }
 
   @Test
@@ -160,9 +161,9 @@ class ApplyChainServicesTest {
         "IllegalArgumentException: Mappers.PLAIN.with(...) takes nothing: PLAIN calls no service",
         "",
         "    Write  Mappers.PLAIN  without with(...)",
-        "IllegalArgumentException: map(Sent.class).to(Shown.class).with(...) takes nothing: it calls no service",
+        "IllegalArgumentException: Mappers.SHOWN.with(...) takes nothing: SHOWN calls no service",
         "",
-        "    Write  map(Sent.class).to(Shown.class)  without with(...)"
+        "    Write  Mappers.SHOWN  without with(...)"
       ),
       String.join(
         "\n",
