@@ -122,7 +122,8 @@ class LibraryMapperTest {
               .getMessage(null)
               .equals(
                 "Hidden.HIDDEN: calls the bean Secrets, which is not public, so the code generated in lm.a cannot name it\n" +
-                  "    Make Secrets public"
+                  "  \n" +
+                  "      Make Secrets public"
               )
         ),
       application::errorMessages
