@@ -9021,10 +9021,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         for (final var f : toFields) {
           marks.put(f.name(), sb.length());
           final var method = builderSetter(to, builderType, f.name());
-          // A property no strategy writes (a computed getter, a final field given its value where
-          // it is declared) is skipped, as the runtime builder writer skips it. One that only a
-          // strategy can set is refused: building without it would drop the value.
-          if (method == null && !storedField(to, f.name())) continue;
+          // A property the builder has no member for is left as the build leaves it where the
+          // mapper writes nothing into it, as the runtime builder writer leaves it. One the mapper
+          // writes is refused: building without it would drop the value.
+          if (method == null && !written.contains(f.name())) continue;
           if (method == null) {
             error(
               annotationSite,

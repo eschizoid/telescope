@@ -1503,6 +1503,15 @@ public final class Beans {
   }
 
   /**
+   * The refusal for {@code cls}, built through its builder, whose builder has no member for the
+   * properties {@code missing} a mapper writes: building through it would drop their values.
+   */
+  public static String builderCannotCarry(final Class<?> cls, final List<String> missing) {
+    final var builderType = builderTypeOf(cls);
+    return PairingMessages.builderCannotCarry(cls.getName(), builderType.getName(), missing, cls.getSimpleName());
+  }
+
+  /**
    * The refusal for a class whose only strategy is a builder that cannot carry every property: one
    * it has no member for, or one whose member cannot take the property's value.
    */

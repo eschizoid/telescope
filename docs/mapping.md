@@ -137,6 +137,9 @@ getter does, are judged by the value the source hands the setter: a check of a v
 so `setTags(List<String>)` behind an `Object` getter refuses an `Object` source by name. A setter taking a primitive
 behind a boxed getter refuses a null.
 
+A property the mapper fills needs a way to write it: a setter, a constructor parameter or a builder method. Where it has
+none, the build stops and names it, and no value is dropped.
+
 A class with no public way in is built through a constructor or a `builder()` only its own package calls when the mapper
 is declared in that package. Without the processor the mapper calls one from any package: generated Java can only call
 what Java can, and the runtime path may reach further.

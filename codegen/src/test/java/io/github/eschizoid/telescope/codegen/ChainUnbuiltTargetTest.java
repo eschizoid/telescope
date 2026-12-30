@@ -10,14 +10,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
  * A class a chain has to build and cannot: a class of the JDK, which no one can give a way to be
- * built, and a class whose builder has no method for a property. Each is refused alike by the
- * processor and by the runtime path, with lines that work, and the first of them, written in, makes
- * the chain convert on both paths.
+ * built, and a class whose builder has no method for a property the chain fills. Each is refused
+ * alike by the processor and by the runtime path, with lines that work; the step the first offers
+ * makes the chain convert on both paths, and a property the builder cannot take that nothing fills
+ * is left alone on both.
  */
 class ChainUnbuiltTargetTest {
 
@@ -95,11 +97,84 @@ class ChainUnbuiltTargetTest {
     );
   }
 
+  /**
+   * A target holding {@code z} in a final field its constructor sets, built through a builder with
+   * no method for it, and a source holding {@code z} or not.
+   */
+  private static String[] finalModels(final String source) {
+    return new String[] {
+      "$.Src",
+      source,
+      "$.Tgt",
+      "public class Tgt {\n" +
+      "  private final String name;\n" +
+      "  private final String z;\n" +
+      "  private Tgt(final B b) { name = b.name; z = null; }\n" +
+      "  public String getName() { return name; }\n" +
+      "  public String getZ() { return z; }\n" +
+      "  public static B builder() { return new B(); }\n" +
+      "  public static class B {\n" +
+      "    private String name;\n" +
+      "    public B name(final String v) { name = v; return this; }\n" +
+      "    public Tgt build() { return new Tgt(this); }\n" +
+      "  }\n" +
+      "  public String toString() { return name + \",\" + z; }\n" +
+      "}",
+    };
+  }
+
+  private static final String FINAL_REFUSED =
+    "M.R cannot build Tgt: its builder has no method for z\n" +
+    "\n" +
+    "    B  has no z\n" +
+    "\n" +
+    "    Write  public B z(… z)  in B\n" +
+    "    or     …                a constructor of every property of Tgt, or setters";
+
+  @Test
+  @DisplayName(
+    "a final field the source fills and the builder has no method for is refused on both paths, map and mapStrict"
+  )
+  void aFinalFieldTheBuilderCannotTakeIsRefused() throws ReflectiveOperationException {
+    final var models = finalModels("public record Src(String name, String z) {}");
+    assertEquals(
+      List.of(FINAL_REFUSED, FINAL_REFUSED),
+      refusals(PACKAGE + ".cutf0", join(models, holder("map(Src.class).to(Tgt.class)")))
+    );
+    assertEquals(
+      List.of(FINAL_REFUSED, FINAL_REFUSED),
+      refusals(PACKAGE + ".cutf1", join(models, holder("mapStrict(Src.class).to(Tgt.class)")))
+    );
+  }
+
+  @Test
+  @DisplayName("a final field the builder has no method for and nothing fills is left alone on both paths")
+  void aFinalFieldNothingFillsIsLeftAlone() throws ReflectiveOperationException {
+    final var files = join(finalModels("public record Src(String name) {}"), holder("map(Src.class).to(Tgt.class)"));
+    final var q = PACKAGE + ".cutf2";
+    final var processed = ProcessorHarness.compileFully(
+      List.of(new MapperProcessor()),
+      List.of("-parameters"),
+      sourcesOf(q, files)
+    );
+    assertTrue(processed.success(), processed::errorMessages);
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of("-parameters"), sourcesOf(q + "r", files));
+    assertTrue(plain.success(), plain::errorMessages);
+    for (final var compiled : List.of(Map.entry(q, processed), Map.entry(q + "r", plain))) {
+      final var classes = loadedApart(compiled.getValue());
+      final var input = classes.get(compiled.getKey() + ".Src").getConstructors()[0].newInstance("n");
+      @SuppressWarnings("unchecked")
+      final var mapper = (Mapper<Object, Object>) classes.get(compiled.getKey() + ".M").getField("R").get(null);
+      assertEquals("n,null", String.valueOf(mapper.map(input)), compiled.getKey());
+    }
+  }
+
   /** The class {@code M} holding the chain {@code chain} as its field {@code R}. */
   private static String[] holder(final String chain) {
     return new String[] {
       "$.M",
       "import static io.github.eschizoid.telescope.Telescope.map;\n" +
+      "import static io.github.eschizoid.telescope.Telescope.mapStrict;\n" +
       "public class M {\n" +
       "  public static final io.github.eschizoid.telescope.conversion.Mapper<Src, Tgt> R = " +
       chain +

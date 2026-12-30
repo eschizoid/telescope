@@ -623,21 +623,16 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
   }
 
   /**
-   * Whether {@code type} or a superclass declares an instance field named {@code name} that only a
-   * write strategy can give a value: one that is not final, or a final one this compilation can see
-   * is not given a value where it is declared. A final field with an initializer is written by
-   * nothing, so no strategy can lose it. The runtime cannot see initializers and counts no final
-   * field; for a final field without one, a builder with no member for it is refused here and taken
-   * there.
+   * Whether {@code type} or a superclass declares a non-final instance field named {@code name}. A
+   * final field may be given its value where it is declared, which the runtime path cannot see, so
+   * neither path counts one: what a mapper writes into a final field a builder has no member for is
+   * refused where the mapper is built.
    */
   protected boolean storedField(final TypeElement type, final String name) {
     for (var t = type; t != null; ) {
       for (final var field : ElementFilter.fieldsIn(t.getEnclosedElements())) {
         if (!field.getSimpleName().contentEquals(name) || field.getModifiers().contains(Modifier.STATIC)) continue;
-        if (!field.getModifiers().contains(Modifier.FINAL)) return true;
-        return initialisedInSource(field)
-          .map(initialised -> !initialised)
-          .orElse(false);
+        return !field.getModifiers().contains(Modifier.FINAL);
       }
       final var parent = t.getSuperclass();
       t = parent.getKind() == TypeKind.DECLARED ? (TypeElement) ((DeclaredType) parent).asElement() : null;

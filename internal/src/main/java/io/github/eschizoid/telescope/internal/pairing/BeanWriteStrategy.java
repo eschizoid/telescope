@@ -66,10 +66,11 @@ public enum BeanWriteStrategy {
     boolean setterWrites(String property);
 
     /**
-     * Whether the bean or a superclass declares an instance field named {@code property} that only
-     * a write strategy can give a value. A getter with no such field computes its value, and a
-     * final field given its value where it is declared keeps that value, so no strategy writes
-     * either and none can lose it. A world that cannot see initializers counts no final field.
+     * Whether the bean or a superclass declares a non-final instance field named {@code property},
+     * which only a write strategy can give a value. A getter with no such field computes its value,
+     * and no world counts a final field, which may be given its value where it is declared: what a
+     * mapper writes into a property the builder has no member for is refused where the mapper is
+     * built, on both paths.
      */
     boolean stored(String property);
   }

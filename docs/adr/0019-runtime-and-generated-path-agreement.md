@@ -41,6 +41,11 @@ control. Every other difference is a defect to close.
    > processor refuses such a row by name on the row, and the runtime, which has the value when it builds the mapper,
    > formats with it. The difference stays in `CrossPathCorpusTest`'s `FORMATTED_GENERATED_LIMITS` register.
 
+   > **Amendment (2026-12-30).** The third limit is closed. Neither path counts a `final` field as one only a write
+   > strategy can fill, and both refuse, where the mapper is built and in the same words, a property the mapper fills
+   > that the builder has no method for, `final` or not. Neither path has to tell a blank final from one given its value
+   > where it is declared.
+
 2. **Every other difference is a defect.** It gets an issue and a fix that makes both paths give the same result, either
    both converting or both refusing by name. Converting on both is preferred when both can.
 3. **New differences need this test.** A change that adds a register entry says in its pull request which kind it is. An

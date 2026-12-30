@@ -2817,6 +2817,13 @@ public final class DeepMap {
       written.add(name);
     }
     written.addAll(rowWritten);
+    if (Beans.strategyOf(writer) == BeanWriteStrategy.BUILDER) {
+      // A property the mapper writes and the builder has no member for would be dropped.
+      final var missing = new ArrayList<String>();
+      for (final var name : written) if (!writer.writes(name)) missing.add(name);
+      if (!missing.isEmpty()) throw new IllegalStateException(Beans.builderCannotCarry(target, missing));
+      return;
+    }
     if (Beans.strategyOf(writer) != BeanWriteStrategy.SETTERS) return;
     for (final var name : written) {
       if (!writer.writes(name)) {
