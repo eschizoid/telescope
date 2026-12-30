@@ -257,7 +257,7 @@ class JsonBinderTest {
     @DisplayName("a fraction in an integral property is refused, naming the property and its position")
     void fractionIntoInt() {
       assertEquals(
-        "'quantity' got 1.5, not an int, at line 1, column 23",
+        "quantity is not a number, at line 1, column 23",
         refusal(() -> LINES.read("{\"sku\":\"x\",\"quantity\":1.5}")).getMessage()
       );
     }
@@ -266,72 +266,57 @@ class JsonBinderTest {
     @DisplayName("an integer past its range is refused rather than wrapped")
     void outOfRange() {
       final var refused = refusal(() -> LINES.read("{\"quantity\":2147483648}"));
-      assertEquals("'quantity' got 2147483648, not an int, at line 1, column 13", refused.getMessage());
+      assertEquals("quantity is not a number, at line 1, column 13", refused.getMessage());
       assertInstanceOf(IllegalArgumentException.class, refused.getCause());
+      assertEquals("b is not a number, at line 1, column 6", refusal(() -> SCALARS.read("{\"b\":128}")).getMessage());
       assertEquals(
-        "'b' got 128, not a byte, at line 1, column 6",
-        refusal(() -> SCALARS.read("{\"b\":128}")).getMessage()
-      );
-      assertEquals(
-        "'l' got 9223372036854775808, not a long, at line 1, column 6",
+        "l is not a number, at line 1, column 6",
         refusal(() -> SCALARS.read("{\"l\":9223372036854775808}")).getMessage()
       );
-      assertEquals(
-        "'d' got 1e400, not a double, at line 1, column 6",
-        refusal(() -> SCALARS.read("{\"d\":1e400}")).getMessage()
-      );
-      assertEquals(
-        "'f' got 1e40, not a float, at line 1, column 6",
-        refusal(() -> SCALARS.read("{\"f\":1e40}")).getMessage()
-      );
+      assertEquals("d is not a number, at line 1, column 6", refusal(() -> SCALARS.read("{\"d\":1e400}")).getMessage());
+      assertEquals("f is not a number, at line 1, column 6", refusal(() -> SCALARS.read("{\"f\":1e40}")).getMessage());
     }
 
     @Test
     @DisplayName("a value is never read from another JSON kind")
     void crossKindIsRefused() {
       assertEquals(
-        "'quantity' got \"12\", not an int, at line 1, column 13",
+        "quantity is not a number, at line 1, column 13",
         refusal(() -> LINES.read("{\"quantity\":\"12\"}")).getMessage()
       );
+      assertEquals("sku is not text, at line 1, column 8", refusal(() -> LINES.read("{\"sku\":12}")).getMessage());
       assertEquals(
-        "'sku' got 12, not a String, at line 1, column 8",
-        refusal(() -> LINES.read("{\"sku\":12}")).getMessage()
-      );
-      assertEquals(
-        "'price' got \"1.50\", not a BigDecimal, at line 1, column 10",
+        "price is not a number, at line 1, column 10",
         refusal(() -> LINES.read("{\"price\":\"1.50\"}")).getMessage()
       );
       assertEquals(
-        "'z' got 1, not a boolean, at line 1, column 6",
+        "z is not true or false, at line 1, column 6",
         refusal(() -> SCALARS.read("{\"z\":1}")).getMessage()
       );
       assertEquals(
-        "'c' got \"ab\", not a char, at line 1, column 6",
+        "c is not one character, at line 1, column 6",
         refusal(() -> SCALARS.read("{\"c\":\"ab\"}")).getMessage()
       );
       assertEquals(
-        "'boxed' got true, not an Integer, at line 1, column 10",
+        "boxed is not a number, at line 1, column 10",
         refusal(() -> SCALARS.read("{\"boxed\":true}")).getMessage()
       );
       assertEquals(
-        "'big' got 1.0, not a BigInteger, at line 1, column 8",
+        "big is not a number, at line 1, column 8",
         refusal(() -> SCALARS.read("{\"big\":1.0}")).getMessage()
       );
       assertEquals(
-        "'chars' got an array, not a CharSequence, at line 1, column 10",
+        "chars is not a CharSequence, at line 1, column 10",
         refusal(() -> SCALARS.read("{\"chars\":[]}")).getMessage()
       );
-      assertEquals(
-        "'id' got 7, not a UUID, at line 1, column 7",
-        refusal(() -> SCALARS.read("{\"id\":7}")).getMessage()
-      );
+      assertEquals("id is not a UUID, at line 1, column 7", refusal(() -> SCALARS.read("{\"id\":7}")).getMessage());
     }
 
     @Test
     @DisplayName("a refusal inside a list names the element's position and the line it is on")
     void positionInAList() {
       assertEquals(
-        "'lines[1].quantity' got 1.5, not an int, at line 3, column 15",
+        "lines[1].quantity is not a number, at line 3, column 15",
         refusal(() ->
           ORDERS.read(
             """
@@ -348,7 +333,7 @@ class JsonBinderTest {
     @DisplayName("an enum constant is read by its exact name only")
     void unknownEnumConstant() {
       assertEquals(
-        "'status' got \"paid\", not a constant of Status, at line 1, column 11",
+        "status is not one of PLACED, PAID, at line 1, column 11",
         refusal(() -> ORDERS.read("{\"status\":\"paid\"}")).getMessage()
       );
     }
@@ -357,7 +342,7 @@ class JsonBinderTest {
     @DisplayName("text that does not parse as its JDK value type is refused with the parse failure as the cause")
     void unparsableText() {
       final var refused = refusal(() -> ORDERS.read("{\"placedOn\":\"yesterday\"}"));
-      assertEquals("'placedOn' got \"yesterday\", not an Instant, at line 1, column 13", refused.getMessage());
+      assertEquals("placedOn is not a date and time, at line 1, column 13", refused.getMessage());
       assertInstanceOf(DateTimeParseException.class, refused.getCause());
     }
 
@@ -365,29 +350,26 @@ class JsonBinderTest {
     @DisplayName("a structure of the wrong kind is named by its kind")
     void wrongStructure() {
       assertEquals(
-        "'lines' got an object, not a List, at line 1, column 10",
+        "lines is not a List, at line 1, column 10",
         refusal(() -> ORDERS.read("{\"lines\":{}}")).getMessage()
       );
       assertEquals(
-        "'tags' got \"x\", not a Set, at line 1, column 9",
+        "tags is not a Set, at line 1, column 9",
         refusal(() -> ORDERS.read("{\"tags\":\"x\"}")).getMessage()
       );
       assertEquals(
-        "'counts' got an array, not a Map, at line 1, column 11",
+        "counts is not a Map, at line 1, column 11",
         refusal(() -> ORDERS.read("{\"counts\":[]}")).getMessage()
       );
       assertEquals(
-        "'lines[0]' got 4, not a Line, at line 1, column 11",
+        "lines[0] is not a valid value, at line 1, column 11",
         refusal(() -> ORDERS.read("{\"lines\":[4]}")).getMessage()
       );
       assertEquals(
-        "the document got an array, not an Order, at line 1, column 1",
+        "the value is not a valid value, at line 1, column 1",
         refusal(() -> ORDERS.read("[]")).getMessage()
       );
-      assertEquals(
-        "the document got no value, not an Order, at line 1, column 0",
-        refusal(() -> ORDERS.read("")).getMessage()
-      );
+      assertEquals("the value is not a valid value, at line 1, column 0", refusal(() -> ORDERS.read("")).getMessage());
     }
 
     @Test
@@ -395,11 +377,11 @@ class JsonBinderTest {
     void mapPositions() {
       final var keyed = TelescopeJson.fromJson(Keyed.class);
       assertEquals(
-        "'byNumber[x]' got \"x\", not an Integer, at line 1, column 14",
+        "byNumber[x] is not a number, at line 1, column 14",
         refusal(() -> keyed.read("{\"byNumber\":{\"x\":\"seven\"}}")).getMessage()
       );
       assertEquals(
-        "'counts[a]' got \"1\", not an Integer, at line 1, column 16",
+        "counts[a] is not a number, at line 1, column 16",
         refusal(() -> ORDERS.read("{\"counts\":{\"a\":\"1\"}}")).getMessage()
       );
     }
@@ -477,13 +459,11 @@ class JsonBinderTest {
     void requiredRow() {
       final var binder = TelescopeJson.fromJson(Order.class, required("sku", Line::sku, Object::toString));
       assertEquals(
-        "TelescopeJson.fromJson: the object at 'lines[0]' carries no value for required key \"sku\"" +
-          " (component 'sku') of Line, at line 1, column 24",
+        "lines[0].sku is missing, at line 1, column 24",
         refusal(() -> binder.read("{\"lines\":[{\"quantity\":1}]}")).getMessage()
       );
       assertEquals(
-        "TelescopeJson.fromJson: the object at 'lines[0]' carries no value for required key \"sku\"" +
-          " (component 'sku') of Line, at line 1, column 32",
+        "lines[0].sku is missing, at line 1, column 32",
         refusal(() -> binder.read("{\"lines\":[{\"sku\":\"A\",\"sku\":null}]}")).getMessage()
       );
     }
@@ -494,8 +474,7 @@ class JsonBinderTest {
       final var binder = TelescopeJson.fromJson(Signup.class);
       assertEquals(new Signup("a@b.c", null), binder.read("{\"email\":\"a@b.c\"}"));
       assertEquals(
-        "TelescopeJson.fromJson: the document carries no value for required key \"email\" (component" +
-          " 'email') of Signup, at line 1, column 14",
+        "email is missing, at line 1, column 14",
         refusal(() -> binder.read("{\"name\":\"Ada\"}")).getMessage()
       );
       assertEquals(
@@ -595,17 +574,14 @@ class JsonBinderTest {
         LINES.readList("[{\"sku\":\"A\",\"quantity\":1},null]")
       );
       assertEquals(
-        "'[1]' got 3, not a Line, at line 1, column 5",
+        "[1] is not a valid value, at line 1, column 5",
         refusal(() -> LINES.readList("[{},3]")).getMessage()
       );
       assertEquals(
-        "'[0].quantity' got \"x\", not an int, at line 1, column 14",
+        "[0].quantity is not a number, at line 1, column 14",
         refusal(() -> LINES.readList("[{\"quantity\":\"x\"}]")).getMessage()
       );
-      assertEquals(
-        "the document got an object, not an array of Line, at line 1, column 1",
-        refusal(() -> LINES.readList("{}")).getMessage()
-      );
+      assertEquals("the value is not a List, at line 1, column 1", refusal(() -> LINES.readList("{}")).getMessage());
     }
 
     @Test

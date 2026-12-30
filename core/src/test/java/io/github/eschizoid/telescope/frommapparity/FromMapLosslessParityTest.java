@@ -116,7 +116,7 @@ class FromMapLosslessParityTest {
       assertEquals(true, row.flag());
       assertEquals('q', row.c());
       final var refused = assertThrows(IllegalArgumentException.class, () -> read.apply(holding("tone", Level.LOW)));
-      assertEquals("'tone' got LOW, not a constant of BackfillTone", refused.getMessage());
+      assertEquals("tone is not one of LOW, HIGH", refused.getMessage());
     }
   }
 
@@ -124,34 +124,31 @@ class FromMapLosslessParityTest {
   @DisplayName("a value that would lose data is refused, in the same words on both paths, naming where it is")
   void aLossyValueIsRefused() {
     final var cases = new LinkedHashMap<Map<String, Object>, String>();
-    cases.put(holding("i", 2.5d), "'i' got 2.5, not an int");
-    cases.put(holding("i", Double.NaN), "'i' got NaN, not an int");
-    cases.put(holding("l", Double.POSITIVE_INFINITY), "'l' got Infinity, not a long");
-    cases.put(holding("s", "12.0"), "'s' got \"12.0\", not a short");
-    cases.put(holding("b", 200), "'b' got 200, not a byte");
-    cases.put(holding("boxedByte", "200"), "'boxedByte' got \"200\", not a Byte");
-    cases.put(holding("f", 1e300d), "'f' got 1.0E300, not a float");
-    cases.put(holding("d", "1e400"), "'d' got \"1e400\", not a double");
-    cases.put(holding("flag", "yes"), "'flag' got \"yes\", not a boolean");
-    cases.put(holding("boxedFlag", 0), "'boxedFlag' got 0, not a Boolean");
-    cases.put(holding("c", 65), "'c' got 65, not a char");
-    cases.put(holding("boxedChar", "ab"), "'boxedChar' got \"ab\", not a Character");
-    cases.put(holding("text", List.of()), "'text' got a List, not a String");
-    cases.put(holding("amount", "1,5"), "'amount' got \"1,5\", not a BigDecimal");
-    cases.put(holding("tags", "a"), "'tags' got \"a\", not a Set");
-    cases.put(holding("counts", List.of(1)), "'counts' got a List, not a Map");
-    cases.put(holding("numbers", List.of(1, 1.5d)), "'numbers[1]' got 1.5, not an Integer");
-    cases.put(
-      holding("tonesByKey", Map.of("k", List.of("LOW", "LOUD"))),
-      "'tonesByKey[k][1]' got \"LOUD\", not a constant of BackfillTone"
-    );
+    cases.put(holding("i", 2.5d), "i is not a number");
+    cases.put(holding("i", Double.NaN), "i is not a number");
+    cases.put(holding("l", Double.POSITIVE_INFINITY), "l is not a number");
+    cases.put(holding("s", "12.0"), "s is not a number");
+    cases.put(holding("b", 200), "b is not a number");
+    cases.put(holding("boxedByte", "200"), "boxedByte is not a number");
+    cases.put(holding("f", 1e300d), "f is not a number");
+    cases.put(holding("d", "1e400"), "d is not a number");
+    cases.put(holding("flag", "yes"), "flag is not true or false");
+    cases.put(holding("boxedFlag", 0), "boxedFlag is not true or false");
+    cases.put(holding("c", 65), "c is not one character");
+    cases.put(holding("boxedChar", "ab"), "boxedChar is not one character");
+    cases.put(holding("text", List.of()), "text is not text");
+    cases.put(holding("amount", "1,5"), "amount is not a number");
+    cases.put(holding("tags", "a"), "tags is not a Set");
+    cases.put(holding("counts", List.of(1)), "counts is not a Map");
+    cases.put(holding("numbers", List.of(1, 1.5d)), "numbers[1] is not a number");
+    cases.put(holding("tonesByKey", Map.of("k", List.of("LOW", "LOUD"))), "tonesByKey[k][1] is not one of LOW, HIGH");
     cases.put(
       holding("leaves", List.of(Map.of("city", "A"), Map.of("city", "B", "zip", 2.5d))),
-      "'leaves[1].zip' got 2.5, not an int"
+      "leaves[1].zip is not a number"
     );
-    cases.put(holding("leaf", "Rome"), "'leaf' got \"Rome\", not a BackfillLeaf");
-    cases.put(holding("leaf", Map.of("city", "A", "zip", 2.5d)), "'leaf.zip' got 2.5, not an int");
-    cases.put(holding("maybeLongs", List.of(1, "x")), "'maybeLongs[1]' got \"x\", not a Long");
+    cases.put(holding("leaf", "Rome"), "leaf is not a valid value");
+    cases.put(holding("leaf", Map.of("city", "A", "zip", 2.5d)), "leaf.zip is not a number");
+    cases.put(holding("maybeLongs", List.of(1, "x")), "maybeLongs[1] is not a number");
     final var failures = new ArrayList<String>();
     for (final var c : cases.entrySet()) {
       for (final var read : List.of(GENERATED, RUNTIME)) {
@@ -168,11 +165,7 @@ class FromMapLosslessParityTest {
     final var source = holding("leaves", List.of(Map.of("city", "A"), Map.of("zip", 2)));
     for (final var read : List.of(GENERATED, RUNTIME)) {
       final var refused = assertThrows(IllegalArgumentException.class, () -> read.apply(source));
-      assertEquals(
-        "BackfillLeafFromMap.fromMap: the map at 'leaves[1]' carries no value for required key \"city\"" +
-          " (component 'city') of BackfillLeaf",
-        refused.getMessage()
-      );
+      assertEquals("leaves[1].city is missing", refused.getMessage());
     }
   }
 }

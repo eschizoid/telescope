@@ -122,9 +122,9 @@ class CheckingGuideTest {
     final var noQuantity = (RefusedValueException) catchThrowable(() ->
       checkouts.place(new Checkout("2026-12-28", List.of(new CartItem("BAG-04", null))))
     );
-    assertThat(noQuantity.problems()).containsExactly(new Problem("items[0].quantity", "a value is needed here"));
+    assertThat(noQuantity.problems()).containsExactly(new Problem("items[0].quantity", "missing"));
     assertThat(flat(page())).contains(
-      "A line sent with no `quantity` is refused too, since an `int` cannot hold nothing, with the reason `a value is needed here`."
+      "A line sent with no `quantity` is refused too, since an `int` cannot hold nothing, with the reason `missing`."
     );
     final var shown = fences(page(), "text").get(1);
     assertThat(flat(shown)).isEqualTo(
@@ -154,7 +154,7 @@ class CheckingGuideTest {
       assertThat(customers).isEmpty();
     })
       .isInstanceOf(RefusedValueException.class)
-      .hasMessage("4 values were refused: [1].country, [1].creditLimit, [1].birthDate, [2].birthDate");
+      .hasMessage("4 values are wrong: [1].country, [1].creditLimit, [1].birthDate, [2].birthDate");
     assertThat(CUSTOMER.checkEach(ROWS.subList(0, 1)).orElseThrow()).extracting(Customer::name).containsExactly("Ada");
 
     final var sheet = new Sheet(

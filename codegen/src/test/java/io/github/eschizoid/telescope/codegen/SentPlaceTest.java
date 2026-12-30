@@ -136,8 +136,8 @@ class SentPlaceTest {
       { "ENUM", "OutCountry", "countryCode", "not one of DE, ES" },
       { "NUMBER", "OutAmount", "amountText", "not a number" },
       { "BOOLEAN", "OutVip", "flag", "not true or false" },
-      { "PRIMITIVE", "OutCount", "cnt", "a value is needed here" },
-      { "PRIMITIVE_PATH", "OutCount", "addr.n", "a value is needed here" },
+      { "PRIMITIVE", "OutCount", "cnt", "missing" },
+      { "PRIMITIVE_PATH", "OutCount", "addr.n", "missing" },
       { "PATH", "OutCountry", "addr.country", "not one of DE, ES" },
       { "NESTED", "OutAddress", "addr.country", "not one of DE, ES" },
       { "NESTED_DEEP", "OutHolder", "holder.inner.country", "not one of DE, ES" },
@@ -146,9 +146,17 @@ class SentPlaceTest {
       { "SEALED", "OutPay", "payment.digits", "not a number" },
       { "WHOLE", "Contact", "countryCode", "not one of DE, ES" },
     }) {
-      final var made = "Mappers." + c[0] + " could not make " + article(c[1]) + c[1] + ": " + c[2] + " (" + c[3] + ")";
+      final var made = "Mappers." + c[0] + " could not make " + article(c[1]) + c[1] + ": " + c[2] + " is " + c[3];
       if (!expected.isEmpty()) expected.append('\n');
-      expected.append(made).append('\n').append("[").append(c[2]).append(": ").append(c[3]).append("]\n").append(made);
+      expected
+        .append(made)
+        .append('\n')
+        .append("[")
+        .append(c[2])
+        .append(" is ")
+        .append(c[3])
+        .append("]\n")
+        .append(made);
     }
     assertEquals(expected.toString(), bothPaths());
   }

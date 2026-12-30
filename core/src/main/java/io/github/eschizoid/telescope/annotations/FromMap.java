@@ -47,8 +47,8 @@ import java.lang.annotation.Target;
  * by the type's own parse, a boolean is a {@code Boolean} or {@code true} or {@code false} in any
  * case, a {@code char} is a {@code Character} or text one character long, a container field takes a
  * container of its shape, and a {@code Locale} a well-formed language tag. A value refused throws
- * an {@link IllegalArgumentException} naming where it is and what it holds: {@code
- * 'lines[1].quantity' got 1.5, not an int}.
+ * an {@link IllegalArgumentException} naming where it is and why, never what it holds: {@code
+ * lines[1].quantity is not a number}.
  *
  * <pre>{@code
  * @FromMap

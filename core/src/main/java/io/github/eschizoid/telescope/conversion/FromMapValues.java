@@ -19,8 +19,8 @@ import java.util.function.Function;
  * with its own default. Every other conversion answers null with what a missing value leaves: null,
  * or an empty {@code List}, {@code Set} or {@code Map}. {@code name} is the property the value
  * fills, or null for an element, whose container adds its position. A value the declared type does
- * not take is refused with an {@link IllegalArgumentException} naming where it is, what it holds
- * and what it is not: {@code 'lines[1].quantity' got 1.5, not an int}.
+ * not take is refused with an {@link IllegalArgumentException} naming where it is and what it is
+ * not, never what it holds: {@code lines[1].quantity is not a number}.
  */
 public final class FromMapValues {
 
@@ -117,15 +117,14 @@ public final class FromMapValues {
   }
 
   /**
-   * The refusal of a map that carries no value for some of the keys {@code target} requires. Each
-   * entry names a key beside the property it fills, or is null for a key that carried a value.
+   * The refusal of a map that carries no value for some of the keys its target requires. Each key
+   * is named, or null for a key that carried a value.
    *
-   * @param prefix the generated binder's method, which the message opens with
    * @return the refusal to throw
    */
-  public static IllegalArgumentException missing(final String prefix, final String target, final String... entries) {
-    final var named = new ArrayList<String>(entries.length);
-    for (final var entry : entries) if (entry != null) named.add(entry);
-    return ValueRefused.missing(prefix, named, target);
+  public static IllegalArgumentException missing(final String... keys) {
+    final var named = new ArrayList<String>(keys.length);
+    for (final var key : keys) if (key != null) named.add(key);
+    return ValueRefused.missing(named);
   }
 }

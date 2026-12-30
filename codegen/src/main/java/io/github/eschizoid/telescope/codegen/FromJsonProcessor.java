@@ -622,11 +622,7 @@ public final class FromJsonProcessor extends AbstractTelescopeProcessor {
         }
         case NESTED -> {
           final var nested = frame((DeclaredType) type);
-          final var simple = ((DeclaredType) type).asElement().getSimpleName();
-          yield new Resolution(
-            p -> READS + ".readObject(" + p + ", \"" + simple + "\", " + binder + "::" + nested.method + ")",
-            null
-          );
+          yield new Resolution(p -> READS + ".readObject(" + p + ", " + binder + "::" + nested.method + ")", null);
         }
         case LIST, SET -> {
           final var element = argument(type, 0);
@@ -1135,25 +1131,9 @@ public final class FromJsonProcessor extends AbstractTelescopeProcessor {
         .collect(Collectors.joining(" || "));
       final var entries = required
         .stream()
-        .map(
-          i ->
-            "s" +
-            i +
-            " ? null : " +
-            literal("\"" + frame.slots.get(i).key() + "\" (" + frame.kind + " '" + frame.slots.get(i).name() + "')")
-        )
+        .map(i -> "s" + i + " ? null : " + literal(frame.slots.get(i).key()))
         .collect(Collectors.joining(", "));
-      out.println(
-        "    if (" +
-          guard +
-          ") throw " +
-          READS +
-          ".missing(p, \"" +
-          frame.type.getSimpleName() +
-          "\", " +
-          entries +
-          ");"
-      );
+      out.println("    if (" + guard + ") throw " + READS + ".missing(p, " + entries + ");");
     }
     if (frame.record) {
       final var args = new ArrayList<String>();

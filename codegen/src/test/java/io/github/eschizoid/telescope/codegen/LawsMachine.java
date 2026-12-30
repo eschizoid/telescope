@@ -36,6 +36,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -311,14 +312,23 @@ final class LawsMachine {
 
   /**
    * The place {@code result}, what {@code map} gave, names for the value it refused, the text
-   * between what it could not make and the reason in brackets; null where it names none.
+   * between what it could not make and the {@code is} or {@code was refused,} before the reason;
+   * null where it names none.
    */
   private static String refusedPlace(final String result) {
     final var line = result.lines().findFirst().orElse("");
     final var made = line.indexOf(" could not make ");
     final var at = made < 0 ? -1 : line.indexOf(": ", made);
-    final var reason = line.lastIndexOf(" (");
-    return at < 0 || reason < at ? null : line.substring(at + 2, reason);
+    return at < 0 ? null : placeOf(line.substring(at + 2));
+  }
+
+  /**
+   * The place {@code sentence}, a refused value in its sentence, names: the text before its {@code
+   * is} or {@code was refused,}; null where it has neither.
+   */
+  private static String placeOf(final String sentence) {
+    final var matcher = Pattern.compile("^(\\S+) (is|was refused,) ").matcher(sentence);
+    return matcher.find() ? matcher.group(1) : null;
   }
 
   /**
@@ -473,9 +483,9 @@ final class LawsMachine {
     if (caught instanceof RefusedValueException refused) return first.equals(refused.problems().getFirst().toString());
     final var message = caught == null ? null : caught.getMessage();
     if (!(caught instanceof IllegalArgumentException) || message == null) return false;
-    final var colon = first.indexOf(": ");
-    if (colon < 0) return false;
-    final var field = first.substring(0, colon).replaceAll("\\[[^]]*]", "");
+    final var sentField = placeOf(first);
+    if (sentField == null) return false;
+    final var field = sentField.replaceAll("\\[[^]]*]", "");
     // map names the target property it fills and check the source property a word reads it from,
     // where the two differ.
     final var line = message.lines().findFirst().orElse("");
@@ -483,12 +493,11 @@ final class LawsMachine {
     final var at = made < 0 ? -1 : line.indexOf(": ", made);
     final var named =
       at >= 0
-        ? // map names the place it refused after what it could not make, the reason in
-          // brackets.
-          line.substring(at + 2, Math.max(line.lastIndexOf(" ("), at + 2))
+        ? // map names the place it refused after what it could not make, the reason after it.
+          Objects.requireNonNullElse(placeOf(line.substring(at + 2)), "")
         : !message.startsWith("'")
-          ? // A null refused for a primitive names its place before a colon.
-            message.substring(0, Math.max(message.indexOf(": "), 0))
+          ? // A null refused for a primitive names its place before its reason.
+            Objects.requireNonNullElse(placeOf(message), "")
           : // A refusal of text names the property holding it, and the position of an element
             // after
             // it.
@@ -510,8 +519,8 @@ final class LawsMachine {
    */
   private static String unled(final String result) {
     return result.replaceAll(
-      "[\\w$.]+(?:\\([\\w$.]+\\.class\\)\\.to\\([\\w$.]+\\.class\\))? could not make ",
-      "could not make "
+      "[\\w$.]+(?:\\([\\w$.]+\\.class\\)\\.to\\([\\w$.]+\\.class\\))? could not (make|change) ",
+      "could not $1 "
     );
   }
 
@@ -881,7 +890,7 @@ final class LawsMachine {
         shown + "\n" + run.identity()
       );
     }
-    if (!rt.result().equals(gen.result()) || (!rt.refused() && !rt.order().equals(gen.order()))) {
+    if (!unled(rt.result()).equals(unled(gen.result())) || (!rt.refused() && !rt.order().equals(gen.order()))) {
       holds &= fail(
         report,
         "apply.paths",

@@ -3,8 +3,6 @@ package io.github.eschizoid.telescope.internal.pairing;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * The single source of truth for every diagnostic the shared pairing decisions emit. The runtime
@@ -1359,17 +1357,13 @@ public final class PairingMessages {
 
   /**
    * A value a built-in conversion cannot convert: a {@code String} that is no {@code what}, read
-   * from {@code componentName}. {@code what} is the phrase {@link #scalarPhrase} gives, and the
-   * message reads {@code 'total' got "12x", not a BigDecimal}. An element of a container is named
-   * by the property holding it, and {@link #notAValueAt} adds where in the container it is.
+   * from {@code componentName}, never shown. {@code what} is the phrase {@link #scalarPhrase}
+   * gives, and the message reads {@code 'total' is not a number}, the reason in {@code check}'s
+   * words. An element of a container is named by the property holding it, and {@link #notAValueAt}
+   * adds where in the container it is.
    */
-  public static String notAValue(final String componentName, final String value, final String what) {
-    return notAValueHead(componentName) + value + notAValueTail(what);
-  }
-
-  /** The text {@link #notAValue} puts before the value, which generated code writes as is. */
-  public static String notAValueHead(final String componentName) {
-    return notAValueName(componentName) + "' got \"";
+  public static String notAValue(final String componentName, final String what) {
+    return notAValueName(componentName) + "' is " + CheckWording.whatNot(what);
   }
 
   /**
@@ -1414,113 +1408,59 @@ public final class PairingMessages {
   }
 
   /**
-   * A JSON value a binder cannot take into the property at {@code path}, in the words {@link
-   * #notAValue} refuses a text value with. {@code got} is the value as the document writes it,
-   * {@code 1.5} or {@code "12x"}, or the kind of a structure, {@code an object} or {@code an
-   * array}; {@code what} is the property's type with its article, as {@link #scalarPhrase} writes a
-   * scalar. The message reads {@code 'lines[1].quantity' got 1.5, not an int, at line 3, column
-   * 18}. A path names a nested property after its parent, joined by a dot, and an element by its
-   * position as {@link #elementPosition} writes it. An empty path is the document itself. {@code
-   * path} names each property by its Java name and {@code jsonPath} by the key it reads; where the
-   * two differ, both are given: {@code 'partner.id' (JSON 'partner.partner_id')}.
+   * A JSON value a binder cannot take into the property at {@code path}, refused for {@code reason}
+   * in {@code check}'s words and never with the value: {@code lines[1].quantity is not a number, at
+   * line 3, column 18}. A path names a nested property after its parent, joined by a dot, and an
+   * element by its position as {@link #elementPosition} writes it. An empty path is the document
+   * itself. The place is {@code jsonPath}, each property named by the key it reads, which is what
+   * was sent, where {@code path} names it by its Java name: {@code partner.partner_id}.
    */
   public static String jsonNotAValue(
     final String path,
     final String jsonPath,
-    final String got,
-    final String what,
+    final String reason,
     final int line,
     final int column
   ) {
-    return refusedValue(jsonSubject(path, jsonPath), got, what) + jsonAt(line, column);
+    return CheckWording.said(jsonPlace(path, jsonPath), reason) + jsonAt(line, column);
   }
 
   /**
-   * A value an untyped map holds that the property at {@code path} does not take, in the words
-   * {@link #jsonNotAValue} refuses a JSON value with, less the location a map does not have: {@code
-   * 'lines[1].quantity' got 1.5, not an int}. {@code got} is the value as {@link #mapValueShown}
-   * shows it, and {@code what} the property's type with its article. An empty path is the value
-   * itself.
+   * An untyped map with no value for the keys {@code missing} its target requires, where the map is
+   * at {@code path}, empty for the map a binder was handed: {@code lines[0].sku is missing}, and
+   * for several how many and where. A key holding {@code null} counts as missing.
    */
-  public static String mapValueRefused(final String path, final String got, final String what) {
-    return refusedValue(path.isEmpty() ? "the value" : "'" + path + "'", got, what);
+  public static String mapMissingRequired(final String path, final List<String> missing) {
+    final var places = new ArrayList<String>(missing.size());
+    final var reasons = new ArrayList<String>(missing.size());
+    for (final var key : missing) {
+      places.add(path.isEmpty() ? key : path + "." + key);
+      reasons.add(CheckWording.missing());
+    }
+    return CheckWording.detail(places, reasons, places.size());
   }
 
   /**
-   * A value from an untyped map as a refusal shows it: text, any {@code CharSequence}, in double
-   * quotes, a character in single quotes, a number, a boolean or an enum constant as it stands, and
-   * anything else by its kind: {@code a Map}, {@code a List}, {@code an Instant}.
-   */
-  public static String mapValueShown(final Object value) {
-    return switch (value) {
-      case null -> "null";
-      case CharSequence text -> "\"" + text + "\"";
-      case Character c -> "'" + c + "'";
-      case Number n -> String.valueOf(n);
-      case Boolean b -> String.valueOf(b);
-      case Enum<?> constant -> constant.name();
-      case Map<?, ?> map -> "a Map";
-      case List<?> list -> "a List";
-      case Set<?> set -> "a Set";
-      default -> value.getClass().isArray() ? "an array" : withArticle(value.getClass().getSimpleName());
-    };
-  }
-
-  /**
-   * An untyped map with no value for keys its target requires. {@code missing} names each key and
-   * the property it fills, {@code "sku" (component 'sku')}, and {@code path} where the map is,
-   * empty for the map a binder was handed. A key holding {@code null} counts as missing.
-   *
-   * @param prefix what refuses, {@code Telescope.fromMap} or a generated binder's method
-   */
-  public static String mapMissingRequired(
-    final String prefix,
-    final String path,
-    final List<String> missing,
-    final String target
-  ) {
-    return (
-      prefix +
-      ": " +
-      (path.isEmpty() ? "the map" : "the map at '" + path + "'") +
-      " carries no value for required " +
-      (missing.size() == 1 ? "key " : "keys ") +
-      String.join(", ", missing) +
-      " of " +
-      target
-    );
-  }
-
-  /** The words every refusal of a value reads in: {@code 'qty' got 1.5, not an int}. */
-  private static String refusedValue(final String subject, final String got, final String what) {
-    return subject + " got " + got + ", not " + what;
-  }
-
-  /**
-   * A JSON object with no value for keys its target requires. {@code missing} names each key and
-   * the property it fills, {@code "sku" (component 'sku')}, and {@code path} where the object is,
-   * empty for the document itself, by Java names and {@code jsonPath} by keys, as {@link
-   * #jsonNotAValue} gives them. A key holding {@code null} counts as missing, as it does for an
-   * untyped map.
+   * A JSON object with no value for the keys {@code missing} its target requires, where the object
+   * is at {@code path}, empty for the document itself, by Java names and {@code jsonPath} by keys,
+   * as {@link #jsonNotAValue} gives them: {@code lines[0].sku is missing, at line 1, column 40}. A
+   * key holding {@code null} counts as missing, as it does for an untyped map.
    */
   public static String jsonMissingRequired(
     final String path,
     final String jsonPath,
     final List<String> missing,
-    final String target,
     final int line,
     final int column
   ) {
-    return (
-      "TelescopeJson.fromJson: " +
-      (path.isEmpty() ? "the document" : "the object at " + jsonSubject(path, jsonPath)) +
-      " carries no value for required " +
-      (missing.size() == 1 ? "key " : "keys ") +
-      String.join(", ", missing) +
-      " of " +
-      target +
-      jsonAt(line, column)
-    );
+    final var places = new ArrayList<String>(missing.size());
+    final var reasons = new ArrayList<String>(missing.size());
+    final var at = jsonPlace(path, jsonPath);
+    for (final var key : missing) {
+      places.add(at.isEmpty() ? key : at + "." + key);
+      reasons.add(CheckWording.missing());
+    }
+    return CheckWording.detail(places, reasons, places.size()) + jsonAt(line, column);
   }
 
   /**
@@ -1715,22 +1655,16 @@ public final class PairingMessages {
   }
 
   /**
-   * The subject a JSON refusal opens with: the quoted path, with the path by keys after it where
-   * the two differ, or the document itself.
+   * The place a JSON refusal names: the path by the keys the document holds, which is what was
+   * sent; empty for the document itself.
    */
-  private static String jsonSubject(final String path, final String jsonPath) {
-    if (path.isEmpty()) return "the document";
-    return "'" + path + "'" + (path.equals(jsonPath) ? "" : " (JSON '" + jsonPath + "')");
+  private static String jsonPlace(final String path, final String jsonPath) {
+    return path.isEmpty() ? "" : jsonPath;
   }
 
   /** Where in a JSON document a message points: {@code , at line 3, column 18}. */
   private static String jsonAt(final int line, final int column) {
     return ", at line " + line + ", column " + column;
-  }
-
-  /** The text {@link #notAValue} puts after the value, which generated code writes as is. */
-  public static String notAValueTail(final String what) {
-    return "\", not " + what;
   }
 
   private static String article(final String noun) {
@@ -1739,14 +1673,14 @@ public final class PairingMessages {
 
   /**
    * Why a null is refused where it would have to be written into a primitive, {@code property} of
-   * type {@code type}: {@code a value is needed here (Item.quantity is an int)}. {@code map} and
-   * {@code apply} refuse it in these words, after the place the value was read from.
+   * type {@code type}: {@code missing (Item.quantity is an int)}. {@code map} refuses it in these
+   * words, after the place the value was read from.
    *
    * @param property the primitive property, as {@code Item.quantity}
    * @param type the primitive, as {@code int}
    */
-  public static String valueNeeded(final String property, final String type) {
-    return "a value is needed here (" + property + " is " + article(type) + type + ")";
+  public static String missing(final String property, final String type) {
+    return CheckWording.missing() + " (" + property + " is " + article(type) + type + ")";
   }
 
   /**
@@ -2408,10 +2342,11 @@ public final class PairingMessages {
 
   /**
    * Why a reference an edit sends by identifier is refused where the identifier names no entity:
-   * {@code no Customer has this id}, which the refusal puts after where it was sent.
+   * {@code not an id that exists}, which the refusal puts after where it was sent; it names no
+   * class, since it reaches a client.
    */
-  public static String referenceMissing(final String entity) {
-    return "no " + entity + " has this id";
+  public static String referenceMissing() {
+    return "not an id that exists";
   }
 
   /** A reference sent as a value carrying no identifier, which names no entity that exists. */
@@ -2512,10 +2447,10 @@ public final class PairingMessages {
 
   /**
    * What a REST client is told of a write refused for breaking a unique constraint on {@code
-   * property} of {@code entity}, a class name: {@code number: another order has this number}.
+   * property}, naming no class: {@code sku is already taken}.
    */
-  public static String duplicateDetail(final String entity, final String property) {
-    return property + ": another " + words(entity) + " has this " + words(property);
+  public static String duplicateDetail(final String property) {
+    return CheckWording.said(property, CheckWording.alreadyTaken());
   }
 
   /**
@@ -2526,20 +2461,10 @@ public final class PairingMessages {
   }
 
   /**
-   * What a REST client is told of an edit refused as stale: the kind of entity, as words, and both
-   * versions, but neither its identifier nor the name of its version property, which belong to the
-   * database and not to the API. {@code entity} is the entity's class name, or null where it is not
-   * known.
+   * What a REST client is told of a change refused as stale: what to do, naming no class, no
+   * identifier and no version, which belong to the program and the database.
    */
-  public static String staleVersionDetail(final String entity, final Object held, final Object sent) {
-    return (
-      "The " +
-      (entity == null ? "entity" : entity.replaceAll("(?<=[a-z0-9])(?=[A-Z])", " ").toLowerCase(Locale.ROOT)) +
-      " has changed since you read it: it is at version " +
-      held +
-      ", and the edit sends version " +
-      sent +
-      ". Read it again and resend the edit."
-    );
+  public static String staleVersionDetail() {
+    return "this has changed since you read it: read it again and send the change again";
   }
 }

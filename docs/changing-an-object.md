@@ -71,7 +71,7 @@ made. Sent again for a held one, the same value is fine and another is refused, 
 
 ```text
 sent      {"lines": [{"id": 2, "sku": "HAT"}]}
-refused   lines[0].sku: only a new element takes a sku
+refused   lines[0].sku is not for a held element: only a new one takes a sku
 ```
 
 What a client may change, and what no change touches, is what `explain()` prints of the two updaters,
@@ -329,7 +329,8 @@ A sent property of another type converts as `map` converts it, by name, in neste
 into a number, an enum or a boolean, an enum into another by its constants' names, a number into a wider one, a value
 into an `Optional` and out of one, and containers of such values, a list against a set. A key `matching` names converts
 too, so a text id finds a held `Long`. A value that does not convert is refused at its place, as
-`quantity: not a number`, never repeating what was sent; what `map` refuses, the build refuses, with the line to write.
+`quantity is not a number`, never repeating what was sent; what `map` refuses, the build refuses, with the line to
+write.
 
 The class a change sends holds no primitive, as an `int` would send 0 when left out; a `matching` key may be one, but 0
 then reads as no key, so an element of nulls only with a key of 0 is new: give the key an `Integer` or `Long`.
@@ -344,13 +345,13 @@ writes start nothing of telescope's can fail; a setter of yours that throws can.
 **What the client sent** is refused with a `RefusedValueException`, which both starters answer with `422`:
 
 ```text
-lines[1].id: Order.lines holds no OrderLine of this id; nothing was written
-lines[0].quantity: a value is needed here (OrderLine.quantity is an int); nothing was written
+OrderMappers.ORDER_CHANGES could not change the Order: lines[1].id is unknown
+OrderMappers.ORDER_CHANGES could not change the Order: lines[0].quantity is missing
 ```
 
 A step that cannot read what was sent refuses the change, in `update` and `replace` as in `check`: a step after the sent
 property, as a `LocalDate::parse` after it, that throws `IllegalArgumentException` or `DateTimeException`, on `set`,
-`setOnce` and in the elements of an `each`. It is refused at the property it reads, as `deliverOn: not a date`, worded
+`setOnce` and in the elements of an `each`. It is refused at the property it reads, as `deliverOn is not a date`, worded
 by what was wanted and never with what was sent, and collected with the other problems; anything else a step throws is a
 bug, and is thrown.
 
@@ -367,13 +368,16 @@ alone; the properties beside a refused key are worked out and named too. `proble
 and its `reason`, in the order a record sent declares its components, at every depth, the keys of a collection before
 its elements and the references naming no entity last; a value refused again in a place already named is one problem,
 and an identifier naming no entity is refused in every place it was sent. No reason repeats what was sent.
-`getMessage()` says how many, and where, up to ten places; both starters answer `422` with each problem in `errors`:
+`getMessage()` names the updater and lists each problem; `getDetail()` says how many and where, up to ten places, naming
+no updater, and both starters answer `422` with it as `detail` and each problem in `errors`:
 
 ```text
-getMessage()   3 values were refused: lines[1].id, lines[0].quantity, customer
-problems()     lines[1].id         Order.lines holds no OrderLine of this id; nothing was written
-               lines[0].quantity   a value is needed here (OrderLine.quantity is an int); nothing was written
-               customer            no Customer has this id
+getMessage()   OrderMappers.ORDER_CHANGES could not change the Order: 3 values are wrong
+
+                   lines[1].id        unknown
+                   lines[0].quantity  missing
+                   customer           not an id that exists
+getDetail()    3 values are wrong: lines[1].id, lines[0].quantity, customer
 ```
 
 A single one reads as above, with its `getField()`. An error in the program, as two held lines of one key, is thrown as

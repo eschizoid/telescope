@@ -67,7 +67,9 @@ OrderMappers.CHANGES cannot use OrderChanges.version: the persistence provider w
 ```
 
 Write the comparison in the same commit. Leave it out, and every PATCH answers 200 and a client holding an old read
-overwrites a newer one. Both starters still answer `StaleEditException` with 409:
+overwrites a newer one. Both starters still answer `StaleEditException` with 409, whose `detail` names no version and no
+class: `this has changed since you read it: read it again and send the change again`. Its `getMessage()`, for the log,
+still names the entity, its id and both versions:
 
 ```java
 if (!order.getVersion().equals(sent.version())) throw new StaleEditException(order, order.getVersion(), sent.version());
@@ -76,10 +78,9 @@ if (!order.getVersion().equals(sent.version())) throw new StaleEditException(ord
 The version of each line merged by `@Id` was compared too; that check is the service's now as well.
 
 **A null for a primitive is refused.** 2.5.0 wrote `0` or `false` where a null was read for an `int` or a `boolean`.
-2.6.0's `map` throws `IllegalArgumentException`,
-`OrderMappers.ITEM could not make an Item: quantity (a value is needed here)`, when it runs, so compiling shows nothing.
-Look at every primitive of a target whose source can be null: an `Integer` into an `int`, text into a number, or steps
-through an object that may be missing. Then say what you mean:
+2.6.0's `map` throws `IllegalArgumentException`, `OrderMappers.ITEM could not make an Item: quantity is missing`, when
+it runs, so compiling shows nothing. Look at every primitive of a target whose source can be null: an `Integer` into an
+`int`, text into a number, or steps through an object that may be missing. Then say what you mean:
 `.set(Item::getQuantity).from(CartItem::quantity).orElse(0)`, or `.set(Item::getQuantity).to(null)`, which writes 0. A
 test that maps a source of nulls only through each mapper finds the first such property.
 

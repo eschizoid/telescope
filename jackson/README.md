@@ -44,17 +44,17 @@ A value is never read from another JSON kind: `"12"` does not become an `int`, a
 `BigDecimal` and `BigInteger` are read from a number token with every digit kept. A `double` or `float` refuses a number
 past its range, such as `1E400` for a `double`, rather than read it as infinity. A document holds one value: anything
 after it but whitespace is refused, as JSON that does not parse is. The binder refuses what it cannot read with an
-`IllegalArgumentException` that names the property, where it is and what it got:
+`IllegalArgumentException` that names the property, why, and where it is, in the words of `check`, never the value:
 
 ```text
-'lines[1].quantity' got 1.5, not an int, at line 3, column 18
+lines[1].quantity is not a number, at line 3, column 18
 ```
 
-The path names each property by its Java name. Where a property reads a key other than its name, the path by keys
-follows, so the message points at both the code and the payload:
+The path names each property by the key the document holds, which is what the client sent, also where a property reads a
+key other than its name:
 
 ```text
-'partner.id' (JSON 'partner_info.partner_id') got 12, not a String, at line 1, column 31
+partner_info.partner_id is not text, at line 1, column 31
 ```
 
 JSON that does not parse throws `jackson-core`'s own `StreamReadException`, which carries the location.
@@ -134,7 +134,7 @@ missing key, and converts a value by the same rules, which telescope decides onc
 integer past a property's range, a fraction into an integral property, anything but a boolean for a `boolean`, text that
 is not one character for a `char`, a collection element that does not convert, and a locale tag that is not well formed,
 such as `"::bad::"` or `"en_US"`. Each refuses with an `IllegalArgumentException` in the same words,
-`'lines[1].quantity' got 1.5, not an int`, and the binder adds where in the document the value is.
+`lines[1].quantity is not a number`, and the binder adds where in the document the value is.
 
 Where the two inputs differ, so do the readings. A map can hold text where JSON holds a number, so the map binders read
 `"12"` into an `int` and `"TRUE"` into a `boolean`, and read a map's whole `2.0` into an `int` as `2`. JSON reads a

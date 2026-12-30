@@ -165,7 +165,7 @@ class MapEntitiesTest {
           path.getValue().with(CATALOG, session).map(new NewOrder("C-1", "1 Main St", 999L, List.of()))
         )
       );
-      assertEquals("customer: no Customer has this id", refused.getMessage(), path.getKey());
+      assertEquals("customer is not an id that exists", refused.getDetail(), path.getKey());
     }
   }
 
@@ -181,7 +181,7 @@ class MapEntitiesTest {
             .map(new NewOrder("D-1", "1 Main St", null, List.of(new NewLine("mug", 1), new NewLine("pen", 1))))
         )
       );
-      assertEquals("lines[1].sku: no product with SKU pen", refused.getMessage(), path.getKey());
+      assertEquals("lines[1].sku was refused, no product with SKU pen", refused.getDetail(), path.getKey());
     }
   }
 

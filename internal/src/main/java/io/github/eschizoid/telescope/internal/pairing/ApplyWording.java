@@ -112,11 +112,11 @@ public final class ApplyWording {
   }
 
   /**
-   * Why a value carrying the identifier of an {@code entity}, sent for a reference, is refused
-   * where its {@code identifier} is null.
+   * Why a value carrying the identifier of an entity, sent for a reference, is refused where its
+   * {@code identifier} is null: {@code missing its id}, naming no class, since it reaches a client.
    */
-  public static String carriedNoIdentifier(final String entity, final String identifier) {
-    return "a " + entity + " is named by its " + identifier + ", and none was sent";
+  public static String carriedNoIdentifier(final String identifier) {
+    return "missing its " + identifier;
   }
 
   /** An updater with a {@code matching}, which makes new objects, of an abstract held class. */
@@ -263,14 +263,8 @@ public final class ApplyWording {
    * A set that tells its elements apart by the elements themselves, two of which this change makes
    * one; the writes into them are put back.
    */
-  public static String merged(final String path, final String kind) {
-    return (
-      path +
-      " is " +
-      article(kind) +
-      ", and this change makes two of the elements it holds one to it, which it would keep as one; nothing was" +
-      " written"
-    );
+  public static String merged(final String path) {
+    return "not kept apart in " + path.substring(path.indexOf('.') + 1) + ": this change makes two of its elements one";
   }
 
   /**
@@ -287,13 +281,8 @@ public final class ApplyWording {
   /**
    * A sorted collection that holds an element equal, by its order, to a new one, and would drop it.
    */
-  public static String dropped(final String path, final String kind) {
-    return (
-      path +
-      " is " +
-      article(kind) +
-      ", which holds an element equal to a new one and would drop it; nothing was written"
-    );
+  public static String dropped(final String path) {
+    return "not kept apart in " + path.substring(path.indexOf('.') + 1) + ": a new element equals one it holds";
   }
 
   /**
@@ -763,7 +752,7 @@ public final class ApplyWording {
    * class.
    */
   public static String onlyNew(final String property) {
-    return "only a new element takes a " + property;
+    return "not for a held element: only a new one takes a " + property;
   }
 
   /**
@@ -1017,12 +1006,12 @@ public final class ApplyWording {
 
   /** A sent object that contains itself, which a change would follow without end. */
   public static String sentContainsItself() {
-    return "what was sent contains itself; nothing was written";
+    return "not allowed to contain itself";
   }
 
   /** A sent collection a held one of its kind cannot hold, as a null in a sorted set. */
-  public static String cannotHold(final String path, final String kind) {
-    return path + " is " + article(kind) + ", which cannot hold what was sent; nothing was written";
+  public static String cannotHold(final String path) {
+    return "not what " + path.substring(path.indexOf('.') + 1) + " can hold";
   }
 
   /**
@@ -1234,23 +1223,25 @@ public final class ApplyWording {
 
   /**
    * The reason a sent key the owner holds no element of is refused, as a refused value carries it,
-   * saying nothing of whether such an element exists elsewhere, and never repeating the key sent.
+   * saying nothing of whether such an element exists elsewhere, and never repeating the key sent:
+   * {@code unknown}.
    */
-  public static String keyUnknown(final String path, final String element, final String key) {
-    return path + " holds no " + element + " of this " + key + "; nothing was written";
+  public static String keyUnknown() {
+    return CheckWording.unknown();
   }
 
   /** The reason a null element of a sent collection is refused, as a refused value carries it. */
-  public static String nullElement(final String element) {
-    return "null was sent where an element is expected; nothing was written";
+  public static String nullElement() {
+    return CheckWording.missing();
   }
 
   /**
    * The reason a key sent twice in one collection is refused, as a refused value carries it, never
-   * repeating the key sent.
+   * repeating the key sent: {@code sent twice, also as lines[0].id}, {@code first} the place it was
+   * sent first.
    */
-  public static String keySentTwice(final String key) {
-    return "this " + key + " is sent for an element before it; nothing was written";
+  public static String keySentTwice(final String first) {
+    return "sent twice, also as " + first;
   }
 
   /** Two held elements of one key. */
@@ -1275,17 +1266,12 @@ public final class ApplyWording {
     ).text();
   }
 
-  /** A sent key that differs from the one of the object changed, never repeating either. */
-  public static String keyDiffers(final String sentPath, final String held) {
-    return sentPath + " names another " + held + " than the one changed; nothing was written";
-  }
-
   /**
-   * The reason a {@code replace} sending null for a primitive is refused, as a refused value
-   * carries it: the words {@code map} refuses a null into a primitive with.
+   * A sent key that differs from the one of the object changed, never repeating either: {@code not
+   * the id of what you are changing}, of {@code key}, the key's name as it was sent.
    */
-  public static String nullIntoPrimitive(final String path, final String type) {
-    return PairingMessages.valueNeeded(path, type) + "; nothing was written";
+  public static String keyDiffers(final String key) {
+    return "not the " + key + " of what you are changing";
   }
 
   /** A held collection that is null, with no setter to give the object one. */

@@ -114,10 +114,7 @@ class FromMapRequiredProcessorTest {
     assertEquals(simpleName + "[a=x, b=2]", built.toString());
 
     final var refusal = assertThrows(InvocationTargetException.class, () -> fromMap.invoke(null, Map.of()));
-    assertEquals(
-      simpleName + "FromMap.fromMap: the map carries no value for required key \"a\" (component 'a') of " + simpleName,
-      refusal.getCause().getMessage()
-    );
+    assertEquals("a is missing", refusal.getCause().getMessage());
   }
 
   @Test

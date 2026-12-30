@@ -4963,22 +4963,20 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       );
     }
     if (in == Scalar.STRING) {
-      final var failure =
-        literal(PairingMessages.notAValueHead(component)) +
-        " + in + " +
-        literal(
-          PairingMessages.notAValueTail(
-              PairingMessages.scalarPhrase(
-                outScalar,
-                to.getKind().isPrimitive(),
-                outScalar == Scalar.ENUM ? rules.nameInMessage(to) : null
-              )
-            ) +
-            // A chain's mapper may be handed what a client sent, which check names
-            // instead.
-            "\n    " +
-            CheckWording.clientSent()
-        );
+      final var failure = literal(
+        PairingMessages.notAValue(
+            component,
+            PairingMessages.scalarPhrase(
+              outScalar,
+              to.getKind().isPrimitive(),
+              outScalar == Scalar.ENUM ? rules.nameInMessage(to) : null
+            )
+          ) +
+          // A chain's mapper may be handed what a client sent, which check names
+          // instead.
+          "\n    " +
+          CheckWording.clientSent()
+      );
       if (outScalar == Scalar.BOOLEAN) {
         out.println("      if (in.equalsIgnoreCase(\"true\")) return true;");
         out.println("      if (in.equalsIgnoreCase(\"false\")) return false;");

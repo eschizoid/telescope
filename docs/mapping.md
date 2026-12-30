@@ -249,9 +249,9 @@ Three more rules:
 - A null is never turned into 0 or false. A `null` `Integer` that would fill an `int`, whether by name, through a
   renamed property, steps, a lambda, an object of yours or a mapper, stops the mapping with an
   `IllegalArgumentException` naming where it was read,
-  `OrderMappers.ORDER could not make an Order: items[1].quantity (a value is needed here)`. An empty `Optional` counts
-  as a null. Say the default with `orElse`: `set(Item::quantity).from(CartItem::quantity).orElse(0)` gives 0 where the
-  cart item has none.
+  `OrderMappers.ORDER could not make an Order: items[1].quantity is missing`. An empty `Optional` counts as a null. Say
+  the default with `orElse`: `set(Item::quantity).from(CartItem::quantity).orElse(0)` gives 0 where the cart item has
+  none.
 - `set(...).to(null)` leaves a field empty on purpose. A field the source has nothing for is refused until you say so,
   as `set(Receipt::giftNote).to(null)` does. It writes null, or the default of a primitive:
   `set(Item::quantity).to(null)` writes 0 every time.
@@ -508,7 +508,7 @@ not fit.
 **Text that is no number**, when it runs, for a quantity sent as `"three"` into an `int`:
 
 ```text
-map(Typed.class).to(Picking.class) could not make a Picking: quantity (not a number)
+map(Typed.class).to(Picking.class) could not make a Picking: quantity is not a number
 
     check(value), in place of map(value), gives every problem at once, each with its place
 ```

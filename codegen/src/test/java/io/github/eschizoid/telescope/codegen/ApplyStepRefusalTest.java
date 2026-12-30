@@ -328,8 +328,8 @@ class ApplyStepRefusalTest {
   private static final String HELD = "3 2026-02-02 [1:2:2026-01-01:[m]:[t]] kept [o] c [n] 4";
 
   private static final String REFUSED =
-    "[count: not a number, due: not a date, lines[0].qty: not a number, lines[0].marks: not a valid value," +
-    " tags: not a valid value, inner.n: not a number] | " +
+    "[count is not a number, due is not a date, lines[0].qty is not a number, lines[0].marks is not a valid value," +
+    " tags is not a valid value, inner.n is not a number] | " +
     HELD;
 
   @Test
@@ -347,19 +347,19 @@ class ApplyStepRefusalTest {
   @Test
   @DisplayName("a setOnce step of a new element refuses what it cannot read")
   void setOnce() {
-    assertEquals("[lines[0].since: not a date] | " + HELD, run("newLine"));
+    assertEquals("[lines[0].since is not a date] | " + HELD, run("newLine"));
   }
 
   @Test
   @DisplayName("a key matching names that cannot be read is refused at its place")
   void key() {
-    assertEquals("[lines[0].id: not a number] | " + HELD, run("key"));
+    assertEquals("[lines[0].id is not a number] | " + HELD, run("key"));
   }
 
   @Test
   @DisplayName("a bug in a step after a refusal is kept with it")
   void bugAfter() {
-    assertEquals("[count: not a number] kept java.lang.IllegalStateException | " + HELD, run("bugAfter"));
+    assertEquals("[count is not a number] kept java.lang.IllegalStateException | " + HELD, run("bugAfter"));
   }
 
   @Test
@@ -371,6 +371,6 @@ class ApplyStepRefusalTest {
   @Test
   @DisplayName("check names a step after a nested property by the path it read, as a change does")
   void checked() {
-    assertEquals("[inner.n: not a number]", run("checked"));
+    assertEquals("[inner.n is not a number]", run("checked"));
   }
 }

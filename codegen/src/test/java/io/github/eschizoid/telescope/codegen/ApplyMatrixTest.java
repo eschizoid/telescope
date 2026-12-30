@@ -718,19 +718,21 @@ class ApplyMatrixTest {
       case "byName" -> {
         if (!sending) {
           if (update) yield ok(held);
-          if (row.kind() == Kind.PRIMITIVE) yield nullSent("v", row, held);
+          if (row.kind() == Kind.PRIMITIVE) yield nullSent(cell, "v", held);
           yield ok(row.cleared().get(at));
         }
         final var written =
           update && MERGED.containsKey(row.name()) ? MERGED.get(row.name()).get(at) : row.written().get(at);
         // An element of a list is named by its index, one of a set by the set alone.
-        if (written.equals("!")) yield "RefusedValueException: v" +
+        if (written.equals("!")) yield "RefusedValueException: " +
+        cell +
+        " could not change the H: v" +
         (row.byName().contains("Set<") ? "" : "[0]") +
-        ".id: H.v holds no L of this id; nothing was written | " +
+        ".id is unknown | " +
         held;
-        if (written.startsWith("!")) yield "RefusedValueException: v: H.v is " +
-        written.substring(1) +
-        ", which cannot hold what was sent; nothing was written | " +
+        if (written.startsWith("!")) yield "RefusedValueException: " +
+        cell +
+        " could not change the H: v is not what v can hold | " +
         held;
         // A replace removes the held element no sent one matches.
         yield ok(row.kind() == Kind.MATCHED && !update ? written.replace("1:a, ", "") : written);
@@ -738,7 +740,7 @@ class ApplyMatrixTest {
       case "from", "fromStep" -> {
         if (sending) yield ok(row.word());
         if (update) yield ok(held);
-        yield row.kind() == Kind.PRIMITIVE ? nullSent("w", row, held) : ok("null");
+        yield row.kind() == Kind.PRIMITIVE ? nullSent(cell, "w", held) : ok("null");
       }
       // A fromService and a to write on every change, update and replace alike, but an update never
       // writes a null, whoever gives it.
@@ -758,7 +760,10 @@ class ApplyMatrixTest {
       // A setOnce writes only an object a change makes, never the held one.
       case "setOnce" -> ok(held);
       // An updater of the objects held, giving each every property, changes them as by name.
-      case "updater" -> expected(row, "byName", update, holding, sending);
+      case "updater" -> expected(row, "byName", update, holding, sending).replace(
+        "M" + cell(row, "byName") + ".U could not",
+        cell + " could not"
+      );
       case "orElse" -> sending ? ok(row.word()) : update ? ok(held) : ok(row.orElseShown());
       default -> throw new IllegalArgumentException(column);
     };
@@ -768,15 +773,8 @@ class ApplyMatrixTest {
     return "ok " + shown;
   }
 
-  private static String nullSent(final String field, final Row row, final String held) {
-    return (
-      "RefusedValueException: " +
-      field +
-      ": a value is needed here (H.v is " +
-      article(row.held()) +
-      "); nothing was written | " +
-      held
-    );
+  private static String nullSent(final String cell, final String field, final String held) {
+    return "RefusedValueException: " + cell + " could not change the H: " + field + " is missing | " + held;
   }
 
   private static String article(final String type) {
@@ -1590,10 +1588,8 @@ class ApplyMatrixTest {
       // A refused value names the field of the value sent, at every depth, and the class holding
       // it.
       assertEquals(
-        "shipping.floor: a value is needed here (Ad.floor is an int); nothing was written" +
-          " | 1/1 1>1>1\n" +
-          "node.next.next.n: a value is needed here (Node.n is an int); nothing was" +
-          " written | 1/1 1>1>1\n" +
+        "HomeMappers.HOME could not change the Home: shipping.floor is missing | 1/1 1>1>1\n" +
+          "HomeMappers.HOME could not change the Home: node.next.next.n is missing | 1/1 1>1>1\n" +
           "ok 2/3 4>5",
         ApplyColumns.run(loader, "structures.Structures", "paths")
       );
@@ -1621,11 +1617,14 @@ class ApplyMatrixTest {
       // elements are made first, and the set asked what it makes of them; it takes its elements
       // again where an order or a hash moved, and a clash is put back and refused.
       assertEquals(
-        "spots: Ranked.spots is a TreeSet, which holds an element equal to a new one and would drop it; nothing was written | [1@1, 2@5]\n" +
+        "HomeMappers.RANKED could not change the Ranked: spots is not kept apart in spots: a new element equals" +
+          " one it holds | [1@1, 2@5]\n" +
           "ok [null@1, 1@3, 2@5]\n" +
-          "spots: Viewed.spots is an UnmodifiableSortedSet, which holds an element equal to a new one and would drop it; nothing was written | [1@1, 2@5]\n" +
+          "HomeMappers.VIEWED could not change the Viewed: spots is not kept apart in spots: a new element equals" +
+          " one it holds | [1@1, 2@5]\n" +
           "ok [1:C, 2:B, null:D]\n" +
-          "codes: Bin.codes is a LinkedHashSet, and this change makes two of the elements it holds one to it, which it would keep as one; nothing was written | [1:A, 2:B]\n" +
+          "HomeMappers.BIN could not change the Bin: codes is not kept apart in codes: this change makes two of" +
+          " its elements one | [1:A, 2:B]\n" +
           "HomeMappers.DEEP cannot write into Deep.spots: its getter gives copies of the elements; nothing was written\n" +
           "\n" +
           "    Write  …  a getter that gives the elements themselves | [1@1]\n" +

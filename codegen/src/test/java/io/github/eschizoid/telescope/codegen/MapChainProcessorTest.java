@@ -450,12 +450,12 @@ class MapChainProcessorTest {
     assertTrue(columns.processed.generated().containsKey("placed.Mappers_RECEIPT"));
     for (final var column : List.of(columns.runtime, columns.generated)) {
       assertEquals(
-        "lines[1].sku | lines[1].sku: no product with SKU pen",
+        "lines[1].sku | Mappers.RECEIPT could not make a Receipt: lines[1].sku was refused, no product with SKU pen",
         ApplyColumns.run(column, "placed.Mappers", "inLines"),
         column == columns.runtime ? "runtime" : "generated"
       );
       assertEquals(
-        "gift.sku | gift.sku: no product with SKU pen",
+        "gift.sku | Mappers.RECEIPT could not make a Receipt: gift.sku was refused, no product with SKU pen",
         ApplyColumns.run(column, "placed.Mappers", "inGift"),
         column == columns.runtime ? "runtime" : "generated"
       );
@@ -731,7 +731,7 @@ class MapChainProcessorTest {
     );
     for (final var column : List.of(columns.runtime, columns.generated)) {
       assertEquals(
-        "[1:PENx9, null:BAGx1] | lines[0].sku: only a new element takes a sku | [1:PENx2]",
+        "[1:PENx9, null:BAGx1] | lines[0].sku: not for a held element: only a new one takes a sku | [1:PENx2]",
         ApplyColumns.run(column, "once.Mappers", "run")
       );
     }
@@ -829,12 +829,12 @@ class MapChainProcessorTest {
       assertEquals("[1:PEN@1.50, null:none@1]", ApplyColumns.run(column, "same.Mappers", "keptOnReplace"), path);
       assertEquals("[1:PEN@1.50]", ApplyColumns.run(column, "same.Mappers", "keptOnUpdate"), path);
       assertEquals(
-        "lines[0].price: only a new element takes a price [1:PEN@1.50]",
+        "lines[0].price: not for a held element: only a new one takes a price [1:PEN@1.50]",
         ApplyColumns.run(column, "same.Mappers", "anotherPriceOnReplace"),
         path
       );
       assertEquals(
-        "lines[0].price: only a new element takes a price [1:PEN@1.50]",
+        "lines[0].price: not for a held element: only a new one takes a price [1:PEN@1.50]",
         ApplyColumns.run(column, "same.Mappers", "anotherPriceOnUpdate"),
         path
       );
@@ -936,7 +936,7 @@ class MapChainProcessorTest {
         """
       )
     );
-    final var reason = "a value is needed here (Line.quantity is an int); nothing was written";
+    final var reason = "missing";
     for (final var column : List.of(columns.runtime, columns.generated)) {
       final var path = column == columns.runtime ? "runtime" : "generated";
       assertEquals(

@@ -109,10 +109,7 @@ class FromMapRequiredParityTest {
   void aRowReadingTheSameKeyKeepsTheDeclaredRequirement() {
     final var runtime = Telescope.fromMap(RequiredRow.class, extract("id", RequiredRow::id, Object::toString));
     final var refusal = assertThrows(IllegalArgumentException.class, () -> runtime.map(Map.of("count", 3)));
-    assertEquals(
-      "Telescope.fromMap: the map carries no value for required key \"id\" (component 'id') of RequiredRow",
-      refusal.getMessage()
-    );
+    assertEquals("id is missing", refusal.getMessage());
   }
 
   @Test
@@ -155,31 +152,22 @@ class FromMapRequiredParityTest {
     // out of component order and both name them in component order.
     assertEquals(
       List.of(
-        "refused: the map carries no value for required keys \"id\" (component 'id'), \"count\" (component 'count')",
-        "refused: the map carries no value for required keys \"id\" (component 'id'), \"count\" (component 'count')",
-        "refused: the map carries no value for required key \"count\" (component 'count')",
-        "refused: the map carries no value for required key \"id\" (component 'id')",
-        "refused: the map carries no value for required key \"id\" (component 'id')"
-      )
-        .stream()
-        .map(s -> s.replace("component", kind))
-        .toList(),
+        "refused: 2 values are wrong: id, count",
+        "refused: 2 values are wrong: id, count",
+        "refused: count is missing",
+        "refused: id is missing",
+        "refused: id is missing"
+      ),
       refusals
-        .stream()
-        .map(s -> s.replaceFirst(" of \\w+$", ""))
-        .toList()
     );
   }
 
-  /**
-   * A result, or the refusal with its path-specific prefix removed: the runtime says {@code
-   * Telescope.fromMap}, the binder names itself, and everything after the first colon is shared.
-   */
+  /** A result, or the refusal, which names neither path. */
   private static String outcome(final Supplier<Object> run) {
     try {
       return "value: " + run.get();
     } catch (final IllegalArgumentException e) {
-      return "refused: " + e.getMessage().substring(e.getMessage().indexOf(": ") + 2);
+      return "refused: " + e.getMessage();
     }
   }
 }

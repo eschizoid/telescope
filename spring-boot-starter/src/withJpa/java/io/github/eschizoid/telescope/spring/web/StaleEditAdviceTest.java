@@ -78,7 +78,7 @@ class StaleEditAdviceTest {
           .build()
           .perform(patch("/counters/1").contentType(MediaType.APPLICATION_JSON).content(STALE))
           .andExpect(status().isConflict())
-          .andExpect(jsonPath("$.detail").value(startsWith("The counter has changed")))
+          .andExpect(jsonPath("$.detail").value(startsWith("this has changed since you read it")))
       );
   }
 
@@ -91,7 +91,7 @@ class StaleEditAdviceTest {
           .build()
           .perform(patch("/counters/1/translated").contentType(MediaType.APPLICATION_JSON).content(STALE))
           .andExpect(status().isConflict())
-          .andExpect(jsonPath("$.detail").value(startsWith("The counter has changed")))
+          .andExpect(jsonPath("$.detail").value(startsWith("this has changed since you read it")))
       );
   }
 
@@ -133,7 +133,7 @@ class StaleEditAdviceTest {
           .build()
           .perform(post("/counters/1/at/3"))
           .andExpect(status().isConflict())
-          .andExpect(jsonPath("$.detail").value(startsWith("The counter has changed")))
+          .andExpect(jsonPath("$.detail").value(startsWith("this has changed since you read it")))
       );
   }
 

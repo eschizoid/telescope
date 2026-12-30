@@ -34,8 +34,8 @@ import java.util.function.Function;
  * Locale}, is read from a value of its type or from text only, and a {@code Locale} from a
  * well-formed language tag.
  *
- * <p>Every refusal is a {@link ValueRefused}, which names the value, what it is not, and where it
- * is: {@code 'lines[1].quantity' got 1.5, not an int}. Each conversion takes the name of the
+ * <p>Every refusal is a {@link ValueRefused}, which names where the value is and what it is not,
+ * never the value: {@code lines[1].quantity is not a number}. Each conversion takes the name of the
  * property the value fills, or null for an element, whose container adds its position.
  */
 public final class MapValueConversions {
@@ -62,16 +62,6 @@ public final class MapValueConversions {
   /** The phrase {@link PairingMessages#scalarPhrase} gives {@code scalar}, from the table. */
   private static String phrase(final Scalar scalar, final boolean primitive) {
     return (primitive ? PRIMITIVE_PHRASES : BOXED_PHRASES).get(scalar);
-  }
-
-  /** What a refusal says a value is not, for a constant of {@code type}. */
-  private static String constantOf(final Class<?> type) {
-    return PairingMessages.scalarPhrase(Scalar.ENUM, false, type.getSimpleName());
-  }
-
-  /** What a refusal says a value is not, for a JDK value type read from text. */
-  private static String article(final Class<?> type) {
-    return PairingMessages.withArticle(type.getSimpleName());
   }
 
   /** A {@code byte} or {@code Byte}; {@code primitive} says which a refusal names. */
@@ -107,9 +97,9 @@ public final class MapValueConversions {
       }
       case CharSequence text -> value = parsed(raw, text.toString(), Double::parseDouble, what, name);
       case Number n -> value = n.doubleValue();
-      case null, default -> throw ValueRefused.value(raw, what, null).under(name);
+      case null, default -> throw ValueRefused.value(what, null).under(name);
     }
-    if (Double.isInfinite(value) && !namesInfinity(raw)) throw ValueRefused.value(raw, what, null).under(name);
+    if (Double.isInfinite(value) && !namesInfinity(raw)) throw ValueRefused.value(what, null).under(name);
     return value;
   }
 
@@ -123,9 +113,9 @@ public final class MapValueConversions {
       }
       case CharSequence text -> value = parsed(raw, text.toString(), Float::parseFloat, what, name);
       case Number n -> value = n.floatValue();
-      case null, default -> throw ValueRefused.value(raw, what, null).under(name);
+      case null, default -> throw ValueRefused.value(what, null).under(name);
     }
-    if (Float.isInfinite(value) && !namesInfinity(raw)) throw ValueRefused.value(raw, what, null).under(name);
+    if (Float.isInfinite(value) && !namesInfinity(raw)) throw ValueRefused.value(what, null).under(name);
     return value;
   }
 
@@ -139,7 +129,7 @@ public final class MapValueConversions {
       if (text.toString().equalsIgnoreCase("true")) return true;
       if (text.toString().equalsIgnoreCase("false")) return false;
     }
-    throw ValueRefused.value(raw, phrase(Scalar.BOOLEAN, primitive), null).under(name);
+    throw ValueRefused.value(phrase(Scalar.BOOLEAN, primitive), null).under(name);
   }
 
   /** A {@code char} or {@code Character}: a {@code Character}, or text one character long. */
@@ -147,20 +137,20 @@ public final class MapValueConversions {
     if (raw instanceof Character c) return c;
     final var text = raw instanceof CharSequence sequence ? sequence.toString() : null;
     if (text != null && text.length() == 1) return text.charAt(0);
-    throw ValueRefused.value(raw, phrase(Scalar.CHAR, primitive), null).under(name);
+    throw ValueRefused.value(phrase(Scalar.CHAR, primitive), null).under(name);
   }
 
   /** A {@code String}, from any text, a {@code CharSequence}; null for null. */
   public static String toText(final Object raw, final String name) {
     if (raw == null) return null;
     if (raw instanceof CharSequence text) return text.toString();
-    throw ValueRefused.value(raw, "a String", null).under(name);
+    throw ValueRefused.value("a String", null).under(name);
   }
 
   /** A {@code CharSequence}, from any {@code CharSequence}; null for null. */
   public static CharSequence toCharSequence(final Object raw, final String name) {
     if (raw == null || raw instanceof CharSequence) return (CharSequence) raw;
-    throw ValueRefused.value(raw, "a CharSequence", null).under(name);
+    throw ValueRefused.value("a CharSequence", null).under(name);
   }
 
   /**
@@ -169,11 +159,11 @@ public final class MapValueConversions {
    */
   public static <E extends Enum<E>> E toEnum(final Object raw, final Class<E> type, final String name) {
     if (raw == null || type.isInstance(raw)) return type.cast(raw);
-    if (!(raw instanceof CharSequence text)) throw ValueRefused.value(raw, constantOf(type), null).under(name);
+    if (!(raw instanceof CharSequence text)) throw ValueRefused.wanted(type, null).under(name);
     try {
       return Enum.valueOf(type, text.toString());
     } catch (final IllegalArgumentException unknown) {
-      throw ValueRefused.value(raw, constantOf(type), unknown).under(name);
+      throw ValueRefused.wanted(type, unknown).under(name);
     }
   }
 
@@ -191,11 +181,11 @@ public final class MapValueConversions {
     final var built = MapValueTypes.stringBuilt(type.getName()).orElseThrow(() ->
       new IllegalStateException("no conversion from text into " + type.getName())
     );
-    if (!(raw instanceof CharSequence text)) throw ValueRefused.value(raw, article(type), null).under(name);
+    if (!(raw instanceof CharSequence text)) throw ValueRefused.wanted(type, null).under(name);
     try {
       return type.cast(built.build().apply(text.toString()));
     } catch (final RuntimeException unparsable) {
-      throw ValueRefused.value(raw, article(type), unparsable).under(name);
+      throw ValueRefused.wanted(type, unparsable).under(name);
     }
   }
 
@@ -205,7 +195,7 @@ public final class MapValueConversions {
    */
   public static <E> List<E> toList(final Object raw, final String name, final Function<Object, E> each) {
     if (raw == null) return List.of();
-    if (!(raw instanceof Collection<?> source)) throw ValueRefused.value(raw, "a List", null).under(name);
+    if (!(raw instanceof Collection<?> source)) throw ValueRefused.value("a List", null).under(name);
     final var out = new ArrayList<E>(source.size());
     addEach(source, each, out, name);
     return out;
@@ -216,7 +206,7 @@ public final class MapValueConversions {
    */
   public static <E> Set<E> toSet(final Object raw, final String name, final Function<Object, E> each) {
     if (raw == null) return Set.of();
-    if (!(raw instanceof Collection<?> source)) throw ValueRefused.value(raw, "a Set", null).under(name);
+    if (!(raw instanceof Collection<?> source)) throw ValueRefused.value("a Set", null).under(name);
     final var out = LinkedHashSet.<E>newLinkedHashSet(source.size());
     addEach(source, each, out, name);
     return out;
@@ -233,7 +223,7 @@ public final class MapValueConversions {
     final Function<Object, V> eachValue
   ) {
     if (raw == null) return Map.of();
-    if (!(raw instanceof Map<?, ?> source)) throw ValueRefused.value(raw, "a Map", null).under(name);
+    if (!(raw instanceof Map<?, ?> source)) throw ValueRefused.value("a Map", null).under(name);
     final var out = LinkedHashMap.<K, V>newLinkedHashMap(source.size());
     for (final var entry : source.entrySet()) {
       try {
@@ -260,7 +250,7 @@ public final class MapValueConversions {
   ) {
     if (raw == null) return null;
     if (!(raw instanceof Map<?, ?> map)) {
-      throw ValueRefused.value(raw, PairingMessages.withArticle(typeName), null).under(name);
+      throw ValueRefused.value("a valid value", null).under(name);
     }
     try {
       return binder.apply((Map<String, Object>) map);
@@ -307,16 +297,16 @@ public final class MapValueConversions {
       case CharSequence text -> parsed(raw, text.toString(), Long::parseLong, what, name);
       case Number n -> {
         final var exact = exact(n);
-        if (exact == null) throw ValueRefused.value(raw, what, null).under(name);
+        if (exact == null) throw ValueRefused.value(what, null).under(name);
         try {
           yield exact.longValueExact();
         } catch (final ArithmeticException fractionOrRange) {
-          throw ValueRefused.value(raw, what, fractionOrRange).under(name);
+          throw ValueRefused.value(what, fractionOrRange).under(name);
         }
       }
-      case null, default -> throw ValueRefused.value(raw, what, null).under(name);
+      case null, default -> throw ValueRefused.value(what, null).under(name);
     };
-    if (value < min || value > max) throw ValueRefused.value(raw, what, null).under(name);
+    if (value < min || value > max) throw ValueRefused.value(what, null).under(name);
     return value;
   }
 
@@ -329,14 +319,14 @@ public final class MapValueConversions {
       case CharSequence text -> parsed(raw, text.toString(), BigInteger::new, what, name);
       case Number n -> {
         final var exact = exact(n);
-        if (exact == null) throw ValueRefused.value(raw, what, null).under(name);
+        if (exact == null) throw ValueRefused.value(what, null).under(name);
         try {
           yield exact.toBigIntegerExact();
         } catch (final ArithmeticException fraction) {
-          throw ValueRefused.value(raw, what, fraction).under(name);
+          throw ValueRefused.value(what, fraction).under(name);
         }
       }
-      default -> throw ValueRefused.value(raw, what, null).under(name);
+      default -> throw ValueRefused.value(what, null).under(name);
     };
   }
 
@@ -353,7 +343,7 @@ public final class MapValueConversions {
       case Byte b -> BigDecimal.valueOf(b);
       case CharSequence text -> parsed(raw, text.toString(), BigDecimal::new, what, name);
       case Number n -> parsed(raw, String.valueOf(n), BigDecimal::new, what, name);
-      default -> throw ValueRefused.value(raw, what, null).under(name);
+      default -> throw ValueRefused.value(what, null).under(name);
     };
   }
 
@@ -400,7 +390,7 @@ public final class MapValueConversions {
     try {
       return parse.apply(text);
     } catch (final NumberFormatException unparsable) {
-      throw ValueRefused.value(raw, what, unparsable).under(name);
+      throw ValueRefused.value(what, unparsable).under(name);
     }
   }
 }

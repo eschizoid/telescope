@@ -650,15 +650,15 @@ RESULT_ROWS: a record's int component, a transform returning Number that holds a
     
         Write  .set($Tgt::value).from($Src::value, $Fn::forward, Number::intValue)  narrows it as Java does
 RESULT_ROWS: a renamed list of lists whose element is no number, named by both names and both indexes
-    $SrcCarrier.MAPPER could not make a $Tgt: x[0][1] (not a number)
+    $SrcCarrier.MAPPER could not make a $Tgt: x[0][1] is not a number
     
         check(value), in place of map(value), gives every problem at once, each with its place
 RESULT_ROWS: a renamed list whose element is no number, named by both names and the element's index
-    $SrcCarrier.MAPPER could not make a $Tgt: x[1] (not a number)
+    $SrcCarrier.MAPPER could not make a $Tgt: x[1] is not a number
     
         check(value), in place of map(value), gives every problem at once, each with its place
 RESULT_ROWS: a renamed scalar that is no number, named by both names
-    $SrcCarrier.MAPPER could not make a $Tgt: x (not a number)
+    $SrcCarrier.MAPPER could not make a $Tgt: x is not a number
     
         check(value), in place of map(value), gives every problem at once, each with its place
 RESULT_ROWS: a via row whose forward returns Object holding a String, into setters for the child and for Object

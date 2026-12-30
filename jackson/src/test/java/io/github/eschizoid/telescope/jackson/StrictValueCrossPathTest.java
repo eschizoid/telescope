@@ -78,27 +78,27 @@ class StrictValueCrossPathTest {
 
   private static final List<Case> CASES = List.of(
     scalar("every scalar in its own kind", "b", "1", null),
-    scalar("an integer past a byte", "b", "128", "'b' got 128, not a byte"),
-    scalar("an integer below a byte", "b", "-129", "'b' got -129, not a byte"),
-    scalar("an integer past a short", "s", "40000", "'s' got 40000, not a short"),
-    scalar("an integer past an int", "i", "3000000000", "'i' got 3000000000, not an int"),
-    scalar("an integer past a long", "l", "18446744073709551616", "'l' got 18446744073709551616, not a long"),
-    scalar("an integer past an Integer", "boxed", "3000000000", "'boxed' got 3000000000, not an Integer"),
-    scalar("a fraction into an int", "i", "1.5", "'i' got 1.5, not an int"),
-    scalar("a fraction into a long", "l", "2.5", "'l' got 2.5, not a long"),
-    scalar("a fraction into an Integer", "boxed", "1.5", "'boxed' got 1.5, not an Integer"),
-    scalar("a fraction into a BigInteger", "big", "1.5", "'big' got 1.5, not a BigInteger"),
-    scalar("a number past a float", "f", "3.5E38", "'f' got 3.5E38, not a float"),
-    scalar("text into a boolean", "z", "\"yes\"", "'z' got \"yes\", not a boolean"),
-    scalar("a number into a boolean", "z", "1", "'z' got 1, not a boolean"),
-    scalar("text of two characters into a char", "c", "\"ab\"", "'c' got \"ab\", not a char"),
-    scalar("empty text into a char", "c", "\"\"", "'c' got \"\", not a char"),
-    scalar("a locale tag that is not well formed", "locale", "\"::bad::\"", "'locale' got \"::bad::\", not a Locale"),
-    scalar("a locale written with an underscore", "locale", "\"en_US\"", "'locale' got \"en_US\", not a Locale"),
-    scalar("a boolean where a locale's text belongs", "locale", "true", "'locale' got true, not a Locale"),
-    scalar("a number where a locale's text belongs", "locale", "12", "'locale' got 12, not a Locale"),
-    scalar("a name no constant has", "status", "\"NOPE\"", "'status' got \"NOPE\", not a constant of Status"),
-    scalar("a number into a String", "text", "12", "'text' got 12, not a String"),
+    scalar("an integer past a byte", "b", "128", "b is not a number"),
+    scalar("an integer below a byte", "b", "-129", "b is not a number"),
+    scalar("an integer past a short", "s", "40000", "s is not a number"),
+    scalar("an integer past an int", "i", "3000000000", "i is not a number"),
+    scalar("an integer past a long", "l", "18446744073709551616", "l is not a number"),
+    scalar("an integer past an Integer", "boxed", "3000000000", "boxed is not a number"),
+    scalar("a fraction into an int", "i", "1.5", "i is not a number"),
+    scalar("a fraction into a long", "l", "2.5", "l is not a number"),
+    scalar("a fraction into an Integer", "boxed", "1.5", "boxed is not a number"),
+    scalar("a fraction into a BigInteger", "big", "1.5", "big is not a number"),
+    scalar("a number past a float", "f", "3.5E38", "f is not a number"),
+    scalar("text into a boolean", "z", "\"yes\"", "z is not true or false"),
+    scalar("a number into a boolean", "z", "1", "z is not true or false"),
+    scalar("text of two characters into a char", "c", "\"ab\"", "c is not one character"),
+    scalar("empty text into a char", "c", "\"\"", "c is not one character"),
+    scalar("a locale tag that is not well formed", "locale", "\"::bad::\"", "locale is not a Locale"),
+    scalar("a locale written with an underscore", "locale", "\"en_US\"", "locale is not a Locale"),
+    scalar("a boolean where a locale's text belongs", "locale", "true", "locale is not a Locale"),
+    scalar("a number where a locale's text belongs", "locale", "12", "locale is not a Locale"),
+    scalar("a name no constant has", "status", "\"NOPE\"", "status is not one of PLACED, PAID"),
+    scalar("a number into a String", "text", "12", "text is not text"),
     order(
       "containers of every kind",
       "{\"lines\":[{\"sku\":\"A\",\"quantity\":1}],\"codes\":[1,2,2],\"counts\":{\"a\":1},\"numbers\":[1,null]}",
@@ -107,17 +107,13 @@ class StrictValueCrossPathTest {
     order(
       "an element that is refused",
       "{\"lines\":[{\"sku\":\"A\",\"quantity\":1},{\"sku\":\"B\",\"quantity\":1.5}]}",
-      "'lines[1].quantity' got 1.5, not an int"
+      "lines[1].quantity is not a number"
     ),
-    order("an element that is no object", "{\"lines\":[5]}", "'lines[0]' got 5, not a StrictLine"),
-    order("an element of a set that is refused", "{\"codes\":[1,true]}", "'codes[1]' got true, not an Integer"),
-    order(
-      "a value of a map that is refused",
-      "{\"counts\":{\"a\":1,\"b\":1.5}}",
-      "'counts[b]' got 1.5, not an Integer"
-    ),
-    order("text where a list belongs", "{\"numbers\":\"nope\"}", "'numbers' got \"nope\", not a List"),
-    order("a number where a set belongs", "{\"codes\":5}", "'codes' got 5, not a Set")
+    order("an element that is no object", "{\"lines\":[5]}", "lines[0] is not a valid value"),
+    order("an element of a set that is refused", "{\"codes\":[1,true]}", "codes[1] is not a number"),
+    order("a value of a map that is refused", "{\"counts\":{\"a\":1,\"b\":1.5}}", "counts[b] is not a number"),
+    order("text where a list belongs", "{\"numbers\":\"nope\"}", "numbers is not a List"),
+    order("a number where a set belongs", "{\"codes\":5}", "codes is not a Set")
   );
 
   private static final Map<Class<?>, Function<Map<String, Object>, Object>> GENERATED = Map.of(
@@ -176,7 +172,7 @@ class StrictValueCrossPathTest {
     // JSON reads a BigInteger from an integer token only, so the fraction token 1e23 is refused by
     // its kind; a map holds the parsed double, which has no kind but its value.
     assertEquals(
-      "'big' got 1e23, not a BigInteger, at line 1, column 8",
+      "big is not a number, at line 1, column 8",
       assertThrows(IllegalArgumentException.class, () ->
         TelescopeJson.fromJson(StrictScalars.class).read(json)
       ).getMessage()

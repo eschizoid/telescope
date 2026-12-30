@@ -28,13 +28,11 @@ class TelescopeStaleEditMapperTest {
   }
 
   @Test
-  @DisplayName(
-    "a stale edit is a 409 problem whose detail names the kind of entity and both versions, which are properties too"
-  )
+  @DisplayName("a stale edit is a 409 problem whose detail names no class and no version, which are properties")
   void aStaleEditIsAConflict() {
     assertThat(body(new OrderLine(), 4L, 3L)).isEqualTo(
-      "{\"type\":\"about:blank\",\"title\":\"Conflict\",\"status\":409,\"detail\":\"The order line has changed since" +
-        " you read it: it is at version 4, and the edit sends version 3. Read it again and resend the edit.\"," +
+      "{\"type\":\"about:blank\",\"title\":\"Conflict\",\"status\":409,\"detail\":\"this has changed since" +
+        " you read it: read it again and send the change again\"," +
         "\"heldVersion\":4,\"sentVersion\":3}"
     );
   }
@@ -48,11 +46,11 @@ class TelescopeStaleEditMapperTest {
   }
 
   @Test
-  @DisplayName("a version that is not a number is a JSON string, and an entity not known is the entity")
+  @DisplayName("a version that is not a number is a JSON string, and an entity not known changes nothing of the detail")
   void aVersionThatIsNotANumberIsText() {
     assertThat(body(null, Instant.EPOCH, null)).endsWith(
-      "\"detail\":\"The entity has changed since you read it: it is at version 1970-01-01T00:00:00Z, and the edit" +
-        " sends version null. Read it again and resend the edit.\",\"heldVersion\":\"1970-01-01T00:00:00Z\"," +
+      "\"detail\":\"this has changed since you read it: read it again and send the change again\"," +
+        "\"heldVersion\":\"1970-01-01T00:00:00Z\"," +
         "\"sentVersion\":null}"
     );
   }

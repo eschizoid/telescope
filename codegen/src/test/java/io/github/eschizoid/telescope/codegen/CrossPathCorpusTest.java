@@ -2266,15 +2266,15 @@ class CrossPathCorpusTest {
       // element's, with the element's index after the target's name.
       new ResultRow(
         "a renamed list whose element is no number, named by both names and the element's index",
-        REFUSED + "IllegalArgumentException: 'x → y[1]' got \"x\", not an Integer"
+        REFUSED + "IllegalArgumentException: 'x → y[1]' is not a number"
       ),
       new ResultRow(
         "a renamed list of lists whose element is no number, named by both names and both indexes",
-        REFUSED + "IllegalArgumentException: 'x → y[0][1]' got \"x\", not an Integer"
+        REFUSED + "IllegalArgumentException: 'x → y[0][1]' is not a number"
       ),
       new ResultRow(
         "a renamed scalar that is no number, named by both names",
-        REFUSED + "IllegalArgumentException: 'x → y' got \"x\", not an Integer"
+        REFUSED + "IllegalArgumentException: 'x → y' is not a number"
       ),
       new ResultRow(
         "a String property with one setter, a transform returning Object that holds a String",
@@ -2835,14 +2835,14 @@ class CrossPathCorpusTest {
         "a date into a String on a forward-only mapper",
         REFUSED + "pairs java.time.LocalDate with java.lang.String"
       ),
-      new EnumCell("a String that is no number fails on that value", FAILS + ": total (not a number)"),
+      new EnumCell("a String that is no number fails on that value", FAILS + ": total is not a number"),
       new EnumCell(
         "an element of a list that is no number fails naming the property and the element's index",
-        FAILS + ": ids[1] (not a number)"
+        FAILS + ": ids[1] is not a number"
       ),
       new EnumCell(
         "an element of a list of lists that is no number fails naming both indexes",
-        FAILS + ": ids[1][1] (not a number)"
+        FAILS + ": ids[1][1] is not a number"
       ),
       new EnumCell(
         "a list of Optional texts converts each present value, an empty one staying empty",
@@ -2850,26 +2850,26 @@ class CrossPathCorpusTest {
       ),
       new EnumCell(
         "an Optional element of a list that is no number fails naming the element's index",
-        FAILS + ": ids[1] (not a number)"
+        FAILS + ": ids[1] is not a number"
       ),
       new EnumCell(
         "a value of a map that is no number fails naming the property and the value's key",
-        FAILS + ": ids[k1] (not a number)"
+        FAILS + ": ids[k1] is not a number"
       ),
       new EnumCell(
         "an element of a list into a sorted set that is no number fails naming the element's index",
-        FAILS + ": ids[2] (not a number)"
+        FAILS + ": ids[2] is not a number"
       ),
       // Both paths read whether an element has an index to name from the
       // property's declared type, so a list held by a property declared as
       // no list gives none.
       new EnumCell(
         "an element of a Collection holding a list fails naming the property, the declaration having no index",
-        FAILS + ": ids (not a number)"
+        FAILS + ": ids is not a number"
       ),
       new EnumCell(
         "an element of a Deque holding a list fails naming the property, the declaration having no index",
-        FAILS + ": ids (not a number)"
+        FAILS + ": ids is not a number"
       ),
       // An Iterable is no container either path lifts over, so the pair is refused before any
       // element is read.
@@ -2879,17 +2879,17 @@ class CrossPathCorpusTest {
       ),
       new EnumCell(
         "an element of a set that is no number fails naming the property, the element having no position",
-        FAILS + ": ids (not a number)"
+        FAILS + ": ids is not a number"
       ),
       new EnumCell(
         "a String that names no constant fails naming the enum",
-        FAILS + ": status (not one of OPEN, CLOSED)"
+        FAILS + ": status is not one of OPEN, CLOSED"
       ),
       new EnumCell(
         "a String that is neither true nor false fails, and one out of a byte's range fails",
-        FAILS + ": paid (not true or false)"
+        FAILS + ": paid is not true or false"
       ),
-      new EnumCell("a String out of a byte's range fails", FAILS + ": b (not a number)")
+      new EnumCell("a String out of a byte's range fails", FAILS + ": b is not a number")
     );
   }
 

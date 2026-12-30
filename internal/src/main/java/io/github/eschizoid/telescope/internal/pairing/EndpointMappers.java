@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
-import io.github.eschizoid.telescope.internal.Beans;
 import java.util.List;
 
 /**
@@ -14,31 +13,23 @@ public final class EndpointMappers {
 
   /**
    * The {@code detail} of the problem both starters answer a write refused for breaking a unique
-   * constraint with: the property, and the kind of {@code entity}.
+   * constraint with: the property, and that its value is taken, naming no class.
    *
-   * @param entity the class of the entity the constraint is on
    * @param property the property it covers
    * @return the detail
    */
-  public static String duplicateDetail(final Class<?> entity, final String property) {
-    return PairingMessages.duplicateDetail(entity.getSimpleName(), property);
+  public static String duplicateDetail(final String property) {
+    return PairingMessages.duplicateDetail(property);
   }
 
   /**
-   * The {@code detail} of the problem both starters answer an edit refused as stale with: the kind
-   * of {@code entity}, its class as the persistence provider maps it, and both versions.
+   * The {@code detail} of the problem both starters answer a change refused as stale with: what to
+   * do, naming no class, no identifier and no version.
    *
-   * @param entity the entity the edit wrote into, or null where it is not known
-   * @param held the version the entity holds
-   * @param sent the version the edit sends
    * @return the detail
    */
-  public static String staleVersionDetail(final Object entity, final Object held, final Object sent) {
-    return PairingMessages.staleVersionDetail(
-      entity == null ? null : Beans.persistentClassOf(entity).getSimpleName(),
-      held,
-      sent
-    );
+  public static String staleVersionDetail() {
+    return PairingMessages.staleVersionDetail();
   }
 
   /**

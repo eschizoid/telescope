@@ -30,9 +30,9 @@ public Optional<Order> change(String number, OrderChanges changes) {
         }
         final var held = order.getLines().stream().filter(l -> l.getId().equals(sent.id())).findFirst();
         if (held.isEmpty()) throw new RefusedValueException("lines[" + i + "].id",
-          "Order.lines holds no OrderLine whose id is " + sent.id() + "; nothing was written");
+          "unknown");
         if (sent.sku() != null && !sent.sku().equals(held.get().getSku()))
-          throw new RefusedValueException("lines[" + i + "].sku", "only a new element takes a sku");
+          throw new RefusedValueException("lines[" + i + "].sku", "not for a held element: only a new one takes a sku");
       }
       for (final var sent : changes.lines()) {
         if (sent.id() == null) {
@@ -105,7 +105,7 @@ PATCH /orders/SO-1001
 {"version": 0, "delivery": "EXPRESS"}
 
 HTTP/1.1 409 Conflict
-{"detail": "The order has changed since you read it: it is at version 1, and the edit sends version 0. Read it again and resend the edit.", …}
+{"detail": "this has changed since you read it: read it again and send the change again", …}
 ```
 
 For an edit sent against a version the order has moved past, the hand-written version gives the same status and writes
@@ -144,12 +144,12 @@ The mapper fields live in an interface of your own, here `OrderMappers`, which i
 - `setOnce` writes a property when the element is made. Sent again for a held one, the same value is fine and another is
   refused. Order SO-1001 holds line 1, `PEN-01 ×2 @1.50`:
 
-  | A line sent                        | What the PATCH does                                                        |
-  | ---------------------------------- | -------------------------------------------------------------------------- |
-  | `{"id": 1, "quantity": 9}`         | line 1 becomes `PEN-01 ×9 @1.50`                                           |
-  | `{"id": 1, "sku": "PEN-01"}`       | changes nothing                                                            |
-  | `{"sku": "BAG-04", "quantity": 1}` | makes a new line, `BAG-04 ×1 @10.00`                                       |
-  | `{"id": 1, "sku": "BAG-04"}`       | answers 422 `lines[0].sku: only a new element takes a sku`, writes nothing |
+  | A line sent                        | What the PATCH does                                                                              |
+  | ---------------------------------- | ------------------------------------------------------------------------------------------------ |
+  | `{"id": 1, "quantity": 9}`         | line 1 becomes `PEN-01 ×9 @1.50`                                                                 |
+  | `{"id": 1, "sku": "PEN-01"}`       | changes nothing                                                                                  |
+  | `{"sku": "BAG-04", "quantity": 1}` | makes a new line, `BAG-04 ×1 @10.00`                                                             |
+  | `{"id": 1, "sku": "BAG-04"}`       | answers 422 `lines[0].sku is not for a held element: only a new one takes a sku`, writes nothing |
 
 - Each new line points back at its order through the property `mappedBy` names, so `Order` needs no `addLine`
   ([back-references](../jpa/README.md#a-new-element-points-back-at-its-owner)), and a change to the lines alone moves
@@ -241,7 +241,7 @@ POST /orders
 
 HTTP/1.1 422 Unprocessable Content
 Content-Type: application/problem+json
-{"detail": "lines[1].sku: no product with SKU BAG-99",
+{"detail": "lines[1].sku was refused, no product with SKU BAG-99",
  "status": 422, "title": "Unprocessable Content", "field": "lines[1].sku",
  "errors": [{"field": "lines[1].sku", "reason": "no product with SKU BAG-99"}]}
 ```
@@ -540,7 +540,7 @@ class OrderController {
 
   @ExceptionHandler(RefusedValueException.class)
   ProblemDetail refused(RefusedValueException refused) {
-    final var problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, refused.getMessage());
+    final var problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, refused.getDetail());
     problem.setProperty("field", refused.getField());
     return problem;
   }

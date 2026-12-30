@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.conversion;
 
 import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.internal.optics.Getter;
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.introspection.OpticReport;
@@ -401,6 +402,8 @@ public class Mapper<A, B> implements Function<A, B> {
       return forward.get(a);
     } catch (final IllegalArgumentException refused) {
       throw refusedValue(refused, services.nameOf(this));
+    } catch (final RefusedValueException refused) {
+      throw refused.led(CheckWording.couldNotMake(services.nameOf(this), targetClass.getSimpleName()));
     }
   }
 

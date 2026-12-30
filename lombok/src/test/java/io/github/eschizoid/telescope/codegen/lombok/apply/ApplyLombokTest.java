@@ -125,11 +125,7 @@ class ApplyLombokTest {
       final var refused = assertThrows(RefusedValueException.class, () ->
         updater.update(clashing, new Shelf.ShelfChanges(List.of(new Shelf.TagEdit(1L, "B", 2))))
       );
-      assertEquals(
-        "tags: Shelf.tags is a LinkedHashSet, and this change makes two of the elements it holds one to it, which it" +
-          " would keep as one; nothing was written",
-        refused.getMessage()
-      );
+      assertEquals("tags is not kept apart in tags: this change makes two of its elements one", refused.getDetail());
       assertEquals("[1:Ax1, 2:Bx2]", clashing.toString(), "the tag written is put back");
     }
   }

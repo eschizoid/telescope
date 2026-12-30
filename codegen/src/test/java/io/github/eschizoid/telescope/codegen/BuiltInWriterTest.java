@@ -174,18 +174,14 @@ class BuiltInWriterTest {
           final var parts = runtime[line].substring(name.length() + 1).split(" \\| ");
           final var nulled =
             shape.charAt(1) == 'P'
-              ? "refused: Mappers." +
-                name.toUpperCase(Locale.ROOT) +
-                " could not make a " +
-                name +
-                ": q (a value is needed here)"
+              ? "refused: Mappers." + name.toUpperCase(Locale.ROOT) + " could not make a " + name + ": q is missing"
               : "q=null";
           assertEquals(nulled, parts[0], name + ": a null on the runtime path");
           assertTrue(parts[1].startsWith("q="), name + ": a value on the runtime path, " + parts[1]);
           if (pair.bad() != null) assertTrue(
             parts[2].startsWith("refused: Mappers.") &&
               parts[2].contains(" could not make a ") &&
-              parts[2].contains(": q (not "),
+              parts[2].contains(": q is not "),
             name + ": a text that is no number on the runtime path, " + parts[2]
           );
           assertEquals(runtime[line], generated[line], name + ": the generated code answers as the runtime path");

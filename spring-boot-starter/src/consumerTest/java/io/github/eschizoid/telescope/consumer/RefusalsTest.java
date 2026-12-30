@@ -90,8 +90,8 @@ class RefusalsTest {
     assertThat(answered.headers().firstValue("Content-Type")).contains("application/problem+json");
     assertThat(JSON.readTree(answered.body())).isEqualTo(
       JSON.readTree(
-        "{\"title\":\"Unprocessable Content\",\"status\":422,\"detail\":\"customer: no Customer has this id\"," +
-          "\"field\":\"customer\",\"errors\":[{\"field\":\"customer\",\"reason\":\"no Customer has this id\"}]}"
+        "{\"title\":\"Unprocessable Content\",\"status\":422,\"detail\":\"customer is not an id that exists\"," +
+          "\"field\":\"customer\",\"errors\":[{\"field\":\"customer\",\"reason\":\"not an id that exists\"}]}"
       )
     );
     assertThat(orders()).isEqualTo(1);
@@ -103,7 +103,7 @@ class RefusalsTest {
     final var answered = post(order("SO-2002", customer, "BAG-99"));
     assertThat(answered.statusCode()).as(answered.body()).isEqualTo(422);
     final var problem = JSON.readTree(answered.body());
-    assertThat(problem.get("detail").asString()).isEqualTo("lines[1].sku: no product with SKU BAG-99");
+    assertThat(problem.get("detail").asString()).isEqualTo("lines[1].sku was refused, no product with SKU BAG-99");
     assertThat(problem.get("field").asString()).isEqualTo("lines[1].sku");
     assertThat(orders()).isEqualTo(1);
   }
@@ -114,7 +114,7 @@ class RefusalsTest {
     final var answered = post(order("SO-1001", customer, "PEN-01"));
     assertThat(answered.statusCode()).as(answered.body()).isEqualTo(409);
     final var problem = JSON.readTree(answered.body());
-    assertThat(problem.get("detail").asString()).isEqualTo("number: another order has this number");
+    assertThat(problem.get("detail").asString()).isEqualTo("number is already taken");
     assertThat(problem.get("field").asString()).isEqualTo("number");
     assertThat(orders()).isEqualTo(1);
   }

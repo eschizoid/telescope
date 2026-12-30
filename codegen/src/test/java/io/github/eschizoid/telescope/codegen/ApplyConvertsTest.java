@@ -325,8 +325,17 @@ class ApplyConvertsTest {
   void refused() {
     assertEquals(
       """
-      9 values were refused: address.floor, address.kind, lines[0].id, lines[1].qty, pets[rex].legs, prices, \
-      quantity, status, tags
+      Mappers.ORDER could not change the Order: 9 values are wrong
+
+          address.floor   not a number
+          address.kind    not one of HOME, WORK
+          lines[0].id     not a number
+          lines[1].qty    not a number
+          pets[rex].legs  not a number
+          prices          not a number
+          quantity        not a number
+          status          not one of NEW, DONE
+          tags            not a number
       address.floor = not a number
       address.kind = not one of HOME, WORK
       lines[0].id = not a number
@@ -355,7 +364,10 @@ class ApplyConvertsTest {
   void unplaced() {
     assertEquals(
       """
-      2 values were refused: address.floor, address.kind
+      Mappers.CHECKED_ORDER could not change the Order: 2 values are wrong
+
+          address.floor  not a floor of the building
+          address.kind   not a kind of address
       address.floor = not a floor of the building
       address.kind = not a kind of address
       unchanged true""",
@@ -374,7 +386,10 @@ class ApplyConvertsTest {
   void failureKept() {
     assertEquals(
       """
-      2 values were refused: address.floor, quantity
+      Mappers.CHECKED_ORDER could not change the Order: 2 values are wrong
+
+          address.floor  not a floor of the building
+          quantity       not a number
       address.floor = not a floor of the building
       quantity = not a number
       suppressed NullPointerException

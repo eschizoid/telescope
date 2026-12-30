@@ -311,7 +311,11 @@ class ApplyRenamedTest {
     final var runtime = ApplyColumns.run(columns.runtime, "rn.Scenarios", "refusedBelow");
     assertEquals(runtime, ApplyColumns.run(columns.generated, "rn.Scenarios", "refusedBelow"), "both paths agree");
     final var twins = runtime.split(" \\| ");
-    assertEquals(twins[0].replace("t.t:", "t2.t:"), twins[1], "renamed as by name, under the sent name");
+    assertEquals(
+      twins[0].replace("NESTED_BY_NAME", "NESTED_RENAMED").replace(": t.t ", ": t2.t "),
+      twins[1],
+      "renamed as by name, under the sent name"
+    );
     assertTrue(twins[1].endsWith("-> old a [x]"), runtime);
   }
 

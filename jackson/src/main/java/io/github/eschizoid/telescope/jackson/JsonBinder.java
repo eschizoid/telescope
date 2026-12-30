@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope.jackson;
 
-import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.introspection.OpticReport;
 import java.io.InputStream;
@@ -39,8 +38,9 @@ import tools.jackson.core.json.JsonFactory;
  * </ul>
  *
  * <p>A value the rules refuse throws {@link IllegalArgumentException} naming where it is and what
- * it is: {@code 'lines[1].quantity' got 1.5, not an int, at line 3, column 18}. JSON that does not
- * parse throws {@code jackson-core}'s own {@code StreamReadException}, which carries its location.
+ * it is not, never the value: {@code lines[1].quantity is not a number, at line 3, column 18}. JSON
+ * that does not parse throws {@code jackson-core}'s own {@code StreamReadException}, which carries
+ * its location.
  *
  * @param <T> the type the binder builds
  */
@@ -61,7 +61,6 @@ public final class JsonBinder<T> {
   private final JsonReads.Reader<T> object;
 
   private final Supplier<List<OpticNode>> plan;
-  private final String what;
 
   JsonBinder(final Frame<T> root) {
     this(root.type(), root::read, root::explain);
@@ -71,7 +70,6 @@ public final class JsonBinder<T> {
     this.type = type;
     this.object = object;
     this.plan = plan;
-    this.what = PairingMessages.withArticle(type.getSimpleName());
   }
 
   /**
@@ -244,7 +242,7 @@ public final class JsonBinder<T> {
     final var token = parser.currentToken();
     if (token == JsonToken.VALUE_NULL) return null;
     try {
-      if (token != JsonToken.START_OBJECT) throw Refused.value(parser, what, null);
+      if (token != JsonToken.START_OBJECT) throw Refused.wanted(parser, type, null);
       return object.read(parser);
     } catch (final Refused refused) {
       throw refused.toException();
@@ -256,7 +254,7 @@ public final class JsonBinder<T> {
     if (token == JsonToken.VALUE_NULL) return null;
     try {
       if (token != JsonToken.START_ARRAY) {
-        throw Refused.value(parser, "an array of " + type.getSimpleName(), null);
+        throw Refused.value(parser, "a List", null);
       }
       final var out = new ArrayList<T>();
       var index = 0;
@@ -270,7 +268,7 @@ public final class JsonBinder<T> {
             throw refused.at(index);
           }
         } else {
-          throw Refused.value(parser, what, null).at(index);
+          throw Refused.wanted(parser, type, null).at(index);
         }
         index++;
       }
