@@ -875,7 +875,9 @@ public final class ChainWording {
    * of its class, says how the two variables differ, as {@code it is the first type of Pair and the
    * second of PairView}; else it is null. {@code place} is where the class {@code target} sits
    * below the chain's own target, as {@code checkout}, empty at the top; {@code outer}, below it,
-   * the line of the chain's own pair naming a mapper for what holds it, or null.
+   * the line of the chain's own pair naming a mapper for what holds it, or null; and {@code
+   * cases}, where the property read holds a sealed interface and the one written a class, the
+   * cases of the interface, else null.
    */
   public record TypesAt(
     String source,
@@ -890,7 +892,8 @@ public final class ChainWording {
     boolean element,
     String variables,
     String place,
-    Outer outer
+    Outer outer,
+    List<String> cases
   ) {}
 
   /**
@@ -950,6 +953,18 @@ public final class ChainWording {
     final String to,
     final TypesAt at
   ) {
+    if (at != null && at.cases() != null) {
+      final var sealed = simple(from).replaceAll("<.*", "");
+      final var into = simple(to).replaceAll("<.*", "");
+      return typesLayout(
+        field + " cannot fill " + filledAt(property, at) + ": " + sealed + " is a sealed interface, and " + into + " is one class",
+        at,
+        null,
+        "a method of yours that switches on " + sealed + " and gives " + withArticle(into)
+      )
+        .write("sealed interface " + into + " permits " + UNKNOWN, "a case of " + into + " " + forEach(at.cases()))
+        .text();
+    }
     return typesRefused(
       field +
         " cannot fill " +
@@ -962,6 +977,46 @@ public final class ChainWording {
       null,
       "a method of yours that takes " + withArticle(simple(from))
     );
+  }
+
+  /** {@code cases} each led by {@code for}, as {@code for Card and for PayPal}. */
+  private static String forEach(final List<String> cases) {
+    final var each = new ArrayList<String>(cases.size());
+    for (final var name : cases) each.add("for " + name);
+    return listed(each);
+  }
+
+  /**
+   * The sealed interface {@code sealed}, whose cases are {@code cases}, converted by the chain
+   * {@code field} into the class {@code target}, whose properties are {@code properties}: one class
+   * holds no case of its own, so a method of the reader's switches on the cases, or the class
+   * becomes a sealed interface of its own.
+   */
+  public static String sealedIntoClass(
+    final String field,
+    final String sealed,
+    final List<String> cases,
+    final String target,
+    final List<String> properties
+  ) {
+    final var parameter = Character.toLowerCase(sealed.charAt(0)) + sealed.substring(1);
+    final var method = Character.toLowerCase(target.charAt(0)) + target.substring(1);
+    return RefusalLayout.of(field + " cannot map " + sealed + ": it is a sealed interface, and " + target + " is one class")
+      .side(sealed, String.join(", ", cases))
+      .side(target, String.join(", ", properties))
+      .write(
+        "static " + target + " " + method + "(" + sealed + " " + parameter + ")",
+        "a method of yours that switches on " +
+          sealed +
+          "; name it in from(" +
+          UNKNOWN +
+          ") where " +
+          withArticle(sealed) +
+          " becomes " +
+          withArticle(target)
+      )
+      .write("sealed interface " + target + " permits " + UNKNOWN, "a case of " + target + " " + forEach(cases))
+      .text();
   }
 
   /**

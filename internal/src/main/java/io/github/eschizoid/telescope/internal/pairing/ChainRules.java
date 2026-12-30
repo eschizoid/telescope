@@ -680,6 +680,22 @@ public final class ChainRules<T> {
         final var record = props.isRecordType(pair.target());
         final var primitiveBoolean =
           props.isPrimitive(property.declared()) && props.simpleName(property.declared()).equals("boolean");
+        if (props.isSealedInterfaceType(pair.source()) && !props.isInterfaceType(pair.target())) {
+          final var caseNames = new ArrayList<String>();
+          for (final var each : props.permittedSubclasses(pair.source())) caseNames.add(props.simpleName(each));
+          final var targetNames = new ArrayList<String>();
+          for (final var each : props.properties(pair.target())) targetNames.add(each.name());
+          return new Checked<>(
+            ChainWording.sealedIntoClass(
+              field,
+              props.simpleName(pair.source()),
+              caseNames,
+              props.simpleName(pair.target()),
+              targetNames
+            ),
+            List.copyOf(cases)
+          );
+        }
         final var entry = walk.entry(pair);
         final var holds = entry == null ? null : props.rawType(elementOf(entry.written().member()));
         return new Checked<>(
@@ -2499,6 +2515,13 @@ public final class ChainRules<T> {
   ) {
     final var primitiveBoolean =
       props.isPrimitive(written.declared()) && props.simpleName(written.declared()).equals("boolean");
+    final var readClass = props.rawType(elementOf(read.member()));
+    final var writtenClass = props.rawType(elementOf(written.member()));
+    List<String> cases = null;
+    if (props.isSealedInterfaceType(readClass) && !props.isInterfaceType(writtenClass)) {
+      cases = new ArrayList<>();
+      for (final var each : props.permittedSubclasses(readClass)) cases.add(props.simpleName(each));
+    }
     return new ChainWording.TypesAt(
       props.simpleName(source),
       read.name(),
@@ -2512,7 +2535,8 @@ public final class ChainRules<T> {
       refusal.contains("'" + read.name() + "[*]"),
       variables(props.rawType(source), declaredOf(source, read), props.rawType(target), declaredOf(target, written)),
       entry == null ? "" : placeBelow(entry, props.rawType(target)),
-      outer(entry)
+      outer(entry),
+      cases == null ? null : List.copyOf(cases)
     );
   }
 

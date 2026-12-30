@@ -248,6 +248,48 @@ class ChainWordsTest {
     assertNull(fixed.thrown());
   }
 
+  /** A sealed interface of two cases, and one class it would become. */
+  private static final String SEALED =
+    "sealed interface P permits P1, P2 {}\nrecord P1(String l) implements P {}\nrecord P2(String e) implements P {}\n" +
+    "record Q(String l) {}\nrecord R(P p) {}\nrecord S(Q p) {}";
+
+  @Test
+  @DisplayName("a sealed interface mapped into one class is refused as that, at the mapper's own classes and below")
+  void sealedIntoOneClass() throws IOException {
+    assertEquals(
+      "M.X cannot map P: it is a sealed interface, and Q is one class\n" +
+        "\n" +
+        "    P  P1, P2\n" +
+        "    Q  l\n" +
+        "\n" +
+        "    Write  static Q q(P p)               a method of yours that switches on P; name it in from(…) where a P becomes a Q\n" +
+        "    or     sealed interface Q permits …  a case of Q for P1 and for P2",
+      refusal("Mapper<P, Q> X = map(P.class).to(Q.class);", SEALED)
+    );
+    assertEquals(
+      "M.X cannot fill p: P is a sealed interface, and Q is one class\n" +
+        "\n" +
+        "    R.p  P\n" +
+        "    S.p  Q\n" +
+        "\n" +
+        "    Write  .set(S::p).from(R::p, …)      a method of yours that switches on P and gives a Q\n" +
+        "    or     sealed interface Q permits …  a case of Q for P1 and for P2",
+      refusal("Mapper<R, S> X = map(R.class).to(S.class);", SEALED)
+    );
+    final var fixed = said(
+      "static Q q(P p) {\n" +
+        "  return switch (p) {\n" +
+        "    case P1 one -> new Q(one.l());\n" +
+        "    case P2 two -> new Q(two.e());\n" +
+        "  };\n" +
+        "}\n" +
+        "Mapper<R, S> X = map(R.class).to(S.class).set(S::p).from(R::p, M::q);",
+      SEALED
+    );
+    assertEquals(List.of(), fixed.compiled());
+    assertNull(fixed.thrown());
+  }
+
   @Test
   @DisplayName(
     "an interface source whose getters read the missing properties is refused with the line to write for each"
