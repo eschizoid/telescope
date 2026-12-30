@@ -2582,6 +2582,46 @@ public final class ChainWording {
   }
 
   /**
+   * A {@code fromService} of the mapper {@code field}, filling {@code property}, naming {@code
+   * reference}, a method of {@code service} whose every form takes one of {@code takes} and none
+   * the class the mapper maps, {@code source}. {@code word} is the word as written and {@code
+   * head} the word up to its {@code fromService}, as {@code .set(Item::getPrice)}.
+   */
+  public static String serviceNotTaking(
+    final String field,
+    final String property,
+    final String reference,
+    final String service,
+    final List<String> takes,
+    final String source,
+    final String word,
+    final String head
+  ) {
+    final var taken = new ArrayList<String>(takes.size());
+    for (final var each : takes) taken.add(withArticle(each));
+    final var mapper = field.contains(".") ? field.substring(field.lastIndexOf('.') + 1) : field;
+    return RefusalLayout.of(
+      field +
+        " cannot call " +
+        reference +
+        " for " +
+        property +
+        ": it takes " +
+        listedOr(taken) +
+        ", and " +
+        mapper +
+        " maps " +
+        withArticle(source)
+    )
+      .side(word)
+      .write(
+        head + ".fromService(" + service + "::" + UNKNOWN + ")",
+        "a method of " + service + " that takes " + withArticle(source)
+      )
+      .text();
+  }
+
+  /**
    * What goes where the word to write for a step that takes {@code taken} holds {@code …}, where
    * the class of the value given, {@code given}, holds one as several properties, {@code
    * properties}.

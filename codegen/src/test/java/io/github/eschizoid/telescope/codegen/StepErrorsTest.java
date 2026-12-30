@@ -255,6 +255,51 @@ class StepErrorsTest {
     assertTrue(fixed.success(), fixed::errorMessages);
   }
 
+  /** A mapper of the cart's items whose price a service of {@code pricing} fills, by {@code words}. */
+  private static JavaFileObject[] priced(final String pricing, final String words) {
+    return new JavaFileObject[] {
+      ProcessorHarness.source("s.Checkout", HEAD + "public record Checkout(String number) {}\n"),
+      ProcessorHarness.source("s.CartItem", HEAD + "public record CartItem(String sku) {}\n"),
+      ProcessorHarness.source("s.Item", HEAD + "public record Item(String sku, java.math.BigDecimal price) {}\n"),
+      ProcessorHarness.source("s.Pricing", HEAD + "public class Pricing {\n" + pricing + "}\n"),
+      ProcessorHarness.source(
+        "s.M",
+        HEAD + "public interface M {\n  Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class)\n    " + words + ";\n}\n"
+      ),
+    };
+  }
+
+  @Test
+  @DisplayName("a method of a service that takes another class than the source is one error naming both")
+  void aServiceMethodOfAnotherClass() {
+    final var refused = ProcessorHarness.compileFully(
+      List.of(new MapperProcessor()),
+      List.of(),
+      priced(
+        "  public java.math.BigDecimal margin(Checkout checkout) { return null; }\n",
+        ".set(Item::price).fromService(Pricing::margin)"
+      )
+    );
+    assertEquals(1, refused.errors().size(), refused::errorMessages);
+    assertEquals(
+      "M.ITEM cannot call Pricing::margin for price: it takes a Checkout, and ITEM maps a CartItem\n" +
+        "\n" +
+        "    .set(Item::price).fromService(Pricing::margin)\n" +
+        "\n" +
+        "    Write  .set(Item::price).fromService(Pricing::…)  a method of Pricing that takes a CartItem",
+      refused.errors().getFirst().getMessage(Locale.ROOT).replace("\n  ", "\n")
+    );
+    final var right = ProcessorHarness.compileFully(
+      List.of(new MapperProcessor()),
+      List.of(),
+      priced(
+        "  public java.math.BigDecimal margin(CartItem item) { return null; }\n",
+        ".set(Item::price).fromService(Pricing::margin)"
+      )
+    );
+    assertTrue(right.success(), right::errorMessages);
+  }
+
   @Test
   @DisplayName("steps that fit, a static method among them, compile as they did")
   void stepsThatFit() {

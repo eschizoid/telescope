@@ -2726,6 +2726,57 @@ final class ChainReader {
     }
 
     /**
+     * The refusal of a {@code fromService} naming {@code function}, a method reference to a method
+     * of a class every form of which takes one value, none of them the class the mapper maps, which
+     * javac refuses with a page of overloads; null where a form takes it, takes nothing, or the
+     * processor is not sure, as for a static, generic or varargs method.
+     */
+    private Refused serviceMistake(final ExpressionTree function, final ExpressionTree tgtArg) {
+      if (!(function instanceof MemberReferenceTree reference) || chainField == null) return null;
+      if (reference.getMode() != MemberReferenceTree.ReferenceMode.INVOKE) return null;
+      final var owner = ScopedTypes.resolve(
+        env.getElementUtils(),
+        unit,
+        reference.getQualifierExpression().toString(),
+        (TypeElement) chainField.getEnclosingElement()
+      );
+      if (owner == null) return null;
+      final var types = env.getTypeUtils();
+      final var name = reference.getName().toString();
+      final var takes = new ArrayList<String>();
+      for (final var method : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(owner))) {
+        if (!method.getSimpleName().contentEquals(name)) continue;
+        if (
+          method.getModifiers().contains(Modifier.STATIC) ||
+          method.isVarArgs() ||
+          !method.getTypeParameters().isEmpty() ||
+          method.getParameters().isEmpty()
+        ) return null;
+        if (method.getParameters().size() != 1) continue;
+        final var taken = method.getParameters().getFirst().asType();
+        if (!(taken instanceof DeclaredType declared)) return null;
+        if (types.isAssignable(types.erasure(source.asType()), types.erasure(taken))) return null;
+        final var shown = declared.asElement().getSimpleName().toString();
+        if (!takes.contains(shown)) takes.add(shown);
+      }
+      if (takes.isEmpty()) return null;
+      final var head = "." + ChainWording.setWord(simple(target), methodOf(tgtArg));
+      return new Refused(
+        function,
+        ChainWording.serviceNotTaking(
+          fieldName,
+          filledName(tgtArg),
+          function.toString(),
+          owner.getSimpleName().toString(),
+          takes,
+          simple(source),
+          head + ".fromService(" + function + ")",
+          head
+        )
+      );
+    }
+
+    /**
      * The refusal of a {@code from} whose steps, method references, javac would refuse with a page
      * of overloads, in one line where the processor is sure of the mistake: a step that does not
      * take what the step before it gives, the line with the forgotten step where one property leads
@@ -4246,6 +4297,8 @@ final class ChainReader {
       order++;
       final var function = word.getArguments().getFirst();
       if (function instanceof LambdaExpressionTree lambda) return lambdaGiven("fromService", tgtArg, lambda);
+      final var mistake = serviceMistake(function, tgtArg);
+      if (mistake != null) return mistake;
       final var helper = orElse == null ? null : orElseHelper(orElse, tgtArg);
       if (helper instanceof Refused refused) return refused;
       final var typed = trees.getTypeMirror(TreePath.getPath(unit, function));
