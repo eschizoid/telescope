@@ -86,7 +86,9 @@ final class FromMap {
         ? atName + " is a class of its own for " + collectionWord(at)
         : declared instanceof ParameterizedType
           ? Tables.article(atName) + " is neither a List, a Set nor a Map"
-          : Tables.article(atName) + " with no element type cannot be read";
+          : Tables.article(atName) +
+            (Map.class.isAssignableFrom(raw) ? " with no key and value types" : " with no element type") +
+            " cannot be read";
       default -> switch (at) {
         case Class<?> c when c.isArray() -> "an array cannot be read from a map value";
         case GenericArrayType __ -> "an array cannot be read from a map value";

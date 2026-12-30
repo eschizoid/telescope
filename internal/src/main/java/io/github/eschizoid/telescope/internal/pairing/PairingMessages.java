@@ -2193,9 +2193,12 @@ public final class PairingMessages {
       .text();
   }
 
-  /** The field of {@code mapper}, a name as {@code OrderMappers.ORDER}, without its class. */
+  /**
+   * The field of {@code mapper}, a name as {@code OrderMappers.ORDER}, without its class; {@code
+   * it} for a mapper named by its words, which no field holds.
+   */
   private static String shortName(final String mapper) {
-    return mapper.substring(mapper.lastIndexOf('.') + 1);
+    return mapper.contains("(") ? "it" : mapper.substring(mapper.lastIndexOf('.') + 1);
   }
 
   /**

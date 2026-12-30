@@ -129,10 +129,10 @@ class MapChainTest {
       OrderMappers.RECEIPT.map(order(new Customer("Ada", "a@x"), new PayPal("a@x")))
     );
     assertEquals(
-      "OrderMappers.RECEIPT cannot run: it was handed no TaxService, which set(Receipt::tax).fromService(TaxService::taxFor) calls\n" +
+      "OrderMappers.RECEIPT cannot run without a TaxService: set(Receipt::tax).fromService(TaxService::taxFor) calls it\n" +
         "\n" +
-        "    Write  OrderMappers.RECEIPT.with(taxService)   for code no container runs\n" +
-        "    or     inject the Mapper<Order, Receipt> bean  the container hands it over",
+        "    Write  inject Mapper<Order, Receipt>          with Spring or Quarkus, which give it its services\n" +
+        "    or     OrderMappers.RECEIPT.with(taxService)  anywhere else, as in a test: RECEIPT calls a TaxService",
       refused.getMessage()
     );
   }

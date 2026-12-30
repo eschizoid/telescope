@@ -190,11 +190,11 @@ class ContainerCopyWriteTest {
         );
         final var refusal = thrown.getCause();
         assertEquals(
-          "ContainerCopy: more than one active ContainerCopy.Policy is registered ([" +
+          "Two modules on the class path both say how JPA collections are copied (" +
             RecordingPolicy.class.getName() +
-            ", " +
+            " and " +
             SecondPolicy.class.getName() +
-            "]); register at most one that is active.",
+            "). Keep one.",
           refusal.getMessage()
         );
       }

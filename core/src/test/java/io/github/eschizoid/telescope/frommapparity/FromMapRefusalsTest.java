@@ -252,128 +252,135 @@ class FromMapRefusalsTest {
       return assertThrows(IllegalArgumentException.class, () -> Telescope.fromMap(target)).getMessage();
     }
 
-    private static String prefix(final Class<?> target, final String declared) {
-      return (
-        "Telescope.fromMap: component 'value' of " +
-        target.getSimpleName() +
-        " is declared " +
-        declared +
-        " and no row names it: "
-      );
+    /** The first line of the refusal of {@code target}, which says what cannot be read and why. */
+    private static String first(final Class<?> target) {
+      return refusal(target).lines().findFirst().orElseThrow();
+    }
+
+    /**
+     * The first line a refusal of the property {@code value} of {@code target} has, for {@code
+     * why}.
+     */
+    private static String reading(final Class<?> target, final String why) {
+      return "Telescope.fromMap(" + target.getSimpleName() + ".class) cannot read value: " + why;
     }
 
     @Test
-    @DisplayName("an array, a type variable and a wildcard argument are refused as kinds no map value coerces into")
+    @DisplayName("an array, a type variable and a wildcard argument are refused, each by what it is")
     void unsupportedKinds() {
       assertEquals(
-        prefix(ArrayRec.class, "String[]") +
-          "java.lang.String[] can't be coerced from a map value (type variable / array / unsupported kind); " +
-          ROW,
+        """
+        Telescope.fromMap(ArrayRec.class) cannot read value: an array cannot be read from a map value
+
+            ArrayRec.value  String[]
+
+            Write  extract("value", ArrayRec::value, …)  a method of yours that takes the value of "value" and gives \
+        the String[]""",
         refusal(ArrayRec.class)
       );
       assertEquals(
-        prefix(TypeVariableRec.class, "T") +
-          "T can't be coerced from a map value (type variable / array / unsupported kind); " +
-          ROW,
-        refusal(TypeVariableRec.class)
+        reading(TypeVariableRec.class, "its type T is a type variable, which a map value cannot be read as"),
+        first(TypeVariableRec.class)
       );
       assertEquals(
-        prefix(GenericArrayRec.class, "T[]") +
-          "T[] can't be coerced from a map value (type variable / array / unsupported kind); " +
-          ROW,
-        refusal(GenericArrayRec.class)
+        reading(GenericArrayRec.class, "an array cannot be read from a map value"),
+        first(GenericArrayRec.class)
       );
-      assertTrue(
-        refusal(WildcardRec.class).endsWith(
-          ": ? can't be coerced from a map value (type variable / array / unsupported kind); " + ROW
-        )
+      assertEquals(
+        reading(WildcardRec.class, "its type argument ? is a wildcard, which a map value cannot be read as"),
+        first(WildcardRec.class)
       );
     }
 
     @Test
-    @DisplayName("a raw List, a concrete container and a Collection are refused with the declare-the-interface remedy")
+    @DisplayName("a raw List, a concrete container and a Collection are refused with the interface to declare")
     void collectionSubtypes() {
       assertEquals(
-        prefix(ArrayListRec.class, "java.util.ArrayList<java.lang.String>") +
-          "java.util.ArrayList is a collection subtype; declare it as List/Set/Map/Optional, or " +
-          ROW,
+        """
+        Telescope.fromMap(ArrayListRec.class) cannot read value: ArrayList is a class of its own for a list
+
+            ArrayListRec.value  ArrayList<String>
+
+            Write  List<String> value                        in ArrayListRec
+            or     extract("value", ArrayListRec::value, …)  a method of yours that takes the value of "value" and \
+        gives the ArrayList<String>""",
         refusal(ArrayListRec.class)
       );
-      assertTrue(
-        refusal(RawListRec.class).endsWith(
-          ": java.util.List is a collection subtype; declare it as List/Set/Map/Optional, or " + ROW
-        )
+      assertEquals(reading(RawListRec.class, "a List with no element type cannot be read"), first(RawListRec.class));
+      assertEquals(
+        reading(CollectionRec.class, "a Collection is neither a List, a Set nor a Map"),
+        first(CollectionRec.class)
       );
-      assertTrue(
-        refusal(CollectionRec.class).endsWith(
-          ": java.util.Collection is a collection subtype; declare it as List/Set/Map/Optional, or " + ROW
-        )
+      assertEquals(
+        reading(RawMapRec.class, "a Map with no key and value types cannot be read"),
+        first(RawMapRec.class)
       );
-      assertTrue(
-        refusal(RawMapRec.class).endsWith(
-          ": java.util.Map is a collection subtype; declare it as List/Set/Map/Optional, or " + ROW
-        )
-      );
-      assertTrue(
-        refusal(HashMapRec.class).endsWith(
-          ": java.util.HashMap is a collection subtype; declare it as List/Set/Map/Optional, or " + ROW
-        )
-      );
+      assertEquals(reading(HashMapRec.class, "HashMap is a class of its own for a map"), first(HashMapRec.class));
     }
 
     @Test
     @DisplayName("a JDK type with no String form the binder rebuilds is refused, under java and javax alike")
     void unbuildableJdkTypes() {
+      assertEquals(reading(NumberRec.class, "a Number cannot be read from a map value"), first(NumberRec.class));
+      assertEquals(reading(IterableRec.class, "an Iterable cannot be read from a map value"), first(IterableRec.class));
       assertEquals(
-        prefix(NumberRec.class, "Number") + "java.lang.Number can't be built from a map value; " + ROW,
-        refusal(NumberRec.class)
+        reading(RawOptionalRec.class, "an Optional cannot be read from a map value"),
+        first(RawOptionalRec.class)
       );
-      assertTrue(refusal(IterableRec.class).endsWith(": java.lang.Iterable can't be built from a map value; " + ROW));
-      assertTrue(
-        refusal(RawOptionalRec.class).endsWith(": java.util.Optional can't be built from a map value; " + ROW)
-      );
-      assertTrue(refusal(JavaxRec.class).endsWith(": javax.crypto.Cipher can't be built from a map value; " + ROW));
+      assertEquals(reading(JavaxRec.class, "a Cipher cannot be read from a map value"), first(JavaxRec.class));
     }
 
     @Test
     @DisplayName(
-      "a class with no registered binder is refused, top-level or nested, with the annotate and provides remedy"
+      "a class with no registered binder is refused, top-level or nested, with @FromMap and the provides line"
     )
     void classesWithoutABinder() {
-      assertEquals(
-        prefix(UnboundRec.class, "Unbound") +
-          Unbound.class.getName() +
-          " has no registered @FromMap binder; annotate it with @FromMap and recompile (on the module path its" +
-          " module-info must also declare \"provides io.github.eschizoid.telescope.conversion.FromMapProvider with " +
-          Unbound.class.getName() +
-          "FromMap.Provider;\"), or " +
-          ROW,
-        refusal(UnboundRec.class)
-      );
+      final var refused = refusal(UnboundRec.class);
+      assertEquals(reading(UnboundRec.class, "nothing says how a Map becomes an Unbound"), first(UnboundRec.class));
+      assertTrue(refused.contains("    Write  @FromMap"), refused);
       assertTrue(
-        refusal(NestedClassRec.class).contains(NestedCity.class.getName() + " has no registered @FromMap binder")
+        refused.endsWith(
+          "In a named module, module-info.java also declares: provides" +
+            " io.github.eschizoid.telescope.conversion.FromMapProvider with " +
+            Unbound.class.getName() +
+            "FromMap.Provider;"
+        ),
+        refused
+      );
+      assertEquals(
+        reading(NestedClassRec.class, "nothing says how a Map becomes a NestedCity"),
+        first(NestedClassRec.class)
       );
     }
 
     @Test
     @DisplayName("a container is refused for a refused element, Map key or Map value, naming the innermost type")
     void refusedTypeArguments() {
-      assertTrue(
-        refusal(RefusedElementRec.class).endsWith(": java.lang.Number can't be built from a map value; " + ROW)
+      assertEquals(
+        reading(RefusedElementRec.class, "a Number cannot be read from a map value"),
+        first(RefusedElementRec.class)
       );
-      assertTrue(
-        refusal(RefusedKeyRec.class).contains(": " + Unbound.class.getName() + " has no registered @FromMap binder")
+      assertEquals(
+        reading(RefusedKeyRec.class, "nothing says how a Map becomes an Unbound"),
+        first(RefusedKeyRec.class)
       );
-      assertTrue(refusal(RefusedValueRec.class).contains(": java.util.ArrayList is a collection subtype"));
+      assertEquals(
+        reading(RefusedValueRec.class, "ArrayList is a class of its own for a list"),
+        first(RefusedValueRec.class)
+      );
     }
 
     @Test
-    @DisplayName("a bean property of a refused type is refused and named as a property")
+    @DisplayName("a bean property of a refused type is refused and named, with its getter in the row to write")
     void beanPropertiesAreRefused() {
       assertEquals(
-        "Telescope.fromMap: property 'value' of ArrayBean is declared String[] and no row names it: " +
-          "java.lang.String[] can't be coerced from a map value (type variable / array / unsupported kind); " +
-          ROW,
+        """
+        Telescope.fromMap(ArrayBean.class) cannot read value: an array cannot be read from a map value
+
+            ArrayBean.value  String[]
+
+            Write  extract("value", ArrayBean::getValue, …)  a method of yours that takes the value of "value" and \
+        gives the String[]""",
         assertThrows(IllegalArgumentException.class, () -> Telescope.fromMap(ArrayBean.class)).getMessage()
       );
     }
