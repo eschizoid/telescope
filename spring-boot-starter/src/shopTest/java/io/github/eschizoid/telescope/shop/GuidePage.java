@@ -47,6 +47,16 @@ public final class GuidePage {
   }
 
   /**
+   * That the first Java block after {@code marker} is code the test {@code name} of the test
+   * package {@code in} holds, line after line.
+   */
+  public static void assertRuns(final String marker, final String in, final String name) throws IOException {
+    final var block = ReadmeTest.fenceAfter(text(), marker);
+    final var test = ReadmeTest.squashed(Files.readString(ReadmeTest.TESTS.resolve(in + "/" + name + ".java")));
+    ReadmeTest.assertInOrder(block.lines().toList(), test, name);
+  }
+
+  /**
    * That the Java block under {@code heading} holds the whole body of each of {@code classes}, of
    * the test package {@code in}.
    */

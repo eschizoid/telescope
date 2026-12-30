@@ -99,6 +99,18 @@ OrderMappers.ORDER_LINE changes an OrderLine with a LineEdit
   RUNS AS    generated code
 ```
 
+A held property no change sends, as the order's number, is never written, and `explain()` lists it under `NOT CHANGED`.
+To hear of a new one, the day `Order` gains a property, keep that text in a file beside a test that compares it, and the
+new property shows in review as a change to that file:
+
+```java
+@Test
+void whatAClientMayChange() throws IOException {
+  final var kept = new String(getClass().getResourceAsStream("order-changes.txt").readAllBytes(), UTF_8);
+  assertEquals(kept, OrderMappers.ORDER_CHANGES.explain().toString());
+}
+```
+
 A line sent with no SKU keeps its own, whatever an `orElse` on the word gives a new line. A price sent as `1.5` for a
 held `1.50` is the same, since two `BigDecimal`s are compared by `compareTo`; any other value is compared by `equals`,
 so a `setOnce(...).from(...)` of a class with no `equals` of its own is refused when the updater is declared.

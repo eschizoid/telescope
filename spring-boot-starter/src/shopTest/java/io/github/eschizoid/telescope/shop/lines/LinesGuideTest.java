@@ -1,7 +1,9 @@
 package io.github.eschizoid.telescope.shop.lines;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.github.eschizoid.telescope.shop.GuidePage;
 import java.io.IOException;
@@ -89,6 +91,19 @@ class LinesGuideTest {
       final var said = updater.explain().toString().replaceAll("(?m)^(  RUNS AS +).*$", "$1generated code");
       GuidePage.assertPrints(STEP, said);
     }
+  }
+
+  @Test
+  @DisplayName("what a client may change is kept in a file beside the test, as the guide shows")
+  void whatAClientMayChange() throws IOException {
+    final var kept = new String(getClass().getResourceAsStream("order-changes.txt").readAllBytes(), UTF_8);
+    assertEquals(kept, OrderMappers.ORDER_CHANGES.explain().toString());
+  }
+
+  @Test
+  @DisplayName("the guide's test of what a client may change is the one above")
+  void theGuidesTestIsTheOneThatRuns() throws IOException {
+    GuidePage.assertRuns("shows in review as a change to that file", "lines", "LinesGuideTest");
   }
 
   @Test

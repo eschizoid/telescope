@@ -310,11 +310,13 @@ class SideBySideTest {
   )
   void aFieldNobodyReads() throws IOException {
     assertThat(readme().replaceAll("\\s+", " ")).contains(
-      "They differ in what they say about a field nobody reads: MapStruct's `toReceipt` stops when the order gains one," +
-        " telescope's `RECEIPT` only as a `mapStrict`; telescope's `ITEM` and `ORDER` stop when the cart item or the" +
-        " checkout gains one, MapStruct's do not, because a whole parameter used as `source` counts as read; a call" +
-        " written in an `expression` gets that check back." +
-        " Telescope checks with `telescope-codegen` on the annotation processor path."
+      "They differ on a field nobody reads:",
+      "**The receipt.** MapStruct's `toReceipt` stops when the order gains one. Telescope's `RECEIPT` stops only as a" +
+        " `mapStrict`.",
+      "**The item and the order.** Telescope's `ITEM` and `ORDER` stop when the cart item or the checkout gains one." +
+        " MapStruct's do not, because a whole parameter used as `source` counts as read; written with an `expression`" +
+        " instead, they do.",
+      "Telescope checks with `telescope-codegen` on the annotation processor path."
     );
     final UnaryOperator<String> note = order ->
       replaceOnce(
