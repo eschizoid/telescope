@@ -14,9 +14,9 @@ import org.junit.jupiter.api.Test;
  * What an {@code ignoring} may name, decided once for a mapper that reads everything and an {@code
  * apply} chain alike: a property of a class the source reaches, read by no word, named once.
  */
-class ExceptRulesTest {
+class IgnoringRulesTest {
 
-  private static final ExceptRules<Type> RULES = new ExceptRules<>(new ReflectionProps());
+  private static final IgnoringRules<Type> RULES = new IgnoringRules<>(new ReflectionProps());
 
   record Clinician(String name, String specialty) {}
 
@@ -26,8 +26,8 @@ class ExceptRulesTest {
 
   record Elsewhere(String code) {}
 
-  private static ExceptRules.Named<Type> named(final Class<?> owner, final String property) {
-    return new ExceptRules.Named<>(owner, property, owner.getSimpleName() + "::" + property);
+  private static IgnoringRules.Named<Type> named(final Class<?> owner, final String property) {
+    return new IgnoringRules.Named<>(owner, property, owner.getSimpleName() + "::" + property);
   }
 
   @Test
@@ -38,7 +38,7 @@ class ExceptRulesTest {
         "M.VISIT",
         Visit.class,
         List.of(named(Visit.class, "captchaToken"), named(Patient.class, "mrn"), named(Clinician.class, "specialty")),
-        List.of(new ExceptRules.Read<>(Visit.class, "id", "set(Shown::id).from(Visit::id)"))
+        List.of(new IgnoringRules.Read<>(Visit.class, "id", "set(Shown::id).from(Visit::id)"))
       )
     );
   }
@@ -89,7 +89,7 @@ class ExceptRulesTest {
         "M.VISIT",
         Visit.class,
         List.of(named(Visit.class, "id")),
-        List.of(new ExceptRules.Read<>(Visit.class, "id", "set(Shown::id).from(Visit::id)"))
+        List.of(new IgnoringRules.Read<>(Visit.class, "id", "set(Shown::id).from(Visit::id)"))
       )
     );
   }

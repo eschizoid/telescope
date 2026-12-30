@@ -179,7 +179,7 @@ class ChainContainerParityTest {
       holder("M", "  Mapper<Src, Tgt> R = map(Src.class).to(Tgt.class);\n")
     );
     final var q = PACKAGE + ".ccpt";
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sourcesOf(q, files));
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sourcesOf(q, files));
     assertTrue(processed.success(), processed::errorMessages);
     final var classes = loadedApart(processed);
     final var a = classes.get(q + ".A").getConstructors()[0].newInstance("x");
@@ -223,7 +223,7 @@ class ChainContainerParityTest {
       )
     );
     final var q = PACKAGE + ".ccpc";
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sourcesOf(q, files));
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sourcesOf(q, files));
     assertTrue(processed.success(), processed::errorMessages);
     final var classes = loadedApart(processed);
     final var a = classes.get(q + ".A").getConstructors()[0].newInstance("x");

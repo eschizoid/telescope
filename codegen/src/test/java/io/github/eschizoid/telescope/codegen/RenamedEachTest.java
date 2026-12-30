@@ -551,7 +551,7 @@ class RenamedEachTest {
     };
     final var q = CrossPathCorpusTest.PACKAGE + "." + name;
     final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       CrossPathCorpusTest.sourcesOf(q, files)
     );
@@ -693,7 +693,7 @@ class RenamedEachTest {
       "  }\n";
     final var q = CrossPathCorpusTest.PACKAGE + ".reof";
     final var sources = CrossPathCorpusTest.sourcesOf(q, files(line + fixed));
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sources);
     assertTrue(processed.success(), processed::errorMessages);
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
     assertTrue(plain.success(), plain::errorMessages);
@@ -720,7 +720,7 @@ class RenamedEachTest {
     final var files = files(fields);
     final var q = CrossPathCorpusTest.PACKAGE + "." + name;
     final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       CrossPathCorpusTest.sourcesOf(q, files)
     );

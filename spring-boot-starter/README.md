@@ -109,7 +109,7 @@ class OrderController {
 - Two `map(...).to(...)` fields of one pair, a receipt for the shop and one for the warehouse, are two beans, each named
   after its field, and each injected by that name with `@Qualifier`. An injection point of the pair with no qualifier is
   Spring's own ambiguity error, naming both.
-- At startup the starter logs the beans at `INFO` under `io.github.eschizoid.telescope.spring.TelescopeBridgeFields`,
+- At startup the starter logs the beans at `INFO` under `io.github.eschizoid.telescope.spring.TelescopeMapperFields`,
   one line each, as `OrderMappers.CHANGES (OrderChanges → Order), bound to Catalog`. An AOT-processed context registers
   the beans from the code AOT wrote and logs nothing.
 - Each bean's definition calls a static factory method with the field's binary name as a string, so Spring AOT writes

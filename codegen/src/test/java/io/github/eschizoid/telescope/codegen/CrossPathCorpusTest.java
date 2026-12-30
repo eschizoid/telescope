@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.MapChain;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.internal.pairing.Columns;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.io.ByteArrayInputStream;
@@ -317,12 +317,13 @@ class CrossPathCorpusTest {
 
   /**
    * Define the classes the processor's compile added over the plain one, and hand back the cell's
-   * own bridge, named.
+   * own generated class, named.
    *
    * <p>Only the added ones, because the pair itself is already defined and a name is defined once.
-   * The bridge is looked up by name rather than by suffix: a cell whose element needs converting
-   * also gets a bridge for the element pair, so two of the added names end in {@code Bridge} and
-   * whichever the compiler happened to write first would otherwise decide which one the cell runs.
+   * The generated class is looked up by name rather than by suffix: a cell whose element needs
+   * converting also gets a generated class for the element pair, so two of the added names end in
+   * {@code Generated class} and whichever the compiler happened to write first would otherwise
+   * decide which one the cell runs.
    */
   private static Class<?> emitted(
     final ProcessorHarness.Compilation processed,
@@ -887,7 +888,8 @@ class CrossPathCorpusTest {
       subtype("TB", "java.util.HashMap<String, String>", ""),
       NOT_ALLOCABLE
     ),
-    // A class only its own package can allocate is allocated by a bridge generated into that
+    // A class only its own package can allocate is allocated by a generated class generated
+    // into that
     // package, and by the runtime, which reaches every package.
     new ContainerClassPair(
       "a list from a class only its own package can allocate",
@@ -1988,7 +1990,7 @@ class CrossPathCorpusTest {
    * target's rendering, or {@link #REFUSED} and a fragment of the runtime's message.
    *
    * <p>{@code %1$s} is the cell's prefix. Source and target share a package, as every cell here
-   * does, so a package-private or protected member is one the generated bridge can call and a
+   * does, so a package-private or protected member is one the generated class can call and a
    * private one is not.
    */
   record Construction(String name, String strategy, String target, String owed) {}
@@ -3004,7 +3006,7 @@ class CrossPathCorpusTest {
           bean("%1$sA", "", "%1$sMid m"),
           bean("%1$sMid", "", "String label", "%1$sA back"),
           fieldBridge("%1$sMid", "%1$sMidDto", "to(%1$sMid::getLabel, %1$sMidDto::getLabel, %1$sUpFn.class)"),
-          "public class %1$sUpFn implements io.github.eschizoid.telescope.conversion.BridgeFn<String, String> {\n" +
+          "public class %1$sUpFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {\n" +
             "  public String forward(final String s) { return s == null ? null : s.toUpperCase(); }\n" +
             "  public String backward(final String s) { return s == null ? null : s.toLowerCase(); }\n" +
             "}\n",
@@ -3237,7 +3239,8 @@ class CrossPathCorpusTest {
       classes -> constant(classes.get("Shade"), "RED"),
       classes -> fixedRefusal(classes.get("Tgt"), classes.get("Shade").getName(), classes.get("Color").getName())
     ),
-    // The value's class has a bridge to the class the target fixes, which neither path
+    // The value's class has a generated class to the class the target fixes, which neither
+    // path
     // applies: the
     // pair is planned as one declared type, which names no class to convert from.
     new FixedScalar(
@@ -3417,7 +3420,8 @@ class CrossPathCorpusTest {
       "#0(value=\"String:q\")",
       "#0(value=\"String:q\")"
     ),
-    // The bridge names a generic class raw, where the inherited setValue(T) takes Object; a
+    // The generated class names a generic class raw, where the inherited setValue(T) takes
+    // Object; a
     // String
     // argument would bind setValue(CharSequence) there instead.
     new VariableTransform(
@@ -4392,7 +4396,10 @@ class CrossPathCorpusTest {
 
   private static final String SEALED_HEAD = "@io.github.eschizoid.telescope.annotations.Bridge(";
 
-  /** The two cases of a sealed source {@code root} and their bridges to the target's cases. */
+  /**
+   * The two cases of a sealed source {@code root} and their generated classes to the target's
+   * cases.
+   */
   private static List<String> sealedCases(final String root, final String bankBridge, final String bankDto) {
     return List.of(
       SEALED_HEAD + "%1$sCardDto.class)\npublic record %1$sCard(String pan) implements " + root + " {}\n",
@@ -5586,7 +5593,7 @@ class CrossPathCorpusTest {
           "public record %1$sInner(%1$sEa status) {}\n",
           fieldBridge("%1$sInner", "%1$sInnerDto", "to(%1$sInner::status, %1$sInnerDto::status, %1$sFn.class)"),
           "public record %1$sInnerDto(%1$sEb status) {}\n",
-          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
+          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.MapperCode<%1$sEa, %1$sEb> {\n" +
             "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
             "  public %1$sEa backward(final %1$sEb b) {\n" +
             "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
@@ -5629,7 +5636,7 @@ class CrossPathCorpusTest {
           "public record %1$sInner(%1$sEa status) {}\n",
           fieldBridge("%1$sInner", "%1$sInnerDto", "to(%1$sInner::status, %1$sInnerDto::status, %1$sFn.class)"),
           "public record %1$sInnerDto(%1$sEb status) {}\n",
-          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
+          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.MapperCode<%1$sEa, %1$sEb> {\n" +
             "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
             "  public %1$sEa backward(final %1$sEb b) {\n" +
             "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
@@ -5653,7 +5660,7 @@ class CrossPathCorpusTest {
           fieldBridge("%1$sInner", "%1$sInnerDto", "to(%1$sInner::status, %1$sInnerDto::status, %1$sFn.class)"),
           "public record %1$sInnerDto(%1$sEb status) {}\n",
           "public record %1$sOtherDto(%1$sEa status) {}\n",
-          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
+          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.MapperCode<%1$sEa, %1$sEb> {\n" +
             "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
             "  public %1$sEa backward(final %1$sEb b) {\n" +
             "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
@@ -5675,7 +5682,7 @@ class CrossPathCorpusTest {
           "public record %1$sMid(%1$sEa status, java.util.List<%1$sSrc> back) {}\n",
           fieldBridge("%1$sMid", "%1$sMidDto", "to(%1$sMid::status, %1$sMidDto::status, %1$sFn.class)"),
           "public record %1$sMidDto(%1$sEb status, java.util.List<%1$sTgt> back) {}\n",
-          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
+          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.MapperCode<%1$sEa, %1$sEb> {\n" +
             "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
             "  public %1$sEa backward(final %1$sEb b) {\n" +
             "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
@@ -6288,12 +6295,12 @@ class CrossPathCorpusTest {
   }
 
   /**
-   * {@code %1$sFn}, a {@code BridgeFn<from, to>} whose forward returns the expression {@code
+   * {@code %1$sFn}, a {@code MapperCode<from, to>} whose forward returns the expression {@code
    * forward} of its argument {@code a}, and whose backward returns {@code backward} of {@code b}.
    */
   private static String transformFn(final String from, final String to, final String forward, final String backward) {
     return (
-      "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<" +
+      "public class %1$sFn implements io.github.eschizoid.telescope.conversion.MapperCode<" +
       from +
       ", " +
       to +
@@ -6549,7 +6556,7 @@ class CrossPathCorpusTest {
         valueBean("%1$sSrc<X>", "java.util.List<X>", "java.util.List.of(1, 2)"),
         transformedField(true, "getValue", "%1$sSrc, %1$sTgt, java.util.List<Object>, Object"),
         valueBean("%1$sTgt", "Object", "\"q\""),
-        "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<Object, String> {\n" +
+        "public class %1$sFn implements io.github.eschizoid.telescope.conversion.MapperCode<Object, String> {\n" +
           "  public static final %1$sFn INSTANCE = new %1$sFn();\n" +
           "  public String forward(final Object a) { return \"any\"; }\n" +
           "  public Integer forward(final java.util.List<Object> a) { return a.size(); }\n" +
@@ -7101,7 +7108,7 @@ class CrossPathCorpusTest {
           sampled("%1$sTgt", "%1$sOut x, %1$sOut y", "new %1$sTgt(new %1$sOut(\"q\"), new %1$sOut(\"r\"))"),
           // The runtime's mapper is typed by the classes it converts, so it narrows the
           // result the
-          // bridge writes after a check of its class.
+          // generated class writes after a check of its class.
           runtimeMapper(
             true,
             "    final io.github.eschizoid.telescope.conversion.TwoWayMapper via =" +
@@ -10923,7 +10930,7 @@ class CrossPathCorpusTest {
       .map(code -> source(declaredName(code), head + code))
       .toList();
     final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       all.subList(0, 4).toArray(JavaFileObject[]::new)
     );
@@ -11092,7 +11099,8 @@ class CrossPathCorpusTest {
       "child=Ch:q",
       "child=Ch:q"
     ),
-    // The bridge casts the value to the mapper's parameter class, and the runtime mapper
+    // The generated class casts the value to the mapper's parameter class, and the runtime
+    // mapper
     // reads it
     // as that class, so a value of another class is refused at the call on both paths.
     new ViaVariable(
@@ -11209,7 +11217,7 @@ class CrossPathCorpusTest {
       "child=Ch:q"
     ),
     // A mapper parameter typed by the method's own variable erases to the type the
-    // bridge holds the value as, and takes it as it is.
+    // generated class holds the value as, and takes it as it is.
     new ViaVariable(
       "a property both sides pass through, to a mapper whose forward takes its own variable",
       List.of(
@@ -11354,9 +11362,9 @@ class CrossPathCorpusTest {
   /**
    * A {@code via} row naming a class whose method takes a class narrower than the property's own
    * type, which no type variable names: a value of the property may still be an instance of it, so
-   * the bridge casts the value to the method's parameter, and a value that is not one fails at the
-   * call on both paths. The declarations other than the child pair, the last of them the runtime
-   * row, with a runtime mapper built from the same two functions.
+   * the generated class casts the value to the method's parameter, and a value that is not one
+   * fails at the call on both paths. The declarations other than the child pair, the last of them
+   * the runtime row, with a runtime mapper built from the same two functions.
    */
   static final List<ViaVariable> VIA_CASTS = List.of(
     new ViaVariable(
@@ -11512,7 +11520,7 @@ class CrossPathCorpusTest {
    * A {@code via} row naming a class on a container property: the mapper class, null for the child
    * pair's own, the source and target declarations, each with {@code %1$s} as the row's prefix, and
    * what each path owes for {@code Src.sample()} forward, and for {@code Tgt.sample()} backward and
-   * laid over {@code Src.sample()}: the runtime first, then the generated bridge.
+   * laid over {@code Src.sample()}: the runtime first, then the generated class.
    */
   record ViaContainer(
     String name,
@@ -11710,8 +11718,10 @@ class CrossPathCorpusTest {
       );
     }
     // A whole-list overload whose result is the method's own variable gives what the call site
-    // infers, so it counts as converting the whole property where the bridge reads the property
-    // as declared. On a source generic over its element the bridge holds the property raw, and a
+    // infers, so it counts as converting the whole property where the generated class reads the
+    // property
+    // as declared. On a source generic over its element the generated class holds the property raw,
+    // and a
     // call handed a raw argument erases its result, so nothing is inferred: the element methods
     // are lifted, as the runtime lifts its mapper.
     rows.add(
@@ -12230,9 +12240,9 @@ class CrossPathCorpusTest {
   }
 
   /**
-   * A write into a generic class the bridge names raw: the declarations, each with {@code %1$s} as
-   * the row's prefix and the last of them the runtime mapper, and what both paths owe forward,
-   * backward and through patch. A row owing no backward is forward only.
+   * A write into a generic class the generated class names raw: the declarations, each with {@code
+   * %1$s} as the row's prefix and the last of them the runtime mapper, and what both paths owe
+   * forward, backward and through patch. A row owing no backward is forward only.
    */
   record RawWrite(String name, List<String> declarations, String forward, String backward, String patch) {}
 
@@ -12266,7 +12276,8 @@ class CrossPathCorpusTest {
       "#0(value=\"T:q\")",
       "#0(value=\"T:q\")"
     ),
-    // A nested pair's own bridge converts the child; its result is written through the setter
+    // A nested pair's own generated class converts the child; its result is written through
+    // the setter
     // the
     // child's type chooses, setChild(T), rather than setChild(Marker), which writes nothing.
     new RawWrite(
@@ -12352,14 +12363,14 @@ class CrossPathCorpusTest {
     "public class %1$sLog { public static final StringBuilder LOG = new StringBuilder(); }\n";
 
   /**
-   * A child pair whose own bridge converts its one component through a transform that logs {@code
-   * c;} each way.
+   * A child pair whose own generated class converts its one component through a transform that logs
+   * {@code c;} each way.
    */
   private static final List<String> LOGGED_CHILD = List.of(
     "public record %1$sC(String n) {}\n",
     fieldBridge("%1$sC", "%1$sCDto", "to(%1$sC::n, %1$sCDto::n, %1$sCFn.class)"),
     "public record %1$sCDto(String n) {}\n",
-    "public class %1$sCFn implements io.github.eschizoid.telescope.conversion.BridgeFn<String, String> {\n" +
+    "public class %1$sCFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {\n" +
       "  public String forward(final String a) { %1$sLog.LOG.append(\"c;\"); return a; }\n" +
       "  public String backward(final String b) { %1$sLog.LOG.append(\"c;\"); return b; }\n}\n"
   );
@@ -12370,7 +12381,7 @@ class CrossPathCorpusTest {
    */
   private static String loggedValueFn(final String to) {
     return (
-      "public class %1$sVFn implements io.github.eschizoid.telescope.conversion.BridgeFn<String, " +
+      "public class %1$sVFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, " +
       to +
       "> {\n" +
       "  public " +
@@ -12431,7 +12442,7 @@ class CrossPathCorpusTest {
    * converts, each way.
    */
   private static final String LOGGING_FN =
-    "public class %1$sLFn implements io.github.eschizoid.telescope.conversion.BridgeFn<String, String> {\n" +
+    "public class %1$sLFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {\n" +
     "  public static final %1$sLFn INSTANCE = new %1$sLFn();\n" +
     "  public String forward(final String a) { %1$sLog.LOG.append(a + \";\"); return a; }\n" +
     "  public String backward(final String b) { %1$sLog.LOG.append(b + \";\"); return b; }\n}\n";
@@ -12582,7 +12593,8 @@ class CrossPathCorpusTest {
 
   static final List<OrderRow> ORDER_ROWS = List.of(
     // The transform's result is typed by Tgt's variable, which a local in the static
-    // method can name only as its erasure; the child's conversion is a nested bridge's.
+    // method can name only as its erasure; the child's conversion is a nested generated
+    // class's.
     new OrderRow(
       "a transform on a type-variable component ahead of a nested pair, in a generic record",
       concat(
@@ -14018,7 +14030,7 @@ class CrossPathCorpusTest {
   void chainsOfOneNameIgnoringCaseAreRefused() {
     final var q = PACKAGE + ".mccase";
     final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sourcesOf(
         q,
@@ -14163,7 +14175,7 @@ class CrossPathCorpusTest {
         if (column.equals(p)) {
           // Each field runs code generated for it alone: a provider of its own field names it.
           final var declaring = type.apply(holder);
-          final var own = BridgeRegistry.fields(declaring.getClassLoader())
+          final var own = MapperRegistry.fields(declaring.getClassLoader())
             .stream()
             .anyMatch(provider -> provider.declaringType() == declaring && provider.fieldName().equals(fieldName));
           if (!mapper.explain().generated() || !own) failures.add(entry.getKey() + " has no generated code of its own");
@@ -14249,8 +14261,8 @@ class CrossPathCorpusTest {
   }
 
   /**
-   * One conversion of a chain: its field's value, its generated bridge, the input, the services,
-   * and the shape owed.
+   * One conversion of a chain: its field's value, its generated class, the input, the services, and
+   * the shape owed.
    */
   private record ChainCell(String field, Object chain, Class<?> bridge, Object input, Object[] services, String owed) {}
 
@@ -14631,7 +14643,7 @@ class CrossPathCorpusTest {
     for (final var mistake : mistakes.entrySet()) {
       final var p = "McNo" + cell++;
       final var processed = ProcessorHarness.compileFully(
-        List.of(new BridgeProcessor()),
+        List.of(new MapperProcessor()),
         List.of(),
         chainShop(p, mistake.getValue()).toArray(JavaFileObject[]::new)
       );
@@ -14993,7 +15005,7 @@ class CrossPathCorpusTest {
     for (final var mistake : mistakes.entrySet()) {
       final var p = "McEnNo" + cell++;
       final var processed = ProcessorHarness.compileFully(
-        List.of(new BridgeProcessor()),
+        List.of(new MapperProcessor()),
         List.of(),
         enumShop(p, mistake.getValue()).toArray(JavaFileObject[]::new)
       );
@@ -15043,13 +15055,13 @@ class CrossPathCorpusTest {
   }
 
   /**
-   * {@code sources} compiled with the bridge processor, failing the calling test on any warning
-   * javac reports in a file the processor wrote. The harness compiles with {@code -Xlint:all}, and
-   * a generated file is code its adopter cannot edit, so a build compiling it with {@code -Werror}
+   * {@code sources} compiled with the processor, failing the calling test on any warning javac
+   * reports in a file the processor wrote. The harness compiles with {@code -Xlint:all}, and a
+   * generated file is code its adopter cannot edit, so a build compiling it with {@code -Werror}
    * passes only when the file raises nothing.
    */
   private static ProcessorHarness.Compilation bridged(final JavaFileObject... sources) {
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sources);
     final var warnings = warningsInGenerated(processed);
     assertTrue(warnings.isEmpty(), () -> "the generated code warns:\n  " + String.join("\n  ", warnings));
     return processed;
@@ -15059,7 +15071,8 @@ class CrossPathCorpusTest {
   @DisplayName("a map(...).to(...) chain converts the same way on both paths")
   @SuppressWarnings("unchecked")
   void aChainConvertsTheSameWayOnBothPaths() throws ReflectiveOperationException {
-    // The generated column runs the bridges of a compilation with the processor; the runtime column
+    // The generated column runs the generated classes of a compilation with the processor; the
+    // runtime column
     // runs the same chains compiled with no processor, so no generated class is there to find.
     final var p = "McShop";
     final var processed = bridged(chainShop(p, CHAIN_SHOP_MAPPERS).toArray(JavaFileObject[]::new));

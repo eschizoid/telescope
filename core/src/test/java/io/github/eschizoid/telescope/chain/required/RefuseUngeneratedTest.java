@@ -8,8 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -78,13 +78,13 @@ class RefuseUngeneratedTest {
 
   /** Runs {@code body} with generated code required, putting the property back after. */
   private static void required(final Executable body) throws Throwable {
-    final var previous = System.getProperty(BridgeRegistry.REQUIRE_GENERATED);
-    System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true");
+    final var previous = System.getProperty(MapperRegistry.REQUIRE_GENERATED);
+    System.setProperty(MapperRegistry.REQUIRE_GENERATED, "true");
     try {
       body.execute();
     } finally {
-      if (previous == null) System.clearProperty(BridgeRegistry.REQUIRE_GENERATED);
-      else System.setProperty(BridgeRegistry.REQUIRE_GENERATED, previous);
+      if (previous == null) System.clearProperty(MapperRegistry.REQUIRE_GENERATED);
+      else System.setProperty(MapperRegistry.REQUIRE_GENERATED, previous);
     }
   }
 }

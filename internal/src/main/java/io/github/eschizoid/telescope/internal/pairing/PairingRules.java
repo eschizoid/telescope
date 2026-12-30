@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
  *
  * <p>Decision order in {@link #decidePair} is load-bearing — it IS the runtime lattice: same type
  * (identity, or a copy for a container) → primitive/wrapper → enum by constant name → same-kind
- * subtype copy → reflectable recursion → sealed-case dispatch → cross-{@code Optional} bridge →
+ * subtype copy → reflectable recursion → sealed-case dispatch → cross-{@code Optional} conversion →
  * same-kind container lift → incompatible. Subtype copy must precede reflectable recursion: a
  * container subclass that declares no type parameters of its own ({@code class ImageUrls extends
  * ArrayList<ImageUrl>}) counts as reflectable, and bean-decomposing it would fail at the JDK
@@ -194,7 +194,7 @@ public final class PairingRules<T> {
       }
     }
 
-    // (c) Container views. Cross-Optional bridge first, then same-kind lift.
+    // (c) Container views. Cross-Optional conversion first, then same-kind lift.
     final var srcView = classTypes ? containerViewOf(srcType) : srcArgumentsView;
     final var tgtView = classTypes ? containerViewOf(tgtType) : tgtArgumentsView;
 
@@ -1628,7 +1628,7 @@ public final class PairingRules<T> {
    * source properties rows read. A target property no row writes pairs with the source property of
    * its own name only when no row reads that source property either: a row reading it, a rename or
    * a {@code drop}, says where the property goes, so the target property of its name is left
-   * unmatched, as it is on a generated bridge.
+   * unmatched, as it is on a generated class.
    */
   public static MatchResult matchFields(
     final List<String> sourceNames,

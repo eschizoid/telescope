@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 class FocusProcessorTest {
 
   private static Compilation compile(final JavaFileObject... sources) {
-    return NavigatorCompiler.warningFree(List.of(new FocusProcessor(), new BridgeProcessor()), sources);
+    return NavigatorCompiler.warningFree(List.of(new FocusProcessor(), new MapperProcessor()), sources);
   }
 
   @Nested

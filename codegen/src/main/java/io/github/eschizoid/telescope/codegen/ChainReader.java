@@ -21,8 +21,8 @@ import com.sun.source.util.TreeScanner;
 import com.sun.source.util.Trees;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
-import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
+import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.Property;
@@ -74,16 +74,16 @@ import javax.lang.model.util.Elements;
  * so nothing it attributes is a lambda or class body the compiler attributes again later.
  *
  * <p>A converter, a supplier, a default and a constant are each compiled as a small class the
- * reader writes beside the generated class: a {@code BridgeFn} for a conversion, a {@code Supplier}
- * for a value the target is filled with. The generated class converts through such a class as it
- * converts through a class a word names, so every check the emitter makes on a conversion or a
- * supplier applies to the word unchanged.
+ * reader writes beside the generated class: a {@code MapperCode} for a conversion, a {@code
+ * Supplier} for a value the target is filled with. The generated class converts through such a
+ * class as it converts through a class a word names, so every check the emitter makes on a
+ * conversion or a supplier applies to the word unchanged.
  */
-final class FieldRows {
+final class ChainReader {
 
   static final String TELESCOPE_FQN = "io.github.eschizoid.telescope.Telescope";
 
-  /** The name of the source a generated bridge's {@code forward} is handed. */
+  /** The name of the source a generated class's {@code forward} is handed. */
   static final String SOURCE = "s";
 
   /** What the reader found for a field. */
@@ -92,11 +92,11 @@ final class FieldRows {
   /**
    * The configuration a field's rows declare. {@code classes} are the converter and supplier
    * classes the rows need written; {@code awaits} the classes, written by this compilation, that
-   * must exist before the bridge is planned. {@code computedFrom} holds, by target property, the
-   * expression a {@code compute} row reading the source fills it with: a direct call on {@link
-   * #SOURCE}, the source a generated {@code forward} is handed. {@code rowKinds} are the classes of
-   * the rows the runtime builds from the same call, in order, and {@code rowAccessors} the accessor
-   * methods each names, as {@code source>target}; the generated provider records both.
+   * must exist before the generated class is planned. {@code computedFrom} holds, by target
+   * property, the expression a {@code compute} row reading the source fills it with: a direct call
+   * on {@link #SOURCE}, the source a generated {@code forward} is handed. {@code rowKinds} are the
+   * classes of the rows the runtime builds from the same call, in order, and {@code rowAccessors}
+   * the accessor methods each names, as {@code source>target}; the generated provider records both.
    */
   record Parsed(
     TypeElement source,
@@ -132,13 +132,14 @@ final class FieldRows {
     // that are not all properties, and each orElse. Empty for every other field.
     List<String> chainMethods,
     // For a chain, the orElse helper of each from(step, MAPPER) word, by the target property it
-    // fills: the bridge passes what the mapper makes through it. Empty for every other field.
+    // fills: the generated class passes what the mapper makes through it. Empty for every other
+    // field.
     Map<String, String> throughDefaults,
     // For a chain, the chain field of this compilation, as Carrier#FIELD, whose mapper converts
     // a source property as a pair below this one, by the property. Empty for every other field.
     Map<String, String> ownLanes,
     // For a chain, each from whose value names the entity its target property refers to, which
-    // the bridge makes the reference from. Empty for every other field.
+    // the generated class makes the reference from. Empty for every other field.
     List<FromReference> fromReferences,
     // For a chain, the mapper fields its each words name, each as Carrier#FIELD by the carrier's
     // qualified name. Empty for every other field.
@@ -152,12 +153,13 @@ final class FieldRows {
   /**
    * A {@code from} whose value names the entity target property {@code property} refers to: the
    * name of its last step, and the type of the value it gives, an identifier or a value carrying
-   * one. Its method calls {@link #referMethod} on the value, which the bridge declares.
+   * one. Its method calls {@link #referMethod} on the value, which the generated class declares.
    */
   record FromReference(String property, String read, TypeMirror type) {}
 
   /**
-   * The method of a chain's bridge that makes the reference target property {@code property} names.
+   * The method of a chain's generated class that makes the reference target property {@code
+   * property} names.
    */
   static String referMethod(final String property) {
     return "__refer_" + property;
@@ -188,14 +190,15 @@ final class FieldRows {
   }
 
   /**
-   * The name of the parameter the methods of a generated bridge take {@code service} by, the same
-   * in every bridge, so a bridge hands a bridge it calls the services that one takes by name.
+   * The name of the parameter the methods of a generated class take {@code service} by, the same in
+   * every generated class, so a generated class hands a generated class it calls the services that
+   * one takes by name.
    */
   static String serviceVariable(final TypeElement service, final Elements elements) {
     return "__svc_" + elements.getBinaryName(service).toString().replace('.', '_').replace('$', '_');
   }
 
-  /** A class the reader writes beside the bridge, by qualified name, with its source. */
+  /** A class the reader writes beside the generated class, by qualified name, with its source. */
   record GeneratedClass(String qualifiedName, String source, String service) {
     GeneratedClass(final String qualifiedName, final String source) {
       this(qualifiedName, source, null);
@@ -215,7 +218,7 @@ final class FieldRows {
   private final ProcessingEnvironment env;
   private final Trees trees;
 
-  FieldRows(final ProcessingEnvironment env, final Trees trees) {
+  ChainReader(final ProcessingEnvironment env, final Trees trees) {
     this.env = env;
     this.trees = trees;
   }
@@ -228,7 +231,7 @@ final class FieldRows {
   private BiFunction<TypeElement, String, TypeMirror> writers;
 
   /** These rows, reading what writes a property of a chain's target through {@code writers}. */
-  FieldRows writtenBy(final BiFunction<TypeElement, String, TypeMirror> writers) {
+  ChainReader writtenBy(final BiFunction<TypeElement, String, TypeMirror> writers) {
     this.writers = writers;
     return this;
   }
@@ -524,7 +527,7 @@ final class FieldRows {
         List.of(),
         new PairWalk.Decisions<>() {
           @Override
-          public boolean ownBridge(
+          public boolean ownMapper(
             final TypeMirror s,
             final TypeMirror t,
             final List<PairWalk.Pair<TypeMirror>> around
@@ -798,7 +801,7 @@ final class FieldRows {
     boolean all,
     List<ReadsAll.Path<TypeMirror>> paths,
     List<Handed> wholeFrom,
-    List<ExceptRules.Named<TypeMirror>> excepted,
+    List<IgnoringRules.Named<TypeMirror>> excepted,
     List<String> notes,
     List<String> blind
   ) {}
@@ -822,7 +825,7 @@ final class FieldRows {
     if (chain == null) return null;
     for (final var word : chain.words()) {
       if (!selectedName(word).equals("from")) continue;
-      final var args = word.getArguments().stream().map(FieldRows::unwrappedArgument).toList();
+      final var args = word.getArguments().stream().map(ChainReader::unwrappedArgument).toList();
       final var refused = unknownStep(path.getCompilationUnit(), field, label, args);
       if (refused != null) return refused;
     }
@@ -1053,7 +1056,7 @@ final class FieldRows {
    * The words of a chain, read into the configuration the class is emitted from: a {@code set}
    * reading one property as a pass-through, a path as a source path, a method of the source as a
    * computed value, a {@code fromService} as a service call and an {@code each} as the conversion
-   * of each element through the generated bridge of the field it names.
+   * of each element through the generated class of the field it names.
    */
   private Result readChain(
     final CompilationUnitTree unit,
@@ -1875,7 +1878,7 @@ final class FieldRows {
     private final TypeElement source;
     private final TypeElement target;
     private final String pkg;
-    private final String bridgeName;
+    private final String generatedName;
     private final Map<String, String> renames = new LinkedHashMap<>();
     private final Map<String, List<String>> fanouts = new LinkedHashMap<>();
     private final Map<String, String> viaMappers = new LinkedHashMap<>();
@@ -1909,14 +1912,14 @@ final class FieldRows {
       final TypeElement source,
       final TypeElement target,
       final String pkg,
-      final String bridgeName,
+      final String generatedName,
       final String fieldName
     ) {
       this.unit = unit;
       this.source = source;
       this.target = target;
       this.pkg = pkg;
-      this.bridgeName = bridgeName;
+      this.generatedName = generatedName;
       this.fieldName = fieldName;
     }
 
@@ -1950,7 +1953,7 @@ final class FieldRows {
     private final List<Handed> wholeFrom = new ArrayList<>();
 
     /** What the chain's {@code ignoring} words name. */
-    private final List<ExceptRules.Named<TypeMirror>> excepted = new ArrayList<>();
+    private final List<IgnoringRules.Named<TypeMirror>> excepted = new ArrayList<>();
 
     /** The notes of what the chain's words count read without the build seeing the read. */
     private final List<String> readNotes = new ArrayList<>();
@@ -1970,7 +1973,7 @@ final class FieldRows {
         }
         final var property = new ReadsAll<>(props).propertyRead(owner.asType(), method.getSimpleName().toString());
         excepted.add(
-          new ExceptRules.Named<>(
+          new IgnoringRules.Named<>(
             owner.asType(),
             property == null ? method.getSimpleName().toString() : property,
             owner.getSimpleName() + "::" + method.getSimpleName()
@@ -2185,8 +2188,8 @@ final class FieldRows {
 
     /**
      * {@code computedFrom}, each value a chain's word computes wrapped so its failure says where it
-     * happened, as the runtime path's does: an expression still, so it reads what the bridge's
-     * method has in scope.
+     * happened, as the runtime path's does: an expression still, so it reads what the generated
+     * class's method has in scope.
      */
     private Map<String, String> placed(final Map<String, String> computedFrom) {
       if (chain == null || places.isEmpty()) return computedFrom;
@@ -2274,7 +2277,7 @@ final class FieldRows {
             ");\n    if (__fn" +
             i +
             " == null) throw io.github.eschizoid.telescope.ChainValues.unbuilt(\"" +
-            bridgeName +
+            generatedName +
             "\", \"" +
             fieldName +
             "\");\n    return __fn" +
@@ -2289,7 +2292,7 @@ final class FieldRows {
           .append(" != functions.get(")
           .append(functionPlaces.get(i))
           .append(")) throw io.github.eschizoid.telescope.ChainValues.handedTwice(\"")
-          .append(bridgeName)
+          .append(generatedName)
           .append("\", \"")
           .append(fieldName)
           .append("\");\n");
@@ -2438,7 +2441,7 @@ final class FieldRows {
      * name rule gives, where it is on the class path and holds the constant {@link #MAPPER_FIELD}
      * naming that very field, else null. A class of the same name written for another field, as one
      * of a nested class of the same simple name, is never taken for it; an older-form field, whose
-     * bridge holds no such constant, runs on the runtime path.
+     * generated class holds no such constant, runs on the runtime path.
      */
     private String markedClass(final VariableElement mapperField) {
       final var owner = (TypeElement) mapperField.getEnclosingElement();
@@ -3825,9 +3828,10 @@ final class FieldRows {
 
     /**
      * A chain's {@code from(step, MAPPER)}: the target property {@code tgtArg} names is what the
-     * bridge of the field {@code MAPPER} names makes of the source property {@code stepArg} reads.
-     * A chain of this compilation whose pair is exactly the two properties' types is converted
-     * through as that pair's own bridge, by its name; any other field's bridge as a {@code via}.
+     * generated class of the field {@code MAPPER} names makes of the source property {@code
+     * stepArg} reads. A chain of this compilation whose pair is exactly the two properties' types
+     * is converted through as that pair's own generated class, by its name; any other field's
+     * generated class as a {@code via}.
      */
     private Refused chainThrough(
       final MethodInvocationTree word,
@@ -4189,7 +4193,7 @@ final class FieldRows {
 
     /**
      * A chain's {@code each(target, MAPPER)}: the elements of the target collection are what the
-     * generated bridge of the field {@code MAPPER} names makes of the elements of the source
+     * generated class of the field {@code MAPPER} names makes of the elements of the source
      * collection of the same name.
      */
     Refused chainEach(final MethodInvocationTree word, final MirrorProps props) {
@@ -4280,8 +4284,10 @@ final class FieldRows {
       }
       final var via = generatedOf(mapperField, mapperSource, mapperTarget);
       // A chain of this compilation declaring the pair of the two collections' elements is that
-      // pair's own bridge, which the elements convert through as a nested pair, by its name. That
-      // needs no member of the bridge, so it holds when both bridges are written in one round, the
+      // pair's own generated class, which the elements convert through as a nested pair, by its
+      // name. That
+      // needs no member of the generated class, so it holds when both generated classes are written
+      // in one round, the
       // final one included, as for two chains over classes Lombok fills in. Elements of an enum or
       // an interface convert through the field's class instead, which says what each becomes.
       final var ownPair =
@@ -4343,8 +4349,8 @@ final class FieldRows {
 
     /**
      * Records the word just read as the generated provider names a chain's words, in place of the
-     * row it was read as: the runtime finds the bridge by the words' kinds and accessors, which it
-     * reads without deciding what each word stands for.
+     * row it was read as: the runtime finds the generated class by the words' kinds and accessors,
+     * which it reads without deciding what each word stands for.
      */
     private void recordChainWord(final String kind, final String accessors) {
       rowKinds.set(rowKinds.size() - 1, kind);
@@ -4448,7 +4454,7 @@ final class FieldRows {
     }
 
     /**
-     * What a {@code service(...)} argument calls, as the generated bridge writes it: the Java
+     * What a {@code service(...)} argument calls, as the generated class writes it: the Java
      * expression, on the service's parameter and on {@code argument} where the function takes a
      * value after the service, the service's class, what the function gives, what it takes after
      * the service, and how a message names it, as the runtime path names the function.
@@ -4612,7 +4618,7 @@ final class FieldRows {
     /**
      * The target property {@code tgtArg} names, filled with what the service call {@code s} makes
      * of the source, or gives where {@code supplier}, which {@code fnArg} wrote and a refusal of it
-     * is reported on; {@code rowText} is how the bridge's {@code explain()} names the row.
+     * is reported on; {@code rowText} is how the generated class's {@code explain()} names the row.
      */
     private Refused servedFill(
       final Tree row,
@@ -4773,11 +4779,11 @@ final class FieldRows {
 
     /**
      * A {@code compute} row filling a target property with what a function makes of the source,
-     * written into the bridge as a direct call on {@link #SOURCE}: {@code Names.full(s)} for a
-     * static method, {@code s.initials()} for a method of the source or of a type it extends, a
-     * constructor call, a call on a {@code static final} field, or {@code apply} on a {@code static
-     * final} field holding the function. The row names no source property, so it records no write
-     * of one, and the target property it fills counts as written.
+     * written into the generated class as a direct call on {@link #SOURCE}: {@code Names.full(s)}
+     * for a static method, {@code s.initials()} for a method of the source or of a type it extends,
+     * a constructor call, a call on a {@code static final} field, or {@code apply} on a {@code
+     * static final} field holding the function. The row names no source property, so it records no
+     * write of one, and the target property it fills counts as written.
      */
     private Refused computedFrom(final Tree row, final List<? extends ExpressionTree> args) {
       final var tgt = accessor(args.get(0), target);
@@ -4849,7 +4855,7 @@ final class FieldRows {
     /**
      * The expression a {@code compute} row reads its value with when its function is a {@code
      * static final} field: a call of that field's {@code apply} on {@link #SOURCE}, with what it
-     * gives. The refusal where the field is not static and final, the generated bridge cannot reach
+     * gives. The refusal where the field is not static and final, the generated class cannot reach
      * it, its function does not take the source, or it gives a value the target's property does not
      * hold; null where {@code arg} names no field.
      */
@@ -5092,7 +5098,7 @@ final class FieldRows {
           arg,
           "a method reference on " +
             qualifier +
-            " has a receiver the generated bridge cannot name; reference a static method, an unbound" +
+            " has a receiver the generated class cannot name; reference a static method, an unbound" +
             " instance method, a constructor, or a method of a static final field"
         );
       }
@@ -5112,8 +5118,8 @@ final class FieldRows {
     }
 
     /**
-     * Whether code in the bridge's package can name {@code member} of {@code owner}: neither it nor
-     * any class enclosing it is private, and each is public or in that package.
+     * Whether code in the generated class's package can name {@code member} of {@code owner}:
+     * neither it nor any class enclosing it is private, and each is public or in that package.
      */
     private boolean reachable(final Element member, final TypeElement owner) {
       final var samePackage = env.getElementUtils().getPackageOf(owner).getQualifiedName().contentEquals(pkg);
@@ -5130,7 +5136,7 @@ final class FieldRows {
         owner.getSimpleName() +
         "." +
         member +
-        " cannot be called from the generated bridge in package '" +
+        " cannot be called from the generated class in package '" +
         pkg +
         "'; make it public, or move it into that package"
       );

@@ -16,10 +16,10 @@ public final class LombokFieldMappers {
     return s.toLowerCase();
   }
 
-  public static final Mapper<FieldBridgedLombokUser, FieldBridgedLombokView> USER = map(FieldBridgedLombokUser.class)
-    .to(FieldBridgedLombokView.class)
-    .set(FieldBridgedLombokView::username)
-    .from(FieldBridgedLombokUser::getLogin)
-    .set(FieldBridgedLombokView::email)
-    .from(FieldBridgedLombokUser::getEmail, LombokFieldMappers::lower);
+  public static final Mapper<FieldMappedLombokUser, FieldMappedLombokView> USER = map(FieldMappedLombokUser.class)
+    .to(FieldMappedLombokView.class)
+    .set(FieldMappedLombokView::username)
+    .from(FieldMappedLombokUser::getLogin)
+    .set(FieldMappedLombokView::email)
+    .from(FieldMappedLombokUser::getEmail, LombokFieldMappers::lower);
 }

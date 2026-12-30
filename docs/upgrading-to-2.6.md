@@ -433,17 +433,18 @@ Stay on 2.5.0 for now if your code depends on one of these:
 
 javac reports missing classes first and missing methods only after those are fixed, so expect a second wave of errors.
 
-| javac cannot find                                                                                          | Go to                                                                   |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `class ForwardMapper`, `method forward`, `liftList`, `then`, `read`                                        | [types and calls](#types-and-calls)                                     |
-| `class Bridge`, `class Bridges`                                                                            | delete it on a field; on a class, [here](#bridge-on-a-class-and-hops)   |
-| `method mapperForward`, `method mapper`, `class MapperBuilder`, `class Mapping` on the static import       | [rows](#rows-of-mapperforward-and-mapper)                               |
-| `method to`, `compute`, `constant`, `via`, `drop`, `toOrElse`, `when`, `enumTo`, `zip`, `cases`, `service` | [rows](#rows-of-mapperforward-and-mapper)                               |
-| `class EditMapper`, `method edits`, `keep`, `patchInto`, `into`, `patch`                                   | [edits](#edits-with-keep-and-drop)                                      |
-| `method backward`                                                                                          | [two-way mappers](#two-way-mappers)                                     |
-| `method merge`, `class Sources`, `method auto`                                                             | [merge](#merge-and-several-sources)                                     |
-| `class TelescopeGetMapping`, `TelescopeResponse`, `TelescopeMapperRegistry`, `TelescopeModule`             | [web annotations](#web-annotations-the-registry-and-the-jackson-module) |
-| `method lens`, `method iso`, `class OpticReport`, `class Trace`, `class UncheckedMapping`                  | [types and calls](#types-and-calls)                                     |
+| javac cannot find                                                                                          | Go to                                                                                                              |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `class ForwardMapper`, `method forward`, `liftList`, `then`, `read`                                        | [types and calls](#types-and-calls)                                                                                |
+| `class Bridge`, `class Bridges`                                                                            | delete it on a field; on a class, [here](#bridge-on-a-class-and-hops)                                              |
+| `method mapperForward`, `method mapper`, `class MapperBuilder`, `class Mapping` on the static import       | [rows](#rows-of-mapperforward-and-mapper)                                                                          |
+| `method to`, `compute`, `constant`, `via`, `drop`, `toOrElse`, `when`, `enumTo`, `zip`, `cases`, `service` | [rows](#rows-of-mapperforward-and-mapper)                                                                          |
+| `class EditMapper`, `method edits`, `keep`, `patchInto`, `into`, `patch`                                   | [edits](#edits-with-keep-and-drop)                                                                                 |
+| `method backward`                                                                                          | [two-way mappers](#two-way-mappers)                                                                                |
+| `method merge`, `class Sources`, `method auto`                                                             | [merge](#merge-and-several-sources)                                                                                |
+| `class TelescopeGetMapping`, `TelescopeResponse`, `TelescopeMapperRegistry`, `TelescopeModule`             | [web annotations](#web-annotations-the-registry-and-the-jackson-module)                                            |
+| `method lens`, `method iso`, `class OpticReport`, `class Trace`, `class UncheckedMapping`                  | [types and calls](#types-and-calls)                                                                                |
+| `class BridgeProvider` in `module-info.java`                                                               | its `provides` names `MapperProvider`: `provides io.github.eschizoid.telescope.conversion.MapperProvider with ...` |
 
 After javac is quiet, the processor speaks in telescope's own words, each error with the line to write:
 [mappers](mapping.md#errors) and [changing an object](changing-an-object.md#when-a-change-is-refused-nothing-is-written)

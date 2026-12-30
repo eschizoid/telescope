@@ -239,7 +239,7 @@ class ApplyAgainstMapTest {
     String unbuilt = null;
     for (var round = 0; round < 6 && generated == null; round++) {
       final var processed = ProcessorHarness.compileFully(
-        List.of(new BridgeProcessor()),
+        List.of(new MapperProcessor()),
         List.of("-Xmaxerrs", "100000"),
         model(pairs, left)
       );

@@ -41,8 +41,8 @@ import java.util.Set;
  * applies to.
  *
  * <p>What only one world can tell is asked of {@link Decisions}: whether a nested pair converts
- * through a bridge of its own, which then stands in for the walk below it, and which case of a
- * sealed interface pairs with which.
+ * through a generated class of its own, which then stands in for the walk below it, and which case
+ * of a sealed interface pairs with which.
  *
  * @param <T> the world's type handle
  */
@@ -105,12 +105,12 @@ public final class PairWalk<T> {
   /** What a walk asks of the world it runs in. */
   public interface Decisions<T> {
     /**
-     * Whether the pair of {@code source} and {@code target} converts through a bridge of its own,
-     * which then stands in for the walk below it. {@code around} holds the pairs being walked
-     * around it, the innermost first, and reads them only for the length of the call. Never asked
-     * of the mapper's own pair.
+     * Whether the pair of {@code source} and {@code target} converts through a generated class of
+     * its own, which then stands in for the walk below it. {@code around} holds the pairs being
+     * walked around it, the innermost first, and reads them only for the length of the call. Never
+     * asked of the mapper's own pair.
      */
-    boolean ownBridge(T source, T target, List<Pair<T>> around);
+    boolean ownMapper(T source, T target, List<Pair<T>> around);
 
     /**
      * The pairs the cases of the sealed {@code sourceRoot} make with the cases of the sealed {@code
@@ -609,7 +609,7 @@ public final class PairWalk<T> {
         case PairDecision.RecursePair<T> __ -> {
           final var sourceClass = props.rawType(source);
           final var targetClass = props.rawType(target);
-          if (!decisions.ownBridge(sourceClass, targetClass, inward)) pair(sourceClass, targetClass);
+          if (!decisions.ownMapper(sourceClass, targetClass, inward)) pair(sourceClass, targetClass);
         }
         case PairDecision.DispatchCases<T> __ -> sealed(props.rawType(source), props.rawType(target));
         case PairDecision.OptionalToNullable<T> d -> types(d.elementSrc(), d.elementTgt(), componentName + "[*]");

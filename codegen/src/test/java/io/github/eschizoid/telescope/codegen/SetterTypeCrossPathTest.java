@@ -359,7 +359,7 @@ class SetterTypeCrossPathTest {
    * What the bean holds after the bridge writes {@code "5"} or {@code 5}, and after it writes a
    * null.
    */
-  private record BridgeCell(
+  private record MapperCell(
     String name,
     String type,
     String setters,
@@ -378,14 +378,14 @@ class SetterTypeCrossPathTest {
     NONE,
     /** A forward-only row through a static method. */
     TRANSFORM_METHOD,
-    /** A converting row through a {@code BridgeFn} class. */
+    /** A converting row through a {@code MapperCode} class. */
     TRANSFORM_FN,
     /** A via row naming a class, whose read is gated on a null source. */
     VIA_MAPPER,
   }
 
-  private static final List<BridgeCell> BRIDGE_CELLS = List.of(
-    new BridgeCell(
+  private static final List<MapperCell> MAPPER_CELLS = List.of(
+    new MapperCell(
       "an int source into an Integer getter with int and Object setters",
       "Integer",
       "public void setCount(final int c) { this.count = -1; }\n" +
@@ -395,7 +395,7 @@ class SetterTypeCrossPathTest {
       "Ada/5",
       null
     ),
-    new BridgeCell(
+    new MapperCell(
       "a transformed Integer into an int getter with int and Integer setters",
       "int",
       "public void setCount(final int c) { this.count = c; }\n" +
@@ -405,7 +405,7 @@ class SetterTypeCrossPathTest {
       "Ada/5",
       "Ada/0"
     ),
-    new BridgeCell(
+    new MapperCell(
       "a transformed Integer into an int getter with long and Integer setters",
       "int",
       "public void setCount(final long c) { this.count = (int) c; }\n" +
@@ -415,7 +415,7 @@ class SetterTypeCrossPathTest {
       "Ada/5",
       "Ada/0"
     ),
-    new BridgeCell(
+    new MapperCell(
       "a transformed Integer into an int getter with Object and long setters",
       "int",
       "public void setCount(final Object c) { this.count = -1; }\n" +
@@ -425,7 +425,7 @@ class SetterTypeCrossPathTest {
       "Ada/5",
       "Ada/0"
     ),
-    new BridgeCell(
+    new MapperCell(
       "a transformed Integer into an int getter with one int setter",
       "int",
       "public void setCount(final int c) { this.count = c; }",
@@ -434,7 +434,7 @@ class SetterTypeCrossPathTest {
       "Ada/5",
       "Ada/0"
     ),
-    new BridgeCell(
+    new MapperCell(
       "a via row's Integer into an int getter with int and Integer setters",
       "int",
       "public void setCount(final int c) { this.count = c; }\n" +
@@ -444,7 +444,7 @@ class SetterTypeCrossPathTest {
       "Ada/5",
       "Ada/0"
     ),
-    new BridgeCell(
+    new MapperCell(
       "a via row's Integer into an int getter with long and Integer setters",
       "int",
       "public void setCount(final long c) { this.count = (int) c; }\n" +
@@ -454,7 +454,7 @@ class SetterTypeCrossPathTest {
       "Ada/5",
       "Ada/0"
     ),
-    new BridgeCell(
+    new MapperCell(
       "a via row's Integer into an Integer getter with one int varargs setter",
       "Integer",
       "public void setCount(final int... c) { this.count = c.length == 1 ? c[0] : -4; }",
@@ -463,8 +463,8 @@ class SetterTypeCrossPathTest {
       "Ada/5",
       "Ada/null"
     ),
-    new BridgeCell(
-      "a BridgeFn Integer into an Integer getter with one int varargs setter",
+    new MapperCell(
+      "a MapperCode Integer into an Integer getter with one int varargs setter",
       "Integer",
       "public void setCount(final int... c) { this.count = c.length == 1 ? c[0] : -4; }",
       "String",
@@ -472,8 +472,8 @@ class SetterTypeCrossPathTest {
       "Ada/5",
       "Ada/null"
     ),
-    new BridgeCell(
-      "a BridgeFn Integer into an int getter with one int varargs setter",
+    new MapperCell(
+      "a MapperCode Integer into an int getter with one int varargs setter",
       "int",
       "public void setCount(final int... c) { this.count = c.length == 1 ? c[0] : -4; }",
       "String",
@@ -481,8 +481,8 @@ class SetterTypeCrossPathTest {
       "Ada/5",
       "Ada/0"
     ),
-    new BridgeCell(
-      "a BridgeFn Integer into an int getter with int varargs and String setters",
+    new MapperCell(
+      "a MapperCode Integer into an int getter with int varargs and String setters",
       "int",
       "public void setCount(final int... c) { this.count = c.length == 1 ? c[0] : -4; }\n" +
         "  public void setCount(final String c) { this.count = -1; }",

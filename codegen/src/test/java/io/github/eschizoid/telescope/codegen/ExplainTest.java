@@ -92,7 +92,7 @@ class ExplainTest {
 
   /** The processors of one compilation, or none; a processor serves one compilation. */
   private static List<Processor> processors(final boolean processed) {
-    return processed ? List.of(new BridgeProcessor()) : List.of();
+    return processed ? List.of(new MapperProcessor()) : List.of();
   }
 
   private static URLClassLoader load(final ProcessorHarness.Compilation compiled, final Path into) throws IOException {

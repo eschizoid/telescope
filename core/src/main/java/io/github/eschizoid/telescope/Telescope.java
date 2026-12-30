@@ -120,7 +120,7 @@ public sealed class Telescope<
   // (singleHolderLens, holderReadersFor) which unwrap codegen-emitted Telescope constants to
   // their underlying Lens. The cast site lives here in :core because Telescope is a :core type;
   // :internal sees the constants only as raw Object — no callback, no global state, no
-  // static-init bridge between the modules.
+  // static-init hook between the modules.
   final Traversal<S, A> optic;
   // How accessor-based navigation (field/each/eachValue/whenPresent) turns a method reference into
   // a field Lens: records read/rebuild via the canonical constructor, beans via getters +
@@ -149,18 +149,21 @@ public sealed class Telescope<
   // The full navigation trail: one OpticNode per combinator hop that built this Telescope, in
   // order, surfaced by explain(). The generalization of firstHopName from a single slot to the
   // whole path — accumulated immutably (copy-append) at build time, never touched on the
-  // read/update hot path. Empty for a bare Telescope.of(...) or a bridge.
+  // read/update hot path. Empty for a bare Telescope.of(...) or a generated class.
   final List<OpticNode> trail;
   // The fusion-facing twin of `trail`: one Fusion.Hop per combinator hop — the un-composed optic
   // segment plus the identity key Telescope.all's fusion trie shares prefixes by. `null` marks a
-  // path whose segments are not recorded, which happens when it starts at a bridge or an optic
+  // path whose segments are not recorded, which happens when it starts at a generated class or an
+  // optic
   // wrapped in this package, or carries chain edits; a step with no fusion identity (fieldByName,
-  // observe, a getter and setter pair, a conversion, a bridge or a one-sided hook composed with
+  // observe, a getter and setter pair, a conversion, a generated class or a one-sided hook composed
+  // with
   // then) records an unfusible hop. Either way Fusion declines and Telescope.all falls back to the
   // sequential fold.
   final List<Fusion.Hop> hops;
   // The class the path starts at when it is known: the class passed to of / ofBean, or the receiver
-  // generated code names. `null` for a path started at a bridge or an optic wrapped in this
+  // generated code names. `null` for a path started at a generated class or an optic wrapped in
+  // this
   // package.
   final Class<?> rootClass;
 
@@ -354,8 +357,8 @@ public sealed class Telescope<
    *
    * <p>Returned unchanged when the root component hop already reads {@code root}, and when no hop
    * reads a component of the root: a path that records no hops, one whose first step off the root
-   * value is {@code fieldByName} or a bridge or iso composed with {@code then}, and one that never
-   * leaves the root value. Such a path is not started again at {@code root}.
+   * value is {@code fieldByName} or a generated class or iso composed with {@code then}, and one
+   * that never leaves the root value. Such a path is not started again at {@code root}.
    */
   @SuppressWarnings("unchecked")
   <R> Telescope<R, A> rootedAt(final Class<R> root) {
@@ -2579,7 +2582,8 @@ public sealed class Telescope<
    */
   public Trace trace(final S input, final TraceLimits limits) {
     if (trail.isEmpty()) {
-      // No instrumented trail (a bare identity, a bridge, or a path of steps that record none).
+      // No instrumented trail (a bare identity, a generated class, or a path of steps that record
+      // none).
       // Render what the telescope actually produces — the executed focus — not the raw
       // input, which would be wrong whenever the output differs from the input; fall back to the
       // input when there is no focus.
@@ -2614,7 +2618,8 @@ public sealed class Telescope<
     if (hop instanceof OpticNode.Traverse t) {
       if (depth >= limits.maxDepth()) return Trace.Node.cut("each " + t.path() + " … (depth cap)");
       final var container = readField(value, t.path());
-      // An unreadable container (e.g. the field read downstream of an unapplied bridge/narrow) must
+      // An unreadable container (e.g. the field read downstream of an unapplied generated
+      // class/narrow) must
       // surface (n/a) like a Focus does — not degrade into an empty fan-out that looks like an
       // empty
       // collection. Honours the trace() javadoc caveat on every hop kind, not just Focus.
@@ -2667,7 +2672,8 @@ public sealed class Telescope<
     return new Trace.Node(label, List.of(traceHop(hops, i + 1, value, limits, depth)), false);
   }
 
-  // Sentinel for a read that could not apply — e.g. a field read downstream of an unapplied bridge
+  // Sentinel for a read that could not apply — e.g. a field read downstream of an unapplied
+  // generated class
   // or narrow, where the value is not the type the field belongs to. Surfaced as "(n/a)", never
   // swallowed silently and never thrown (trace is a debug aid, not a load-bearing read).
   private static final Object UNREADABLE = new Object();
@@ -3364,7 +3370,7 @@ public sealed class Telescope<
    *
    * <p>The cast {@code (Telescope<?, ?>) constant} lives here in {@code :core} so {@code :internal}
    * sees the holder constants only as raw {@code Object}. No callback, no global state, no
-   * static-init bridge between the modules.
+   * static-init hook between the modules.
    */
   @SuppressWarnings("unchecked")
   static <S, A> Lens<S, A> singleHolderLens(final Class<S> cls, final String name) {

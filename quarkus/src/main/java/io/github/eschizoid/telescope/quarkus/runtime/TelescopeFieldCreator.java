@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.quarkus.runtime;
 
 import io.github.eschizoid.telescope.MapChain;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
 import io.quarkus.arc.Arc;
@@ -39,7 +39,7 @@ public final class TelescopeFieldCreator implements BeanCreator<Object> {
   }
 
   private static Object bound(final Class<?> declaring, final String fieldName, final String name) {
-    final var provider = BridgeRegistry.field(declaring, fieldName);
+    final var provider = MapperRegistry.field(declaring, fieldName);
     if (provider == null) throw new IllegalStateException(
       "No mapper field provider for the bean " + name + " is registered; re-run telescope-codegen"
     );

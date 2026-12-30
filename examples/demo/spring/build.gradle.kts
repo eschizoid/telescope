@@ -32,7 +32,7 @@ dependencies {
     runtimeOnly("com.h2database:h2")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-    // The Hibernate coverage tests generate a bridge of their own from test sources.
+    // The Hibernate coverage tests generate a mapper class of their own from test sources.
     testAnnotationProcessor(project(":codegen"))
 }
 

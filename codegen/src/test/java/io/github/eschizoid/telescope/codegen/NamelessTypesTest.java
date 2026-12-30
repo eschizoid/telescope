@@ -26,7 +26,7 @@ class NamelessTypesTest {
   private static List<Processor> processors() {
     return List.of(
       new FocusProcessor(),
-      new BridgeProcessor(),
+      new MapperProcessor(),
       new BeanFocusProcessor(),
       new FromMapProcessor(),
       new FromJsonProcessor()

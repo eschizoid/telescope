@@ -17,7 +17,7 @@ import java.util.Set;
  * collection its elements map. An identifier with a generator and a version are what a chain never
  * writes unless a word names it. A many-to-one or an owning one-to-one that cascades no persist is
  * written as a reference to the entity the source names by identifier, made through {@code
- * EntityManager.getReference}. Every mapper and every generated bridge copies and writes through
+ * EntityManager.getReference}. Every mapper and every generated class copies and writes through
  * {@link ContainerCopy}, so the runtime and generated paths take this policy alike.
  *
  * <p>A shared container is the provider's own. Reading it after its session has closed throws, as

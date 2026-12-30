@@ -16,12 +16,12 @@ import java.util.Set;
  *
  * @param <T> the world's type handle
  */
-public final class ExceptRules<T> {
+public final class IgnoringRules<T> {
 
   private final PropertySystem<T> props;
   private final PairingRules<T> rules;
 
-  public ExceptRules(final PropertySystem<T> props) {
+  public IgnoringRules(final PropertySystem<T> props) {
     this.props = props;
     this.rules = new PairingRules<>(props);
   }

@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.requiregen.PlainMappers;
 import io.quarkus.builder.BuildContext;
 import io.quarkus.builder.BuildStep;
@@ -32,7 +32,7 @@ class RecordedClassesRegisteredTest {
     .withApplicationRoot(jar ->
       jar
         .addPackage(PlainMappers.class.getPackage())
-        .addAsResource(new StringAsset(PlainMappers.class.getName() + "\n"), BridgeProvider.BRIDGE_FIELD_CLASSES)
+        .addAsResource(new StringAsset(PlainMappers.class.getName() + "\n"), MapperProvider.MAPPER_FIELD_CLASSES)
     )
     .addBuildChainCustomizer(chain ->
       chain

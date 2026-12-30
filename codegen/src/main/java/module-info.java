@@ -1,6 +1,6 @@
 /**
  * Telescope code generator — annotation processors that emit {@code <Type>Path<R>} navigators and
- * {@code <Source>Bridge} classes at compile time.
+ * the class of each mapper field at compile time.
  *
  * <p>The {@code io.github.eschizoid.telescope.codegen} package is exported so downstream processors
  * (e.g. {@code telescope-lombok}) can extend {@link
@@ -23,7 +23,7 @@ module io.github.eschizoid.telescope.codegen {
     with
       io.github.eschizoid.telescope.codegen.FocusProcessor,
       io.github.eschizoid.telescope.codegen.BeanFocusProcessor,
-      io.github.eschizoid.telescope.codegen.BridgeProcessor,
+      io.github.eschizoid.telescope.codegen.MapperProcessor,
       io.github.eschizoid.telescope.codegen.FromMapProcessor,
       io.github.eschizoid.telescope.codegen.FromJsonProcessor;
 }

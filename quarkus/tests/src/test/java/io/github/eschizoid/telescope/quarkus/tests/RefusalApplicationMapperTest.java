@@ -6,7 +6,7 @@ import static org.hamcrest.Matchers.equalTo;
 import io.github.eschizoid.telescope.consumer.Catalog;
 import io.github.eschizoid.telescope.consumer.Customer;
 import io.github.eschizoid.telescope.consumer.Order;
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.QuarkusExtensionTest;
@@ -66,7 +66,7 @@ class RefusalApplicationMapperTest {
       jar
         .addPackage(Order.class.getPackage())
         .addClasses(Catalogs.class, Refused.class, Failed.class)
-        .addAsServiceProvider(BridgeProvider.class.getName(), ShopProviders.ALL)
+        .addAsServiceProvider(MapperProvider.class.getName(), ShopProviders.ALL)
     )
     .overrideConfigKey("quarkus.datasource.db-kind", "h2")
     .overrideConfigKey("quarkus.datasource.jdbc.url", "jdbc:h2:mem:refusal-mappers;DB_CLOSE_DELAY=-1")

@@ -1153,7 +1153,7 @@ class ApplyMatrixTest {
     }
 
     // The processor refuses, as compile errors on the fields, the cells the runtime path refuses.
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources(all));
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sources(all));
     final var refusedAtCompile = new TreeMap<String, String>();
     for (final var diagnostic : processed.diagnostics()) {
       if (diagnostic.getKind() != Diagnostic.Kind.ERROR) continue;
@@ -1167,7 +1167,7 @@ class ApplyMatrixTest {
     final var accepted = new ArrayList<String>(all);
     accepted.removeAll(refusedAtRun.keySet());
     final var generatedColumn = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sources(accepted)
     );

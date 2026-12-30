@@ -210,7 +210,7 @@ class PairWalkTest {
     }
 
     @Override
-    public boolean ownBridge(final Type source, final Type target, final List<Pair<Type>> around) {
+    public boolean ownMapper(final Type source, final Type target, final List<Pair<Type>> around) {
       asked.add(List.copyOf(around));
       return bridged.contains((Class<?>) source);
     }
@@ -557,7 +557,7 @@ class PairWalkTest {
     /** Pairs each case of a source tag with the target case of the same position. */
     private final PairWalk.Decisions<Type> tags = new PairWalk.Decisions<>() {
       @Override
-      public boolean ownBridge(final Type source, final Type target, final List<Pair<Type>> around) {
+      public boolean ownMapper(final Type source, final Type target, final List<Pair<Type>> around) {
         return false;
       }
 

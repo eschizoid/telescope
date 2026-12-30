@@ -6,7 +6,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.transactions.Customer;
 import io.github.eschizoid.telescope.quarkus.tests.transactions.Order;
 import io.github.eschizoid.telescope.quarkus.tests.transactions.OrderLine;
@@ -33,7 +33,7 @@ class MappingAnEntityTest {
     .withApplicationRoot(jar ->
       jar
         .addPackage(Order.class.getPackage())
-        .addAsServiceProvider(BridgeProvider.class.getName(), OrderMappers.PROVIDERS)
+        .addAsServiceProvider(MapperProvider.class.getName(), OrderMappers.PROVIDERS)
     )
     .overrideConfigKey("quarkus.datasource.db-kind", "h2")
     .overrideConfigKey("quarkus.datasource.jdbc.url", "jdbc:h2:mem:mapping-an-entity;DB_CLOSE_DELAY=-1")

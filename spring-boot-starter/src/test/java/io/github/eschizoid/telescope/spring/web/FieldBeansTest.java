@@ -9,10 +9,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import io.github.eschizoid.telescope.codegen.BridgeProcessor;
+import io.github.eschizoid.telescope.codegen.MapperProcessor;
 import io.github.eschizoid.telescope.codegen.ProcessorHarness;
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.spring.TelescopeBridgeFields;
+import io.github.eschizoid.telescope.spring.TelescopeMapperFields;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -357,7 +357,7 @@ class FieldBeansTest {
   /** A directory holding {@code sources} compiled with the processor. */
   private static Path compiled(final List<JavaFileObject> sources) throws IOException {
     final var compilation = ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor()),
+      List.<Processor>of(new MapperProcessor()),
       List.of(),
       sources.toArray(JavaFileObject[]::new)
     );
@@ -460,7 +460,7 @@ class FieldBeansTest {
       @Override
       public void close() {}
     };
-    final var logger = Logger.getLogger(TelescopeBridgeFields.class.getName());
+    final var logger = Logger.getLogger(TelescopeMapperFields.class.getName());
     logger.addHandler(handler);
     try {
       runner("catalog:Catalog", "labels:Labels").run(context ->
@@ -600,7 +600,7 @@ class FieldBeansTest {
   void aotWritesTheFieldBeans() throws Exception {
     final var context = new GenericApplicationContext();
     context.setClassLoader(loader);
-    context.registerBean(TelescopeBridgeFields.class);
+    context.registerBean(TelescopeMapperFields.class);
     context.registerBeanDefinition("catalog", new RootBeanDefinition(type("Catalog")));
     context.registerBeanDefinition("labels", new RootBeanDefinition(type("Labels")));
     final var files = new InMemoryGeneratedFiles();

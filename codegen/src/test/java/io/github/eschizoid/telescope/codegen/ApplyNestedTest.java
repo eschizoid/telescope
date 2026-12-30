@@ -935,7 +935,7 @@ class ApplyNestedTest {
     final var array = sources.toArray(JavaFileObject[]::new);
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), array);
     assertTrue(plain.success(), plain::errorMessages);
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), array);
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), array);
     final var errors = new ArrayList<String>();
     final var notes = new ArrayList<String>();
     for (final var each : processed.diagnostics()) {

@@ -3,8 +3,8 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.services.Catalog;
 import io.github.eschizoid.telescope.quarkus.tests.services.Line;
 import io.github.eschizoid.telescope.quarkus.tests.services.LineChanges;
@@ -48,7 +48,7 @@ class FieldBeansTest {
       .addPackage(ShopMappers.class.getPackage())
       .addPackage(TagMappers.class.getPackage())
       .addAsServiceProvider(
-        BridgeProvider.class.getName(),
+        MapperProvider.class.getName(),
         Stream.concat(Stream.of(ShopMappers.PROVIDERS), Stream.of(TagMappers.PROVIDERS)).toArray(String[]::new)
       )
   );

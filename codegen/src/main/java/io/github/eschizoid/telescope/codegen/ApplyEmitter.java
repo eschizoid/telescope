@@ -123,7 +123,7 @@ final class ApplyEmitter {
    */
   @FunctionalInterface
   interface Readiness {
-    FieldRows.Ready of(VariableElement field, boolean last);
+    ChainReader.Ready of(VariableElement field, boolean last);
   }
 
   /** Takes {@code field}, initialised by an {@code apply} chain, to be written once it is ready. */
@@ -2528,7 +2528,7 @@ final class ApplyEmitter {
     final var sent = name(read.sent());
     final var out = new Source();
     if (!analysis.pkg().isEmpty()) out.line("package " + analysis.pkg() + ";").blank();
-    out.line("import io.github.eschizoid.telescope.conversion.BridgeProvider;");
+    out.line("import io.github.eschizoid.telescope.conversion.MapperProvider;");
     out.line("import io.github.eschizoid.telescope.conversion.Updater;");
     out.line("import java.util.List;").blank();
     out.line(
@@ -2538,13 +2538,13 @@ final class ApplyEmitter {
         read.label() +
         "}, so a container finds the field. */"
     );
-    out.line("public final class " + provider + " implements BridgeProvider {").blank();
+    out.line("public final class " + provider + " implements MapperProvider {").blank();
     out.line("  /** Called by {@code ServiceLoader}. */");
     out.line("  public " + provider + "() {}").blank();
     final var readable = !read.field().getModifiers().contains(Modifier.PRIVATE);
     method(out, "Class<?>", "sourceType", sent + ".class");
     method(out, "Class<?>", "targetType", held + ".class");
-    method(out, "Object", "bridge", analysis.simple() + ".CODE");
+    method(out, "Object", "code", analysis.simple() + ".CODE");
     method(out, "Class<?>", "declaringType", name(read.declaring()) + ".class");
     method(out, "String", "fieldName", readable ? "\"" + read.field().getSimpleName() + "\"" : "null");
     method(out, "Class<?>", "fieldType", readable ? "Updater.class" : "null");
@@ -2614,7 +2614,7 @@ final class ApplyEmitter {
   private static final Set<String> IMPORTED = Set.of(
     "ApplyChain",
     "ApplyCode",
-    "BridgeProvider",
+    "MapperProvider",
     "ChainValues",
     "Changes",
     "ContainerCopy",

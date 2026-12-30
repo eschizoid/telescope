@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static io.github.eschizoid.telescope.quarkus.tests.Refusals.refusedWith;
 import static org.assertj.core.api.Assertions.fail;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.askupdaters.Shelves;
 import io.quarkus.test.QuarkusExtensionTest;
 import org.junit.jupiter.api.DisplayName;
@@ -22,7 +22,7 @@ class UpdaterAskedAsMapperRefusedTest {
   @RegisterExtension
   static final QuarkusExtensionTest APP = new QuarkusExtensionTest()
     .withApplicationRoot(jar ->
-      jar.addPackage(Shelves.class.getPackage()).addAsServiceProvider(BridgeProvider.class.getName(), Shelves.PROVIDERS)
+      jar.addPackage(Shelves.class.getPackage()).addAsServiceProvider(MapperProvider.class.getName(), Shelves.PROVIDERS)
     )
     .assertException(failure -> {
       refusedWith(

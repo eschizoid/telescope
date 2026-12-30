@@ -371,7 +371,7 @@ class MapStrictCasesTest {
     final var plain = ProcessorHarness.compileFully(List.of(), List.of("-parameters"), sources);
     assertTrue(plain.success(), () -> id + " compiles without the processor: " + plain.errorMessages());
     final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of("-parameters"),
       sources
     );

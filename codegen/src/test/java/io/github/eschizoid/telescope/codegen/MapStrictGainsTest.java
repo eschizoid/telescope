@@ -69,7 +69,7 @@ class MapStrictGainsTest {
         sources.add(ProcessorHarness.source("m." + file.getKey(), "package m;\n" + HEADER + text));
       }
       final var compiled = ProcessorHarness.compileFully(
-        List.of(new BridgeProcessor()),
+        List.of(new MapperProcessor()),
         List.of(),
         sources.toArray(JavaFileObject[]::new)
       );
@@ -113,7 +113,7 @@ class MapStrictGainsTest {
       sources.add(ProcessorHarness.source("m." + file.getKey(), "package m;\n" + HEADER + file.getValue()));
     }
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sources.toArray(JavaFileObject[]::new)
     );
@@ -184,7 +184,7 @@ class MapStrictGainsTest {
       sources.add(ProcessorHarness.source("m." + file.getKey(), "package m;\n" + HEADER + file.getValue()));
     }
     return ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sources.toArray(JavaFileObject[]::new)
     );

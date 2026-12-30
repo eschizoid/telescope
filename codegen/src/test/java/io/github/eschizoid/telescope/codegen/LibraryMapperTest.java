@@ -48,8 +48,8 @@ class LibraryMapperTest {
   @Test
   @DisplayName("words naming a library's mappers compile and call the classes generated for them")
   void aLibraryWithItsGeneratedClasses() throws Exception {
-    final var library = jar("library", compiled(List.of(new BridgeProcessor()), List.of(), LIBRARY));
-    final var application = compiled(List.of(new BridgeProcessor()), classPath(library), APPLICATION);
+    final var library = jar("library", compiled(List.of(new MapperProcessor()), List.of(), LIBRARY));
+    final var application = compiled(List.of(new MapperProcessor()), classPath(library), APPLICATION);
     final var app = jar("app", application);
     assertEquals(RUN, run(library, app));
     assertEquals("[App_EACH, App_PRICED, App_WHOLE]", generated(application).toString());
@@ -71,7 +71,7 @@ class LibraryMapperTest {
   @DisplayName("words naming the mappers of a library compiled without the processor compile and run as they run")
   void aLibraryWithoutGeneratedClasses() throws Exception {
     final var library = jar("library", compiled(List.of(), List.of(), LIBRARY));
-    final var application = compiled(List.of(new BridgeProcessor()), classPath(library), APPLICATION);
+    final var application = compiled(List.of(new MapperProcessor()), classPath(library), APPLICATION);
     final var app = jar("app", application);
     assertEquals(RUN, run(library, app));
     assertEquals("[]", generated(application).toString());
@@ -89,9 +89,9 @@ class LibraryMapperTest {
     "a word naming a library's mapper that calls a bean its code cannot name is refused, saying to make it public"
   )
   void aBeanTheGeneratedCodeCannotName() throws Exception {
-    final var library = jar("library", compiled(List.of(new BridgeProcessor()), List.of(), LIBRARY));
+    final var library = jar("library", compiled(List.of(new MapperProcessor()), List.of(), LIBRARY));
     final var application = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       classPath(library),
       source(
         "lm.a.Hidden",

@@ -1,4 +1,4 @@
-package io.github.eschizoid.telescope.codegen.lombok.fixtures.subbridge;
+package io.github.eschizoid.telescope.codegen.lombok.fixtures.nested;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

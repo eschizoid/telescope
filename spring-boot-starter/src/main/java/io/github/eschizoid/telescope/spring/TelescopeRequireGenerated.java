@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.spring;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.LinkedHashSet;
@@ -41,9 +41,9 @@ public final class TelescopeRequireGenerated implements BeanFactoryPostProcessor
 
   @Override
   public void postProcessBeanFactory(final ConfigurableListableBeanFactory beanFactory) throws BeansException {
-    BridgeRegistry.initialiseRecorded(loader);
-    if (!Boolean.getBoolean(BridgeRegistry.REQUIRE_GENERATED)) return;
-    final var classes = new LinkedHashSet<>(BridgeRegistry.recordedClasses(loader));
+    MapperRegistry.initialiseRecorded(loader);
+    if (!Boolean.getBoolean(MapperRegistry.REQUIRE_GENERATED)) return;
+    final var classes = new LinkedHashSet<>(MapperRegistry.recordedClasses(loader));
     if (AutoConfigurationPackages.has(beanFactory)) {
       for (final var root : AutoConfigurationPackages.get(beanFactory)) classes.addAll(classesUnder(root));
     }

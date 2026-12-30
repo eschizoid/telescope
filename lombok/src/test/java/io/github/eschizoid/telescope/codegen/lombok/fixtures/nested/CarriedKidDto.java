@@ -1,14 +1,14 @@
-package io.github.eschizoid.telescope.codegen.lombok.fixtures.subbridge;
+package io.github.eschizoid.telescope.codegen.lombok.fixtures.nested;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Fixture: the first target of {@link TwinKid}. */
+/** Fixture: target side of {@link CarriedKid}. */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class TwinKidDto {
+public class CarriedKidDto {
 
   private String name;
 }

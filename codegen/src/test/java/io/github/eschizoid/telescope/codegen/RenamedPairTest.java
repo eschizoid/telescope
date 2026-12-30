@@ -195,7 +195,7 @@ class RenamedPairTest {
     final var runtime = ApplyColumns.run(ApplyColumns.loader(plain), "ro.Run", "run");
     assertTrue(runtime.startsWith("Mappers.RENAMED cannot fill y: A::z gives an A"), runtime);
     final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sources.toArray(JavaFileObject[]::new)
     );

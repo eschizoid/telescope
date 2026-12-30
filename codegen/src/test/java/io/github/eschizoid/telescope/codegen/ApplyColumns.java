@@ -44,7 +44,7 @@ final class ApplyColumns {
   ApplyColumns(final List<String> options, final JavaFileObject... sources) {
     final var plain = ProcessorHarness.compileFully(List.of(), options, sources);
     assertTrue(plain.success(), () -> "compiles without the processor: " + plain.errorMessages());
-    processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), options, sources);
+    processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), options, sources);
     assertTrue(processed.success(), () -> "compiles with the processor: " + processed.errorMessages());
     runtime = new Loader(plain);
     generated = new Loader(processed);

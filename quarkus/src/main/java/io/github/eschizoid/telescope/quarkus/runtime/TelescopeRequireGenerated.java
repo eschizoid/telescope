@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.quarkus.runtime;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -23,8 +23,8 @@ public final class TelescopeRequireGenerated {
 
   /** Refuses, through {@code loader}, the fields described above, when the property is set. */
   public static void atStartup(final ClassLoader loader) {
-    BridgeRegistry.initialiseRecorded(loader);
-    if (!Boolean.getBoolean(BridgeRegistry.REQUIRE_GENERATED)) return;
+    MapperRegistry.initialiseRecorded(loader);
+    if (!Boolean.getBoolean(MapperRegistry.REQUIRE_GENERATED)) return;
     final var listed = loader.getResource(CLASSES);
     if (listed == null) return;
     try (final var in = listed.openStream()) {

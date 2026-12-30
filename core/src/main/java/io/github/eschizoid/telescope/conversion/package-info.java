@@ -13,8 +13,8 @@
  *       io.github.eschizoid.telescope.conversion.Problem} and {@link
  *       io.github.eschizoid.telescope.conversion.Traced} — what {@code check} and {@code trace}
  *       answer.
- *   <li>The codegen-support seams the generated code calls: {@code BridgeFn}, {@code
- *       BridgeProvider}, {@code BridgeRegistry}, {@code ContainerCopy} and its {@code Policy} SPI,
+ *   <li>The codegen-support seams the generated code calls: {@code MapperCode}, {@code
+ *       MapperProvider}, {@code MapperRegistry}, {@code ContainerCopy} and its {@code Policy} SPI,
  *       {@code ProxyResolver}, {@code FromMapProvider}.
  * </ul>
  */

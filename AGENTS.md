@@ -112,7 +112,7 @@ so on the module path no application compiles against it.
   passes three quarters of the smallest power of two at least `n`, so 13 to 16 resize and 17 does not. Use
   `HashSet.newHashSet(n)` and its siblings. `ArrayList(n)` is an element count.
 - **Generated code reads each source property once.** Reading twice runs a defensive-copy getter twice and resolves a
-  lazy proxy twice. Hoist the read into a local; `BridgeProcessor.withPrelude` is the idiom.
+  lazy proxy twice. Hoist the read into a local; `MapperProcessor.withPrelude` is the idiom.
 - **`visitWhile` is the traversal that stops.** `getAll` and `visitWhile` enumerate the same focuses; anything that
   answers with one focus rides `visitWhile`. `FoldLaws` holds the two equal.
 - **A processor must not read Lombok's members in round one.** They may not exist yet. See

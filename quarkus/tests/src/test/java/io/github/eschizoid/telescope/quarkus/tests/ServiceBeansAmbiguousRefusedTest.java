@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static io.github.eschizoid.telescope.quarkus.tests.Refusals.refusedWith;
 import static org.assertj.core.api.Assertions.fail;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.services.Catalog;
 import io.github.eschizoid.telescope.quarkus.tests.services.ShopMappers;
 import io.quarkus.test.QuarkusExtensionTest;
@@ -24,7 +24,7 @@ class ServiceBeansAmbiguousRefusedTest {
       jar
         .addClasses(TwoCatalogs.class)
         .addPackage(ShopMappers.class.getPackage())
-        .addAsServiceProvider(BridgeProvider.class.getName(), ShopMappers.PROVIDERS)
+        .addAsServiceProvider(MapperProvider.class.getName(), ShopMappers.PROVIDERS)
     )
     .assertException(
       refusedWith(

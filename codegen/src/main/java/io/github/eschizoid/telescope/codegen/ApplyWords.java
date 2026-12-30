@@ -18,7 +18,7 @@ import com.sun.source.util.Trees;
 import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
-import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
+import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.RefusalLayout;
 import java.util.ArrayList;
@@ -53,7 +53,7 @@ import javax.lang.model.util.Types;
  */
 final class ApplyWords {
 
-  private static final String TELESCOPE_FQN = FieldRows.TELESCOPE_FQN;
+  private static final String TELESCOPE_FQN = ChainReader.TELESCOPE_FQN;
   private static final String UPDATER_FQN = "io.github.eschizoid.telescope.conversion.Updater";
   private static final Set<String> WORDS = Set.of(
     "set",
@@ -111,7 +111,7 @@ final class ApplyWords {
     TypeElement held,
     List<Word> words,
     List<ApplyRules.Protect> protects,
-    List<ExceptRules.Named<TypeMirror>> excepts,
+    List<IgnoringRules.Named<TypeMirror>> excepts,
     String keyHeld,
     String keySent,
     List<String> kinds,
@@ -191,12 +191,12 @@ final class ApplyWords {
    * classes.
    */
   static boolean applyField(final Trees trees, final VariableElement field) {
-    if (!FieldRows.mapperTyped(field)) return false;
+    if (!ChainReader.mapperTyped(field)) return false;
     final var path = trees.getPath(field);
     if (path == null || !(path.getLeaf() instanceof VariableTree variable)) return false;
     final var calls = calls(variable.getInitializer());
     if (calls == null) return false;
-    if (FieldRows.startsAtTelescope(path.getCompilationUnit(), field, calls.getFirst())) return true;
+    if (ChainReader.startsAtTelescope(path.getCompilationUnit(), field, calls.getFirst())) return true;
     // Any other way of writing the call, javac's resolution decides.
     return (
       trees.getElement(new TreePath(path, calls.getFirst())) instanceof ExecutableElement start &&
@@ -236,7 +236,7 @@ final class ApplyWords {
     final var calls = calls(variable.getInitializer());
     if (calls == null) return null;
     final var unit = trees.getPath(field).getCompilationUnit();
-    final var rows = new FieldRows(env, trees);
+    final var rows = new ChainReader(env, trees);
     final var enclosing = (TypeElement) field.getEnclosingElement();
     final var sent = rows.classLiteralByName(unit, calls.getFirst().getArguments().getFirst(), enclosing);
     final var held = rows.classLiteralByName(unit, calls.get(1).getArguments().getFirst(), enclosing);
@@ -276,7 +276,7 @@ final class ApplyWords {
     else if (tree instanceof MemberSelectTree select) {
       simple = select.getIdentifier().toString();
       final var unit = trees.getPath(from).getCompilationUnit();
-      owner = new FieldRows(env, trees).typeByName(
+      owner = new ChainReader(env, trees).typeByName(
         unit,
         select.getExpression().toString(),
         (TypeElement) from.getEnclosingElement()
@@ -314,7 +314,7 @@ final class ApplyWords {
     final var held = classLiteral(unit, calls.get(1).getArguments().getFirst());
     final var words = new ArrayList<Word>();
     final var protects = new ArrayList<ApplyRules.Protect>();
-    final var excepts = new ArrayList<ExceptRules.Named<TypeMirror>>();
+    final var excepts = new ArrayList<IgnoringRules.Named<TypeMirror>>();
     final var kinds = new ArrayList<String>();
     final var givens = new ArrayList<Given>();
     final var errors = new ArrayList<String>();
@@ -373,7 +373,7 @@ final class ApplyWords {
               );
             }
             excepts.add(
-              new ExceptRules.Named<>(
+              new IgnoringRules.Named<>(
                 owner.asType(),
                 property(method, owner),
                 owner.getSimpleName() + "::" + ref.getName()

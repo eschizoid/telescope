@@ -180,7 +180,7 @@ class MapChainProcessorTest {
     sources.add(ProcessorHarness.source("shop.OrderMappers", mappers));
     sources.addAll(List.of(extra));
     return ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sources.toArray(JavaFileObject[]::new)
     );
@@ -1056,7 +1056,7 @@ class MapChainProcessorTest {
       )
     );
     return ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sources.toArray(JavaFileObject[]::new)
     );
@@ -1176,7 +1176,7 @@ class MapChainProcessorTest {
       )
     );
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sources.toArray(JavaFileObject[]::new)
     );
@@ -1208,7 +1208,7 @@ class MapChainProcessorTest {
   @DisplayName("a chain over a recursive type converts its own pair below it through itself, and is not refused")
   void recursivePairIsTheChainsOwn() {
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       ProcessorHarness.source(
         "shop.Node",
@@ -1238,7 +1238,7 @@ class MapChainProcessorTest {
   @DisplayName("a class's own map method starts no chain, whatever its field")
   void ownMapIsLeftAlone() {
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       ProcessorHarness.source("shop.A", "package shop; public record A(String name) {}"),
       ProcessorHarness.source("shop.B", "package shop; public record B(String name) {}"),
@@ -1275,7 +1275,7 @@ class MapChainProcessorTest {
   )
   void chainFormsAreReadOrWarned() {
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       ProcessorHarness.source("shop.A", "package shop; public record A(String name) {}"),
       ProcessorHarness.source("shop.B1", "package shop; public record B1(String name) {}"),
@@ -1334,7 +1334,7 @@ class MapChainProcessorTest {
 
   /** A status and its view, an order holding them, and the mappers {@code mappers} declares. */
   private static ProcessorHarness.Compilation enums(final String mappers) {
-    return ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), enumSources(mappers));
+    return ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), enumSources(mappers));
   }
 
   private static JavaFileObject[] enumSources(final String mappers) {
@@ -1562,7 +1562,7 @@ class MapChainProcessorTest {
       )
     );
     final var elsewhere = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       sources.toArray(JavaFileObject[]::new)
     );

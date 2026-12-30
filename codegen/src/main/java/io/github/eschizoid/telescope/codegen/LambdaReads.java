@@ -844,7 +844,7 @@ final class LambdaReads {
   private VariableElement mapperField(final ExpressionTree receiver) {
     return trees.getElement(TreePath.getPath(unit, receiver)) instanceof VariableElement variable &&
       variable.getKind() == ElementKind.FIELD &&
-      FieldRows.mapperTyped(variable)
+      ChainReader.mapperTyped(variable)
       ? variable
       : null;
   }

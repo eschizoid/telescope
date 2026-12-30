@@ -367,7 +367,7 @@ class ChainRefusalWordsTest {
         }
       );
       final var processed = ProcessorHarness.compileFully(
-        List.of(new BridgeProcessor()),
+        List.of(new MapperProcessor()),
         List.of(),
         CrossPathCorpusTest.sourcesOf(q, files)
       );

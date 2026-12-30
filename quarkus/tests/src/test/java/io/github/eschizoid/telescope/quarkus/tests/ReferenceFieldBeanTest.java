@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.quarkus.tests.references.Item;
 import io.github.eschizoid.telescope.quarkus.tests.references.ItemChanges;
@@ -31,7 +31,7 @@ class ReferenceFieldBeanTest {
     .withApplicationRoot(jar ->
       jar
         .addPackage(ItemMappers.class.getPackage())
-        .addAsServiceProvider(BridgeProvider.class.getName(), ItemMappers.PROVIDERS)
+        .addAsServiceProvider(MapperProvider.class.getName(), ItemMappers.PROVIDERS)
     )
     .overrideConfigKey("quarkus.datasource.db-kind", "h2")
     .overrideConfigKey("quarkus.datasource.jdbc.url", "jdbc:h2:mem:references;DB_CLOSE_DELAY=-1")

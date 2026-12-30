@@ -7,7 +7,7 @@ import java.util.function.Predicate;
 
 /**
  * Which source properties left under their own name have nowhere to be written, decided once for
- * the runtime mapper and the bridge processor.
+ * the runtime mapper and the processor.
  *
  * <p>A source property no row reads pairs with the target property of its own name. When a row
  * reading another source property writes that target, as a rename onto it does, the kept property

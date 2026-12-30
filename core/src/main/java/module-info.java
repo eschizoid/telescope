@@ -54,14 +54,14 @@ module io.github.eschizoid.telescope {
 
   // The code generated for a mapper field registers itself through this SPI, so the field's chain
   // finds it by its class and pair, regardless of the package it was emitted in.
-  uses io.github.eschizoid.telescope.conversion.BridgeProvider;
+  uses io.github.eschizoid.telescope.conversion.MapperProvider;
 
   // A generated @FromMap binder registers itself through this SPI, so fromMap can tell a type with
   // a binder from one without, whichever compilation produced it and in a native image.
   uses io.github.eschizoid.telescope.conversion.FromMapProvider;
 
   // A module that knows more about a container than core does, such as whether a persistence
-  // provider has loaded it, replaces how every mapper and bridge copies and refills one.
+  // provider has loaded it, replaces how every mapper and generated class copies and refills one.
   uses io.github.eschizoid.telescope.conversion.ContainerCopy.Policy;
 
   // A module that knows a persistence provider's proxies resolves one to the entity class it stands

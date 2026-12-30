@@ -6,13 +6,13 @@ import lombok.NoArgsConstructor;
 
 /**
  * Fixture: a {@code @Data} source whose getters only Lombok writes, mapped by {@link
- * LombokFieldMappers#USER}. Its words name {@code FieldBridgedLombokUser::getLogin}, which resolves
+ * LombokFieldMappers#USER}. Its words name {@code FieldMappedLombokUser::getLogin}, which resolves
  * only once Lombok has patched the class.
  */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class FieldBridgedLombokUser {
+public class FieldMappedLombokUser {
 
   private String login;
   private String email;

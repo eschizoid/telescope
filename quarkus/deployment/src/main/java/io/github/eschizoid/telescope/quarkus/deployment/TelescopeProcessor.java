@@ -1,11 +1,11 @@
 package io.github.eschizoid.telescope.quarkus.deployment;
 
 import io.github.eschizoid.telescope.MapChain;
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.FromMapProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.ProxyResolver;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
@@ -91,7 +91,7 @@ public class TelescopeProcessor {
   // the generated @FromMap binders, and telescope-jpa's container policy and proxy resolver.
   // A Quarkus native image finds no provider the build does not register.
   private static final List<String> SERVICES = List.of(
-    BridgeProvider.class.getName(),
+    MapperProvider.class.getName(),
     FromMapProvider.class.getName(),
     ContainerCopy.Policy.class.getName(),
     ProxyResolver.class.getName(),
@@ -146,7 +146,7 @@ public class TelescopeProcessor {
   ) {
     final var points = mapperPoints(registration.getInjectionPoints());
     final var resolver = registration.getBeanProcessor().getBeanDeployment().getBeanResolver();
-    final var fields = BridgeRegistry.fields(Thread.currentThread().getContextClassLoader());
+    final var fields = MapperRegistry.fields(Thread.currentThread().getContextClassLoader());
     for (final var named : beanNames(fields, index.getIndex()).entrySet()) {
       final var provider = named.getKey();
       final var name = named.getValue();
@@ -175,32 +175,32 @@ public class TelescopeProcessor {
 
   /**
    * The name of each of {@code fields}' beans: the fields of classes in {@code index} are named
-   * among themselves by {@link BridgeRegistry#beanNames}, after the field as its class writes it,
+   * among themselves by {@link MapperRegistry#beanNames}, after the field as its class writes it,
    * {@code OrderMappers.EDITS}, where no other of them gives that name, and by its class's binary
    * name, {@code shop.OrderMappers.EDITS}, where one does. Any other field takes the name as its
    * class writes it where neither a field of the index nor another field outside it takes that
    * name, and its binary name where one does, so a module the application does not use renames none
    * of the application's beans. Iterates in the order of {@code fields}.
    */
-  static Map<BridgeProvider, String> beanNames(final List<BridgeProvider> fields, final IndexView index) {
-    final var indexed = new ArrayList<BridgeProvider>();
+  static Map<MapperProvider, String> beanNames(final List<MapperProvider> fields, final IndexView index) {
+    final var indexed = new ArrayList<MapperProvider>();
     final var outside = new HashMap<String, Integer>();
     for (final var field : fields) {
       if (index.getClassByName(DotName.createSimple(field.declaringType())) != null) indexed.add(field);
-      else outside.merge(BridgeRegistry.beanName(field), 1, Integer::sum);
+      else outside.merge(MapperRegistry.beanName(field), 1, Integer::sum);
     }
-    final var own = BridgeRegistry.beanNames(indexed);
+    final var own = MapperRegistry.beanNames(indexed);
     final var taken = new HashSet<>(own.values());
-    final var names = new LinkedHashMap<BridgeProvider, String>();
+    final var names = new LinkedHashMap<MapperProvider, String>();
     for (final var field : fields) {
-      final var simple = BridgeRegistry.beanName(field);
+      final var simple = MapperRegistry.beanName(field);
       names.put(
         field,
         own.containsKey(field)
           ? own.get(field)
           : outside.get(simple) == 1 && !taken.contains(simple)
             ? simple
-            : BridgeRegistry.fullBeanName(field)
+            : MapperRegistry.fullBeanName(field)
       );
     }
     return names;
@@ -289,7 +289,7 @@ public class TelescopeProcessor {
 
   // The field's declared type as declaring records it, or the provider's raw type over its pair
   // where declaring is unknown or holds no such field.
-  private static Type declaredType(final BridgeProvider provider, final ClassInfo declaring) {
+  private static Type declaredType(final MapperProvider provider, final ClassInfo declaring) {
     final var field = declaring == null ? null : declaring.field(provider.fieldName());
     if (field != null) return field.type();
     return ParameterizedType.create(
@@ -374,7 +374,7 @@ public class TelescopeProcessor {
    */
   @BuildStep
   void recordedClasses(final BuildProducer<ReflectiveClassBuildItem> reflective) {
-    final var names = BridgeRegistry.recordedClasses(Thread.currentThread().getContextClassLoader());
+    final var names = MapperRegistry.recordedClasses(Thread.currentThread().getContextClassLoader());
     if (names.isEmpty()) return;
     reflective.produce(
       ReflectiveClassBuildItem.builder(names)
@@ -409,8 +409,8 @@ public class TelescopeProcessor {
   ) {
     final var resolver = discovered.getBeanResolver();
     final var missing = new ArrayList<String>();
-    List<BridgeProvider> providers = null;
-    Map<BridgeProvider, String> beanNames = null;
+    List<MapperProvider> providers = null;
+    Map<MapperProvider, String> beanNames = null;
     for (final var point : discovered.getInjectionPoints()) {
       if (point.isDelegate() || point.isProgrammaticLookup()) continue;
       final var type = point.getRequiredType();
@@ -435,7 +435,7 @@ public class TelescopeProcessor {
       final var target = simpleName(arguments.get(1).name());
       final var asked = simpleName(type.name()) + "<" + source + ", " + target + ">";
       if (providers == null) {
-        providers = BridgeRegistry.fields(Thread.currentThread().getContextClassLoader());
+        providers = MapperRegistry.fields(Thread.currentThread().getContextClassLoader());
         // The names fieldBeans gives the beans, over the same fields.
         beanNames = beanNames(providers, index.getIndex());
       }
@@ -483,7 +483,7 @@ public class TelescopeProcessor {
         arguments.get(0).name(),
         arguments.get(1).name()
       )) {
-        names.add(BridgeRegistry.fullBeanName(each));
+        names.add(MapperRegistry.fullBeanName(each));
         named.add(beanNames.get(each));
         final var fieldType = each.fieldType().getSimpleName() + "<" + source + ", " + target + ">";
         shared |= held.contains(fieldType);
@@ -576,19 +576,19 @@ public class TelescopeProcessor {
    * The mapper fields among {@code providers} converting {@code source} to {@code target} that are
    * declared as another mapper type than {@code asked}, sorted by the binary name of the field.
    */
-  static List<BridgeProvider> fieldsOfAnotherType(
-    final List<BridgeProvider> providers,
+  static List<MapperProvider> fieldsOfAnotherType(
+    final List<MapperProvider> providers,
     final DotName asked,
     final DotName source,
     final DotName target
   ) {
-    final var found = new ArrayList<BridgeProvider>();
+    final var found = new ArrayList<MapperProvider>();
     for (final var provider : providers) {
       if (!provider.sourceType().getName().equals(source.toString())) continue;
       if (!provider.targetType().getName().equals(target.toString())) continue;
       if (!provider.fieldType().getName().equals(asked.toString())) found.add(provider);
     }
-    found.sort(Comparator.comparing(BridgeRegistry::fullBeanName));
+    found.sort(Comparator.comparing(MapperRegistry::fullBeanName));
     return found;
   }
 

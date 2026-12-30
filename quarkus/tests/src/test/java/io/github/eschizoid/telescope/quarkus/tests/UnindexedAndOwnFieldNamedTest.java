@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.ownlabels.AppLabels;
 import io.github.eschizoid.telescope.quarkus.tests.unindexed.NamedLabels;
 import io.quarkus.test.QuarkusExtensionTest;
@@ -23,7 +23,7 @@ class UnindexedAndOwnFieldNamedTest {
     jar
       .addClasses(NamedLabels.class)
       .addPackage(AppLabels.class.getPackage())
-      .addAsServiceProvider(BridgeProvider.class.getName(), AppLabels.PROVIDERS)
+      .addAsServiceProvider(MapperProvider.class.getName(), AppLabels.PROVIDERS)
   );
 
   @Inject

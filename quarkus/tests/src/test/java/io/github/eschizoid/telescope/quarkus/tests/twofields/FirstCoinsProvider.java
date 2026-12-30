@@ -1,13 +1,13 @@
 package io.github.eschizoid.telescope.quarkus.tests.twofields;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 
 /**
  * A provider recording a field of {@link FirstCoins} for {@code Coin -> CoinDto}, as a compilation
  * that never saw the other field's would.
  */
-public final class FirstCoinsProvider implements BridgeProvider {
+public final class FirstCoinsProvider implements MapperProvider {
 
   /** Made by ServiceLoader. */
   public FirstCoinsProvider() {}
@@ -38,7 +38,7 @@ public final class FirstCoinsProvider implements BridgeProvider {
   }
 
   @Override
-  public Object bridge() {
+  public Object code() {
     return "no bridge";
   }
 }

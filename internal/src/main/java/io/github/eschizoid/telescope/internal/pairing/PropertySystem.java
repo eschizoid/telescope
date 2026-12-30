@@ -320,7 +320,7 @@ public interface PropertySystem<T> {
    * <p>Java forbids two constructors with one erasure, so there is at most one to find. It counts
    * where it is public and the class can be built at all, which is decided before this is asked:
    * the constructor is the alternative to a no-argument one on the same class, so whatever reaches
-   * that class reaches this constructor with it. A generated bridge names the class in the same
+   * that class reaches this constructor with it. A generated class names the class in the same
    * allocation either way, and the reflective path binds both constructors through the same lookup.
    */
   T comparatorParameter(T impl, List<T> arguments);

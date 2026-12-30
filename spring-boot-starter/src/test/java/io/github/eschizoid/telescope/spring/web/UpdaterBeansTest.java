@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.codegen.BridgeProcessor;
+import io.github.eschizoid.telescope.codegen.MapperProcessor;
 import io.github.eschizoid.telescope.codegen.ProcessorHarness;
 import io.github.eschizoid.telescope.conversion.Updater;
 import java.io.IOException;
@@ -77,7 +77,7 @@ class UpdaterBeansTest {
   @BeforeAll
   static void compile() throws IOException {
     final var compilation = ProcessorHarness.compileFully(
-      List.<Processor>of(new BridgeProcessor()),
+      List.<Processor>of(new MapperProcessor()),
       List.of(),
       MODEL.toArray(JavaFileObject[]::new)
     );

@@ -1,8 +1,8 @@
 package io.github.eschizoid.telescope.spring;
 
 import io.github.eschizoid.telescope.MapChain;
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
+import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
 import java.lang.System.Logger;
@@ -61,16 +61,16 @@ import org.springframework.core.ResolvableType;
  * and nothing where the application has no field. An AOT-processed context, which leaves this
  * registrar out, logs nothing.
  */
-public final class TelescopeBridgeFields
+public final class TelescopeMapperFields
   implements BeanDefinitionRegistryPostProcessor, BeanClassLoaderAware, BeanRegistrationAotProcessor
 {
 
-  private static final Logger LOGGER = System.getLogger(TelescopeBridgeFields.class.getName());
+  private static final Logger LOGGER = System.getLogger(TelescopeMapperFields.class.getName());
 
-  private ClassLoader loader = TelescopeBridgeFields.class.getClassLoader();
+  private ClassLoader loader = TelescopeMapperFields.class.getClassLoader();
 
   /** Default constructor invoked by Spring's bean factory. */
-  public TelescopeBridgeFields() {}
+  public TelescopeMapperFields() {}
 
   @Override
   public void setBeanClassLoader(final ClassLoader classLoader) {
@@ -81,19 +81,19 @@ public final class TelescopeBridgeFields
   public void postProcessBeanDefinitionRegistry(final BeanDefinitionRegistry registry) throws BeansException {
     final var lines = new StringBuilder();
     final var packages = applicationPackages(registry);
-    for (final var named : beanNames(BridgeRegistry.fields(loader), registry).entrySet()) {
+    for (final var named : beanNames(MapperRegistry.fields(loader), registry).entrySet()) {
       final var provider = named.getKey();
       final var name = named.getValue();
       lines.append("\n  ").append(name).append(" (").append(provider.sourceType().getSimpleName());
       lines.append(" → ").append(provider.targetType().getSimpleName()).append(')');
       for (final var service : provider.services())
         lines.append(", handed the ").append(service.getSimpleName()).append(" bean");
-      final var definition = new RootBeanDefinition(TelescopeBridgeFields.class);
+      final var definition = new RootBeanDefinition(TelescopeMapperFields.class);
       definition.setTargetType(
         ResolvableType.forClassWithGenerics(provider.fieldType(), provider.sourceType(), provider.targetType())
       );
       final var arguments = definition.getConstructorArgumentValues();
-      arguments.addIndexedArgumentValue(0, BridgeRegistry.fullBeanName(provider));
+      arguments.addIndexedArgumentValue(0, MapperRegistry.fullBeanName(provider));
       definition.setAutowireMode(AutowireCapableBeanFactory.AUTOWIRE_CONSTRUCTOR);
       definition.setLazyInit(provider.services().isEmpty() || !inside(provider, packages));
       if (provider.services().isEmpty()) {
@@ -103,7 +103,7 @@ public final class TelescopeBridgeFields
         arguments.addIndexedArgumentValue(1, name);
       }
       registry.registerBeanDefinition(name, definition);
-      final var full = BridgeRegistry.fullBeanName(provider);
+      final var full = MapperRegistry.fullBeanName(provider);
       if (!full.equals(name)) registry.registerAlias(name, full);
     }
     if (!lines.isEmpty()) LOGGER.log(Level.INFO, () -> "Mapper beans:" + lines);
@@ -112,34 +112,34 @@ public final class TelescopeBridgeFields
   /**
    * The name of each of {@code fields}' beans. Where {@code factory} records the application's
    * auto-configuration packages, the fields of classes in them or below are the application's own,
-   * named among themselves by {@link BridgeRegistry#beanNames}: after the field as its class writes
+   * named among themselves by {@link MapperRegistry#beanNames}: after the field as its class writes
    * it where no other of them gives that name, and by its class's binary name where one does. Any
    * other field, as one of a library, takes the name as its class writes it where neither a field
    * of the application nor another such field takes that name, and its binary name where one does,
    * so a library renames none of the application's beans. Where {@code factory} records none, every
-   * field is named by {@link BridgeRegistry#beanNames}. Iterates in the order of {@code fields}.
+   * field is named by {@link MapperRegistry#beanNames}. Iterates in the order of {@code fields}.
    */
-  static Map<BridgeProvider, String> beanNames(final List<BridgeProvider> fields, final Object factory) {
+  static Map<MapperProvider, String> beanNames(final List<MapperProvider> fields, final Object factory) {
     final var packages = applicationPackages(factory);
-    if (packages == null) return BridgeRegistry.beanNames(fields);
-    final var own = new ArrayList<BridgeProvider>();
+    if (packages == null) return MapperRegistry.beanNames(fields);
+    final var own = new ArrayList<MapperProvider>();
     final var others = new HashMap<String, Integer>();
     for (final var field : fields) {
       if (inside(field, packages)) own.add(field);
-      else others.merge(BridgeRegistry.beanName(field), 1, Integer::sum);
+      else others.merge(MapperRegistry.beanName(field), 1, Integer::sum);
     }
-    final var named = BridgeRegistry.beanNames(own);
+    final var named = MapperRegistry.beanNames(own);
     final var taken = new HashSet<>(named.values());
-    final var names = new LinkedHashMap<BridgeProvider, String>();
+    final var names = new LinkedHashMap<MapperProvider, String>();
     for (final var field : fields) {
-      final var simple = BridgeRegistry.beanName(field);
+      final var simple = MapperRegistry.beanName(field);
       names.put(
         field,
         named.containsKey(field)
           ? named.get(field)
           : others.get(simple) == 1 && !taken.contains(simple)
             ? simple
-            : BridgeRegistry.fullBeanName(field)
+            : MapperRegistry.fullBeanName(field)
       );
     }
     return names;
@@ -153,7 +153,7 @@ public final class TelescopeBridgeFields
 
   // Whether field's class is the application's own: in one of packages or below, or anywhere where
   // packages is null, since then nothing tells a library's field apart.
-  private static boolean inside(final BridgeProvider field, final List<String> packages) {
+  private static boolean inside(final MapperProvider field, final List<String> packages) {
     if (packages == null) return true;
     final var in = field.declaringType().getPackageName();
     return packages.stream().anyMatch(root -> in.equals(root) || in.startsWith(root + "."));
@@ -219,7 +219,7 @@ public final class TelescopeBridgeFields
     return ServiceNeeds.withServices(mapper, values);
   }
 
-  private static BridgeProvider providerOf(final String field, final ConfigurableListableBeanFactory factory) {
+  private static MapperProvider providerOf(final String field, final ConfigurableListableBeanFactory factory) {
     final var dot = field.lastIndexOf('.');
     final Class<?> declaring;
     try {
@@ -227,7 +227,7 @@ public final class TelescopeBridgeFields
     } catch (final ClassNotFoundException e) {
       throw new IllegalStateException("The class of the mapper field " + field + " cannot be loaded", e);
     }
-    final var provider = BridgeRegistry.field(declaring, field.substring(dot + 1));
+    final var provider = MapperRegistry.field(declaring, field.substring(dot + 1));
     if (provider == null) throw new IllegalStateException(
       "No mapper field provider records " + field + "; re-run telescope-codegen"
     );

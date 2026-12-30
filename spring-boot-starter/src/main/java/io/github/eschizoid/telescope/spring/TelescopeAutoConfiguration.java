@@ -20,14 +20,14 @@ public class TelescopeAutoConfiguration {
 
   /**
    * Registers a bean of each mapper field, of the field's own type and, where its rows call a
-   * service, bound to the context's beans, as {@link TelescopeBridgeFields} describes. Static, so
+   * service, bound to the context's beans, as {@link TelescopeMapperFields} describes. Static, so
    * it runs before the other beans' definitions are read.
    *
    * @return the registrar
    */
   @Bean
-  public static TelescopeBridgeFields telescopeBridgeFields() {
-    return new TelescopeBridgeFields();
+  public static TelescopeMapperFields telescopeMapperFields() {
+    return new TelescopeMapperFields();
   }
 
   /**

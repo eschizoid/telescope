@@ -122,7 +122,7 @@ class ImageMetadataTest {
     for (var i = 0; i < TYPES.size(); i += 2) sources.add(ProcessorHarness.source(TYPES.get(i), TYPES.get(i + 1)));
     for (var i = 0; i < extra.length; i += 2) sources.add(ProcessorHarness.source(extra[i], extra[i + 1]));
     final var compilation = ProcessorHarness.compile(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       options,
       sources.toArray(JavaFileObject[]::new)
     );

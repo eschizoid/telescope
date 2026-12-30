@@ -72,7 +72,7 @@ class EntryFormsTest {
   @DisplayName("a chain gets its generated code however its entry is written")
   void generated(final String form, final String text) {
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       ProcessorHarness.source("x.C", "package x;\n\n" + text)
     );
@@ -86,7 +86,7 @@ class EntryFormsTest {
   )
   void mapStrictAloneIsChecked() {
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       ProcessorHarness.source(
         "x.C",

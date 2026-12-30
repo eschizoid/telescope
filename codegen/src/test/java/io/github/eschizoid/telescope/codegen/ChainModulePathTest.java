@@ -239,7 +239,7 @@ class ChainModulePathTest {
   }
 
   /** The service a generated mapper's provider is registered under. */
-  private static final String SERVICE = "io.github.eschizoid.telescope.conversion.BridgeProvider";
+  private static final String SERVICE = "io.github.eschizoid.telescope.conversion.MapperProvider";
 
   /**
    * An application module compiled with the processor: two chains, each declared as a field of a
@@ -248,7 +248,7 @@ class ChainModulePathTest {
    */
   private static ProcessorHarness.Compilation compileGenerated(final String directives) {
     return ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of("--module-path", ModuleLayers.modulePath()),
       ProcessorHarness.source(
         "module-info",

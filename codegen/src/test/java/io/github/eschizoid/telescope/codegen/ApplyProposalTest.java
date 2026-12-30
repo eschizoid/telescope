@@ -69,7 +69,7 @@ class ApplyProposalTest {
   /** Asserts {@code broken} is refused, on both paths, in {@code words}. */
   private static void refused(final String broken, final String words) {
     final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       ProcessorHarness.source("fix.C", broken)
     );

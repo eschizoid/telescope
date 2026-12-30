@@ -68,7 +68,7 @@ class MapStrictTest {
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
     assertTrue(plain.success(), () -> "compiles without the processor: " + plain.errorMessages());
     final var runtime = ApplyColumns.run(ApplyColumns.loader(plain), "all.Job", "run");
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sources);
     final var errors = errors(processed);
     if (!errors.isEmpty()) return new Said("error: " + String.join("\nerror: ", errors), runtime);
     return new Said(ApplyColumns.run(ApplyColumns.loader(processed), "all.Job", "run"), runtime);
@@ -206,7 +206,7 @@ class MapStrictTest {
   /** The processor's notes about {@code mapStrict} for the clinic's classes and {@code mappers}. */
   private static List<String> notes(final String mappers) {
     final var compiled = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
+      List.of(new MapperProcessor()),
       List.of(),
       ProcessorHarness.source("all.Model", HEAD + CLINIC_MODEL),
       ProcessorHarness.source("all.Job", HEAD + "public interface Job {\n" + mappers + "\n}\n")

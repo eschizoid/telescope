@@ -208,7 +208,7 @@ class ChainJavaBaseContainersTest {
     final Map<String, String> kinds
   ) throws ReflectiveOperationException {
     final var targets = kinds.keySet();
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sourcesOf(q, files));
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sourcesOf(q, files));
     final var generated = new LinkedHashMap<String, String>();
     for (final var error : processed.errors()) {
       final var uri = String.valueOf(error.getSource() == null ? "" : error.getSource().toUri());
@@ -241,7 +241,7 @@ class ChainJavaBaseContainersTest {
       final var again = generated.isEmpty()
         ? processed
         : ProcessorHarness.compileFully(
-            List.of(new BridgeProcessor()),
+            List.of(new MapperProcessor()),
             List.of(),
             sourcesOf(q, kept.toArray(String[]::new))
           );

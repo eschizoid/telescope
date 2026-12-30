@@ -44,7 +44,7 @@ import javax.tools.Diagnostic;
 
 /**
  * Shared machinery for the telescope annotation processors ({@link FocusProcessor}, {@link
- * BeanFocusProcessor}, {@link BridgeProcessor}, and any out-of-tree extensions such as the {@code
+ * BeanFocusProcessor}, {@link MapperProcessor}, and any out-of-tree extensions such as the {@code
  * telescope-lombok} module's {@code LombokFocusProcessor}): generated-source emission, the
  * bean-style navigator emit pipeline ({@link #emitBeanNavigator}), and the {@code javax.lang.model}
  * probes (setter/builder discovery, no-arg-constructor and static-factory checks, name casing,
@@ -71,7 +71,7 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
    * paths also refuse a component or property type of a kind they do not model: a navigator is
    * written only after {@link #isEmittableAsTypedConstant} accepts every component or property
    * type, and the map binder refuses a type the shared value classification calls unsupported. The
-   * bridge and mapper processors run neither check, so a type kind they do not model takes
+   * generated class and mapper processors run neither check, so a type kind they do not model takes
    * whichever branch their code has for an unrecognised shape.
    */
   @Override
@@ -420,7 +420,8 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
   }
 
   // The directly-declared public static no-arg builder() factory on `type`, or null. Only used to
-  // detect builder-style classes for the @BeanFocus / Lombok @Builder path and for the bridge
+  // detect builder-style classes for the @BeanFocus / Lombok @Builder path and for the generated
+  // class
   // processor; if a future processor needs a different name, generalize back to taking a String.
   protected static ExecutableElement staticBuilderMethod(final TypeElement type) {
     for (final var m : ElementFilter.methodsIn(type.getEnclosedElements())) {
@@ -493,8 +494,8 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
    * The strategy an unhinted rebuild of {@code type} takes, as {@link BeanWriteStrategy#auto}
    * decides it from this world's view of the bean. {@code hasSetters} is the caller's, since it
    * turns on which no-arg constructor the generated code can call: a navigator emitted beside the
-   * bean reaches any non-private one, a bridge reaches a public one or one declared in the package
-   * it is emitted into.
+   * bean reaches any non-private one, a generated class reaches a public one or one declared in the
+   * package it is emitted into.
    */
   Optional<BeanWriteStrategy> autoBeanStrategy(
     final TypeElement type,
@@ -1009,7 +1010,7 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
 
   /**
    * True when {@code element} (or any of its enclosed fields) carries any of {@link
-   * #LOMBOK_SYNTHESIZING_ANNOTATIONS}. Used by {@code BridgeProcessor} to decide whether emission
+   * #LOMBOK_SYNTHESIZING_ANNOTATIONS}. Used by {@code MapperProcessor} to decide whether emission
    * must be round-deferred. Probed via string FQN, so a graceful {@code false} is returned when
    * Lombok isn't on the consumer's classpath at all.
    *

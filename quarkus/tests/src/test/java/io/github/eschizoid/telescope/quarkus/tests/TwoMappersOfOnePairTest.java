@@ -2,8 +2,8 @@ package io.github.eschizoid.telescope.quarkus.tests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.quarkus.tests.receipts.Receipt;
 import io.github.eschizoid.telescope.quarkus.tests.receipts.Sale;
 import io.github.eschizoid.telescope.quarkus.tests.receipts.shop.ShopMappers;
@@ -29,7 +29,7 @@ class TwoMappersOfOnePairTest {
       .addPackage(ShopMappers.class.getPackage())
       .addPackage(WarehouseMappers.class.getPackage())
       .addAsServiceProvider(
-        BridgeProvider.class.getName(),
+        MapperProvider.class.getName(),
         Stream.concat(Stream.of(ShopMappers.PROVIDERS), Stream.of(WarehouseMappers.PROVIDERS)).toArray(String[]::new)
       )
   );

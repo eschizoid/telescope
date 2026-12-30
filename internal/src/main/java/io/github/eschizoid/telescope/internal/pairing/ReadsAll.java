@@ -174,23 +174,23 @@ public final class ReadsAll<T> {
   /**
    * The verdict on the {@code mapStrict} mapper {@code field}, whose source is {@code source} and
    * whose words and pairs read {@code reads}, with its {@code ignoring} naming {@code excepted}: an
-   * {@code ignoring} naming what it may not is refused first, in {@link ExceptRules}' words; then,
-   * where {@code unread}, a place of the source read by no word, below a place read through, and
-   * named in no {@code ignoring}.
+   * {@code ignoring} naming what it may not is refused first, in {@link IgnoringRules}' words;
+   * then, where {@code unread}, a place of the source read by no word, below a place read through,
+   * and named in no {@code ignoring}.
    */
   public Verdict check(
     final String field,
     final T source,
     final T target,
     final Reads<T> reads,
-    final List<ExceptRules.Named<T>> excepted,
+    final List<IgnoringRules.Named<T>> excepted,
     final boolean unread
   ) {
     final var walk = new Walk(reads, excepted);
     walk.visit(source, "", null, props.simpleName(props.rawType(source)), true, new HashSet<>());
     final var notes = new ArrayList<>(reads.notes());
     for (final var note : walk.notes) notes.add(field + ": " + note);
-    final var refusedExcept = new ExceptRules<>(props).refusal(
+    final var refusedExcept = new IgnoringRules<>(props).refusal(
       field,
       source,
       excepted,
@@ -225,7 +225,7 @@ public final class ReadsAll<T> {
    * excepted} empty, every place read by no word, below a place read through; otherwise only those
    * of the places an {@code ignoring} names that no word reads.
    */
-  public List<String> unread(final T source, final Reads<T> reads, final List<ExceptRules.Named<T>> excepted) {
+  public List<String> unread(final T source, final Reads<T> reads, final List<IgnoringRules.Named<T>> excepted) {
     final var walk = new Walk(reads, excepted);
     walk.listExcepted = !excepted.isEmpty();
     walk.visit(source, "", null, props.simpleName(props.rawType(source)), true, new HashSet<>());
@@ -245,7 +245,7 @@ public final class ReadsAll<T> {
     private final Map<String, Kind> marks = new HashMap<>();
     private final Map<String, String> words = new HashMap<>();
     private final Reads<T> reads;
-    private final List<ExceptRules.Named<T>> excepted;
+    private final List<IgnoringRules.Named<T>> excepted;
     private final List<String[]> unread = new ArrayList<>();
     private final Set<String> notes = new LinkedHashSet<>();
     // By owner#property: the class, how many places reach it, how many read it, and a word that
@@ -263,7 +263,7 @@ public final class ReadsAll<T> {
     // The places of values a word only compares.
     private final Set<String> compared = new HashSet<>();
 
-    Walk(final Reads<T> reads, final List<ExceptRules.Named<T>> excepted) {
+    Walk(final Reads<T> reads, final List<IgnoringRules.Named<T>> excepted) {
       this.reads = reads;
       this.excepted = excepted;
       for (final var path : reads.paths()) {
@@ -490,8 +490,8 @@ public final class ReadsAll<T> {
      * {@code source} its pair of one name reads is read by the property of {@code target} it fills,
      * as {@code Item.sku}.
      */
-    List<ExceptRules.Read<T>> readEverywhere(final T source, final T target) {
-      final var read = new ArrayList<ExceptRules.Read<T>>();
+    List<IgnoringRules.Read<T>> readEverywhere(final T source, final T target) {
+      final var read = new ArrayList<IgnoringRules.Read<T>>();
       for (final var entry : owners.entrySet()) {
         final var count = counts.get(entry.getKey());
         if (count[0] == 0 || count[1] < count[0]) continue;
@@ -499,7 +499,7 @@ public final class ReadsAll<T> {
         final var word = readBy.get(entry.getKey());
         final var own = PAIR_OF_ONE_NAME.equals(word) && props.isAssignable(props.rawType(source), entry.getValue());
         read.add(
-          new ExceptRules.Read<>(
+          new IgnoringRules.Read<>(
             entry.getValue(),
             property,
             own ? props.simpleName(props.rawType(target)) + "." + property : word

@@ -243,7 +243,7 @@ class ChainBeanRoutesTest {
     );
     final var answers = new ArrayList<String>();
     final var q = PACKAGE + ".cbk";
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sourcesOf(q, files));
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), sourcesOf(q, files));
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sourcesOf(q + "r", files));
     assertTrue(processed.success(), processed::errorMessages);
     for (final var pair : List.of(Map.entry(q, processed), Map.entry(q + "r", plain))) {
@@ -280,7 +280,7 @@ class ChainBeanRoutesTest {
    */
   private static List<String> bothPaths(final String q, final String[] files, final List<String> options)
     throws ReflectiveOperationException {
-    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), options, sourcesOf(q, files));
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), options, sourcesOf(q, files));
     final var plain = ProcessorHarness.compileFully(List.of(), options, sourcesOf(q + "r", files));
     assertTrue(plain.success(), plain::errorMessages);
     final var generated = processed.success()
