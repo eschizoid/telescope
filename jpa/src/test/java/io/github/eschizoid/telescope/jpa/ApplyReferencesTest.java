@@ -192,7 +192,7 @@ class ApplyReferencesTest {
       assertTrue(
         refused
           .getMessage()
-          .contains("was handed no EntityManager, which BasketItem.product, a reference to Product by id"),
+          .contains("cannot run without an EntityManager: BasketItem.product, a reference to Product by id calls it"),
         path.getKey() + ": " + refused.getMessage()
       );
     }

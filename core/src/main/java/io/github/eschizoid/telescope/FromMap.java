@@ -19,6 +19,8 @@ import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
+import java.lang.reflect.WildcardType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -80,8 +82,22 @@ final class FromMap {
     final var atName = typeText(at);
     final var reason = switch (refusal.kind()) {
       case NO_BINDER -> "nothing says how a Map becomes " + Tables.article(atName);
-      case COLLECTION_SUBTYPE -> atName + " is a class of its own for " + collectionWord(at);
-      default -> Tables.article(atName) + " cannot be read from a map value";
+      case COLLECTION_SUBTYPE -> !(at instanceof Class<?> raw) || !raw.isInterface()
+        ? atName + " is a class of its own for " + collectionWord(at)
+        : declared instanceof ParameterizedType
+          ? Tables.article(atName) + " is neither a List, a Set nor a Map"
+          : Tables.article(atName) + " with no element type cannot be read";
+      default -> switch (at) {
+        case Class<?> c when c.isArray() -> "an array cannot be read from a map value";
+        case GenericArrayType __ -> "an array cannot be read from a map value";
+        case TypeVariable<?> v -> "its type " +
+        v.getName() +
+        " is a type variable, which a map value cannot be read as";
+        case WildcardType w -> "its type argument " +
+        w.getTypeName() +
+        " is a wildcard, which a map value cannot be read as";
+        default -> Tables.article(atName) + " cannot be read from a map value";
+      };
     };
     final var accessor = target.isRecord() ? name : Applying.FACTS.accessor(target, name);
     final var layout = RefusalLayout.of(

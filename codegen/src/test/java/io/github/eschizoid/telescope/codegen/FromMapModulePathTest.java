@@ -117,7 +117,7 @@ class FromMapModulePathTest {
     final var refusal = runtimeVerdict(compileModule(""));
 
     assertTrue(
-      refusal != null && refusal.contains("demo.Inner has no registered @FromMap binder"),
+      refusal != null && refusal.contains("cannot read inner: nothing says how a Map becomes an Inner"),
       () -> "got " + refusal
     );
     assertTrue(

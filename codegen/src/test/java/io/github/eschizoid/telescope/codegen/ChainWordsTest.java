@@ -313,10 +313,7 @@ class ChainWordsTest {
     final var said = said(X, "record A(String c) {}\nrecord B(String c) {}");
     assertEquals(1, said.logged().size(), () -> String.join("\n", said.logged()));
     final var warning = said.logged().getFirst();
-    assertTrue(
-      warning.contains("has no generated code, so it works out each conversion as it runs, which is slower"),
-      warning
-    );
+    assertTrue(warning.contains("is not checked at compile time and runs slower"), warning);
     assertFalse(OLDER_WORDS.matcher(warning).find(), warning);
     final var held = said(
       "",

@@ -175,8 +175,8 @@ class FromMapRefusalCrossPathTest {
             }
           }
         }
-        expectRuntimeRefusal(failures, type, record, "component 'value' of " + prefix + "Rec");
-        expectRuntimeRefusal(failures, type, bean, "property 'value' of " + prefix + "Bean");
+        expectRuntimeRefusal(failures, type, record, "Telescope.fromMap(" + prefix + "Rec.class) cannot read value");
+        expectRuntimeRefusal(failures, type, bean, "Telescope.fromMap(" + prefix + "Bean.class) cannot read value");
         continue;
       }
 
@@ -314,7 +314,7 @@ class FromMapRefusalCrossPathTest {
       final var bean = plain.define(MethodHandles.lookup()).get(PACKAGE + "." + prefix + "Bean");
       if (c.argument() == null) {
         if (processed.success()) failures.add(c.name() + ": the processor accepted it");
-        expectRuntimeRefusal(failures, c.name(), bean, "property 'value' of " + prefix + "Bean");
+        expectRuntimeRefusal(failures, c.name(), bean, "Telescope.fromMap(" + prefix + "Bean.class) cannot read value");
         continue;
       }
       if (!processed.success()) {
@@ -479,9 +479,13 @@ class FromMapRefusalCrossPathTest {
 
     final var refusal = assertThrows(IllegalArgumentException.class, () -> Telescope.fromMap(record));
     assertEquals(
-      "Telescope.fromMap: component 'value' of FmrMsgRec is declared String[] and no row names it: " +
-        "java.lang.String[] can't be coerced from a map value (type variable / array / unsupported kind); " +
-        "name it with an extract(key, accessor, converter) row",
+      """
+      Telescope.fromMap(FmrMsgRec.class) cannot read value: an array cannot be read from a map value
+
+          FmrMsgRec.value  String[]
+
+          Write  extract("value", FmrMsgRec::value, …)  a method of yours that takes the value of "value" and gives \
+      the String[]""",
       refusal.getMessage()
     );
   }
@@ -496,7 +500,7 @@ class FromMapRefusalCrossPathTest {
       Telescope.fromMap(target);
       failures.add(type + ": the runtime accepted " + target.getSimpleName());
     } catch (final IllegalArgumentException e) {
-      if (!e.getMessage().contains(names) || !e.getMessage().contains("extract(key, accessor, converter)")) {
+      if (!e.getMessage().contains(names) || !e.getMessage().contains("extract(\"value\", ")) {
         failures.add(type + ": the runtime refusal does not name " + names + " and the fix: " + e.getMessage());
       }
     }

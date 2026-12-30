@@ -401,8 +401,7 @@ class RequireGeneratedTest {
         assertEquals(
           List.of(
             "telescope.require-generated is set, and the mapper np.Hidden.COIN (Coin → CoinDto) has no generated" +
-              " code: the field is private, and the code telescope-codegen generates finds a mapper by a field it" +
-              " can read. Declare the field package-private or wider."
+              " code: COIN is private. Take private off the field."
           ),
           lines
         );

@@ -406,17 +406,19 @@ class ApplyGuaranteesTest {
   void withRefusesByName() {
     assertEquals(
       """
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed null in place 1
-        Hand it what it calls: a Clock and a Catalog
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed a String, which nothing in it calls
-        Hand it what it calls: a Clock and a Catalog
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed two values for its Catalog, a Catalog and a Catalog.
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).fromService(Clock::now) calls.
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).fromService(Clock::now) calls.
-      IllegalStateException: Mappers.PRICED cannot run: it was handed no Clock, which set(Held::getName).fromService(Clock::now) calls
+      IllegalArgumentException: Mappers.PRICED.with(...) got null as its first value, and takes a Clock and a Catalog
+      IllegalArgumentException: Mappers.PRICED.with(...) takes a Clock and a Catalog, and got a String
+      IllegalArgumentException: Mappers.PRICED.with(...) got two Catalog, and takes one
+      IllegalArgumentException: Mappers.PRICED.with(...) also needs a Clock: set(Held::getName).fromService(Clock::now) calls it
 
-          Write  Mappers.PRICED.with(clock, catalog)  for code no container runs
-          or     inject the Updater<Sent, Held> bean  the container hands it over
+          Write  Mappers.PRICED.with(clock, catalog)
+      IllegalArgumentException: Mappers.PRICED.with(...) also needs a Clock: set(Held::getName).fromService(Clock::now) calls it
+
+          Write  Mappers.PRICED.with(clock, catalog)
+      IllegalStateException: Mappers.PRICED cannot run without a Clock: set(Held::getName).fromService(Clock::now) calls it
+
+          Write  inject Updater<Sent, Held>           with Spring or Quarkus, which give it its services
+          or     Mappers.PRICED.with(clock, catalog)  anywhere else, as in a test: PRICED calls a Clock and a Catalog
       [class g.Model$Clock, class g.Model$Catalog]""",
       both("withRefusals")
     );

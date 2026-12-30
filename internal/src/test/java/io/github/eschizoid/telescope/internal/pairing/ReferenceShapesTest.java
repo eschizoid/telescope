@@ -153,10 +153,10 @@ class ReferenceShapesTest {
       PairingMessages.referenceUnmanaged("Mappers.LINE", "Product", "EntityManager")
     );
     assertEquals(
-      "Mappers.LINE cannot run: it was handed no EntityManager, which OrderLine.product, a reference to Product by id calls\n" +
+      "Mappers.LINE cannot run without an EntityManager: OrderLine.product, a reference to Product by id calls it\n" +
         "\n" +
-        "    Write  Mappers.LINE.with(entityManager)             for code no container runs\n" +
-        "    or     inject the Updater<LineDto, OrderLine> bean  the container hands it over",
+        "    Write  inject Updater<LineDto, OrderLine>  with Spring or Quarkus, which give it its services\n" +
+        "    or     Mappers.LINE.with(entityManager)    anywhere else, as in a test: LINE calls an EntityManager",
       PairingMessages.serviceUnbound(
         "Mappers.LINE",
         "Updater<LineDto, OrderLine>",

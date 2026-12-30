@@ -285,7 +285,9 @@ class ReadmeTest {
     );
     final var messages = warningsWithoutTheProcessor();
     assertThat(messages).anySatisfy(message ->
-      assertThat(message).startsWith("The mapper plain.OrderMappers.RECEIPT (Order → Receipt) has no generated code")
+      assertThat(message).startsWith(
+        "The mapper plain.OrderMappers.RECEIPT (Order → Receipt) is not checked at compile time and runs slower"
+      )
     );
   }
 
