@@ -413,7 +413,7 @@ public final class ChainWording {
    * null.
    */
   public static String inChainWords(final String field, final String message, final TypesAt at) {
-    final var unled = BRIDGE_LEAD.matcher(message).replaceFirst("");
+    final var unled = ENGINE_LEAD.matcher(message).replaceFirst("");
     final var narrowed = NARROWING.matcher(unled);
     if (narrowed.lookingAt()) return narrowing(field, narrowed.group(1), narrowed.group(2), narrowed.group(3), at);
     final var unformatted = TEXT_NEEDS_FORMAT.matcher(unled);
@@ -465,33 +465,7 @@ public final class ChainWording {
         .write("public static " + UNKNOWN + " builder()", "in " + bean)
         .text();
     }
-    final var abstractTarget = ABSTRACT_TARGET.matcher(unled);
-    if (abstractTarget.lookingAt()) return cannotMake(field, simple(abstractTarget.group(1)), "abstract");
-    final var interfaceTarget = INTERFACE_TARGET.matcher(unled);
-    if (interfaceTarget.lookingAt()) return cannotMake(field, simple(interfaceTarget.group(1)), "an interface");
-    final var abstractNested = ABSTRACT_NESTED.matcher(unled);
-    if (abstractNested.lookingAt()) return cannotMake(field, simple(abstractNested.group(1)), "abstract");
-    final var unbridgedCase = UNBRIDGED_CASE.matcher(unled);
-    if (unbridgedCase.lookingAt()) return caseUnconverted(
-      field,
-      unbridgedCase.group(1),
-      simple(unbridgedCase.group(2))
-    );
-    final var unbuildable = NO_STRATEGY.matcher(unled);
-    if (unbuildable.lookingAt()) return cannotBuild(field, simple(unbuildable.group(1)));
-    final var named = named(field, unled);
-    final var sentences = named.split("(?<=\\.) ");
-    // A message whose first sentence names a row is not one this knows how to reword: it comes
-    // through as it is, rather than losing its first line.
-    if (namesARow(sentences[0])) return named;
-    final var kept = new StringBuilder(sentences[0]);
-    var dropped = false;
-    for (var i = 1; i < sentences.length; i++) {
-      if (namesARow(sentences[i])) dropped = true;
-      else kept.append(' ').append(sentences[i]);
-    }
-    if (!dropped) return named;
-    return kept.toString();
+    return named(field, unled);
   }
 
   /**
@@ -860,35 +834,12 @@ public final class ChainWording {
     "component '([^']+)' has incompatible source/target shapes \u2014 (.+?) vs (.+?)\\. Shapes must match"
   );
 
-  /** The start of the processor's refusal of an abstract class to build. */
-  private static final Pattern ABSTRACT_TARGET = Pattern.compile(
-    "@Bridge target (\\S+) is abstract, so the rebuild has no constructor to call"
-  );
-
-  /** The start of the processor's refusal of an interface to build that is not sealed. */
-  private static final Pattern INTERFACE_TARGET = Pattern.compile(
-    "@Bridge target (\\S+) is an interface with no permits"
-  );
-
-  /** The start of the processor's refusal of a class it finds no way to build. */
-  private static final Pattern NO_STRATEGY = Pattern.compile("@Bridge: (\\S+) has no usable construction strategy");
-
-  /** The processor's refusal of a nested pair whose target is abstract. */
-  private static final Pattern ABSTRACT_NESTED = Pattern.compile(
-    "@Bridge field \"\\w+\" needs a sub-bridge for (\\S+), which is abstract"
-  );
-
-  /** The processor's refusal of a case of a sealed source that has no bridge of its own. */
-  private static final Pattern UNBRIDGED_CASE = Pattern.compile(
-    "Subtype (\\w+) of (?:@Bridge )?sealed ([\\w.$]+)[^.]*? must itself be @Bridge-annotated"
-  );
-
   /**
    * The case {@code caseName} of the sealed {@code sealed} the chain {@code field} converts, which
    * converts into a case of the target only by its property names, since a chain names no mapper
    * for a case.
    */
-  private static String caseUnconverted(final String field, final String caseName, final String sealed) {
+  public static String caseUnconverted(final String field, final String caseName, final String sealed) {
     return RefusalLayout.of(field + " cannot map " + caseName + ": a chain names no mapper for a case of " + sealed)
       .write(".set(" + UNKNOWN + ").from(" + UNKNOWN + ", " + UNKNOWN + ")", "a step that converts the " + sealed)
       .text();
@@ -1090,23 +1041,10 @@ public final class ChainWording {
     return "aeio".indexOf(Character.toLowerCase(first)) >= 0;
   }
 
-  /**
-   * The lead the processor gives a refusal of a {@code @Bridge} pair, as {@code @Bridge A -> B: }.
-   */
-  private static final Pattern BRIDGE_LEAD = Pattern.compile(
-    "^(?:@Bridge [\\w$.]+ -> [\\w$.]+|Deep map(?: [\\w$.<>?, \\[\\]]+ → [\\w$.<>?, \\[\\]]+)?): "
+  /** The lead the engine gives a refusal of a pair, as {@code Deep map A → B: }. */
+  private static final Pattern ENGINE_LEAD = Pattern.compile(
+    "^Deep map(?: [\\w$.<>?, \\[\\]]+ → [\\w$.<>?, \\[\\]]+)?: "
   );
-
-  /** Whether {@code sentence} offers a row or an annotation a chain does not write. */
-  private static boolean namesARow(final String sentence) {
-    return (
-      sentence.contains("@Bridge") ||
-      sentence.contains("via(") ||
-      sentence.contains("Mapping.") ||
-      sentence.contains(" to(src") ||
-      sentence.contains(" row")
-    );
-  }
 
   /**
    * Two words of a chain filling the property {@code property} of {@code target}, which a chain
@@ -1650,6 +1588,40 @@ public final class ChainWording {
   }
 
   /**
+   * The mapper {@code other} the chain {@code field} names, written only in the last round of the
+   * compilation because a side of its pair carries a Lombok annotation, whose members no round sees
+   * and which this chain's class is planned from.
+   */
+  public static String namedMapperLastRound(final String field, final String other) {
+    return RefusalLayout.of(field + " cannot use " + other + ": its mapper is written only in the last round")
+      .then("A side of its pair carries a Lombok annotation, and this mapper is planned from the one it uses.")
+      .write(".set(" + UNKNOWN + ").from(" + UNKNOWN + ")", "without that mapper, or both pairs free of Lombok")
+      .text();
+  }
+
+  /**
+   * The sealed interface {@code source} the chain {@code field} converts, by case, into {@code
+   * target}, which is not a sealed interface.
+   */
+  public static String sealedIntoUnsealed(final String field, final String source, final String target) {
+    return RefusalLayout.of(
+      field + " cannot map " + source + ": a sealed interface maps case by case, and " + target + " has no cases"
+    )
+      .write("sealed interface " + target + " permits " + UNKNOWN, "a case of " + target + " for each case")
+      .text();
+  }
+
+  /**
+   * The sealed interface {@code sealed}, the source of the chain {@code field}, which converts case
+   * by case, so no word of the chain reaches a property.
+   */
+  public static String caseWordsUnreached(final String field, final String sealed) {
+    return RefusalLayout.of(field + " cannot map " + sealed + ": it maps case by case, and no word reaches a case")
+      .write("map(" + UNKNOWN + ".class).to(" + UNKNOWN + ".class)", "a mapper of each case, holding its words")
+      .text();
+  }
+
+  /**
    * Constants of the enum {@code source}, {@code missing}, that neither a constant of the enum
    * {@code target}, whose constants are {@code constants}, of the same name nor a {@code
    * set(...).from(...)} sends anywhere.
@@ -1949,7 +1921,7 @@ public final class ChainWording {
   public static String named(final String field, final String message) {
     // A refusal of another chain this one names is led by that chain's field already.
     if (ledBy(field, message) || LED_BY_FIELD.matcher(message).lookingAt()) return message;
-    var said = BRIDGE_LEAD.matcher(message).replaceFirst("");
+    var said = ENGINE_LEAD.matcher(message).replaceFirst("");
     var head = field + " cannot be built: ";
     final var named = NAMED_PROPERTY.matcher(said);
     if (named.lookingAt()) {

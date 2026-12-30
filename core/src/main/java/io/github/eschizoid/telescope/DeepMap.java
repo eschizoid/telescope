@@ -140,7 +140,7 @@ public final class DeepMap {
         ? held
         : null;
     if (provider == null) return Declaration.NONE;
-    if (staleness(provider, kinds, accessors) != null) {
+    if (stale(provider, kinds, accessors)) {
       // The factory that builds the runtime mapper warns on it, naming the field.
       return new Declaration(
         null,
@@ -165,26 +165,19 @@ public final class DeepMap {
   }
 
   /**
-   * How the rows a provider's bridge was generated from differ from {@code steps}, or null when
-   * they agree. The kinds of the rows are compared everywhere. The accessors each row names, and
-   * the properties a source path steps through, are compared on the JVM, where reading them decodes
-   * each method reference; inside a native image, which is built from one compilation and needs no
-   * such decoding, they are not.
+   * Whether the words a provider's bridge was generated from differ from {@code kinds}. The kinds
+   * of the words are compared everywhere. The accessors each word names, and the properties a
+   * source path steps through, are compared on the JVM, where reading them decodes each method
+   * reference; inside a native image, which is built from one compilation and needs no such
+   * decoding, they are not.
    */
-  private static String staleness(
+  private static boolean stale(
     final BridgeProvider provider,
     final List<String> kinds,
     final Supplier<List<String>> named
   ) {
-    if (!kinds.equals(provider.rowKinds())) {
-      return "the rows " + provider.rowKinds() + ", but the mapper is built from " + kinds;
-    }
-    if (NativeImage.IN_IMAGE) return null;
-    final var accessors = named.get();
-    if (accessors.equals(provider.rowAccessors())) return null;
-    return (
-      "rows naming the accessors " + provider.rowAccessors() + ", but the mapper is built from rows naming " + accessors
-    );
+    if (!kinds.equals(provider.rowKinds())) return true;
+    return !NativeImage.IN_IMAGE && !named.get().equals(provider.rowAccessors());
   }
 
   private static final Logger LOGGER = System.getLogger(Telescope.class.getName());

@@ -61,7 +61,6 @@ import javax.annotation.processing.FilerException;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.annotation.processing.RoundEnvironment;
 import javax.annotation.processing.SupportedAnnotationTypes;
-import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
@@ -1479,16 +1478,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         return;
       }
     }
-    // The sides are held to what a @Bridge on a class holds them to, with the same refusals.
+    // A chain builds its target, so a plain interface or an abstract class is no target; a chain
+    // reads its source and never builds one, and a chain mapping one enum into another builds no
+    // instance at all.
     final var call = rows.initializerCall(field);
-    if (parsed.source().getNestingKind() != NestingKind.TOP_LEVEL) {
-      errorAt(trees, field, call, "@Bridge source must be a top-level type");
-      return;
-    }
-    if (parsed.target().getNestingKind() != NestingKind.TOP_LEVEL) {
-      errorAt(trees, field, call, "@Bridge target must be a top-level type");
-      return;
-    }
+    final var fieldLabel = carrier.getSimpleName() + "." + field.getSimpleName();
     if (
       parsed.target().getKind() == ElementKind.INTERFACE && !parsed.target().getModifiers().contains(Modifier.SEALED)
     ) {
@@ -1496,42 +1490,17 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         trees,
         field,
         call,
-        inChainWordsWhere(
-          parsed,
-          carrier,
-          field,
-          "@Bridge target " +
-            parsed.target().getSimpleName() +
-            " is an interface with no permits. A plain interface has no components to pair and no constructor to" +
-            " rebuild — name the implementation type instead, or seal the interface and give each permit its own" +
-            " @Bridge."
-        )
+        ChainWording.cannotMake(fieldLabel, parsed.target().getSimpleName().toString(), "an interface")
       );
       return;
     }
-    // A chain reads its source and never builds one, so only its target needs a constructor; a
-    // chain mapping one enum into another builds no instance at all.
-    final var abstractSide =
-      parsed.constants() != null
-        ? null
-        : parsed.chain() != null
-          ? firstAbstractSide(parsed.target(), parsed.target())
-          : firstAbstractSide(parsed.source(), parsed.target());
+    final var abstractSide = parsed.constants() != null ? null : firstAbstractSide(parsed.target(), parsed.target());
     if (abstractSide != null) {
       errorAt(
         trees,
         field,
         call,
-        inChainWordsWhere(
-          parsed,
-          carrier,
-          field,
-          "@Bridge " +
-            (abstractSide == parsed.source() ? "source " : "target ") +
-            abstractSide.getSimpleName() +
-            " is abstract, so the rebuild has no constructor to call. Name a concrete subtype, or seal it and" +
-            " give each permit its own @Bridge."
-        )
+        ChainWording.cannotMake(fieldLabel, abstractSide.getSimpleName().toString(), "abstract")
       );
       return;
     }
@@ -1743,39 +1712,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       }
       final var field = entry.getKey();
       final var label = field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
-      final var chain = chainFields.contains(
-        ((TypeElement) field.getEnclosingElement()).getQualifiedName() + "#" + field.getSimpleName()
-      );
-      if (chain && !unwritten.isEmpty()) {
+      if (!unwritten.isEmpty()) {
         if (!errorRaised) {
           super.error(field, ChainWording.namedMapperUngenerated(label, String.join(", ", unwritten)));
         }
         continue;
       }
-      if (unwritten.isEmpty()) {
-        error(
-          field,
-          "@Bridge field " +
-            field.getSimpleName() +
-            " converts through " +
-            String.join(", ", entry.getValue()) +
-            ", a bridge written only in the final round because a side of its pair carries a Lombok" +
-            " annotation; no processing round sees a bridge written then, and this field's bridge is planned" +
-            " from the members of the bridge it calls; declare this field's rows without that via(...), or" +
-            " give both pairs Lombok-free sides"
-        );
-      } else {
-        error(
-          field,
-          "@Bridge field " +
-            field.getSimpleName() +
-            " converts through " +
-            String.join(", ", unwritten) +
-            ", the bridge of a @Bridge field no round of this compilation wrote: that field is refused, or" +
-            " an error reported elsewhere ended the rounds before the bridge was written; correct the error" +
-            " reported first, or declare this field's rows without that via(...)"
-        );
-      }
+      super.error(field, ChainWording.namedMapperLastRound(label, String.join(", ", entry.getValue())));
     }
     finalRoundAwaits.clear();
   }
@@ -1854,21 +1797,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     return processingEnv.getElementUtils().getBinaryName(type).toString();
   }
 
-  /**
-   * {@code message} in the words of a chain when {@code parsed} is one, led by the field holding
-   * it; otherwise as it is.
-   */
-  private static String inChainWordsWhere(
-    final FieldRows.Parsed parsed,
-    final TypeElement carrier,
-    final VariableElement field,
-    final String message
-  ) {
-    return parsed.chain() == null
-      ? message
-      : ChainWording.inChainWords(carrier.getSimpleName() + "." + field.getSimpleName(), message);
-  }
-
   /** Reports {@code message} as an error on {@code at}, a tree in {@code field}'s source. */
   private void errorAt(final Trees trees, final VariableElement field, final Tree at, final String message) {
     trees.printMessage(Diagnostic.Kind.ERROR, message, at, trees.getPath(field).getCompilationUnit());
@@ -1897,22 +1825,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Read the raw {@code value} entry from a {@code @Bridge} annotation mirror. Returns a {@link
-   * TypeMirror} when the target class is resolvable from the compilation unit, a {@link String}
-   * (the target FQN) when it isn't (the fallback shape javac uses for {@code Class<?>} annotation
-   * values it can't bind), or {@code null} when the annotation has no {@code value} attribute.
-   * Callers are responsible for dispatching on the returned shape — the String fallback fires when
-   * {@code @Bridge(SomeClass.class)} references a type in an unresolvable module.
+   * {@code s} as the body of a Java string literal: backslashes, quotes and line breaks escaped.
    */
-  private Object rawTargetValueFromMirror(final AnnotationMirror am) {
-    for (final var entry : am.getElementValues().entrySet()) {
-      if (entry.getKey().getSimpleName().contentEquals("value")) return entry.getValue().getValue();
-    }
-    return null;
-  }
-
-  // Read writeStrategy from a @Bridge mirror. Returns the enum name (AUTO / CONSTRUCTOR / BUILDER
-  // / SETTERS) when explicitly set; null when the user didn't supply a value (treated as AUTO).
   private static String escapeJavaString(final String s) {
     final var b = new StringBuilder(s.length() + 8);
     for (int i = 0; i < s.length(); i++) {
@@ -1992,7 +1906,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   @Override
   protected void error(final Element element, final String message) {
-    final var field = fieldOrigin == null ? null : fieldNamed(fieldOrigin);
+    final var origin = refusalOrigin();
+    final var field = origin == null ? null : fieldNamed(origin);
     if (field == null) {
       super.error(element, message);
       return;
@@ -2005,14 +1920,30 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       return;
     }
     final var rows = new FieldRows(processingEnv, trees).writtenBy(this::writtenParameter);
-    final var row = refusedProperty == null ? null : rows.rowReading(field, refusedProperty);
+    final var row = refusedProperty == null || fieldOrigin == null ? null : rows.rowReading(field, refusedProperty);
     final var call = row != null ? row : rows.initializerCall(field);
-    final var label = field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
-    final var text = chainFields.contains(fieldOrigin)
-      ? ChainWording.inChainWords(label, message)
-      : "In the rows of @Bridge field " + label + ": " + message;
+    final var text = ChainWording.inChainWords(chainLabel(), message);
     if (call == null) super.error(field, text);
     else errorAt(trees, field, call, text);
+  }
+
+  /**
+   * The chain whose pairs are being planned, as its class and field, {@code OrderMappers.RECEIPT},
+   * which a refusal is led by.
+   */
+  private String chainLabel() {
+    final var origin = refusalOrigin();
+    final var field = origin == null ? null : fieldNamed(origin);
+    return field == null ? "The chain" : field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
+  }
+
+  /**
+   * The chain field, as {@code Carrier#FIELD}, a refusal made now belongs to: the field whose own
+   * pair is being planned, else the field whose lane holds the pair below it, or null.
+   */
+  private String refusalOrigin() {
+    if (fieldOrigin != null) return fieldOrigin;
+    return lane != null && lane.indexOf('#') > 0 ? lane : null;
   }
 
   /** The field {@code key}, as {@code Carrier#FIELD}, names in this round, or null. */
@@ -2142,92 +2073,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // What each source path reads at every level.
     final var sourcePaths = planSourcePaths(source, cfg.sourcePaths());
     if (sourcePaths == null) return;
-    // Validate that each via row reads a property of the source. A rename on the same property
-    // names the target slot the row's class writes, as it does for a transform.
-    for (final var v : viaMappers.keySet()) {
-      if (sourceFields.stream().noneMatch(f -> f.name().equals(v))) {
-        error(
-          source,
-          "a via row reads '" +
-            v +
-            "', which is not a property the bridge reads on " +
-            source.getSimpleName() +
-            "; its properties are " +
-            sourceFields.stream().map(Field::name).collect(Collectors.toSet())
-        );
-        return;
-      }
-    }
-
-    // Validate every drop name actually names a source field. A misspelled or non-existent drop
-    // is a precise compile error rather than a silent no-op.
-    final var sourceNames = sourceFields.stream().map(Field::name).collect(Collectors.toSet());
-    for (final var d : drops) {
-      if (!sourceNames.contains(d)) {
-        error(
-          source,
-          "drop(...) of '" +
-            d +
-            "' names no property the bridge reads on " +
-            source.getSimpleName() +
-            "; its properties are " +
-            sourceNames
-        );
-        return;
-      }
-    }
-
-    // Validate renames: source side must exist on the source, target side on the target. A renamed
-    // source cannot also be a drop (it would be redundant; the user picks one).
     final var targetNames = targetFields.stream().map(Field::name).collect(Collectors.toSet());
-    for (final var e : renames.entrySet()) {
-      if (!sourceNames.contains(e.getKey())) {
-        error(
-          source,
-          "a row reads '" +
-            e.getKey() +
-            "', which is not a property the bridge reads on " +
-            source.getSimpleName() +
-            "; its properties are " +
-            sourceNames
-        );
-        return;
-      }
-      if (!targetNames.contains(e.getValue())) {
-        error(
-          source,
-          "a row writes '" +
-            e.getValue() +
-            "', which is not a property the bridge writes on " +
-            target.getSimpleName() +
-            "; its properties are " +
-            targetNames
-        );
-        return;
-      }
-    }
-    // Every further target a source property is written into must exist on the target side and
-    // share the first target's type: forward writes one source value into every one of them. A
-    // target written twice is refused by the rows' reader.
+    // Every further target a source property is written into shares the first target's type:
+    // forward writes one source value into every one of them. A target written twice is refused by
+    // the words' reader.
     for (final var fanout : renameFanouts.entrySet()) {
       final var srcName = fanout.getKey();
       final var primaryTgt = renames.get(srcName);
       final var primaryType = fieldByName(targetFields, primaryTgt).type();
       for (final var extraTgt : fanout.getValue()) {
-        if (!targetNames.contains(extraTgt)) {
-          error(
-            source,
-            "a row writes '" +
-              srcName +
-              "' into '" +
-              extraTgt +
-              "', which is not a property the bridge writes on " +
-              target.getSimpleName() +
-              "; its properties are " +
-              targetNames
-          );
-          return;
-        }
         final var extraType = fieldByName(targetFields, extraTgt).type();
         if (!isSameType(primaryType, extraType)) {
           error(
@@ -2264,52 +2118,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
     final var injectedTargetFields = new LinkedHashSet<String>();
     final var parsedConstants = new LinkedHashMap<String, String>();
-    for (final var fieldName : computed) {
-      if (!targetNames.contains(fieldName)) {
-        error(
-          source,
-          "compute(...) fills '" +
-            fieldName +
-            "', which is not a property the bridge writes on " +
-            target.getSimpleName() +
-            "; its properties are " +
-            targetNames
-        );
-        return;
-      }
-      injectedTargetFields.add(fieldName);
-    }
-    final var sourceNamesForPaths = sourceFields.stream().map(Field::name).collect(Collectors.toSet());
-    for (final var path : sourcePaths) {
-      final var filled = path.row().target();
-      if (!targetNames.contains(filled)) {
-        error(
-          source,
-          "a row writes the path '" +
-            path.row().name() +
-            "' into '" +
-            filled +
-            "', which is not a property the bridge writes on " +
-            target.getSimpleName() +
-            "; its properties are " +
-            targetNames
-        );
-        return;
-      }
-      if (!sourceNamesForPaths.contains(path.row().properties().getFirst())) {
-        error(
-          source,
-          "a row reads the path '" +
-            path.row().name() +
-            "', whose first property is not one the bridge reads on " +
-            source.getSimpleName() +
-            "; its properties are " +
-            sourceNamesForPaths
-        );
-        return;
-      }
-      injectedTargetFields.add(filled);
-    }
+    injectedTargetFields.addAll(computed);
+    for (final var path : sourcePaths) injectedTargetFields.add(path.row().target());
     // The first property of a source path pairs with nothing else when the path is one step long,
     // which reads it as its accessor does, or when the target has no property of its name and no
     // other row reads it; the path then reads it.
@@ -2355,26 +2165,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         final var filledByWord =
           chainFields.contains(fieldOrigin) && !renames.containsKey(sf.name()) && wordFilled.contains(sf.name());
         if (!targetFieldNames.contains(mappedTarget) || taken.contains(sf.name()) || filledByWord) {
-          // A conversion declared on a property the bridge leaves unread would never run.
-          final var conversion = viaMappers.containsKey(sf.name()) ? "via row" : null;
-          if (conversion != null) {
-            error(
-              source,
-              "'" +
-                sf.name() +
-                "' has a " +
-                conversion +
-                ", but " +
-                target.getSimpleName() +
-                " has no property it is written into, so the lenient bridge would leave it unread and" +
-                " never run the conversion. Remove the " +
-                conversion +
-                ", or write it into a property of " +
-                target.getSimpleName() +
-                "."
-            );
-            return;
-          }
           effectiveDrops.add(sf.name());
         }
       }
@@ -3036,15 +2826,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The settings of a bridge that decide how fields convert, by kind, that {@code config} gives: a
-   * bridge between two sealed interfaces converts no field itself, so none applies to it.
+   * Whether {@code config} holds words that convert a property: a pair of two sealed interfaces
+   * converts no property itself, so none applies to it.
    */
-  private static List<String> caseSettings(final BridgeConfig config) {
-    final var given = new ArrayList<String>();
-    if (!config.renames().isEmpty() || !config.renameFanouts().isEmpty()) given.add("renaming rows");
-    if (!config.computedFrom().isEmpty()) given.add("constant and compute rows");
-    if (!config.viaMappers().isEmpty()) given.add("via rows");
-    return given;
+  private static boolean convertsProperties(final BridgeConfig config) {
+    return (
+      !config.renames().isEmpty() ||
+      !config.renameFanouts().isEmpty() ||
+      !config.computedFrom().isEmpty() ||
+      !config.viaMappers().isEmpty()
+    );
   }
 
   // A sealed source: dispatch on the permits and hand each case to the class of its own case pair.
@@ -3060,26 +2851,20 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (target.getKind() != ElementKind.INTERFACE || !target.getModifiers().contains(Modifier.SEALED)) {
       error(
         source,
-        "@Bridge on a sealed interface requires the target to also be a sealed interface; " +
-          target.getQualifiedName() +
-          " is not."
+        ChainWording.sealedIntoUnsealed(
+          chainLabel(),
+          source.getSimpleName().toString(),
+          target.getSimpleName().toString()
+        )
       );
       return;
     }
     final var sourcePermits = source.getPermittedSubclasses();
-    if (sourcePermits.isEmpty()) {
-      error(source, "@Bridge on a sealed interface requires an explicit permits clause.");
-      return;
-    }
     // A sealed pair with no @Bridge of its own is planned for the bridge whose
     // field holds it, so a refusal is reported there.
     final var ownPair = lanePair(source.getQualifiedName().toString(), target.getQualifiedName().toString());
     final var heldBy = configsByPair.containsKey(ownPair) ? null : sealedSubPairParents.get(ownPair);
     final Element reportOn = heldBy == null ? source : heldBy;
-    final var sealedName =
-      heldBy == null
-        ? "@Bridge sealed " + source.getSimpleName()
-        : "sealed " + source.getSimpleName() + ", which @Bridge " + heldBy.getSimpleName() + " converts case by case,";
     final var ownConfig = configsByPair.get(ownPair);
     // A chain whose own pair is sealed decides for its lane, as generate decides for any other, so
     // its cases record each place a reference is sent from where references are checked together.
@@ -3087,16 +2872,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       ownPair.lane(),
       EntityFacts.refersBelow(mirrorProps(), mirrorLinks().entities(), target.asType())
     );
-    final var unapplied = ownConfig == null ? List.<String>of() : caseSettings(ownConfig);
-    if (!unapplied.isEmpty()) {
-      error(
-        source,
-        "@Bridge sealed " +
-          source.getSimpleName() +
-          " converts each case through the case's own @Bridge, which this bridge's " +
-          String.join(", ", unapplied) +
-          " would not reach. Declare them on the @Bridge of each case they apply to."
-      );
+    if (ownConfig != null && convertsProperties(ownConfig)) {
+      error(source, ChainWording.caseWordsUnreached(chainLabel(), source.getSimpleName().toString()));
       return;
     }
     final var targetPermitsFq = new HashSet<String>();
@@ -3111,61 +2888,20 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     for (final var sp : sourcePermits) {
       if (sp.getKind() != TypeKind.DECLARED) continue;
       final var sourceCaseEl = (TypeElement) ((DeclaredType) sp).asElement();
-      // Find the @Bridge on this permit case whose target lives in the sealed-target's permits.
-      // A case may have multiple @Bridge annotations (one for the sealed-target side, others for
-      // unrelated targets); only the one matching the sealed target wires the dispatch switch.
-      // A chain's sealed pair never converts a case through a @Bridge class.
-      final var caseBridges = List.<AnnotationMirror>of();
+      // A case a chain reaches becomes the one case of the target whose properties are all its own.
       TypeMirror caseTarget = null;
-      for (final var bridgeAm : caseBridges) {
-        final var raw = rawTargetValueFromMirror(bridgeAm);
-        if (!(raw instanceof TypeMirror tm) || tm.getKind() != TypeKind.DECLARED) continue;
-        final var tEl = (TypeElement) ((DeclaredType) tm).asElement();
-        if (targetPermitsFq.contains(tEl.getQualifiedName().toString())) {
-          caseTarget = tm;
-          break;
-        }
-      }
-      // A case a chain reaches becomes the one case of the target whose properties are all its own,
-      // where only chains reach the pair: any other mapper reaching it converts it as it does with
-      // no chain in the compilation.
-      if (caseTarget == null) {
-        for (final var chosen : chainCases.getOrDefault(sourceCaseEl.getQualifiedName().toString(), List.of())) {
-          if (targetPermitsFq.contains(chosen.getQualifiedName().toString())) caseTarget = chosen.asType();
-        }
+      for (final var chosen : chainCases.getOrDefault(sourceCaseEl.getQualifiedName().toString(), List.of())) {
+        if (targetPermitsFq.contains(chosen.getQualifiedName().toString())) caseTarget = chosen.asType();
       }
       if (caseTarget == null) {
-        if (caseBridges.isEmpty()) {
-          error(
-            reportOn,
-            "Subtype " + sourceCaseEl.getSimpleName() + " of " + sealedName + " must itself be @Bridge-annotated."
-          );
-        } else if (caseBridges.size() == 1) {
-          // Single @Bridge whose target isn't in the sealed-target permits — name it explicitly.
-          final var only = rawTargetValueFromMirror(caseBridges.getFirst());
-          if (!(only instanceof DeclaredType decl)) continue;
-          final var onlyEl = (TypeElement) decl.asElement();
-          error(
-            reportOn,
-            "Subtype " +
-              sourceCaseEl.getSimpleName() +
-              "'s @Bridge target " +
-              onlyEl.getQualifiedName() +
-              " is not a permits of sealed target " +
-              target.getQualifiedName() +
-              "."
-          );
-        } else {
-          // Multi-target — none of the @Bridge targets matched the sealed-target permits.
-          error(
-            reportOn,
-            "Subtype " +
-              sourceCaseEl.getSimpleName() +
-              " has multiple @Bridge targets, none of which is a permits of sealed target " +
-              target.getQualifiedName() +
-              "."
-          );
-        }
+        error(
+          reportOn,
+          ChainWording.caseUnconverted(
+            chainLabel(),
+            sourceCaseEl.getSimpleName().toString(),
+            source.getSimpleName().toString()
+          )
+        );
         return;
       }
       final var targetCaseEl = (TypeElement) ((DeclaredType) caseTarget).asElement();
@@ -3773,9 +3509,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String fieldName,
     final String reason
   ) {
-    return (
-      "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": field '" + fieldName + "': " + reason
-    );
+    return ("field '" + fieldName + "': " + reason);
   }
 
   /**
@@ -3809,7 +3543,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     } else {
       return false;
     }
-    error(source, "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + message);
+    error(source, message);
     return true;
   }
 
@@ -4088,11 +3822,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         if (srcShape.kind() == FieldPlan.Kind.MAP_VALUES && !isSameType(srcShape.keyType(), tgtShape.keyType())) {
           error(
             source,
-            "@Bridge " +
-              source.getSimpleName() +
-              " -> " +
-              target.getSimpleName() +
-              ": field '" +
+            "field '" +
               sf.name() +
               "' has incompatible Map key types — " +
               srcShape.keyType() +
@@ -4236,7 +3966,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       //     rules refuse is refused in the rules' words, since its sub-bridge names both raw.
       final var argumentsRefusal = parameterizedRefusal(sf.type(), tf.type(), sf.name());
       if (argumentsRefusal != null) {
-        error(source, "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + argumentsRefusal);
+        error(source, argumentsRefusal);
         return null;
       }
       if (
@@ -4256,15 +3986,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         if (sealedSub) sealedSubPairParents.putIfAbsent(subPair, source);
         final var abstractSub = sealedSub ? null : firstAbstractSide(subTargetEl, subTargetEl);
         if (abstractSub != null) {
-          error(
-            source,
-            "@Bridge field \"" +
-              sf.name() +
-              "\" needs a sub-bridge for " +
-              abstractSub.getSimpleName() +
-              ", which is abstract and has no constructor to rebuild through. Name a concrete" +
-              " type for that field, or convert it through a via(...) row."
-          );
+          error(source, ChainWording.cannotMake(chainLabel(), abstractSub.getSimpleName().toString(), "abstract"));
           return null;
         }
         // Sub-pairs whose source or target carries a Lombok-synthesizing annotation must wait for
@@ -4284,11 +4006,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       errorOnProperty(
         source,
         sf.name(),
-        "@Bridge " +
-          source.getSimpleName() +
-          " -> " +
-          target.getSimpleName() +
-          ": field '" +
+        "field '" +
           sf.name() +
           "' has incompatible types (" +
           sf.type() +
@@ -4464,10 +4182,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var argumentsRefusal = parameterizedRefusal(srcElement, tgtElement, fieldName);
     if (argumentsRefusal != null) {
-      error(
-        parentSource,
-        "@Bridge " + parentSource.getSimpleName() + " -> " + parentTarget.getSimpleName() + ": " + argumentsRefusal
-      );
+      error(parentSource, argumentsRefusal);
       return null;
     }
     if (
@@ -4510,11 +4225,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     error(
       parentSource,
-      "@Bridge " +
-        parentSource.getSimpleName() +
-        " -> " +
-        parentTarget.getSimpleName() +
-        ": container field '" +
+      "container field '" +
         fieldName +
         "' element types are incompatible (" +
         srcElement +
@@ -4543,7 +4254,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         decision instanceof PairDecision.Incompatible<TypeMirror> refused
           ? refused.message()
           : "the shared pairing rules decided " + decision + " for an enum pair";
-      error(source, "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + reason);
+      error(source, reason);
       return null;
     }
     final var name = "__Nested" + nestedElements.size();
@@ -4585,7 +4296,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     );
     if (decided == null) return null;
     if (decided.shape() instanceof ReferenceShapes.Refused refused) {
-      error(source, "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + refused.message());
+      error(source, refused.message());
       return REFUSED_REFERENCE;
     }
     final var reference = decided.reference();
@@ -4643,7 +4354,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final PairDecision<TypeMirror> decision
   ) {
     if (decision instanceof PairDecision.Incompatible<TypeMirror> refused) {
-      error(source, "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + refused.message());
+      error(source, refused.message());
       return null;
     }
     final var name = "__Nested" + nestedElements.size();
@@ -4710,7 +4421,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       lifted == null &&
       rules.decidePair(srcContainer, tgtContainer, fieldName) instanceof PairDecision.Incompatible<TypeMirror> refused
     ) {
-      error(source, "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + refused.message());
+      error(source, refused.message());
       return null;
     }
     final var element =
@@ -4826,11 +4537,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (innerSrc.kind() == FieldPlan.Kind.MAP_VALUES && !isSameType(innerSrc.keyType(), innerTgt.keyType())) {
       error(
         parentSource,
-        "@Bridge " +
-          parentSource.getSimpleName() +
-          " -> " +
-          parentTarget.getSimpleName() +
-          ": container field '" +
+        "container field '" +
           fieldName +
           "' has nested Map key types that differ — " +
           innerSrc.keyType() +
@@ -6435,18 +6142,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String bridgePkg
   ) {
     return (
-      "@Bridge " +
-      source.getSimpleName() +
-      " -> " +
-      target.getSimpleName() +
-      ": field '" +
+      "field '" +
       fieldName +
       "' container type '" +
       container +
       "' cannot be named from " +
       packagePhrase(bridgePkg) +
-      ", where the bridge is generated — the helper converting it writes that type. Make it and" +
-      " every class enclosing it public, or convert this field through a via(...) row."
+      ", where the bridge is generated — the helper converting it writes that type."
     );
   }
 
@@ -7687,7 +7389,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     try {
       error(
         source,
-        "@Bridge: the generated bridge name " +
+        "the generated class name " +
           name.qualified() +
           " is claimed by two different type pairs — " +
           nameOwner.sourceFq() +
@@ -7697,12 +7399,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           thisPair.sourceFq() +
           " -> " +
           thisPair.targetFq() +
-          (fieldKey != null
-            ? ". A field's bridge is named after its pair's simple names, in its class's package; declare one" +
-              " of the two in a class of another package, or rename a type."
-            : ". Auto-derived names use the simple names, so types sharing a simple name across" +
-              " packages collide. Declare an explicit @Bridge on one of the pairs, or rename a" +
-              " type.")
+          ". Rename a type, or move one of the two chains into a class of another package."
       );
     } finally {
       fieldOrigin = previous;
@@ -9275,7 +8972,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           if (method == null) {
             error(
               annotationSite,
-              "@Bridge: builder " +
+              "builder " +
                 builderType.getQualifiedName() +
                 " (target " +
                 toFq +
@@ -9357,7 +9054,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
                   )
                 : pairTarget != null
                   ? settersDropMessage(annotationSite, pairTarget, to, f.name())
-                  : "@Bridge: " + toFq + " has a no-arg constructor but no setter for '" + f.name() + "'"
+                  : toFq + " has a no-arg constructor but no setter for '" + f.name() + "'"
             );
             return null;
           }
@@ -9567,10 +9264,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           unreachable
             ? PairingMessages.noReachableConstructor(toFq)
             : hiddenBuilder
-              ? ledForTheLane(PairingMessages.noReachableBuilder(toFq))
+              ? PairingMessages.noReachableBuilder(toFq)
               : hiddenFieldsConstructor
-                ? ledForTheLane(PairingMessages.noReachableFieldsConstructor(toFq))
-                : noStrategyMessage(toFq)
+                ? PairingMessages.noReachableFieldsConstructor(toFq)
+                : ChainWording.cannotBuild(chainLabel(), ChainWording.simpleNames(toFq))
         );
         return null;
       }
@@ -10238,14 +9935,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     };
   }
 
-  /**
-   * {@code message} as this lane reports it: as it is for a chain, whose refusals are put in its
-   * words, and led by {@code @Bridge:} for an annotated bridge, as its other refusals are.
-   */
-  private String ledForTheLane(final String message) {
-    return message;
-  }
-
   /** Whether {@code member} is neither public nor private: only its own package calls it. */
   private static boolean hidden(final Element member) {
     return !member.getModifiers().contains(Modifier.PUBLIC) && !member.getModifiers().contains(Modifier.PRIVATE);
@@ -10282,17 +9971,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       target.getSimpleName().toString(),
       side.getSimpleName().toString(),
       property
-    );
-  }
-
-  /** Why no rung of the shared order applied: what any of them would have needed. */
-  private static String noStrategyMessage(final String toFq) {
-    return (
-      "@Bridge: " +
-      toFq +
-      " has no usable construction strategy — needs a record canonical constructor, a" +
-      " constructor whose parameter names match the fields, a static builder(), or a" +
-      " no-arg constructor with setters"
     );
   }
 
@@ -10475,10 +10153,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         if (!same && namesOwnVariable(source, sourceDeclared, target, asDeclared)) {
           final var decision = rules.decidePair(sourceDeclared, targetDeclared, sf.name());
           if (decision instanceof PairDecision.Incompatible<TypeMirror> refused) {
-            error(
-              source,
-              "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + refused.message()
-            );
+            error(source, refused.message());
             return null;
           }
         }
@@ -10503,10 +10178,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           // value is copied across or shared, the type the runtime decides it from.
           final var intoTarget = rules.fixedFit(sourceDeclared, sf.type(), tf.type(), sf.name());
           if (intoTarget instanceof FixedFit.Refused<TypeMirror> forward) {
-            error(
-              source,
-              "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + forward.message()
-            );
+            error(source, forward.message());
             return null;
           }
           if (intoTarget instanceof FixedFit.Check<TypeMirror> check) {
@@ -10677,11 +10349,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         if (hidden == null) continue;
         error(
           source,
-          "@Bridge " +
-            source.getSimpleName() +
-            " -> " +
-            target.getSimpleName() +
-            ": field '" +
+          "field '" +
             sf.name() +
             "' is declared as '" +
             type +
@@ -10689,8 +10357,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             hidden.getQualifiedName() +
             " cannot be named from " +
             packagePhrase(bridgePkg) +
-            ", where the bridge is generated — the bridge reads the field into a local of that type." +
-            " Make it and every class enclosing it public, or declare the @Bridge in its package."
+            ", where the bridge is generated — the bridge reads the field into a local of that type."
         );
         return false;
       }
