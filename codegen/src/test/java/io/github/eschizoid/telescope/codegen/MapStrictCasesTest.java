@@ -143,26 +143,26 @@ class MapStrictCasesTest {
         "d8",
         "a method of no getter's name",
         Said.NOTED,
-        "mapStrict does not ask about S.secret(), a method that is none of its properties",
+        "mapStrict cannot check S.secret(): it is a method and no property",
         Said.NOTED,
-        "mapStrict does not ask about S.secret(), a method that is none of its properties"
+        "mapStrict cannot check S.secret(): it is a method and no property"
       ),
       Arguments.of("d9", "a Boolean isX getter", Said.REFUSED, refusedOwn, Said.REFUSED, refusedOwn),
       Arguments.of(
         "d10",
         "a public field",
         Said.NOTED,
-        "mapStrict does not ask about S.secret, a public field",
+        "mapStrict cannot check S.secret: it is a public field and no property",
         Said.NOTED,
-        "mapStrict does not ask about S.secret, a public field"
+        "mapStrict cannot check S.secret: it is a public field and no property"
       ),
       Arguments.of(
         "d11",
         "the keys of a map",
         Said.NOTED,
-        "mapStrict does not ask about the keys of S.m, each of class Ad",
+        "mapStrict cannot check the keys of S.m: they are Ad objects, and only the values are read",
         Said.NOTED,
-        "mapStrict does not ask about the keys of S.m, each of class Ad"
+        "mapStrict cannot check the keys of S.m: they are Ad objects, and only the values are read"
       ),
       Arguments.of(
         "e1",
@@ -191,9 +191,9 @@ class MapStrictCasesTest {
         "h8",
         "a mapper that is no chain",
         Said.NOTED,
-        "mapStrict counts every property of S as read, since it hands the whole source to M.IN",
+        "mapStrict cannot check S: the whole S goes to M.IN, which does not say what it reads",
         Said.NOTED,
-        "mapStrict counts every property of S as read, since it hands the whole source to M.IN"
+        "mapStrict cannot check S: the whole S goes to M.IN, which does not say what it reads"
       ),
       Arguments.of("h13", "a switch on a property", Said.READ, "T[v=x]", Said.WARNED, ""),
       Arguments.of("k2", "ignoring through a superclass", Said.READ, "T[id=i]", Said.READ, "T[id=i]"),
@@ -239,15 +239,15 @@ class MapStrictCasesTest {
         "s20",
         "a record's method named as a getter",
         Said.NOTED,
-        "mapStrict does not ask about S.getSecret()",
+        "mapStrict cannot check S.getSecret()",
         Said.NOTED,
-        "mapStrict does not ask about S.getSecret()"
+        "mapStrict cannot check S.getSecret()"
       ),
       Arguments.of(
         "s11",
         "an abstract class, whose subclasses are not known",
         Said.NOTED,
-        "telescope cannot see every subclass of Pay at S.pay, so mapStrict asks only about the properties of Pay",
+        "mapStrict cannot check the subclasses of Pay at S.pay: Pay is not sealed, so only its own properties are checked",
         Said.WARNED,
         ""
       ),
@@ -274,7 +274,7 @@ class MapStrictCasesTest {
         "u1",
         "a method of the JDK the walk has never seen",
         Said.NOTED,
-        "telescope cannot see what List.subList reads of Ad, so mapStrict counts S.ads as read whole",
+        "mapStrict cannot check S.ads: List::subList does not say what it reads of Ad",
         Said.WARNED,
         ""
       ),
@@ -282,9 +282,9 @@ class MapStrictCasesTest {
         "u2",
         "a holder of the JDK the walk has never seen",
         Said.NOTED,
-        "telescope cannot see what AtomicReference.get reads of Ad, so mapStrict counts S.ref as read whole",
+        "mapStrict cannot check S.ref: AtomicReference::get does not say what it reads of Ad",
         Said.NOTED,
-        "telescope cannot see what AtomicReference at S.ref holds of Ad, so mapStrict does not ask about it"
+        "mapStrict cannot check S.ref: it is an AtomicReference, which does not say that it holds an Ad"
       ),
       Arguments.of(
         "u3",

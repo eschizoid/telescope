@@ -2055,11 +2055,11 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     if (word instanceof ChainWord.FromSource from) {
       final var shown = "set(" + written + ").from(...)";
       if (from.steps().size() > 1 && from.steps().stream().anyMatch(LambdaIntrospection::isLambda)) {
-        throw new IllegalStateException(ChainWording.lambdaAmongSteps(name, shown, null));
+        throw new IllegalStateException(ChainWording.lambdaAmongSteps(name, shown, null, source.getSimpleName()));
       }
       final var last = from.steps().getLast();
       if (LambdaIntrospection.isLambda(last) && !(last instanceof Computed<?, ?>)) {
-        throw new IllegalStateException(ChainWording.lambdaTyped(name, shown));
+        throw new IllegalStateException(ChainWording.lambdaTyped(name, shown, source.getSimpleName()));
       }
     }
     for (final var function : functions) {

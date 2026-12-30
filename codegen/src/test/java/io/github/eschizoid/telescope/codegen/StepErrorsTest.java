@@ -156,6 +156,155 @@ class StepErrorsTest {
     assertEquals(List.of(error), reported, mistake);
   }
 
+  /**
+   * A class whose getter reads {@code number}, a record of the day, and {@code words} on the chain.
+   */
+  private static JavaFileObject[] day(final String words) {
+    return new JavaFileObject[] {
+      ProcessorHarness.source(
+        "s.Order",
+        HEAD +
+          "public class Order {\n  private String number;\n  public String getNumber() { return number; }\n" +
+          "  public void setNumber(String number) { this.number = number; }\n}\n"
+      ),
+      ProcessorHarness.source("s.ReceiptDay", HEAD + "public record ReceiptDay(String number, String deliverOn) {}\n"),
+      ProcessorHarness.source(
+        "s.M",
+        HEAD +
+          "public interface M {\n  Mapper<Order, ReceiptDay> DAY = map(Order.class).to(ReceiptDay.class)\n    " +
+          words +
+          ";\n}\n"
+      ),
+    };
+  }
+
+  @Test
+  @DisplayName("a first step of the target offers the getter of a class as its source, and the line compiles")
+  void aFirstStepOfTheTargetOffersTheGetter() {
+    final var refused = ProcessorHarness.compileFully(
+      List.of(new MapperProcessor()),
+      List.of(),
+      day(".set(ReceiptDay::deliverOn).from(ReceiptDay::number)")
+    );
+    final var error = refused.errors().getFirst().getMessage(Locale.ROOT);
+    assertEquals(
+      "M.DAY cannot read deliverOn: ReceiptDay::number reads a ReceiptDay, the class the mapper fills\n" +
+        "\n" +
+        "    .set(ReceiptDay::deliverOn).from(ReceiptDay::number)\n" +
+        "\n" +
+        "    Write  .set(ReceiptDay::deliverOn).from(Order::getNumber)",
+      error.replace("\n  ", "\n")
+    );
+    final var offered = error.substring(error.indexOf("Write  ") + "Write  ".length()).strip();
+    final var fixed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), day(offered));
+    assertTrue(fixed.success(), fixed::errorMessages);
+  }
+
+  /**
+   * The order and its day, a date this time, with {@code UP} reading one, and {@code words} on the
+   * chain.
+   */
+  private static JavaFileObject[] dated(final String words) {
+    return new JavaFileObject[] {
+      ProcessorHarness.source(
+        "s.Order",
+        HEAD +
+          "public class Order {\n  private String number;\n  public String getNumber() { return number; }\n" +
+          "  public void setNumber(String number) { this.number = number; }\n}\n"
+      ),
+      ProcessorHarness.source(
+        "s.ReceiptDay",
+        HEAD + "public record ReceiptDay(String number, java.time.LocalDate deliverOn) {}\n"
+      ),
+      ProcessorHarness.source(
+        "s.M",
+        HEAD +
+          "public interface M {\n  java.util.function.Function<String, java.time.LocalDate> UP =" +
+          " java.time.LocalDate::parse;\n  Mapper<Order, ReceiptDay> DAY = map(Order.class).to(ReceiptDay.class)\n    " +
+          words +
+          ";\n}\n"
+      ),
+    };
+  }
+
+  @Test
+  @DisplayName("a Function given as a step is refused as that, and the lambda offered compiles")
+  void aFunctionGivenAsAStep() {
+    final var refused = ProcessorHarness.compileFully(
+      List.of(new MapperProcessor()),
+      List.of(),
+      dated(".set(ReceiptDay::deliverOn).from(Order::getNumber, UP)")
+    );
+    assertEquals(1, refused.errors().size(), refused::errorMessages);
+    final var error = refused.errors().getFirst().getMessage(Locale.ROOT);
+    assertEquals(
+      "M.DAY cannot read from(Order::getNumber, UP) for deliverOn: UP is a Function, and a step is a method" +
+        " reference\n" +
+        "\n" +
+        "    .set(ReceiptDay::deliverOn).from(Order::getNumber, UP)\n" +
+        "\n" +
+        "    Write  .set(ReceiptDay::deliverOn).from(o -> UP.apply(o.getNumber()))  one lambda that takes an Order\n" +
+        "    or     .set(ReceiptDay::deliverOn).from(Order::getNumber, …)           a method reference in place of UP",
+      error.replace("\n  ", "\n")
+    );
+    final var fixed = ProcessorHarness.compileFully(
+      List.of(new MapperProcessor()),
+      List.of(),
+      dated(".set(ReceiptDay::deliverOn).from(o -> UP.apply(o.getNumber()))")
+    );
+    assertTrue(fixed.success(), fixed::errorMessages);
+  }
+
+  /**
+   * A mapper of the cart's items whose price a service of {@code pricing} fills, by {@code words}.
+   */
+  private static JavaFileObject[] priced(final String pricing, final String words) {
+    return new JavaFileObject[] {
+      ProcessorHarness.source("s.Checkout", HEAD + "public record Checkout(String number) {}\n"),
+      ProcessorHarness.source("s.CartItem", HEAD + "public record CartItem(String sku) {}\n"),
+      ProcessorHarness.source("s.Item", HEAD + "public record Item(String sku, java.math.BigDecimal price) {}\n"),
+      ProcessorHarness.source("s.Pricing", HEAD + "public class Pricing {\n" + pricing + "}\n"),
+      ProcessorHarness.source(
+        "s.M",
+        HEAD +
+          "public interface M {\n  Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class)\n    " +
+          words +
+          ";\n}\n"
+      ),
+    };
+  }
+
+  @Test
+  @DisplayName("a method of a service that takes another class than the source is one error naming both")
+  void aServiceMethodOfAnotherClass() {
+    final var refused = ProcessorHarness.compileFully(
+      List.of(new MapperProcessor()),
+      List.of(),
+      priced(
+        "  public java.math.BigDecimal margin(Checkout checkout) { return null; }\n",
+        ".set(Item::price).fromService(Pricing::margin)"
+      )
+    );
+    assertEquals(1, refused.errors().size(), refused::errorMessages);
+    assertEquals(
+      "M.ITEM cannot call Pricing::margin for price: it takes a Checkout, and ITEM maps a CartItem\n" +
+        "\n" +
+        "    .set(Item::price).fromService(Pricing::margin)\n" +
+        "\n" +
+        "    Write  .set(Item::price).fromService(Pricing::…)  a method of Pricing that takes a CartItem",
+      refused.errors().getFirst().getMessage(Locale.ROOT).replace("\n  ", "\n")
+    );
+    final var right = ProcessorHarness.compileFully(
+      List.of(new MapperProcessor()),
+      List.of(),
+      priced(
+        "  public java.math.BigDecimal margin(CartItem item) { return null; }\n",
+        ".set(Item::price).fromService(Pricing::margin)"
+      )
+    );
+    assertTrue(right.success(), right::errorMessages);
+  }
+
   @Test
   @DisplayName("steps that fit, a static method among them, compile as they did")
   void stepsThatFit() {

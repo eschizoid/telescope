@@ -199,7 +199,7 @@ class ChainBeanWritersTest {
       "public record S(String name) {}",
       "",
       new Object[] { "alice" },
-      REFUSED + "M.R cannot build T: telescope writes no private field"
+      REFUSED + "M.R cannot make a T: it has no setter, no builder and no constructor that takes its properties"
     )
   );
 

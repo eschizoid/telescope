@@ -161,7 +161,9 @@ class ChainSettledVariableTest {
   @DisplayName("a target property given a class narrower than the mapper makes is refused naming that class")
   void settledNarrower() throws ReflectiveOperationException {
     assertEquals(
-      both("refused: M.R cannot convert value: the mapper from names makes InnerView, and BV.value is a SpecialView"),
+      both(
+        "refused: M.R cannot use the mapper in from(...) for value: it makes an InnerView, and BV.value is a SpecialView"
+      ),
       answers(
         "csv3",
         new String[] { "$.BV", "public class BV extends AV<SpecialView> {}" },

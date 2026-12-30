@@ -130,15 +130,18 @@ class ChainRulesTest {
   }
 
   @Test
-  @DisplayName("a target property nothing fills below the chain's own pair is refused, offering no set")
+  @DisplayName(
+    "a target property nothing fills below the chain's own pair is refused, offering a mapper named on the list"
+  )
   void unfilledBelow() {
     assertEquals(
-      "Mappers.X cannot fill lines[*].bin: Line has no bin\n" +
+      "Mappers.X cannot fill lines.bin: Line has no bin\n" +
         "\n" +
         "    Line       has no bin\n" +
         "    Boxed.bin  String\n" +
         "\n" +
-        "    Write  String bin             in Line\n" +
+        "    Write  .each(BoxList::lines, …)  a mapper of Line to Boxed that sets bin\n" +
+        "    or     String bin                in Line\n" +
         "    or     take bin out of Boxed",
       check(Order.class, BoxList.class, List.of()).refusal()
     );
@@ -166,13 +169,14 @@ class ChainRulesTest {
   @DisplayName("a source case that has every property of two target cases is refused")
   void ambiguousCase() {
     assertEquals(
-      "Mappers.X cannot choose a case for Card: it fits both Masked and Plain\n" +
+      "Mappers.X cannot choose a case for Card: it has every property of Masked and of Plain\n" +
         "\n" +
         "    Card    last4, token\n" +
         "    Masked  last4\n" +
         "    Plain   last4\n" +
         "\n" +
-        "    Write  a property in Plain that Card lacks",
+        "    Write  static Twice twice(Pay pay)          a method of yours that switches on Pay, named in from(…)\n" +
+        "    or     a property in Plain that Card lacks",
       check(Order.class, Ambiguous.class, List.of()).refusal()
     );
   }
@@ -186,7 +190,9 @@ class ChainRulesTest {
         "    Card  last4, token\n" +
         "    Iban  iban          Card has no iban\n" +
         "\n" +
-        "    Write  String iban  in Card",
+        "    Write  String iban                          in Card\n" +
+        "    or     take iban out of Iban\n" +
+        "    or     static Elsewhere elsewhere(Pay pay)  a method of yours that switches on Pay, named in from(…)",
       RULES.casePairs("Mappers.X", Pay.class, Elsewhere.class)
     );
   }
@@ -230,7 +236,7 @@ class ChainRulesTest {
       "Mappers.X cannot fill note: Order has no note\n" +
         "\n" +
         "    Order      has no note\n" +
-        "    Gift.note  filled by each\n" +
+        "    Gift.note  String, filled by each(…, …)\n" +
         "\n" +
         "    Write  … note  in Order",
       RULES.eachRefusal("Mappers.X", Order.class, Gift.class, "note", Line.class, PickLine.class)
@@ -283,7 +289,7 @@ class ChainRulesTest {
     assertFalse(RULES.convertsElements(lines, List.class), "a mapper of a list takes the list whole");
     assertFalse(RULES.convertsElements(typeOf(Order.class, "number"), Line.class), "a value is no container");
     assertEquals(
-      "M.X cannot convert items: the mapper from names takes Line, and Raw.items is a List\n" +
+      "M.X cannot use the mapper in from(...) for items: it takes a Line, and Raw.items is a List\n" +
         "\n" +
         "    Raw.items  List\n" +
         "\n" +
@@ -292,11 +298,11 @@ class ChainRulesTest {
     );
     // A mapper making List says nothing of what the list holds, whatever it takes.
     assertEquals(
-      "M.X cannot check what fills PickList.lines: the mapper of Object to List does not say the type arguments of List<PickLine>\n" +
+      "M.X cannot check PickList.lines: a mapper of Object to List cannot say that it gives a List<PickLine>\n" +
         "\n" +
         "    PickList.lines  List<PickLine>\n" +
         "\n" +
-        "    Write  .set(PickList::lines).from(s -> MAPPER.map(s.lines()))  a lambda, whose result Java checks against the property",
+        "    Write  .set(PickList::lines).from(s -> MAPPER.map(s.lines()))  a lambda, which Java checks against the List<PickLine>",
       RULES.wholeRefusal("M.X", Order.class, PickList.class, "lines", "lines", Object.class, List.class, "MAPPER")
     );
   }

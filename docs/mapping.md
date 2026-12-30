@@ -451,7 +451,8 @@ generated for it, and the build says so:
 
 ```text
 Inner.PICKS: no code is generated for this mapper, since com.example.shop.Nested.Inner is a nested class, so it works out each conversion as it runs, which is slower
-  Declare Inner in a file of its own
+
+    Declare Inner in a file of its own
 ```
 
 A word naming a mapper of a library calls the code generated for that mapper where the library was compiled with the
@@ -526,8 +527,9 @@ OrderMappers.RECEIPT cannot read customerName: Customer::getName takes a Custome
     Write  .set(Receipt::customerName).from(Order::getCustomer, Customer::getName)
 ```
 
-A step of the wrong type, a first step of the class the mapper fills, a method its class does not have and an `orElse`
-the field cannot hold are each one error of this kind, in place of javac's page of overloads.
+A step of the wrong type, a first step of the class the mapper fills, a method its class does not have, a `Function`
+field given as a step, a `fromService` method that takes another class than the source and an `orElse` the field cannot
+hold are each one error of this kind, in place of javac's page of overloads.
 
 **An enum constant with nowhere to go.** Someone adds `REFUNDED` to `Status`:
 
@@ -546,13 +548,14 @@ OrderMappers.STATUS cannot map Status.REFUNDED: StatusView has no REFUNDED
 **A sealed case that fits two cases.** Give `Card` an `email` and it has every field of both views:
 
 ```text
-OrderMappers.RECEIPT cannot choose a case for Card: it fits both CardView and PayPalView
+OrderMappers.RECEIPT cannot choose a case for Card: it has every property of CardView and of PayPalView
 
     Card        last4, email
     CardView    last4
     PayPalView  email
 
-    Write  a property in PayPalView that Card lacks
+    Write  static PaymentView paymentView(Payment payment)  a method of yours that switches on Payment, named in from(…)
+    or     a property in PayPalView that Card lacks
 ```
 
 **A sealed case that fits none.** Give `PayPalView` a `payerId` that `PayPal` does not have:
@@ -564,7 +567,9 @@ OrderMappers.RECEIPT cannot map PayPal: no case of PaymentView takes it
     CardView    last4           PayPal has no last4
     PayPalView  email, payerId  PayPal has no payerId
 
-    Write  String payerId  in PayPal
+    Write  String payerId                                   in PayPal
+    or     take payerId out of PayPalView
+    or     static PaymentView paymentView(Payment payment)  a method of yours that switches on Payment, named in from(…)
 ```
 
 **A case another mapper maps with words.** A mapper between two sealed interfaces converts each case by name, so a

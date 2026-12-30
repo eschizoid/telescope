@@ -99,25 +99,25 @@ class NamelessTypesTest {
         "a list of a wildcard",
         "map",
         "s -> s.children().stream().map(e -> new ChDto(e.name().toUpperCase())).toList()",
-        "Write (Ch e) ->"
+        "(Ch e) ->"
       ),
       Arguments.of(
         "a lambda parameter's own wildcard",
         "map",
         "s -> s.plain().stream().flatMap(c -> c.kids().stream().map(k -> new ChDto(k.name().toUpperCase()))).toList()",
-        "Write (Ch k) ->"
+        "(Ch k) ->"
       ),
       Arguments.of(
         "a static method giving a wildcard",
         "map",
         "s -> F.kids(s).stream().map(e -> new ChDto(e.name().toUpperCase())).toList()",
-        "Write (Ch e) ->"
+        "(Ch e) ->"
       ),
       Arguments.of(
         "a map's entry",
         "map",
         "s -> s.byName().entrySet().stream().map(e -> new ChDto(e.getKey().toUpperCase())).toList()",
-        "Write the type of e before it"
+        "(… e) ->"
       )
     );
   }
@@ -135,7 +135,7 @@ class NamelessTypesTest {
       .anyMatch(
         d ->
           d.getKind() == Diagnostic.Kind.NOTE &&
-          d.getMessage(Locale.ROOT).contains("has no type Java can name here") &&
+          d.getMessage(Locale.ROOT).contains(" no type in ") &&
           d.getMessage(Locale.ROOT).contains(line)
       ), () -> String.valueOf(compiled.diagnostics()));
     assertTrue(!bridged(compiled), () -> String.valueOf(compiled.generated().keySet()));
@@ -144,7 +144,7 @@ class NamelessTypesTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("nameless")
-  @DisplayName("under mapStrict, the note says what the lambda reads is not seen")
+  @DisplayName("under mapStrict, the note says the mapper is not checked at compile time")
   void mapStrictSaysItCannotSee(final String what, final String start, final String lambda, final String line) {
     final var compiled = ProcessorHarness.compileFully(processors(), List.of(), sources("mapStrict", lambda));
     assertTrue(compiled.success(), compiled::errorMessages);
@@ -152,9 +152,7 @@ class NamelessTypesTest {
       .diagnostics()
       .stream()
       .anyMatch(
-        d ->
-          d.getKind() == Diagnostic.Kind.NOTE &&
-          d.getMessage(Locale.ROOT).contains("and mapStrict cannot see what the lambda reads")
+        d -> d.getKind() == Diagnostic.Kind.NOTE && d.getMessage(Locale.ROOT).contains("is not checked at compile time")
       ), () -> String.valueOf(compiled.diagnostics()));
   }
 

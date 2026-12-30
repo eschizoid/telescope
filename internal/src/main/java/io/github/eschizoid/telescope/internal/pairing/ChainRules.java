@@ -234,7 +234,18 @@ public final class ChainRules<T> {
     final var named = new HashSet<String>();
     for (final var word : words) {
       for (final var constant : word.sources()) {
-        if (!named.add(constant)) return ChainWording.constantTwice(field, props.simpleName(source), constant);
+        if (!named.add(constant)) {
+          final var lines = new ArrayList<String>();
+          for (final var each : words) {
+            if (!each.sources().contains(constant)) continue;
+            final var from = new ArrayList<String>();
+            for (final var sent : each.sources()) from.add(props.simpleName(source) + "." + sent);
+            lines.add(
+              ".set(" + props.simpleName(target) + "." + each.target() + ").from(" + String.join(", ", from) + ")"
+            );
+          }
+          return ChainWording.constantTwice(field, props.simpleName(source), constant, lines);
+        }
       }
     }
     final var targetConstants = new HashSet<>(props.enumConstants(target));
@@ -324,13 +335,29 @@ public final class ChainRules<T> {
         for (final var property : shownOrder(closest)) {
           if (fewest.contains(property.name())) declarations.add(shown(property.declared()) + " " + property.name());
         }
-        return ChainWording.caseUnpaired(field, props.simpleName(targetRoot), shape, shapes, missing, declarations);
+        return ChainWording.caseUnpaired(
+          field,
+          props.simpleName(sourceRoot),
+          props.simpleName(targetRoot),
+          shape,
+          shapes,
+          missing,
+          declarations,
+          props.simpleName(closest),
+          fewest
+        );
       }
       final var ordered = new ArrayList<>(qualifying);
       ordered.sort((a, b) -> Integer.compare(props.properties(b).size(), props.properties(a).size()));
       final var candidates = new ArrayList<ChainWording.CaseShape>();
       for (final var candidate : ordered) candidates.add(caseShape(candidate));
-      return ChainWording.caseAmbiguous(field, shape, candidates);
+      return ChainWording.caseAmbiguous(
+        field,
+        props.simpleName(sourceRoot),
+        props.simpleName(targetRoot),
+        shape,
+        candidates
+      );
     }
     return List.copyOf(pairs);
   }
@@ -574,11 +601,12 @@ public final class ChainRules<T> {
           final T s,
           final Property<T> read,
           final T t,
-          final Property<T> written
+          final Property<T> written,
+          final PairWalk.Site<T> entry
         ) {
           if (typesRefusal[0] != null) return;
           typesRefusal[0] = refusal;
-          if (read != null) typesAt.add(typesAt(refusal, s, read, t, written, rootSource, rootTarget));
+          if (read != null) typesAt.add(typesAt(refusal, s, read, t, written, rootSource, rootTarget, entry));
         }
 
         @Override
@@ -770,6 +798,24 @@ public final class ChainRules<T> {
         final var record = props.isRecordType(pair.target());
         final var primitiveBoolean =
           props.isPrimitive(property.declared()) && props.simpleName(property.declared()).equals("boolean");
+        if (props.isSealedInterfaceType(pair.source()) && !props.isInterfaceType(pair.target())) {
+          final var caseNames = new ArrayList<String>();
+          for (final var each : props.permittedSubclasses(pair.source())) caseNames.add(props.simpleName(each));
+          final var targetNames = new ArrayList<String>();
+          for (final var each : props.properties(pair.target())) targetNames.add(each.name());
+          return new Checked<>(
+            ChainWording.sealedIntoClass(
+              field,
+              props.simpleName(pair.source()),
+              caseNames,
+              props.simpleName(pair.target()),
+              targetNames
+            ),
+            List.copyOf(cases)
+          );
+        }
+        final var entry = walk.entry(pair);
+        final var holds = entry == null ? null : props.rawType(elementOf(entry.written().member()));
         return new Checked<>(
           ChainWording.unfilled(
             field,
@@ -779,7 +825,15 @@ public final class ChainRules<T> {
             ChainWording.accessor(name, record, primitiveBoolean),
             shown(property.declared()),
             top,
-            top ? "" : placeOf(props.rawType(target), props.rawType(pair.target()))
+            top
+              ? ""
+              : entry == null
+                ? placeOf(props.rawType(target), props.rawType(pair.target()))
+                : placeBelow(entry, props.rawType(pair.target())),
+            outer(entry),
+            holds == null || props.sameType(holds, props.rawType(pair.target()))
+              ? name
+              : placeOf(holds, props.rawType(pair.target())) + "." + name
           ),
           List.copyOf(cases)
         );
@@ -2216,8 +2270,27 @@ public final class ChainRules<T> {
     final String mapper
   ) {
     final var sent = propertyOf(source, read);
-    if (sent == null) return ChainWording.eachUnread(field, props.simpleName(source), props.simpleName(target), read);
+    if (sent == null) {
+      final var held = propertyOf(target, written);
+      return ChainWording.eachUnread(
+        field,
+        props.simpleName(source),
+        props.simpleName(target),
+        read,
+        held == null ? null : shown(held.declared()),
+        props.simpleName(mapperSource)
+      );
+    }
     final var sourceView = rules.containerViewOf(sent.member());
+    if (sourceView == null && word.equals("each")) return ChainWording.eachOfOne(
+      field,
+      props.simpleName(source),
+      read,
+      shown(sent.member()),
+      eachOffer(source, target, mapperSource),
+      props.simpleName(target),
+      props.simpleName(mapperTarget)
+    );
     if (sourceView == null || !fits(bounded(sourceView.elementType()), mapperSource)) return ChainWording.eachMisfit(
       field,
       word,
@@ -2551,6 +2624,34 @@ public final class ChainRules<T> {
   }
 
   /**
+   * The {@code each} of the first property of {@code target} whose namesake in {@code source} holds
+   * {@code taken}, the class the mapper takes, with what that property holds; null where none does.
+   */
+  private ChainWording.Offer eachOffer(final T source, final T target, final T taken) {
+    for (final var property : props.properties(target)) {
+      final var read = propertyOf(source, property.name());
+      final var view = read == null ? null : rules.containerViewOf(read.member());
+      if (view == null || view.elementType() == null || !fits(bounded(view.elementType()), taken)) continue;
+      return new ChainWording.Offer(
+        ".each(" +
+          props.simpleName(target) +
+          "::" +
+          ChainWording.accessor(property.name(), props.isRecordType(target), false) +
+          ", " +
+          ChainWording.UNKNOWN +
+          ")",
+        props.simpleName(source) +
+          "." +
+          property.name() +
+          " holds " +
+          props.simpleName(taken) +
+          ", which the mapper takes"
+      );
+    }
+    return null;
+  }
+
+  /**
    * Whether a mapper of {@code mapperSource} named after a step giving {@code read} converts each
    * element the step gives, rather than what it gives: {@code read} is a list, a set, a map or an
    * {@code Optional}, and the mapper does not take it whole.
@@ -2565,7 +2666,8 @@ public final class ChainRules<T> {
    * Where the types of {@code read} of {@code source} and {@code written} of {@code target} met,
    * refused as {@code refusal}: at the chain's own pair where the two classes are {@code
    * rootSource} and {@code rootTarget}, and at the elements of two containers where the refusal
-   * names the property's elements.
+   * names the property's elements; below that pair, {@code entry} is the property of it the walk
+   * went down.
    */
   private ChainWording.TypesAt typesAt(
     final String refusal,
@@ -2574,10 +2676,18 @@ public final class ChainRules<T> {
     final T target,
     final Property<T> written,
     final T rootSource,
-    final T rootTarget
+    final T rootTarget,
+    final PairWalk.Site<T> entry
   ) {
     final var primitiveBoolean =
       props.isPrimitive(written.declared()) && props.simpleName(written.declared()).equals("boolean");
+    final var readClass = props.rawType(elementOf(read.member()));
+    final var writtenClass = props.rawType(elementOf(written.member()));
+    List<String> cases = null;
+    if (props.isSealedInterfaceType(readClass) && !props.isInterfaceType(writtenClass)) {
+      cases = new ArrayList<>();
+      for (final var each : props.permittedSubclasses(readClass)) cases.add(props.simpleName(each));
+    }
     return new ChainWording.TypesAt(
       props.simpleName(source),
       read.name(),
@@ -2589,8 +2699,71 @@ public final class ChainRules<T> {
       ChainWording.accessor(written.name(), props.isRecordType(target), primitiveBoolean),
       props.sameType(props.rawType(source), rootSource) && props.sameType(props.rawType(target), rootTarget),
       refusal.contains("'" + read.name() + "[*]"),
-      variables(props.rawType(source), declaredOf(source, read), props.rawType(target), declaredOf(target, written))
+      variables(props.rawType(source), declaredOf(source, read), props.rawType(target), declaredOf(target, written)),
+      entry == null ? "" : placeBelow(entry, props.rawType(target)),
+      outer(entry),
+      cases == null ? null : List.copyOf(cases),
+      props.isInterfaceType(writtenClass) &&
+        !props.isSealedInterfaceType(writtenClass) &&
+        !props.packageName(writtenClass).startsWith("java.")
     );
+  }
+
+  /**
+   * What {@code type} holds where it is a list, a set, a map or an {@code Optional}; else itself.
+   */
+  private T elementOf(final T type) {
+    final var view = rules.containerViewOf(type);
+    return view != null && view.elementType() != null ? view.elementType() : type;
+  }
+
+  /**
+   * The line of the chain's own pair naming a mapper for the property {@code entry} of it, the walk
+   * went down to reach a refusal below, and the classes that mapper converts; null where {@code
+   * entry} is. A list or a set read and written under one name is named by {@code each}.
+   */
+  private ChainWording.Outer outer(final PairWalk.Site<T> entry) {
+    if (entry == null) return null;
+    final var read = entry.read();
+    final var written = entry.written();
+    final var view = rules.containerViewOf(written.member());
+    final var each =
+      view != null &&
+      view.elementType() != null &&
+      view.kind() != ContainerView.Kind.OPTIONAL &&
+      view.kind() != ContainerView.Kind.MAP_VALUES &&
+      read.name().equals(written.name());
+    final var owner = props.simpleName(entry.target());
+    final var writer = ChainWording.accessor(written.name(), props.isRecordType(entry.target()), false);
+    final var line = each
+      ? ".each(" + owner + "::" + writer + ", " + ChainWording.UNKNOWN + ")"
+      : "." +
+        ChainWording.setWord(owner, writer) +
+        ".from(" +
+        props.simpleName(entry.source()) +
+        "::" +
+        read.reader() +
+        ", " +
+        ChainWording.UNKNOWN +
+        ")";
+    return new ChainWording.Outer(
+      line,
+      props.simpleName(props.rawType(elementOf(read.member()))),
+      props.simpleName(props.rawType(elementOf(written.member())))
+    );
+  }
+
+  /**
+   * Where the class {@code held} sits below the chain's own target, reached through {@code entry}:
+   * the entry's property, then the shortest path of names on from what it holds, as {@code
+   * shipTo.geo}.
+   */
+  private String placeBelow(final PairWalk.Site<T> entry, final T held) {
+    final var first = entry.written().name();
+    final var holds = props.rawType(elementOf(entry.written().member()));
+    if (props.sameType(holds, held)) return first;
+    final var rest = placeOf(holds, held);
+    return rest.isEmpty() ? first : first + "." + rest;
   }
 
   /**
@@ -2753,8 +2926,8 @@ public final class ChainRules<T> {
 
   /**
    * Where the class {@code held} sits below {@code root}, as the shortest path of property names
-   * reaching it, an element of a container written {@code [*]}, as {@code lines[*]}; empty where
-   * none reaches it.
+   * reaching it, a container's elements named by the container, as {@code shipTo.lines}; empty
+   * where none reaches it.
    */
   private String placeOf(final T root, final T held) {
     final var queue = new ArrayDeque<Map.Entry<T, String>>();
@@ -2775,8 +2948,7 @@ public final class ChainRules<T> {
         final var view = rules.containerViewOf(property.member());
         final var element = view != null && view.elementType() != null;
         final var type = props.rawType(element ? view.elementType() : property.member());
-        final var path =
-          (at.getValue().isEmpty() ? "" : at.getValue() + ".") + property.name() + (element ? "[*]" : "");
+        final var path = (at.getValue().isEmpty() ? "" : at.getValue() + ".") + property.name();
         if (props.sameType(type, held)) return path;
         if (seen.add(props.typeName(type))) queue.add(Map.entry(type, path));
       }

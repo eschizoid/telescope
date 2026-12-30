@@ -5464,8 +5464,11 @@ class CrossPathCorpusTest {
   /** The first line each chain mistake below is refused with, its classes led by {@code $}. */
   private static final Map<String, String> CHAIN_REFUSALS = Map.ofEntries(
     Map.entry("GIFT", "$Mappers.GIFT cannot fill giftNote: $Order has no giftNote"),
-    Map.entry("BOXED", "$Mappers.BOXED cannot fill items[*].bin: $Item has no bin"),
-    Map.entry("AMBIGUOUS", "$Mappers.AMBIGUOUS cannot choose a case for $Card: it fits both $Masked and $Plain"),
+    Map.entry("BOXED", "$Mappers.BOXED cannot fill items.bin: $Item has no bin"),
+    Map.entry(
+      "AMBIGUOUS",
+      "$Mappers.AMBIGUOUS cannot choose a case for $Card: it has every property of $Masked and of $Plain"
+    ),
     Map.entry("UNPAIRED", "$Mappers.UNPAIRED cannot map $Card: no case of $Elsewhere takes it"),
     Map.entry("TWICE", "$Mappers.TWICE fills label twice"),
     Map.entry(
@@ -5473,18 +5476,15 @@ class CrossPathCorpusTest {
       "$Mappers.EACH cannot convert items: the mapper each names takes $Item, and $Checkout.items is a" +
         " List<$CartItem>"
     ),
-    Map.entry(
-      "LAMBDA",
-      "$Mappers.LAMBDA cannot check the lambda in set($Labelled::label).from(...): its parameter is typed"
-    ),
+    Map.entry("LAMBDA", "$Mappers.LAMBDA cannot read the lambda for label: its parameter has a type"),
     Map.entry(
       "OR_ELSE_NULL",
       "$Mappers.OR_ELSE_NULL cannot use orElse(null) for label: the field is null already when nothing fills it"
     ),
     Map.entry(
       "OR_ELSE_LAMBDA",
-      "$Mappers.OR_ELSE_LAMBDA cannot use a lambda in orElse for $Labelled::label: the generated mapper and a native" +
-        " image take a method reference"
+      "$Mappers.OR_ELSE_LAMBDA cannot read orElse for $Labelled::label: it takes a method reference, and this is a" +
+        " lambda"
     ),
     Map.entry("FORMAT", "$Mappers.FORMAT cannot call format for label: a DecimalFormat is not safe across threads"),
     Map.entry("NOT_SET", "$Mappers.NOT_SET cannot set shout: it is no property of $Inner"),
@@ -5591,9 +5591,17 @@ class CrossPathCorpusTest {
       }
       // javac indents each line of a diagnostic after the first further than the message does, and
       // the runtime column's classes, one letter longer, widen the columns a refusal lays out: each
-      // line is read stripped, its runs of blanks as one gap.
+      // line is read stripped, its runs of blanks as one gap. A name a refusal derives from a
+      // class,
+      // as a method's or a parameter's, starts with the class's name in lower case.
+      final var lower = Character.toLowerCase(p.charAt(0)) + p.substring(1);
       final var atCompile = compiled.lines().map(CrossPathCorpusTest::gapped).toList();
-      final var atFirstUse = runtime.replace(p + "R", p).lines().map(CrossPathCorpusTest::gapped).toList();
+      final var atFirstUse = runtime
+        .replace(p + "R", p)
+        .replace(lower + "R", lower)
+        .lines()
+        .map(CrossPathCorpusTest::gapped)
+        .toList();
       final var same = mistake.getKey().equals("LAMBDA")
         ? atCompile.getFirst().equals(atFirstUse.getFirst())
         : atCompile.equals(atFirstUse);
@@ -5871,7 +5879,7 @@ class CrossPathCorpusTest {
     "MISSING",
     "$Mappers.MISSING cannot map $Status.ARCHIVED and $Status.DELETED: $StatusView has no ARCHIVED or DELETED",
     "TWICE",
-    "$Mappers.TWICE cannot map $Status.ARCHIVED: two words name it",
+    "$Mappers.TWICE maps $Status.ARCHIVED twice",
     "OFF_ENUM",
     "$Mappers.OFF_ENUM cannot set a constant of $Labelled: it is no enum",
     "FROM_TEXT",
@@ -5885,7 +5893,7 @@ class CrossPathCorpusTest {
     "MAYBE",
     "$Mappers.MAYBE cannot map $Status.ARCHIVED and $Status.DELETED: $StatusView has no ARCHIVED or DELETED",
     "KEYS",
-    "$Mappers.KEYS cannot fill notes: a map's keys are carried across as they are"
+    "$Mappers.KEYS cannot fill notes: its keys are $StatusView, and the keys of $Kept.notes are $Status"
   );
 
   @Test

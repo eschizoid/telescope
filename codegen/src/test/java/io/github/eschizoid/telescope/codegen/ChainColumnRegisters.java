@@ -576,7 +576,7 @@ final class ChainColumnRegisters {
       "CYCLES: a nested pair whose own bridge transforms a property, on a cycle closing at a walked pair around it",
       new Difference(
         "#0(a=#1(m=#2(back=null, label=\"M\")))",
-        "refused: IllegalStateException: $MidCarrier.MAPPER cannot use the mapper set($MidDto::getBack).from($Mid::getBack, ...) names: it is still null",
+        "refused: IllegalStateException: $MidCarrier.MAPPER cannot use the mapper in set($MidDto::getBack).from($Mid::getBack, …): the field that holds it is null when MAPPER is built",
         "DEFECT: the refusal of the pair on the cycle says to leave its way back empty in the mapper of the walked pair, which fills that property with a word of its own; named by each other, the two mappers of two classes convert in generated code, and on the runtime path one holds the other while it is still null"
       )
     ),
@@ -671,232 +671,232 @@ final class ChainColumnRegisters {
     Map.entry(
       "GENERIC_RESULTS: <T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? super String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? super String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? super String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? super String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? super String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T extends Number> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<Integer> into Comparable<Integer>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Comparable<Integer>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Comparable<Integer>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Comparable<Integer>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Comparable<Integer>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends Integer>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends Integer>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends Integer>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? extends Integer>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? extends Integer>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); } from String into java.util.List<Integer>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> %1$sChMap.RawSub<T> forward(final T a) { return new %1$sChMap.RawSub<T>(a); }   @SuppressWarnings({\"rawtypes\", \"unchecked\"}) public static final class RawSub<E> extends java.util.ArrayList { public RawSub(final Object e) { add(e); } } from String into java.util.List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> T forward(final T a) { return a; } from java.util.List into java.util.List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<? extends String> into Comparable<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Comparable<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Comparable<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Comparable<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Comparable<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<Integer> into long",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Long",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Long",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Long",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Long",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? extends CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends CharSequence>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends CharSequence>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? extends CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? extends CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); } from String into java.util.List<? super Integer>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? super Integer>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? super Integer>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? super Integer>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? super Integer>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<Comparable<?>>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Comparable<?>>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Comparable<?>>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Comparable<?>>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Comparable<?>>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<Enum<?>>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Enum<?>>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Enum<?>>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Enum<?>>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Enum<?>>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<java.io.Serializable>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Serializable>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Serializable>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Serializable>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Serializable>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<java.lang.constant.Constable>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Constable>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Constable>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Constable>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Constable>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class KvList<K, V extends K> extends java.util.ArrayList<V> { public KvList(final java.util.List<V> v) { super(v); } } from %1$sChMap.KvList<String, ?> into java.util.List<CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class KvList<K, V extends K> extends java.util.ArrayList<V> { public KvList(final java.util.List<V> v) { super(v); } } from %1$sChMap.KvList<String, ?> into java.util.List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class NodeList<N extends Comparable<N>> extends java.util.ArrayList<N> { public NodeList(final java.util.List<N> n) { super(n); } } from %1$sChMap.NodeList<?> into java.util.List<Comparable<?>>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Comparable<?>>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Comparable<?>>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Comparable<?>>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Comparable<?>>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); } from java.util.List<? extends Integer> into java.util.List<Integer>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends java.util.List<T>> a) { return a.get(0); } from java.util.List<? extends java.util.List<String>> into java.util.List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends java.util.Optional<T>> a) { return java.util.List.of(); } from java.util.List<? extends java.util.Optional<String>> into java.util.List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<Integer> into java.util.List<? extends Number>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends Number>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends Number>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? extends Number>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? extends Number>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<T> a) { return a; } from java.util.List into java.util.List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends CharSequence[]>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends CharSequence[]>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends CharSequence[]>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? extends CharSequence[]>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? extends CharSequence[]>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? super Integer[]>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? super Integer[]>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? super Integer[]>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? super Integer[]>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? super Integer[]>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<String[]>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String[]>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String[]>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String[]>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String[]>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); } from String into java.util.List<java.util.List<? extends CharSequence>>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<List<? extends CharSequence>>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<List<? extends CharSequence>>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<List<? extends CharSequence>>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<List<? extends CharSequence>>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, ? extends CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Map<String, ? extends CharSequence>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Map<String, ? extends CharSequence>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Map<String, ? extends CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Map<String, ? extends CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); } from int into java.util.Optional<? extends Number>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is an Optional<? extends Number>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is an Optional<? extends Number>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is an Optional<? extends Number>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is an Optional<? extends Number>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
@@ -1023,16 +1023,16 @@ final class ChainColumnRegisters {
     Map.entry(
       "RESULT_ROWS: a via row whose forward infers a list of a variable bounded by CharSequence, into a List<String> property",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward infers a list of a variable bounded by an interface, into a List<String> property",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
@@ -1047,80 +1047,80 @@ final class ChainColumnRegisters {
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a list of its own variable, handed a String, into a List<CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a list of its own variable, handed a String, into a List<String> property",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of a wildcard, into a List<String> property",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of the argument's, into a Collection<CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Collection<CharSequence>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Collection<CharSequence>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Collection<CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Collection<CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of the argument's, into a List<CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of the argument's, into an ArrayList<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is an ArrayList<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is an ArrayList<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is an ArrayList<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is an ArrayList<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a variable bounded by the final class String, into a String property",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a String",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a String",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a String",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a String",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns its own variable and whose backward a variable bounded by CharSequence",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a CharSequence",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a CharSequence",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a CharSequence",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a CharSequence",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose overloaded forward infers a list of a variable bounded by CharSequence, into a List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row with two forwards inferring from the argument, the one with the narrower bound into a List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
@@ -1502,7 +1502,7 @@ final class ChainColumnRegisters {
     "CYCLES: a nested pair whose own bridge transforms a property, on a cycle closing at a walked pair around it",
     new Difference(
       "#0(a=#1(m=#2(back=null, label=\"M\")))",
-      "refused: IllegalStateException: map($Mid.class).to($MidDto.class) cannot use the mapper set($MidDto::getBack).from($Mid::getBack, ...) names: it is still null",
+      "refused: IllegalStateException: map($Mid.class).to($MidDto.class) cannot use the mapper in set($MidDto::getBack).from($Mid::getBack, …): the field that holds it is null when this mapper is built",
       "GAP: the two classes holding the mappers of the cycle name each other's fields, so the word reads its" +
         " mapper as null where the other class's initialisation has not finished, which depends on the class a" +
         " run touches first and not on the substrate: run alone, the cell is refused on the JVM as well. The" +
