@@ -987,9 +987,9 @@ final class ApplyEmitter {
             refused +
             ", Changes.placed(" +
             one +
-            ", \"" +
-            escape(placeOf(step)) +
-            "\"));"
+            ", " +
+            placeLiteral(placeOf(step)) +
+            "));"
         );
         out.line("    } catch (final RuntimeException " + one + ") {");
         out.line("      throw Changes.failed(" + refused + ", " + one + ");");
@@ -1582,7 +1582,8 @@ final class ApplyEmitter {
 
     /**
      * The place a refusal of {@code step} names where it names none: the sent property it reads,
-     * else the held property it writes.
+     * else the held property it writes. A {@code fromService} reads no property: what its service
+     * refuses with no field is the whole object, which the levels around name, so it has none.
      */
     private String placeOf(final ApplyRules.Step<TypeMirror> step) {
       return switch (step) {
@@ -1595,10 +1596,16 @@ final class ApplyEmitter {
         case ApplyRules.EachValue<TypeMirror> each -> each.sent();
         case ApplyRules.Defaulted<TypeMirror> defaulted -> defaulted.sent();
         case ApplyRules.Worded<TypeMirror> worded -> {
-          final var reads = analysis.read().words().get(worded.word()).reads();
-          yield reads != null ? reads : worded.property();
+          final var word = analysis.read().words().get(worded.word());
+          if (word.service() != null) yield null;
+          yield word.reads() != null ? word.reads() : worded.property();
         }
       };
+    }
+
+    /** {@code place} as a literal of the generated code: a quoted string, or {@code null}. */
+    private static String placeLiteral(final String place) {
+      return place == null ? "null" : "\"" + escape(place) + "\"";
     }
 
     /**
@@ -1617,9 +1624,9 @@ final class ApplyEmitter {
           refused +
           ", Changes.placed(" +
           one +
-          ", \"" +
-          escape(place) +
-          "\"));"
+          ", " +
+          placeLiteral(place) +
+          "));"
       );
       // A failure after a refusal does not hide it.
       out.line("    } catch (final RuntimeException " + one + ") {");

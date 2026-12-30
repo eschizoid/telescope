@@ -149,7 +149,7 @@ class ApplySiblingRefusalsTest {
 
   @Test
   @DisplayName(
-    "unknown elements, a refused step, a refused bean and refused text on one object are all named, in order"
+    "unknown elements, a refused step, a refused bean and refused text on one object are all named, the bean's refusal of the whole last"
   )
   void allNamed() {
     assertEquals(
@@ -159,13 +159,13 @@ class ApplySiblingRefusalsTest {
           devices[0].id  unknown
           devices[1].id  unknown
           zone           not a time zone
-          plan           no such plan
           volume         not a number
+          the value      no such plan
       devices[0].id = unknown
       devices[1].id = unknown
       zone = not a time zone
-      plan = no such plan
       volume = not a number
+      null = no such plan
       unchanged true""",
       run("all")
     );
