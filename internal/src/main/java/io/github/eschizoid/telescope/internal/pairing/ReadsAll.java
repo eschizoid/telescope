@@ -725,4 +725,17 @@ public final class ReadsAll<T> {
     }
     return null;
   }
+
+  /**
+   * The method of {@code owner} that reads the property {@code method} names, by the method's name
+   * or the property's, as {@code getNumber} for a class's {@code number} and {@code number} for a
+   * record's; else null.
+   */
+  public String readerOf(final T owner, final String method) {
+    if (jdk(props.rawType(owner))) return null;
+    for (final var property : propertiesOf(props.rawType(owner))) {
+      if (method.equals(property.reader()) || method.equals(property.name())) return property.reader();
+    }
+    return null;
+  }
 }

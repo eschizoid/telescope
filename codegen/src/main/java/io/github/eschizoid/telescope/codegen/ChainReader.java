@@ -2688,7 +2688,7 @@ final class ChainReader {
         }
         final var ownerType = types.erasure(owner.asType());
         if (i == 0 && types.isSameType(ownerType, types.erasure(target.asType()))) {
-          final var read = new ReadsAll<>(new MirrorProps(types, env.getElementUtils())).propertyRead(
+          final var read = new ReadsAll<>(new MirrorProps(types, env.getElementUtils())).readerOf(
             source.asType(),
             name
           );
@@ -2702,7 +2702,7 @@ final class ChainReader {
               simple(target),
               simple(source),
               head + String.join(", ", written) + ")",
-              read == null ? null : head + simple(source) + "::" + name + ")",
+              read == null ? null : head + simple(source) + "::" + read + ")",
               head + simple(source) + "::" + ChainWording.UNKNOWN + ")"
             )
           );

@@ -156,6 +156,50 @@ class StepErrorsTest {
     assertEquals(List.of(error), reported, mistake);
   }
 
+  /**
+   * A class whose getter reads {@code number}, a record of the day, and {@code words} on the chain.
+   */
+  private static JavaFileObject[] day(final String words) {
+    return new JavaFileObject[] {
+      ProcessorHarness.source(
+        "s.Order",
+        HEAD +
+          "public class Order {\n  private String number;\n  public String getNumber() { return number; }\n" +
+          "  public void setNumber(String number) { this.number = number; }\n}\n"
+      ),
+      ProcessorHarness.source("s.ReceiptDay", HEAD + "public record ReceiptDay(String number, String deliverOn) {}\n"),
+      ProcessorHarness.source(
+        "s.M",
+        HEAD +
+          "public interface M {\n  Mapper<Order, ReceiptDay> DAY = map(Order.class).to(ReceiptDay.class)\n    " +
+          words +
+          ";\n}\n"
+      ),
+    };
+  }
+
+  @Test
+  @DisplayName("a first step of the target offers the getter of a class as its source, and the line compiles")
+  void aFirstStepOfTheTargetOffersTheGetter() {
+    final var refused = ProcessorHarness.compileFully(
+      List.of(new MapperProcessor()),
+      List.of(),
+      day(".set(ReceiptDay::deliverOn).from(ReceiptDay::number)")
+    );
+    final var error = refused.errors().getFirst().getMessage(Locale.ROOT);
+    assertEquals(
+      "M.DAY cannot read deliverOn: ReceiptDay::number reads a ReceiptDay, the class the mapper fills\n" +
+        "\n" +
+        "    .set(ReceiptDay::deliverOn).from(ReceiptDay::number)\n" +
+        "\n" +
+        "    Write  .set(ReceiptDay::deliverOn).from(Order::getNumber)",
+      error.replace("\n  ", "\n")
+    );
+    final var offered = error.substring(error.indexOf("Write  ") + "Write  ".length()).strip();
+    final var fixed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), day(offered));
+    assertTrue(fixed.success(), fixed::errorMessages);
+  }
+
   @Test
   @DisplayName("steps that fit, a static method among them, compile as they did")
   void stepsThatFit() {
