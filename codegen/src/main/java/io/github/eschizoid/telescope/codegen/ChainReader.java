@@ -767,6 +767,9 @@ final class ChainReader {
 
   // ---------------------------------------------------------------- chains
 
+  /** The class of every mapper a step may name. */
+  private static final String MAPPER_CLASS = "io.github.eschizoid.telescope.conversion.Mapper";
+
   /** The classes a field declared as a mapper is declared as. */
   private static final Set<String> MAPPER_TYPES = Set.of(
     "io.github.eschizoid.telescope.conversion.Mapper",
@@ -1021,25 +1024,17 @@ final class ChainReader {
 
   /**
    * Why the initializer of {@code field}, declared as a mapper, starts a chain at {@code map(...)}
-   * this reader cannot compile, or null where it starts none or is one it compiles.
+   * this reader cannot compile, or null where it starts none, is one it compiles, or holds a word
+   * no chain has.
    */
   static String unreadableChain(final Trees trees, final VariableElement field) {
     if (!mapperTyped(field) || !(trees.getTree(field) instanceof VariableTree variable)) return null;
     final var calls = mapRooted(variable.getInitializer());
     if (calls == null || chainOf(variable.getInitializer()) != null) return null;
-    if (calls.size() < 2 || !selectedName(calls.get(1)).equals("to")) {
-      return "it starts at map(...) with no to(...) after it";
-    }
-    for (final var word : calls.subList(2, calls.size())) {
-      final var name = selectedName(word);
-      if (!CHAIN_WORDS.contains(name)) {
-        return (
-          name +
-          "(...) is not a word of a map(...).to(...) mapper, which takes set, from, fromService, to, orElse and each"
-        );
-      }
-    }
-    return "it is not a map(...).to(...) written in place";
+    if (calls.size() < 2 || !selectedName(calls.get(1)).equals("to")) return "map(...) has no to(...) after it";
+    // A word no chain has is a method javac cannot find, which javac reports itself.
+    for (final var word : calls.subList(2, calls.size())) if (!CHAIN_WORDS.contains(selectedName(word))) return null;
+    return "its value is not written here as map(...).to(...)";
   }
 
   /**
@@ -1372,9 +1367,9 @@ final class ChainReader {
 
   /**
    * A lambda's parameter that would have a type Java cannot name, the type to write for it where it
-   * is known, else null, and whether the chain is a {@code mapStrict}.
+   * is known, else null.
    */
-  record Nameless(String parameter, String type, boolean all) {}
+  record Nameless(String parameter, String type) {}
 
   /**
    * The parameter of a lambda, with no type written, inside a lambda of the chain {@code field}
@@ -1399,7 +1394,6 @@ final class ChainReader {
     final var enclosing = (TypeElement) field.getEnclosingElement();
     final var source = ScopedTypes.resolve(env.getElementUtils(), unit, literal.getExpression().toString(), enclosing);
     if (source == null) return null;
-    final var all = selectedName(chain.start()).equals("mapStrict");
     final var found = new Nameless[1];
     new TreeScanner<Void, Void>() {
       @Override
@@ -1408,7 +1402,7 @@ final class ChainReader {
         if (found[0] == null && lambda.getParameters().size() == 1) {
           final var bound = new HashMap<String, TypeMirror>();
           bound.put(lambda.getParameters().getFirst().getName().toString(), source.asType());
-          new Walk(unit, enclosing, bound, found, all).scan(lambda.getBody(), null);
+          new Walk(unit, enclosing, bound, found).scan(lambda.getBody(), null);
         }
         return null;
       }
@@ -1427,7 +1421,6 @@ final class ChainReader {
     private final TypeElement enclosing;
     private final Map<String, TypeMirror> bound;
     private final Nameless[] found;
-    private final boolean all;
     // The receivers of the calls whose arguments the walk is inside, innermost last: a lambda
     // handed to a static method inside them takes its type from the nearest.
     private final ArrayDeque<ExpressionTree> receivers = new ArrayDeque<>();
@@ -1436,14 +1429,12 @@ final class ChainReader {
       final CompilationUnitTree unit,
       final TypeElement enclosing,
       final Map<String, TypeMirror> bound,
-      final Nameless[] found,
-      final boolean all
+      final Nameless[] found
     ) {
       this.unit = unit;
       this.enclosing = enclosing;
       this.bound = bound;
       this.found = found;
-      this.all = all;
     }
 
     @Override
@@ -1479,7 +1470,7 @@ final class ChainReader {
       final var type = receiver == null ? null : typeOf(receiver);
       final var implicit = !lambda.getParameters().isEmpty() && lambda.getParameters().getFirst().getType() == null;
       if (implicit && type == carried) {
-        found[0] = new Nameless(lambda.getParameters().getFirst().getName().toString(), null, all);
+        found[0] = new Nameless(lambda.getParameters().getFirst().getName().toString(), null);
         return;
       }
       if (implicit && type instanceof DeclaredType declared && captured(declared)) {
@@ -1492,7 +1483,7 @@ final class ChainReader {
           upper.getTypeArguments().isEmpty()
             ? upper.asElement().getSimpleName().toString()
             : null;
-        found[0] = new Nameless(lambda.getParameters().getFirst().getName().toString(), name, all);
+        found[0] = new Nameless(lambda.getParameters().getFirst().getName().toString(), name);
         return;
       }
       final var before = new HashMap<>(bound);
@@ -2523,6 +2514,8 @@ final class ChainReader {
     Refused chainFrom(final MethodInvocationTree word, final ExpressionTree tgtArg, final MethodInvocationTree orElse) {
       order++;
       final List<? extends ExpressionTree> args = word.getArguments().stream().map(Rows::unwrapped).toList();
+      final var fieldStep = fieldStep(args, tgtArg);
+      if (fieldStep != null) return fieldStep;
       final var mistake = stepMistake(args, orElse, tgtArg);
       if (mistake != null) return mistake;
       final var tgtMethod = methodName(tgtArg);
@@ -2577,14 +2570,14 @@ final class ChainReader {
         if (args.size() > 1) {
           return new Refused(
             args.stream().filter(LambdaExpressionTree.class::isInstance).findFirst().orElseThrow(),
-            ChainWording.lambdaAmongSteps(fieldName, shown, stepsOf(args, tgtArg))
+            ChainWording.lambdaAmongSteps(fieldName, shown, stepsOf(args, tgtArg), simple(source))
           );
         }
         // A lambda Java checked against the property came through an overload whose last
         // parameter is a Computed; one with a typed parameter binds the overload that checks
         // nothing.
         if (lambdaLast && !boundToComputed(word)) {
-          return new Refused(args.getLast(), ChainWording.lambdaTyped(fieldName, shown));
+          return new Refused(args.getLast(), ChainWording.lambdaTyped(fieldName, shown, simple(source)));
         }
         // Java checked what a lambda gives against the property; the generated mapper calls the
         // function the chain holds, which the chain hands it when it is built.
@@ -2643,6 +2636,135 @@ final class ChainReader {
     }
 
     /**
+     * The refusal of a step of {@code args} after the first that is a field holding no mapper, as a
+     * {@code Function}, which javac refuses with a page of overloads: a step is a method reference,
+     * and the method of a field whose class has one to call is offered; null where none is.
+     */
+    private Refused fieldStep(final List<? extends ExpressionTree> args, final ExpressionTree tgtArg) {
+      final var types = env.getTypeUtils();
+      final var mapperClass = env.getElementUtils().getTypeElement(MAPPER_CLASS);
+      for (var i = 1; i < args.size(); i++) {
+        final var arg = args.get(i);
+        if (!(arg instanceof IdentifierTree || arg instanceof MemberSelectTree)) continue;
+        if (!(elementAt(unit, arg) instanceof VariableElement held) || held.getKind() != ElementKind.FIELD) continue;
+        if (!(held.asType() instanceof DeclaredType declared) || mapperTyped(held)) continue;
+        if (
+          mapperClass != null && types.isAssignable(types.erasure(declared), types.erasure(mapperClass.asType()))
+        ) continue;
+        final var written = args.stream().map(Object::toString).toList();
+        final var head = "." + ChainWording.setWord(simple(target), methodOf(tgtArg)) + ".from(";
+        final var method = onlyMethod((TypeElement) declared.asElement());
+        final var unknown = new ArrayList<>(written);
+        unknown.set(i, ChainWording.UNKNOWN);
+        return new Refused(
+          arg,
+          ChainWording.stepIsAField(
+            fieldName,
+            filledName(tgtArg),
+            "from(" + String.join(", ", written) + ")",
+            arg.toString(),
+            declared.asElement().getSimpleName().toString(),
+            simple(source),
+            head + String.join(", ", written) + ")",
+            method == null || i != args.size() - 1 ? null : lambdaThrough(args, arg + "." + method, head),
+            head + String.join(", ", unknown) + ")"
+          )
+        );
+      }
+      return null;
+    }
+
+    /**
+     * The word {@code head} closed by one lambda from the source that reads what the steps of
+     * {@code args} before the last read, each a method of what the step before gives that takes
+     * nothing, and hands it to {@code call}, as {@code o -> UP.apply(o.getNumber())}; null where a
+     * step is another kind of method reference.
+     */
+    private String lambdaThrough(final List<? extends ExpressionTree> args, final String call, final String head) {
+      final var parameter = Character.toLowerCase(simple(source).charAt(0)) + "";
+      final var read = new StringBuilder(parameter);
+      for (final var step : args.subList(0, args.size() - 1)) {
+        if (!(step instanceof MemberReferenceTree reference)) return null;
+        if (reference.getMode() != MemberReferenceTree.ReferenceMode.INVOKE) return null;
+        if (!(elementAt(unit, reference.getQualifierExpression()) instanceof TypeElement)) return null;
+        if (
+          !(elementAt(unit, reference) instanceof ExecutableElement method) ||
+          method.getModifiers().contains(Modifier.STATIC) ||
+          !method.getParameters().isEmpty()
+        ) return null;
+        read.append('.').append(reference.getName()).append("()");
+      }
+      return head + parameter + " -> " + call + "(" + read + "))";
+    }
+
+    /**
+     * The one abstract method of {@code type}, a functional interface, by name, as {@code apply};
+     * null where {@code type} is no interface or has another number of them.
+     */
+    private String onlyMethod(final TypeElement type) {
+      if (type.getKind() != ElementKind.INTERFACE) return null;
+      String only = null;
+      for (final var method : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(type))) {
+        if (!method.getModifiers().contains(Modifier.ABSTRACT)) continue;
+        if (((TypeElement) method.getEnclosingElement()).getQualifiedName().contentEquals("java.lang.Object")) continue;
+        if (only != null) return null;
+        only = method.getSimpleName().toString();
+      }
+      return only;
+    }
+
+    /**
+     * The refusal of a {@code fromService} naming {@code function}, a method reference to a method
+     * of a class every form of which takes one value, none of them the class the mapper maps, which
+     * javac refuses with a page of overloads; null where a form takes it, takes nothing, or the
+     * processor is not sure, as for a static, generic or varargs method.
+     */
+    private Refused serviceMistake(final ExpressionTree function, final ExpressionTree tgtArg) {
+      if (!(function instanceof MemberReferenceTree reference) || chainField == null) return null;
+      if (reference.getMode() != MemberReferenceTree.ReferenceMode.INVOKE) return null;
+      final var owner = ScopedTypes.resolve(
+        env.getElementUtils(),
+        unit,
+        reference.getQualifierExpression().toString(),
+        (TypeElement) chainField.getEnclosingElement()
+      );
+      if (owner == null) return null;
+      final var types = env.getTypeUtils();
+      final var name = reference.getName().toString();
+      final var takes = new ArrayList<String>();
+      for (final var method : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(owner))) {
+        if (!method.getSimpleName().contentEquals(name)) continue;
+        if (
+          method.getModifiers().contains(Modifier.STATIC) ||
+          method.isVarArgs() ||
+          !method.getTypeParameters().isEmpty() ||
+          method.getParameters().isEmpty()
+        ) return null;
+        if (method.getParameters().size() != 1) continue;
+        final var taken = method.getParameters().getFirst().asType();
+        if (!(taken instanceof DeclaredType declared)) return null;
+        if (types.isAssignable(types.erasure(source.asType()), types.erasure(taken))) return null;
+        final var shown = declared.asElement().getSimpleName().toString();
+        if (!takes.contains(shown)) takes.add(shown);
+      }
+      if (takes.isEmpty()) return null;
+      final var head = "." + ChainWording.setWord(simple(target), methodOf(tgtArg));
+      return new Refused(
+        function,
+        ChainWording.serviceNotTaking(
+          fieldName,
+          filledName(tgtArg),
+          function.toString(),
+          owner.getSimpleName().toString(),
+          takes,
+          simple(source),
+          head + ".fromService(" + function + ")",
+          head
+        )
+      );
+    }
+
+    /**
      * The refusal of a {@code from} whose steps, method references, javac would refuse with a page
      * of overloads, in one line where the processor is sure of the mistake: a step that does not
      * take what the step before it gives, the line with the forgotten step where one property leads
@@ -2688,7 +2810,7 @@ final class ChainReader {
         }
         final var ownerType = types.erasure(owner.asType());
         if (i == 0 && types.isSameType(ownerType, types.erasure(target.asType()))) {
-          final var read = new ReadsAll<>(new MirrorProps(types, env.getElementUtils())).propertyRead(
+          final var read = new ReadsAll<>(new MirrorProps(types, env.getElementUtils())).readerOf(
             source.asType(),
             name
           );
@@ -2702,7 +2824,7 @@ final class ChainReader {
               simple(target),
               simple(source),
               head + String.join(", ", written) + ")",
-              read == null ? null : head + simple(source) + "::" + name + ")",
+              read == null ? null : head + simple(source) + "::" + read + ")",
               head + simple(source) + "::" + ChainWording.UNKNOWN + ")"
             )
           );
@@ -3196,9 +3318,12 @@ final class ChainReader {
       ) {
         return new Refused(
           mapperArg,
-          RefusalLayout.of(fieldName + " cannot call the mapper from(...) names: it takes a static final field")
-            .write(".from(" + ChainWording.UNKNOWN + ")", "a static final field holding a mapper of the source")
-            .text()
+          ChainWording.mapperNotAField(
+            fieldName,
+            "set(" + simple(target) + "::" + t.method() + ").from(" + ChainWording.UNKNOWN + ")",
+            simple(source),
+            heldName(t.type())
+          )
         );
       }
       final var later = declaredLater(word, mapperField, "set(" + simple(target) + "::" + t.method() + ").from(...)");
@@ -3240,7 +3365,12 @@ final class ChainReader {
       }
       final var members = mapperField.getEnclosingElement().getEnclosedElements();
       if (members.indexOf(mapperField) < members.indexOf(chainField)) return null;
-      return new Refused(at, ChainWording.mapperDeclaredLater(fieldName, word));
+      if (mapperField.equals(chainField)) return new Refused(at, ChainWording.mapperDeclaredLater(fieldName, word));
+      final var owner = (TypeElement) mapperField.getEnclosingElement();
+      return new Refused(
+        at,
+        ChainWording.mapperDeclaredBelow(fieldName, word, owner.getSimpleName() + "." + mapperField.getSimpleName())
+      );
     }
 
     /**
@@ -3438,13 +3568,7 @@ final class ChainReader {
         ) {
           return new Refused(
             arg,
-            ChainWording.receiverUnreachable(
-              fieldName,
-              shownStep,
-              written,
-              receiver,
-              "is not a static final field, so the generated mapper cannot call it on the same object"
-            )
+            ChainWording.receiverUnreachable(fieldName, shownStep, written, receiver, "is no static final field")
           );
         }
         final var types = env.getTypeUtils();
@@ -3649,7 +3773,7 @@ final class ChainReader {
             reference.getQualifierExpression() + "::" + reference.getName(),
             written,
             reference.getQualifierExpression().toString(),
-            "is not a static final field the generated mapper can reach"
+            "is no static final field the generated mapper can reach"
           )
         );
       }
@@ -3863,12 +3987,12 @@ final class ChainReader {
       ) {
         return new Refused(
           mapperArg,
-          RefusalLayout.of(fieldName + " cannot call the mapper from(step, ...) names: it takes a static final field")
-            .write(
-              ".from(" + ChainWording.UNKNOWN + ", " + ChainWording.UNKNOWN + ")",
-              "a step, then a static final field holding a mapper of its pair"
-            )
-            .text()
+          ChainWording.mapperNotAField(
+            fieldName,
+            "set(" + simple(target) + "::" + t.method() + ").from(" + stepArg + ", " + ChainWording.UNKNOWN + ")",
+            heldName(s.type()),
+            heldName(t.type())
+          )
         );
       }
       final var later = declaredLater(
@@ -4163,6 +4287,8 @@ final class ChainReader {
       order++;
       final var function = word.getArguments().getFirst();
       if (function instanceof LambdaExpressionTree lambda) return lambdaGiven("fromService", tgtArg, lambda);
+      final var mistake = serviceMistake(function, tgtArg);
+      if (mistake != null) return mistake;
       final var helper = orElse == null ? null : orElseHelper(orElse, tgtArg);
       if (helper instanceof Refused refused) return refused;
       final var typed = trees.getTypeMirror(TreePath.getPath(unit, function));
@@ -4216,12 +4342,12 @@ final class ChainReader {
       ) {
         return new Refused(
           mapperArg,
-          RefusalLayout.of(fieldName + " cannot call the mapper each names: it takes a static final field")
-            .write(
-              ".each(" + ChainWording.UNKNOWN + ", " + ChainWording.UNKNOWN + ")",
-              "a static final field holding a mapper of its pair"
-            )
-            .text()
+          ChainWording.mapperNotAField(
+            fieldName,
+            "each(" + tgtArg + ", " + ChainWording.UNKNOWN + ")",
+            heldName(namedProperty(source, t.property())),
+            heldName(t.type())
+          )
         );
       }
       final var later = declaredLater(word, mapperField, "each(" + simple(target) + "::" + t.method() + ", ...)");
@@ -4634,6 +4760,24 @@ final class ChainReader {
       if (!served.name().contains("::")) return served.name();
       final var takes = served.takes() == null ? "" : simpleNameOf(env.getTypeUtils().erasure(served.takes()));
       return served.name().replace("::", ".") + "(" + takes + ")";
+    }
+
+    /**
+     * The simple name of the class {@code type} holds where it is a list, a set or an {@code
+     * Optional}, or of a map's values, else of {@code type} itself; null where it names none.
+     */
+    private String heldName(final TypeMirror type) {
+      if (!(type instanceof DeclaredType declared)) return null;
+      final var arguments = declared.getTypeArguments();
+      final var held = arguments.isEmpty() ? declared : arguments.getLast();
+      return held instanceof DeclaredType named ? named.asElement().getSimpleName().toString() : null;
+    }
+
+    /** The type of the property {@code name} of {@code owner}, or null where it has none. */
+    private TypeMirror namedProperty(final TypeElement owner, final String name) {
+      for (final var property : new MirrorProps(env.getTypeUtils(), env.getElementUtils()).properties(owner.asType()))
+        if (property.name().equals(name)) return property.member();
+      return null;
     }
 
     /** An accessor argument as a message names it, {@code OrderLine::getUnitPrice}. */

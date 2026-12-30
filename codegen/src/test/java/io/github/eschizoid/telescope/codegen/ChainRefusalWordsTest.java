@@ -240,14 +240,14 @@ class ChainRefusalWordsTest {
         return "refused: " + cause.getMessage();
       }
     });
-    final var head = "M.R cannot fill raw: Page is written without <\u2026>, so nothing says what it holds";
+    final var head = "M.R cannot fill raw: S.raw is a Page without <\u2026>, so nothing says what it holds";
     assertEquals("refused: " + head, answers.get(0));
     final var runtime = answers.get(1);
     for (final var line : List.of(
       head,
       "    S.raw  Page\n",
       "    T.raw  Page<LineView>\n",
-      "Write  Page<\u2026> raw  in S"
+      "Write  Page<LineView> raw  in S"
     )) {
       assertTrue(runtime.contains(line), () -> "the runtime path says " + line + ": " + runtime);
     }
@@ -280,14 +280,14 @@ class ChainRefusalWordsTest {
         return "refused: " + cause.getMessage();
       }
     });
-    final var head = "M.R cannot fill raw: Page is written without <\u2026>, so nothing says what it holds";
+    final var head = "M.R cannot fill raw: T.raw is a Page without <\u2026>, so nothing says what it holds";
     assertEquals("refused: " + head, answers.get(0));
     final var runtime = answers.get(1);
     for (final var line : List.of(
       head,
       "    S.raw  Page<LineView>\n",
       "    T.raw  Page\n",
-      "Write  Page<\u2026> raw  in T"
+      "Write  Page<LineView> raw  in T"
     )) {
       assertTrue(runtime.contains(line), () -> "the runtime path says " + line + ": " + runtime);
     }

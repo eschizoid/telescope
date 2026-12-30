@@ -29,6 +29,7 @@ import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PairingRules;
 import io.github.eschizoid.telescope.internal.pairing.ReadsAll;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
+import io.github.eschizoid.telescope.internal.pairing.RefusalLayout;
 import io.github.eschizoid.telescope.internal.pairing.Scalar;
 import io.github.eschizoid.telescope.internal.pairing.SetterFit;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
@@ -422,6 +423,12 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private final Map<String, List<String>> waitingOn = new HashMap<>();
 
   /**
+   * The mapper each waiting chain's generated class is written for, as {@code Carrier.FIELD}, by
+   * the class's simple name.
+   */
+  private final Map<String, String> chainLabels = new HashMap<>();
+
+  /**
    * The chain of generated classes, by simple name, from {@code own} back to itself through the
    * generated classes waiting fields call, or null when there is none.
    */
@@ -800,11 +807,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
               type,
               field,
               Diagnostic.Kind.WARNING,
-              label +
-                ": a mapper held by a field that is not static final gets no generated code, so it works out each" +
-                " change as it runs, which is slower\n  Declare " +
-                field.getSimpleName() +
-                " static final",
+              RefusalLayout.of(
+                label +
+                  ": a mapper held by a field that is not static final gets no generated code, so it works out each" +
+                  " change as it runs, which is slower"
+              )
+                .then("Declare " + field.getSimpleName() + " static final")
+                .text(),
               "it is held by a field that is not static final"
             );
             continue;
@@ -840,7 +849,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
               type,
               field,
               Diagnostic.Kind.NOTE,
-              ChainWording.namelessParameter(label, nameless.parameter(), nameless.type(), nameless.all()),
+              ChainWording.namelessParameter(label, nameless.parameter(), nameless.type()),
               nameless.parameter() + " has no type Java can name"
             );
             continue;
@@ -853,11 +862,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
               type,
               field,
               Diagnostic.Kind.WARNING,
-              label +
-                ": a mapper held by a field that is not static final gets no generated code, so it works out each" +
-                " conversion as it runs, which is slower\n  Declare " +
-                field.getSimpleName() +
-                " static final",
+              RefusalLayout.of(
+                label +
+                  ": a mapper held by a field that is not static final gets no generated code, so it works out each" +
+                  " conversion as it runs, which is slower"
+              )
+                .then("Declare " + field.getSimpleName() + " static final")
+                .text(),
               "it is held by a field that is not static final"
             );
             continue;
@@ -876,11 +887,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
             type,
             field,
             Diagnostic.Kind.WARNING,
-            label +
-              ": the processor cannot read this mapper, since " +
-              why +
-              ", so no code is generated for it" +
-              " and it works out each conversion as it runs, which is slower",
+            ChainWording.notGenerated(label, why),
             "the processor cannot read it, since " + why
           );
           continue;
@@ -889,11 +896,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
           type,
           field,
           Diagnostic.Kind.WARNING,
-          label +
-            ": the processor reads a mapper written as the field's initializer, and this one is assigned in a static" +
-            " block, so no code is generated for it and it works out each conversion as it runs, which is slower" +
-            "\n  Write map(...).to(...) as the initializer of " +
-            field.getSimpleName(),
+          RefusalLayout.of(
+            label +
+              ": the processor reads a mapper written as the field's initializer, and this one is assigned in a static" +
+              " block, so no code is generated for it and it works out each conversion as it runs, which is slower"
+          )
+            .then("Write map(...).to(...) as the initializer of " + field.getSimpleName())
+            .text(),
           "it is assigned in a static block rather than written as the field's initializer"
         );
       }
@@ -1133,14 +1142,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       carrier,
       field,
       Diagnostic.Kind.NOTE,
-      carrier.getSimpleName() +
-        "." +
-        field.getSimpleName() +
-        ": no code is generated for this mapper, since " +
-        nested.getQualifiedName() +
-        " is a nested class, so it works out each conversion as it runs, which is slower\n  Declare " +
-        nested.getSimpleName() +
-        " in a file of its own",
+      RefusalLayout.of(
+        carrier.getSimpleName() +
+          "." +
+          field.getSimpleName() +
+          ": no code is generated for this mapper, since " +
+          nested.getQualifiedName() +
+          " is a nested class, so it works out each conversion as it runs, which is slower"
+      )
+        .then("Declare " + nested.getSimpleName() + " in a file of its own")
+        .text(),
       nested.getQualifiedName() + " is a nested class"
     );
   }
@@ -1197,13 +1208,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       carrier,
       field,
       Diagnostic.Kind.NOTE,
-      carrier.getSimpleName() +
-        "." +
-        field.getSimpleName() +
-        ": no code is generated for this mapper, since " +
-        why +
-        ", so it works out each conversion as it runs, which is slower\n  " +
-        fix,
+      RefusalLayout.of(
+        carrier.getSimpleName() +
+          "." +
+          field.getSimpleName() +
+          ": no code is generated for this mapper, since " +
+          why +
+          ", so it works out each conversion as it runs, which is slower"
+      )
+        .then(fix)
+        .text(),
       named + " has no generated code"
     );
   }
@@ -1529,11 +1543,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
           trees,
           field,
           call,
-          carrier.getSimpleName() +
-            "." +
-            fieldName +
-            " calls a service, and a telescope starter registers its mapper as a bean read from the field;" +
-            " declare the field package-private or wider"
+          ChainWording.privateServiceField(carrier.getSimpleName() + "." + fieldName, field.asType().toString())
         );
         return;
       }
@@ -1574,17 +1584,19 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       final var carrierPkg = processingEnv.getElementUtils().getPackageOf(carrier).getQualifiedName().toString();
       final var own = (carrierPkg.isEmpty() ? "" : carrierPkg + ".") + ChainReader.chainSimpleName(field);
       waitingOn.put(own, List.copyOf(parsed.awaits()));
+      chainLabels.put(ChainReader.chainSimpleName(field), carrier.getSimpleName() + "." + fieldName);
       final var cycle = roundEnv.processingOver() ? cycleThrough(own) : null;
       if (cycle != null) {
         error(
           field,
-          carrier.getSimpleName() +
-            "." +
-            fieldName +
-            " converts through a mapper that converts back through it, " +
-            String.join(" -> ", cycle) +
-            ": each generated class is written only once the one it calls exists, so neither is; take the" +
-            " mapper out of one of the two chains"
+          ChainWording.mappersUseEachOther(
+            carrier.getSimpleName() + "." + fieldName,
+            cycle
+              .stream()
+              .map(name -> chainLabels.getOrDefault(name, name))
+              .distinct()
+              .toList()
+          )
         );
         return;
       }
@@ -1719,7 +1731,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         }
         continue;
       }
-      super.error(field, ChainWording.namedMapperLastRound(label, String.join(", ", entry.getValue())));
+      final var first = fieldPairs.get(entry.getValue().getFirst());
+      super.error(
+        field,
+        ChainWording.namedMapperLastRound(
+          label,
+          String.join(", ", entry.getValue()),
+          first == null ? ChainWording.UNKNOWN : first.sourceFq().substring(first.sourceFq().lastIndexOf('.') + 1),
+          first == null ? ChainWording.UNKNOWN : first.targetFq().substring(first.targetFq().lastIndexOf('.') + 1)
+        )
+      );
     }
     finalRoundAwaits.clear();
   }
@@ -7429,24 +7450,42 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var previous = fieldOrigin;
     fieldOrigin = fieldKey;
     try {
+      final var owner = fieldKeyOf(nameOwner);
+      final var qualified = name.qualified();
+      final var dot = qualified.lastIndexOf('.');
       error(
         source,
-        "the generated class name " +
-          name.qualified() +
-          " is claimed by two different type pairs — " +
-          nameOwner.sourceFq() +
-          " -> " +
-          nameOwner.targetFq() +
-          " and " +
-          thisPair.sourceFq() +
-          " -> " +
-          thisPair.targetFq() +
-          ". Rename a type, or move one of the two chains into a class of another package."
+        thisField != null && owner != null
+          ? ChainWording.generatedNameTwice(
+              fieldLabel(owner),
+              fieldLabel(thisField),
+              dot < 0 ? "" : qualified.substring(0, dot),
+              qualified
+            )
+          : "the generated class name " +
+            qualified +
+            " is claimed by two different type pairs — " +
+            nameOwner.sourceFq() +
+            " -> " +
+            nameOwner.targetFq() +
+            " and " +
+            thisPair.sourceFq() +
+            " -> " +
+            thisPair.targetFq() +
+            ". Rename a type, or move one of the two chains into a class of another package."
       );
     } finally {
       fieldOrigin = previous;
     }
     return false;
+  }
+
+  /**
+   * A chain field written {@code Carrier#FIELD}, its carrier qualified, as {@code Carrier.FIELD}.
+   */
+  private static String fieldLabel(final String key) {
+    final var carrier = key.substring(0, key.indexOf('#'));
+    return carrier.substring(carrier.lastIndexOf('.') + 1) + "." + key.substring(key.indexOf('#') + 1);
   }
 
   /** The chain field declaring {@code pair}, as {@code Carrier#FIELD}, or null. */
@@ -7787,14 +7826,20 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       } catch (final IOException e) {
         error(
           write.origin(),
-          e instanceof FilerException
-            ? "Cannot generate " +
-              write.qualifiedName() +
-              " — that name is already taken in this compilation. Rename the existing type, or rename the source" +
-              " or target so the derived name differs. (" +
-              e.getMessage() +
-              ")"
-            : "Failed to write " + write.qualifiedName() + ": " + e.getMessage()
+          e instanceof FilerException && write.origin() instanceof VariableElement origin
+            ? ChainWording.generatedNameTaken(
+                origin.getEnclosingElement().getSimpleName() + "." + origin.getSimpleName(),
+                write.qualifiedName(),
+                write.qualifiedName()
+              )
+            : e instanceof FilerException
+              ? "Cannot generate " +
+                write.qualifiedName() +
+                " — that name is already taken in this compilation. Rename the existing type, or rename the source" +
+                " or target so the derived name differs. (" +
+                e.getMessage() +
+                ")"
+              : "Failed to write " + write.qualifiedName() + ": " + e.getMessage()
         );
       }
     }
@@ -7881,14 +7926,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       final var label = classLabel(write.qualifiedName());
       error(
         write.origin(),
-        (label == null ? write.simpleName() : label) +
-          ": calls the bean " +
-          type.getSimpleName() +
-          ", which is not public, so the code generated in " +
-          (pkg.isEmpty() ? "the unnamed package" : pkg) +
-          " cannot name it\n  Make " +
-          type.getSimpleName() +
-          " public"
+        RefusalLayout.of(
+          (label == null ? write.simpleName() : label) +
+            ": calls the bean " +
+            type.getSimpleName() +
+            ", which is not public, so the code generated in " +
+            (pkg.isEmpty() ? "the unnamed package" : pkg) +
+            " cannot name it"
+        )
+          .then("Make " + type.getSimpleName() + " public")
+          .text()
       );
       return;
     }

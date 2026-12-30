@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.codegen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
@@ -188,6 +189,283 @@ class ChainWordsTest {
     refusal(
       X,
       "sealed interface S permits S1 {}\nrecord S1(String x) implements S {}\nclass T {}\nrecord A(S s) {}\nrecord B(T s) {}"
+    );
+  }
+
+  /** A date written as text below the mapper's own classes, in {@code C} and {@code D}. */
+  private static final String DATE_BELOW =
+    "record C(String d) {}\nrecord D(LocalDate d) {}\nrecord A(C c) {}\nrecord B(D c) {}";
+
+  @Test
+  @DisplayName(
+    "two types refused below the mapper's classes offer a mapper of the class holding them, not another type for it"
+  )
+  void typesRefusedBelow() throws IOException {
+    assertEquals(
+      "M.X cannot fill c.d: a String needs a format to become a LocalDate\n" +
+        "\n" +
+        "    C.d  String\n" +
+        "    D.d  LocalDate\n" +
+        "\n" +
+        "    Write  .set(B::c).from(A::c, …)  a mapper of C to D\n" +
+        "    with   .set(D::d).from(C::d, …)  in that mapper: a method that reads your format, as LocalDate::parse",
+      refusal(X, DATE_BELOW)
+    );
+    final var fixed = said(
+      "Mapper<C, D> Y = map(C.class).to(D.class).set(D::d).from(C::d, LocalDate::parse);\n" +
+        "Mapper<A, B> X = map(A.class).to(B.class).set(B::c).from(A::c, Y);",
+      DATE_BELOW
+    );
+    assertEquals(List.of(), fixed.compiled());
+    assertNull(fixed.thrown());
+  }
+
+  /** A list whose elements' class lacks a property the target's elements have. */
+  private static final String ITEMS =
+    "record F(String s) {}\nrecord H(String s, int q) {}\nrecord E(List<F> items) {}\nrecord G(List<H> items) {}";
+
+  @Test
+  @DisplayName(
+    "a property of a list's elements nothing fills offers a mapper of the elements first, named by each on the list"
+  )
+  void unfilledInAList() throws IOException {
+    assertEquals(
+      "M.X cannot fill items.q: F has no q\n" +
+        "\n" +
+        "    F    has no q\n" +
+        "    H.q  int\n" +
+        "\n" +
+        "    Write  .each(G::items, …)  a mapper of F to H that sets q\n" +
+        "    or     int q               in F\n" +
+        "    or     take q out of H",
+      refusal("Mapper<E, G> X = map(E.class).to(G.class);", ITEMS)
+    );
+    final var fixed = said(
+      "Mapper<F, H> FH = map(F.class).to(H.class).set(H::q).to(0);\n" +
+        "Mapper<E, G> X = map(E.class).to(G.class).each(G::items, FH);",
+      ITEMS
+    );
+    assertEquals(List.of(), fixed.compiled());
+    assertNull(fixed.thrown());
+  }
+
+  /** A sealed interface of two cases, and one class it would become. */
+  private static final String SEALED =
+    "sealed interface P permits P1, P2 {}\nrecord P1(String l) implements P {}\nrecord P2(String e) implements P {}\n" +
+    "record Q(String l) {}\nrecord R(P p) {}\nrecord S(Q p) {}";
+
+  @Test
+  @DisplayName("a sealed interface mapped into one class is refused as that, at the mapper's own classes and below")
+  void sealedIntoOneClass() throws IOException {
+    assertEquals(
+      "M.X cannot map P: it is a sealed interface, and Q is one class\n" +
+        "\n" +
+        "    P  P1, P2\n" +
+        "    Q  l\n" +
+        "\n" +
+        "    Write  static Q q(P p)               a method of yours that switches on P; name it in from(…) where a P becomes a Q\n" +
+        "    or     sealed interface Q permits …  a case of Q for P1 and for P2",
+      refusal("Mapper<P, Q> X = map(P.class).to(Q.class);", SEALED)
+    );
+    assertEquals(
+      "M.X cannot fill p: P is a sealed interface, and Q is one class\n" +
+        "\n" +
+        "    R.p  P\n" +
+        "    S.p  Q\n" +
+        "\n" +
+        "    Write  .set(S::p).from(R::p, …)      a method of yours that switches on P and gives a Q\n" +
+        "    or     sealed interface Q permits …  a case of Q for P1 and for P2",
+      refusal("Mapper<R, S> X = map(R.class).to(S.class);", SEALED)
+    );
+    final var fixed = said(
+      "static Q q(P p) {\n" +
+        "  return switch (p) {\n" +
+        "    case P1 one -> new Q(one.l());\n" +
+        "    case P2 two -> new Q(two.e());\n" +
+        "  };\n" +
+        "}\n" +
+        "Mapper<R, S> X = map(R.class).to(S.class).set(S::p).from(R::p, M::q);",
+      SEALED
+    );
+    assertEquals(List.of(), fixed.compiled());
+    assertNull(fixed.thrown());
+  }
+
+  @Test
+  @DisplayName("an interface, a raw list or two maps' keys on the target's side are refused with what to write")
+  void interfaceRawAndKeys() throws IOException {
+    assertEquals(
+      "M.X cannot fill customer: Named is an interface, so there is no class to make from a Customer\n" +
+        "\n" +
+        "    WithCustomer.customer  Customer\n" +
+        "    WithNamed.customer     Named\n" +
+        "\n" +
+        "    Write  .set(WithNamed::customer).from(WithCustomer::customer, …)  a method of yours that takes a Customer" +
+        " and gives a Named",
+      refusal(
+        "Mapper<WithCustomer, WithNamed> X = map(WithCustomer.class).to(WithNamed.class);",
+        "record Customer(String name) {}\ninterface Named { String name(); }\nrecord WithCustomer(Customer customer) {}\n" +
+          "record WithNamed(Named customer) {}"
+      )
+    );
+    final var raw = "@SuppressWarnings(\"rawtypes\") record RawTags(List tags) {}\nrecord Tags(List<String> tags) {}";
+    assertEquals(
+      "M.X cannot fill tags: RawTags.tags is a List without <…>, so nothing says what it holds\n" +
+        "\n" +
+        "    RawTags.tags  List\n" +
+        "    Tags.tags     List<String>\n" +
+        "\n" +
+        "    Write  List<String> tags  in RawTags",
+      refusal("Mapper<RawTags, Tags> X = map(RawTags.class).to(Tags.class);", raw)
+    );
+    final var typed = said(
+      "Mapper<RawTags, Tags> X = map(RawTags.class).to(Tags.class);",
+      "record RawTags(List<String> tags) {}\nrecord Tags(List<String> tags) {}"
+    );
+    assertEquals(List.of(), typed.compiled());
+    assertNull(typed.thrown());
+    assertEquals(
+      "M.X cannot fill stock: its keys are Long, and the keys of StockByName.stock are String\n" +
+        "\n" +
+        "    StockByName.stock  Map<String, Integer>\n" +
+        "    StockById.stock    Map<Long, Integer>\n" +
+        "\n" +
+        "    Write  .set(StockById::stock).from(StockByName::stock, …)  a static method of yours that takes the" +
+        " Map<String, Integer> and gives a Map<Long, Integer>",
+      refusal(
+        "Mapper<StockByName, StockById> X = map(StockByName.class).to(StockById.class);",
+        "record StockByName(Map<String, Integer> stock) {}\nrecord StockById(Map<Long, Integer> stock) {}"
+      )
+    );
+  }
+
+  /** Two sealed interfaces whose first source case has every property of two target cases. */
+  private static final String TWO_FIT =
+    "sealed interface Pay2 permits Card2, Cash2 {}\nrecord Card2(String last4, String email) implements Pay2 {}\n" +
+    "record Cash2(String currency) implements Pay2 {}\n" +
+    "sealed interface View2 permits CardView2, PayPalView2, CashView2 {}\n" +
+    "record CardView2(String last4) implements View2 {}\nrecord PayPalView2(String email) implements View2 {}\n" +
+    "record CashView2(String currency) implements View2 {}\nrecord Pay2Holder(Pay2 payment) {}\n" +
+    "record View2Holder(View2 payment) {}";
+
+  @Test
+  @DisplayName("a case that fits two cases, or none, offers a method that switches on the cases, and it compiles")
+  void casesOfferASwitch() throws IOException {
+    assertEquals(
+      "M.X cannot choose a case for Card2: it has every property of CardView2 and of PayPalView2\n" +
+        "\n" +
+        "    Card2        last4, email\n" +
+        "    CardView2    last4\n" +
+        "    PayPalView2  email\n" +
+        "\n" +
+        "    Write  static View2 view2(Pay2 pay2)               a method of yours that switches on Pay2, named in from(…)\n" +
+        "    or     a property in PayPalView2 that Card2 lacks",
+      refusal("Mapper<Pay2Holder, View2Holder> X = map(Pay2Holder.class).to(View2Holder.class);", TWO_FIT)
+    );
+    final var switched = said(
+      "static View2 view2(Pay2 pay2) {\n" +
+        "  return switch (pay2) {\n" +
+        "    case Card2 card -> new CardView2(card.last4());\n" +
+        "    case Cash2 cash -> new CashView2(cash.currency());\n" +
+        "  };\n" +
+        "}\n" +
+        "Mapper<Pay2Holder, View2Holder> X = map(Pay2Holder.class).to(View2Holder.class)" +
+        ".set(View2Holder::payment).from(Pay2Holder::payment, M::view2);",
+      TWO_FIT
+    );
+    assertEquals(List.of(), switched.compiled());
+    assertNull(switched.thrown());
+    assertEquals(
+      "M.X cannot map PayPal3: no case of View3 takes it\n" +
+        "\n" +
+        "    PayPal3      email\n" +
+        "    CardView3    last4           PayPal3 has no last4\n" +
+        "    PayPalView3  email, payerId  PayPal3 has no payerId\n" +
+        "\n" +
+        "    Write  String payerId                   in PayPal3\n" +
+        "    or     take payerId out of PayPalView3\n" +
+        "    or     static View3 view3(Pay3 pay3)    a method of yours that switches on Pay3, named in from(…)",
+      refusal(
+        "Mapper<Pay3Holder, View3Holder> X = map(Pay3Holder.class).to(View3Holder.class);",
+        "sealed interface Pay3 permits Card3, PayPal3 {}\nrecord Card3(String last4) implements Pay3 {}\n" +
+          "record PayPal3(String email) implements Pay3 {}\nsealed interface View3 permits CardView3, PayPalView3 {}\n" +
+          "record CardView3(String last4) implements View3 {}\n" +
+          "record PayPalView3(String email, String payerId) implements View3 {}\nrecord Pay3Holder(Pay3 payment) {}\n" +
+          "record View3Holder(View3 payment) {}"
+      )
+    );
+  }
+
+  /** A sealed pair whose card a mapper of its own maps with a line. */
+  private static final String CARD_MAPPED =
+    "sealed interface Payment permits Card, Cash {}\nrecord Card(String last4) implements Payment {}\n" +
+    "record Cash(String currency) implements Payment {}\nsealed interface PaymentView permits CardView, CashView {}\n" +
+    "record CardView(String last4) implements PaymentView {}\nrecord CashView(String currency) implements PaymentView {}";
+
+  @Test
+  @DisplayName(
+    "a case another mapper maps with lines offers the case of a switch that calls it, and the switch compiles"
+  )
+  void caseMappedElsewhere() throws IOException {
+    final var card =
+      "Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class).set(CardView::last4).to(\"****\");\n";
+    assertEquals(
+      "M.X cannot map Card: it would match Card to CardView by name and never use M.CARD\n" +
+        "\n" +
+        "    Write  case Card card -> M.CARD.map(card);    in a method of yours that switches on Payment, used in place" +
+        " of X\n" +
+        "    or     take the set(...) lines out of M.CARD  X then maps Card by name",
+      refusal(card + "Mapper<Payment, PaymentView> X = map(Payment.class).to(PaymentView.class);", CARD_MAPPED)
+    );
+    final var switched = said(
+      card +
+        "Mapper<CashView, CashView> X = map(CashView.class).to(CashView.class);\n" +
+        "static PaymentView view(Payment payment) {\n" +
+        "  return switch (payment) {\n" +
+        "    case Card card -> M.CARD.map(card);\n" +
+        "    case Cash cash -> new CashView(cash.currency());\n" +
+        "  };\n" +
+        "}",
+      CARD_MAPPED
+    );
+    assertEquals(List.of(), switched.compiled());
+  }
+
+  @Test
+  @DisplayName("an enum constant two lines name is refused showing both lines")
+  void constantTwice() throws IOException {
+    assertEquals(
+      "M.X maps Status.ARCHIVED twice\n" +
+        "\n" +
+        "    .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED)\n" +
+        "    .set(StatusView.NEW).from(Status.ARCHIVED)\n" +
+        "\n" +
+        "    Write  one of the two",
+      refusal(
+        "Mapper<Status, StatusView> X = map(Status.class).to(StatusView.class)\n" +
+          "  .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED)\n" +
+          "  .set(StatusView.NEW).from(Status.ARCHIVED);",
+        "enum Status { NEW, PAID, ARCHIVED, DELETED }\nenum StatusView { NEW, PAID, CLOSED }"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a generic class of yours on both sides with other type arguments offers a method of yours")
+  void genericClassOfYours() throws IOException {
+    assertEquals(
+      "M.X cannot fill box: a Box<Item> has to become a Box<Line>, and telescope does not know how to build a Box\n" +
+        "\n" +
+        "    Holder.box  Box<Item>\n" +
+        "    View.box    Box<Line>\n" +
+        "\n" +
+        "    Write  .set(View::box).from(Holder::box, …)  a method of yours that takes the Box<Item> and gives a" +
+        " Box<Line>",
+      refusal(
+        "Mapper<Holder, View> X = map(Holder.class).to(View.class);",
+        "record Item(String sku) {}\nrecord Line(String sku) {}\nrecord Box<T>(T value) {}\n" +
+          "record Holder(Box<Item> box) {}\nrecord View(Box<Line> box) {}"
+      )
     );
   }
 

@@ -128,12 +128,12 @@ class MapStrictGainsTest {
 
   static Stream<Arguments> comparisons() {
     return Stream.of(
-      Arguments.of("C1", "NOTE", "mapStrict counts S.txs.amount read, since a lambda only compares it"),
-      Arguments.of("C1b", "NOTE", "mapStrict counts S.txs.amount read, since a lambda only compares it"),
-      Arguments.of("C3", "NOTE", "mapStrict counts S.key read, since a lambda only compares it"),
-      Arguments.of("C4", "NOTE", "mapStrict counts S.main read, since a lambda only compares it"),
-      Arguments.of("C5", "NOTE", "mapStrict counts S.m read, since a lambda only compares it"),
-      Arguments.of("C10", "NOTE", "mapStrict counts S.txs.amount read, since a lambda only compares it"),
+      Arguments.of("C1", "NOTE", "at S.txs.amount: a lambda only compares the "),
+      Arguments.of("C1b", "NOTE", "at S.txs.amount: a lambda only compares the "),
+      Arguments.of("C3", "NOTE", "at S.key: a lambda only compares the "),
+      Arguments.of("C4", "NOTE", "at S.main: a lambda only compares the "),
+      Arguments.of("C5", "NOTE", "at S.m: a lambda only compares the "),
+      Arguments.of("C10", "NOTE", "at S.txs.amount: a lambda only compares the "),
       Arguments.of("C2", "NOTE", "since F.get takes it whole"),
       Arguments.of("D1", "ERROR", "S.txs.amount.currency  not used"),
       Arguments.of("D1nosort", "ERROR", "S.txs.amount.currency  not used"),

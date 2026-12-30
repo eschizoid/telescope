@@ -270,7 +270,7 @@ class MapChainProcessorTest {
   }
 
   @Test
-  @DisplayName("a field declared as a mapper whose chain the processor cannot read is warned on, naming why")
+  @DisplayName("a chain holding a word no chain has is left to javac, with no warning of its own")
   void unreadableChainIsWarnedOn() {
     final var compiled = compile(
       """
@@ -286,14 +286,7 @@ class MapChainProcessorTest {
     for (final var diagnostic : compiled.diagnostics()) {
       if (diagnostic.getKind() == Diagnostic.Kind.WARNING) warnings.add(diagnostic.getMessage(Locale.ROOT));
     }
-    assertTrue(
-      warnings.contains(
-        "OrderMappers.PICK_LIST: the processor cannot read this mapper, since beforeForward(...) is not a word of a" +
-          " map(...).to(...) mapper, which takes set, from, fromService, to, orElse and each, so no code is generated for" +
-          " it and it works out each conversion as it runs, which is slower"
-      ),
-      () -> String.join("\n", warnings)
-    );
+    assertTrue(warnings.stream().noneMatch(w -> w.contains("PICK_LIST")), () -> String.join("\n", warnings));
     assertFalse(compiled.generated().containsKey("shop.OrderMappers_PICK_LIST"));
   }
 
@@ -968,13 +961,12 @@ class MapChainProcessorTest {
     final var refusals = new TreeMap<String, String>();
     refusals.put(
       ".set(Receipt::customerName).from(Order::getCustomer, Customer::name, Texts.day::format)",
-      "OrderMappers.RECEIPT cannot call Texts.day::format for customerName: Texts.day is not a static final field," +
-        " so the generated mapper cannot call it on the same object"
+      "OrderMappers.RECEIPT cannot call Texts.day::format for customerName: Texts.day is no static final field"
     );
     refusals.put(
       ".set(Receipt::customerName).from(Order::getCustomer, Customer::name).orElse(Texts.later())",
-      "OrderMappers.RECEIPT cannot use orElse(Texts.later()) for customerName: it is no method reference, and may be" +
-        " a lambda"
+      "OrderMappers.RECEIPT cannot read orElse(Texts.later()) for customerName: orElse takes a value or a method" +
+        " reference, written here"
     );
     for (final var refusal : refusals.entrySet()) {
       final var compiled = compile(
@@ -1317,14 +1309,14 @@ class MapChainProcessorTest {
       warnings.contains(
         "Forms.STATIC: the processor reads a mapper written as the field's initializer, and this one is assigned in a" +
           " static block, so no code is generated for it and it works out each conversion as it runs, which is" +
-          " slower\n  Write map(...).to(...) as the initializer of STATIC"
+          " slower\n\n    Write map(...).to(...) as the initializer of STATIC"
       ),
       () -> String.join("\n", warnings)
     );
     assertTrue(
       warnings.contains(
         "Forms.inst: a mapper held by a field that is not static final gets no generated code, so it works out each" +
-          " conversion as it runs, which is slower\n  Declare inst static final"
+          " conversion as it runs, which is slower\n\n    Declare inst static final"
       ),
       () -> String.join("\n", warnings)
     );
@@ -1528,7 +1520,7 @@ class MapChainProcessorTest {
       refused
         .errorMessages()
         .contains(
-          "OrderMappers.SAME cannot choose how to fill Same.status: TIDY maps Status to Status, and it is copied"
+          "OrderMappers.SAME cannot choose how to fill Same.status: both sides hold Status, and TIDY maps Status to Status"
         ),
       refused::errorMessages
     );

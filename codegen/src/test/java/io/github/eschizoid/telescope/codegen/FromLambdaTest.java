@@ -220,11 +220,11 @@ class FromLambdaTest {
         }
       """;
     final var refusal =
-      "Clinic.TYPED cannot check the lambda in set(CalendarEvent::start).from(...): its parameter is typed\n" +
+      "Clinic.TYPED cannot read the lambda for start: its parameter has a type\n" +
       "\n" +
       "    .set(CalendarEvent::start).from(...)\n" +
       "\n" +
-      "    Write  .set(CalendarEvent::start).from(a -> …)  the parameter without its type, or a method";
+      "    Write  .set(CalendarEvent::start).from(a -> …)  the parameter without its type";
     assertEquals(List.of(refusal), refusals(mapper));
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), clinic(mapper));
     assertTrue(plain.success(), plain::errorMessages);
@@ -368,26 +368,26 @@ class FromLambdaTest {
       """;
     assertEquals(
       List.of(
-        "Clinic.MIXED cannot read set(CalendarEvent::title).from(...): a lambda is among other steps\n" +
+        "Clinic.MIXED cannot read from(...) for title: a lambda stands alone in from(...), and here other steps stand beside it\n" +
           "\n" +
           "    Write  .set(CalendarEvent::title).from(Appointment::patient, Patient::name, String::trim)  method references, which skip a null\n" +
-          "    or     .set(CalendarEvent::title).from(a -> …)                                             one lambda from the source"
+          "    or     .set(CalendarEvent::title).from(a -> …)                                             one lambda that takes an Appointment"
       ),
       refusals(mapper)
     );
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), clinic(mapper));
     assertTrue(plain.success(), plain::errorMessages);
     assertEquals(
-      "IllegalStateException: Clinic.MIXED cannot read set(CalendarEvent::title).from(...): a lambda is among other steps\n" +
+      "IllegalStateException: Clinic.MIXED cannot read from(...) for title: a lambda stands alone in from(...), and here other steps stand beside it\n" +
         "\n" +
-        "    Write  .set(CalendarEvent::title).from(a -> …)  one lambda from the source []",
+        "    Write  .set(CalendarEvent::title).from(a -> …)  one lambda that takes an Appointment []",
       ApplyColumns.run(ApplyColumns.loader(plain), "lam.Clinic", "mixed")
     );
     assertEquals(
       List.of(
-        "Clinic.AMBIGUOUS cannot read set(CalendarEvent::title).from(...): a lambda is among other steps\n" +
+        "Clinic.AMBIGUOUS cannot read from(...) for title: a lambda stands alone in from(...), and here other steps stand beside it\n" +
           "\n" +
-          "    Write  .set(CalendarEvent::title).from(a -> …)  one lambda from the source"
+          "    Write  .set(CalendarEvent::title).from(a -> …)  one lambda that takes an Appointment"
       ),
       refusals(
         """

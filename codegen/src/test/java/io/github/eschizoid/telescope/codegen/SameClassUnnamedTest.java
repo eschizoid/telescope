@@ -72,31 +72,31 @@ class SameClassUnnamedTest {
   @DisplayName("a class mapped to itself and copied by name is refused with the word naming the mapper or copying it")
   void aClassMappedToItselfCopiedByNameIsRefused() {
     assertEquals(
-      "M.R cannot choose how to fill S.v: ANON maps XR to XR, and it is copied as it is\n" +
+      "M.R cannot choose how to fill S.v: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  .set(T::v).from(S::v, ANON)\n" +
-        "    or     .set(T::v).from(S::v)        to copy it",
+        "    Write  .set(T::v).from(S::v, ANON)  through ANON\n" +
+        "    or     .set(T::v).from(S::v)        the same XR, as it is",
       refusal(PACKAGE + ".scu1", "XR", "")
     );
     assertEquals(
-      "M.R cannot choose how to fill S.v: ANON maps XR to XR, and it is copied as it is\n" +
+      "M.R cannot choose how to fill S.v: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  .each(T::v, ANON)\n" +
-        "    or     .set(T::v).from(S::v)  to copy it",
+        "    Write  .each(T::v, ANON)      through ANON\n" +
+        "    or     .set(T::v).from(S::v)  the same XR, as it is",
       refusal(PACKAGE + ".scu2", "java.util.List<XR>", "")
     );
     assertEquals(
-      "M.R cannot choose how to fill S.v: ANON maps XR to XR, and it is copied as it is\n" +
+      "M.R cannot choose how to fill S.v: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  .set(T::v).from(s -> s.v() == null ? null : s.v().map(ANON))\n" +
-        "    or     .set(T::v).from(S::v)                                         to copy it",
+        "    Write  .set(T::v).from(s -> s.v() == null ? null : s.v().map(ANON))  through ANON\n" +
+        "    or     .set(T::v).from(S::v)                                         the same XR, as it is",
       refusal(PACKAGE + ".scu3", "java.util.Optional<XR>", "")
     );
     assertEquals(
-      "M.R cannot choose how to fill S.v: ANON maps XR to XR, and it is copied as it is\n" +
+      "M.R cannot choose how to fill S.v: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  …                      its elements converted through ANON in a lambda\n" +
-        "    or     .set(T::v).from(S::v)  to copy it",
+        "    Write  …                      a lambda that converts its elements through ANON\n" +
+        "    or     .set(T::v).from(S::v)  the same XR, as it is",
       refusal(PACKAGE + ".scu4", "java.util.List<java.util.List<XR>>", "")
     );
   }
@@ -105,9 +105,9 @@ class SameClassUnnamedTest {
   @DisplayName("below the chain's own pair, the refusal says to name the mapper in a mapper of the pair holding it")
   void belowTheChainsPairTheMapperIsNamedWhereThePairIs() {
     assertEquals(
-      "M.R cannot choose how to fill H.x: ANON maps XR to XR, and it is copied as it is\n" +
+      "M.R cannot choose how to fill H.x: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  …  ANON named in a mapper of the pair holding it, or a word of its own there",
+        "    Write  …  a mapper of the class that holds H.x, naming ANON or copying it as it is",
       refusalOf(
         PACKAGE + ".scu5",
         "H",
@@ -134,17 +134,17 @@ class SameClassUnnamedTest {
   @DisplayName("a list into a set and an array of the class are refused as its other containers are")
   void aListIntoASetAndAnArrayAreRefused() {
     assertEquals(
-      "M.R cannot choose how to fill S.v: ANON maps XR to XR, and it is copied as it is\n" +
+      "M.R cannot choose how to fill S.v: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  .each(T::v, ANON)\n" +
-        "    or     .set(T::v).from(S::v)  to copy it",
+        "    Write  .each(T::v, ANON)      through ANON\n" +
+        "    or     .set(T::v).from(S::v)  the same XR, as it is",
       refusalOf(PACKAGE + ".scu10", "java.util.List<XR>", "java.util.Set<XR>", "")
     );
     assertEquals(
-      "M.R cannot choose how to fill S.v: ANON maps XR to XR, and it is copied as it is\n" +
+      "M.R cannot choose how to fill S.v: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  …                      its elements converted through ANON in a lambda\n" +
-        "    or     .set(T::v).from(S::v)  to copy it",
+        "    Write  …                      a lambda that converts its elements through ANON\n" +
+        "    or     .set(T::v).from(S::v)  the same XR, as it is",
       refusal(PACKAGE + ".scu11", "XR[]", "")
     );
   }

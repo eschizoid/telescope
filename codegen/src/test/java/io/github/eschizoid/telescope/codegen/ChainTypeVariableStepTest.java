@@ -129,7 +129,7 @@ class ChainTypeVariableStepTest {
   @DisplayName("a target property a variable types is refused, since it may be narrower than what the mapper makes")
   void aVariableAtTheTarget() throws ReflectiveOperationException {
     assertEquals(
-      both("refused: M.R cannot fill item: T.item is a W, which may be narrower than the InnerView the mapper makes"),
+      both("refused: M.R cannot fill item: T.item is a W, and a W may be a subclass of the InnerView the mapper makes"),
       answers(
         "ctv1",
         "public record S(Inner item) {}",
@@ -148,8 +148,8 @@ class ChainTypeVariableStepTest {
     final Input input = (classes, q) ->
       classes.get(q + ".S").getConstructors()[0].newInstance(List.of(inner(classes, q)));
     final var head =
-      "refused: M.R cannot convert each element of S.items: an element of no class of its own is not what a" +
-      " mapper takes";
+      "refused: M.R cannot use from for S.items: its elements are of no class of their own, and a mapper takes a" +
+      " class of yours";
     final var said = answers("ctv2", source, target, ".set(T::items).from(S::items, VIEW)", input, true);
     assertEquals(head, said.get(0));
     final var whole = said.get(1);
@@ -179,7 +179,7 @@ class ChainTypeVariableStepTest {
   @DisplayName("a variable with no bound promises no class the mapper takes, and is refused")
   void aVariableWithNoBound() throws ReflectiveOperationException {
     assertEquals(
-      both("refused: M.R cannot convert item: the mapper from names takes Inner, and S.item is a V"),
+      both("refused: M.R cannot use the mapper in from(...) for item: it takes an Inner, and S.item is a V"),
       answers(
         "ctv4",
         "public record S<V>(V item) {}",

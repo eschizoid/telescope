@@ -99,7 +99,7 @@ class ChainBeanRoutesTest {
     "builder",
     "",
     "fields",
-    REFUSED + ": telescope writes no private field",
+    REFUSED + ": it has no setter, no builder and no constructor that takes its properties",
     "protected-setters",
     "",
     "private-setters",

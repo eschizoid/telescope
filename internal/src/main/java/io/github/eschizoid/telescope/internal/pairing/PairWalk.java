@@ -148,6 +148,22 @@ public final class PairWalk<T> {
     }
 
     /**
+     * Told of each pair of types the shared decision refuses, as {@link #refused(String, Object,
+     * Property, Object, Property)}, with {@code entry}, the property of the mapper's own pair the
+     * walk went down to reach it, or null where it was met at that pair or that pair is sealed.
+     */
+    default void refused(
+      final String refusal,
+      final T source,
+      final Property<T> read,
+      final T target,
+      final Property<T> written,
+      final Site<T> entry
+    ) {
+      refused(refusal, source, read, target, written);
+    }
+
+    /**
      * Whether the target property {@code written} of {@code target} is written as a reference to
      * another entity from the source property {@code read} of {@code source}, which the walk then
      * does not follow: asked of each property of one name the walk pairs, before the pair of their
@@ -192,6 +208,8 @@ public final class PairWalk<T> {
    * @param refusal the refusal those rows earn, or null when there are none
    * @param offCase each row keyed to two sealed interfaces that a pair of their cases the walk met
    *     cannot take, in the order met ({@link #offCase})
+   * @param entries by each pair of {@code visited} below the mapper's own, the property of the
+   *     mapper's own pair the walk first went down to reach it, keyed by the pair itself
    * @param <T> the world's type handle
    */
   public record Walk<T>(
@@ -200,8 +218,18 @@ public final class PairWalk<T> {
     boolean open,
     List<KeyedRow<T>> neverVisited,
     String refusal,
-    List<RowOffCase<T>> offCase
-  ) {}
+    List<RowOffCase<T>> offCase,
+    Map<Pair<T>, Site<T>> entries
+  ) {
+    /**
+     * The property of the mapper's own pair the walk first went down to reach {@code pair}, one of
+     * {@link #visited}; null for the mapper's own pair, and for every pair where that one is
+     * sealed.
+     */
+    public Site<T> entry(final Pair<T> pair) {
+      return entries.get(pair);
+    }
+  }
 
   private final PropertySystem<T> props;
   private final PairingRules<T> rules;
@@ -228,7 +256,8 @@ public final class PairWalk<T> {
       true,
       List.of(),
       null,
-      List.copyOf(run.offCase)
+      List.copyOf(run.offCase),
+      run.entries
     );
     List<KeyedRow<T>> neverVisited = null;
     Map<Key, List<String>> dead = null;
@@ -259,7 +288,8 @@ public final class PairWalk<T> {
       false,
       neverVisited == null ? List.of() : List.copyOf(neverVisited),
       refusal,
-      List.of()
+      List.of(),
+      run.entries
     );
   }
 
@@ -487,6 +517,14 @@ public final class PairWalk<T> {
     /** The property the walk is deciding the types of, or null between properties. */
     private Site<T> site;
 
+    /**
+     * The property of the mapper's own pair the walk went down, or null while it walks that pair.
+     */
+    private Site<T> entry;
+
+    // By each pair visited below the mapper's own, the entry it was first reached through.
+    private final Map<Pair<T>, Site<T>> entries = new IdentityHashMap<>();
+
     private final List<Pair<T>> inward = around.reversed();
     private boolean open;
 
@@ -513,6 +551,7 @@ public final class PairWalk<T> {
       if (visited.containsKey(key)) return;
       final var pair = new Pair<>(source, target);
       visited.put(key, pair);
+      if (entry != null) entries.put(pair, entry);
       around.add(pair);
       vias.add(reaching);
       reaching = null;
@@ -593,13 +632,16 @@ public final class PairWalk<T> {
       );
       final var before = reaching;
       final var beforeSite = site;
+      final var beforeEntry = entry;
       reaching = new Via<>(target, targetProperty.name());
       site = new Site<>(source, sourceProperty, target, targetProperty);
+      if (around.size() == 1) entry = site;
       try {
         types(paired.source(), paired.target(), sourceProperty.name());
       } finally {
         reaching = before;
         site = beforeSite;
+        entry = beforeEntry;
       }
     }
 
@@ -621,8 +663,15 @@ public final class PairWalk<T> {
         );
         case PairDecision.Incompatible<T> refused -> {
           open = true;
-          if (site == null) decisions.refused(refused.message(), null, null, null, null);
-          else decisions.refused(refused.message(), site.source(), site.read(), site.target(), site.written());
+          if (site == null) decisions.refused(refused.message(), null, null, null, null, null);
+          else decisions.refused(
+            refused.message(),
+            site.source(),
+            site.read(),
+            site.target(),
+            site.written(),
+            site == entry ? null : entry
+          );
         }
         default -> {
         }
@@ -651,5 +700,5 @@ public final class PairWalk<T> {
   }
 
   /** The property {@code read} of {@code source} written as {@code written} of {@code target}. */
-  private record Site<T>(T source, Property<T> read, T target, Property<T> written) {}
+  public record Site<T>(T source, Property<T> read, T target, Property<T> written) {}
 }

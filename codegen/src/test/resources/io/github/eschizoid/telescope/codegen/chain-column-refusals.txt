@@ -15,10 +15,10 @@ ALLOCATIONS: a list of classes whose no-argument constructor is private
 ALLOCATIONS: a list of classes with only a copy constructor, elements converted
     $SrcChain.CHAIN cannot fill items: io.github.eschizoid.telescope.codegen.$Co has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
 ALLOCATIONS: a raw EnumMap from a raw map
-    $SrcChain.CHAIN cannot make items: an EnumMap is made from the class of its keys
+    $SrcChain.CHAIN cannot make items: $Tgt.items is an EnumMap without <…>, so the enum of its keys is not known
     
         $Src.items  Map
-        $Tgt.items  EnumMap  written without <...>
+        $Tgt.items  EnumMap
     
         Write  EnumMap<…, …> items  in $Tgt
 ALLOCATIONS: an abstract class whose family default is not one of it
@@ -208,12 +208,12 @@ ENUM_CELLS: enums in an EnumSet, which no rebuild can build
 FIXED_PAIRINGS: LeafList -> raw Gen
     $SrcChain.CHAIN cannot fill items: it pairs io.github.eschizoid.telescope.codegen.$Gen, a generic container used raw, with io.github.eschizoid.telescope.codegen.$LeafList, which fixes its element types. Nothing says the raw side's elements are of those types, so they cannot be copied across unconverted. Declare the raw side's type arguments, or convert it with a step on 'items', set(...).from(..., step).
 FIXED_PAIRINGS: Map -> Map, keyed by different lists
-    $SrcChain.CHAIN cannot fill items: a map's keys are carried across as they are
+    $SrcChain.CHAIN cannot fill items: its keys are List<Integer>, and the keys of $Src.items are List<String>
     
         $Src.items  Map<List<String>, $Leaf>
         $Tgt.items  Map<List<Integer>, $LeafDto>
     
-        Write  .set($Tgt::items).from($Src::items, …)  a method of yours that makes the map
+        Write  .set($Tgt::items).from($Src::items, …)  a static method of yours that takes the Map<List<String>, $Leaf> and gives a Map<List<Integer>, $LeafDto>
 FIXED_PAIRINGS: raw AbstractList -> raw ArrayList
     $SrcChain.CHAIN cannot fill items: nothing turns an AbstractList into an ArrayList
     
@@ -235,276 +235,276 @@ FIXED_PAIRINGS: raw Gen -> StrList
 FIXED_PAIRINGS: raw TreeSet -> raw sorted subtype with no public comparator constructor
     io.github.eschizoid.telescope.codegen.$GTree declares no public constructor taking a Comparator, so the source's ordering cannot be carried into it. Declare one, declare the field as the interface, or build it in a step, set(...).from(..., step).
 FIXED_SCALARS: a Long into a property the target fixes to Integer
-    property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to java.lang.Integer, but the value handed across for it is a java.lang.Long. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
+    property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to java.lang.Integer, but the value given for it is a java.lang.Long. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
 FIXED_SCALARS: a constant of another enum into a property the target fixes to an enum
-    property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to io.github.eschizoid.telescope.codegen.$Color, but the value handed across for it is a io.github.eschizoid.telescope.codegen.$Shade. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
+    property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to io.github.eschizoid.telescope.codegen.$Color, but the value given for it is a io.github.eschizoid.telescope.codegen.$Shade. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
 FIXED_SCALARS: a value whose own bridge goes to the class the target fixes
-    property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to io.github.eschizoid.telescope.codegen.$ChildDto, but the value handed across for it is a io.github.eschizoid.telescope.codegen.$Child. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
+    property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to io.github.eschizoid.telescope.codegen.$ChildDto, but the value given for it is a io.github.eschizoid.telescope.codegen.$Child. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
 FIXED_SCALARS: an Integer into a property the target fixes to String
-    property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to java.lang.String, but the value handed across for it is a java.lang.Integer. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
+    property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to java.lang.String, but the value given for it is a java.lang.Integer. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
 FIXED_SCALARS: an Object[] into a property the target fixes to String[]
-    property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to java.lang.String[], but the value handed across for it is a java.lang.Object[]. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
+    property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to java.lang.String[], but the value given for it is a java.lang.Object[]. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
 GENERIC_RESULTS: <T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? super Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? super Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? super Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<? super Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<? super Integer>
 GENERIC_RESULTS: <T extends Comparable<T>> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from java.sql.Timestamp into java.util.List<java.sql.Timestamp>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Timestamp>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Timestamp>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<Timestamp>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<Timestamp>
 GENERIC_RESULTS: <T extends Number> T forward(final String a) { return null; } from String into String
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a String
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a String
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the String
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the String
 GENERIC_RESULTS: <T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); } from String into java.util.Map<String, ? extends Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Map<String, ? extends Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Map<String, ? extends Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the Map<String, ? extends Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the Map<String, ? extends Integer>
 GENERIC_RESULTS: <T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); } from String into java.util.Map<String, Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Map<String, Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Map<String, Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the Map<String, Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the Map<String, Integer>
 GENERIC_RESULTS: <T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List into String
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a String
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a String
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the String
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the String
 GENERIC_RESULTS: <T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<Integer> into Long
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Long
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Long
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the Long
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the Long
 GENERIC_RESULTS: <T> java.util.ArrayList<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); } from String into java.util.List<Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<Integer>
 GENERIC_RESULTS: <T> java.util.Collection<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<String>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<String>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<String>
 GENERIC_RESULTS: <T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<String>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<String>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<String>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into Comparable<Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Comparable<Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Comparable<Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the Comparable<Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the Comparable<Integer>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.ArrayList<String>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is an ArrayList<String>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is an ArrayList<String>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the ArrayList<String>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the ArrayList<String>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<Integer>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<Integer>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class KvList<K, V extends K> extends java.util.ArrayList<V> { public KvList(final java.util.List<V> v) { super(v); } } from %1$sChMap.KvList<String, ?> into java.util.List<Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<Integer>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); } from java.util.List<? extends Number> into java.util.List<Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<Integer>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); } from java.util.List<?> into java.util.List<Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<Integer>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends java.util.List<T>> a) { return a.get(0); } from java.util.List<? extends java.util.List<String>> into java.util.List<CharSequence>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<CharSequence>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<CharSequence>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<CharSequence>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends java.util.Optional<T>> a) { return java.util.List.of(); } from java.util.List<? extends java.util.Optional<String>> into java.util.List<Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<Integer>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<Integer> into java.util.List<? extends String>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends String>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? extends String>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<? extends String>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<? extends String>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<Integer> into java.util.List<String>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<String>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<String>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<String>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<String> into java.util.List<CharSequence>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<CharSequence>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<CharSequence>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<CharSequence>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<T> a) { return a; } from java.util.List<? extends Integer> into java.util.List<Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<Integer>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<T> a) { return a; } from java.util.List<String> into java.util.List<Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<Integer>
 GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.Map<String, T> a) { return new java.util.ArrayList<>(a.values()); } from java.util.Map<String, String> into java.util.List<Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<Integer>
 GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends Integer[]>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends Integer[]>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<? extends Integer[]>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<? extends Integer[]>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<? extends Integer[]>
 GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<Integer[]>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer[]>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Integer[]>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<Integer[]>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<Integer[]>
 GENERIC_RESULTS: <T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); } from Integer into java.util.List<java.util.List<? extends CharSequence>>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<List<? extends CharSequence>>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<List<? extends CharSequence>>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<List<? extends CharSequence>>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<List<? extends CharSequence>>
 GENERIC_RESULTS: <T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(); } from String into java.util.List<java.util.List<? extends CharSequence>>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<List<? extends CharSequence>>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<List<? extends CharSequence>>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<List<? extends CharSequence>>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<List<? extends CharSequence>>
 GENERIC_RESULTS: <T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(java.util.List.of(a)); } from String into java.util.List<java.util.Set<String>>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Set<String>>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a List<Set<String>>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the List<Set<String>>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the List<Set<String>>
 GENERIC_RESULTS: <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, ? extends Number>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Map<String, ? extends Number>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Map<String, ? extends Number>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the Map<String, ? extends Number>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the Map<String, ? extends Number>
 GENERIC_RESULTS: <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, CharSequence>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Map<String, CharSequence>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is a Map<String, CharSequence>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the Map<String, CharSequence>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the Map<String, CharSequence>
 GENERIC_RESULTS: <T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); } from int into java.util.Optional<? extends Long>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is an Optional<? extends Long>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is an Optional<? extends Long>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the Optional<? extends Long>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the Optional<? extends Long>
 GENERIC_RESULTS: <T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); } from int into java.util.Optional<Long>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is an Optional<Long>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is an Optional<Long>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the Optional<Long>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the Optional<Long>
 GENERIC_RESULTS: <T> java.util.Optional<T> forward(final java.util.function.Supplier<T> a) { return java.util.Optional.ofNullable(a.get()); } from java.util.function.Supplier<String> into java.util.Optional<Integer>
-    $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is an Optional<Integer>
+    $SrcCarrier.MAPPER cannot check child: $ChMap::forward is generic, so Java does not say what it gives here, and child is an Optional<Integer>
     
         .set($Tgt::child).from($Src::child, $ChMap::forward)
     
         Write  .set($Tgt::child).from(…)       a static method of yours that takes a $Src and gives the Optional<Integer>
-        or     .set($Tgt::child).from(s -> …)  a lambda from the source
+        or     .set($Tgt::child).from(s -> …)  a lambda, which Java checks against the Optional<Integer>
 GENERIC_SEALED_REFUSALS: a case giving the interface a type built over its own variable
-    $SrcChain.CHAIN cannot map $Many: r holds a $Res<List<Integer>>, and a $Many is always a $Res<List<T>>
+    $SrcChain.CHAIN cannot map $Many: r is a $Res<List<Integer>>, and $Many is a $Res<List<T>>
     
         $Src.r  $Res<List<Integer>>
         $Many   implements $Res<List<T>>
     
         Write  $Many<T> implements $Res<T>  in $Many, or $Many out of the permits
 GENERIC_SEALED_REFUSALS: a case of a sealed case giving the interface another type argument
-    $SrcChain.CHAIN cannot map $Word: r holds a $Res<Integer>, and a $Word is always a $Res<String>
+    $SrcChain.CHAIN cannot map $Word: r is a $Res<Integer>, and $Word is a $Res<String>
     
         $Src.r  $Res<Integer>
         $Word   implements $Res<String>
     
         Write  $Word<T> implements $Res<T>  in $Word, or $Word out of the permits
 GENERIC_SEALED_REFUSALS: a case whose type argument is not the field's
-    $SrcChain.CHAIN cannot map $CountDto: r holds a $ResDto<Integer>, and a $CountDto is always a $ResDto<String>
+    $SrcChain.CHAIN cannot map $CountDto: r is a $ResDto<Integer>, and $CountDto is a $ResDto<String>
     
         $Src.r     $Res<Integer>
         $CountDto  implements $ResDto<String>
@@ -518,77 +518,77 @@ GENERIC_SEALED_REFUSALS: a generic record field against an array
     
         Write  .set($Tgt::b).from($Src::b, …)  a method of yours that takes a $Box<Integer>
 GENERIC_SEALED_REFUSALS: a generic record field given a generic record pair as its argument
-    $SrcChain.CHAIN cannot fill b: what a $Box holds is carried across as it is
+    $SrcChain.CHAIN cannot fill b: a $Box<$Box<Integer>> has to become a $BoxDto<$BoxDto<Integer>>, and telescope does not know how to build a $BoxDto
     
         $Src.b  $Box<$Box<Integer>>
         $Tgt.b  $BoxDto<$BoxDto<Integer>>
     
-        Write  .set($Tgt::b).from($Src::b, …)  a method of yours that makes the $BoxDto<$BoxDto<Integer>>
+        Write  .set($Tgt::b).from($Src::b, …)  a method of yours that takes the $Box<$Box<Integer>> and gives a $BoxDto<$BoxDto<Integer>>
 GENERIC_SEALED_REFUSALS: a generic record passing its variable into a record declaring none
-    $SrcChain.CHAIN cannot fill b: $FixedDto has no type variable to carry what a $Box holds
+    $SrcChain.CHAIN cannot fill b: a $Box<Integer> has to become a $FixedDto, and telescope does not know how to build a $FixedDto
     
         $Src.b  $Box<Integer>
         $Tgt.b  $FixedDto
     
-        Write  .set($Tgt::b).from($Src::b, …)  a method of yours that makes the $FixedDto
+        Write  .set($Tgt::b).from($Src::b, …)  a method of yours that takes the $Box<Integer> and gives a $FixedDto
 GENERIC_SEALED_REFUSALS: a generic record whose component the other fills with its variable
-    $SrcChain.CHAIN cannot fill v: $BoxDto leaves it to T, and $Box fixes it to Integer
+    $SrcChain.CHAIN cannot fill b.v: $BoxDto leaves it to T, and $Box fixes it to Integer
     
         $Box.v     Integer
         $BoxDto.v  T
     
         Write  Integer v  in $BoxDto
 GENERIC_SEALED_REFUSALS: a generic record whose components hold the other's variables swapped
-    $SrcChain.CHAIN cannot fill a: it is the first type of $Pair and the second of $PairDto
+    $SrcChain.CHAIN cannot fill p.a: it is the first type of $Pair and the second of $PairDto
     
         $Pair.a     A
         $PairDto.a  B
     
         Write  A a  in $PairDto
 GENERIC_SEALED_REFUSALS: a generic record whose variables the other declares in the other order
-    $SrcChain.CHAIN cannot fill a: it is the first type of $Pair and the second of $PairDto
+    $SrcChain.CHAIN cannot fill p.a: it is the first type of $Pair and the second of $PairDto
     
         $Pair.a     A
         $PairDto.a  A
     
         Write  A a  in $PairDto
 GENERIC_SEALED_REFUSALS: a record declaring no variables against a generic record passing its variable across
-    $SrcChain.CHAIN cannot fill b: $IntBox has no type variable to carry what a $BoxDto holds
+    $SrcChain.CHAIN cannot fill b: a $IntBox has to become a $BoxDto<Integer>, and telescope does not know how to build a $BoxDto
     
         $Src.b  $IntBox
         $Tgt.b  $BoxDto<Integer>
     
-        Write  .set($Tgt::b).from($Src::b, …)  a method of yours that makes the $BoxDto<Integer>
+        Write  .set($Tgt::b).from($Src::b, …)  a method of yours that takes the $IntBox and gives a $BoxDto<Integer>
 GENERIC_SEALED_REFUSALS: a sealed field used raw against one given type arguments
-    $SrcChain.CHAIN cannot fill r: $Res is written without <…>, so nothing says what it holds
+    $SrcChain.CHAIN cannot fill r: $Src.r is a $Res without <…>, so nothing says what it holds
     
         $Src.r  $Res
         $Tgt.r  $ResDto<Integer>
     
         Write  $Res<…> r  in $Src
 GENERIC_SEALED_REFUSALS: generic beans passing their variable to a superclass's property, given different type arguments
-    $SrcChain.CHAIN cannot fill b: what a $Box holds is carried across as it is
+    $SrcChain.CHAIN cannot fill b: a $Box<Integer> has to become a $BoxDto<String>, and telescope does not know how to build a $BoxDto
     
         $Src.b  $Box<Integer>
         $Tgt.b  $BoxDto<String>
     
-        Write  .set($Tgt::b).from($Src::b, …)  a method of yours that makes the $BoxDto<String>
+        Write  .set($Tgt::b).from($Src::b, …)  a method of yours that takes the $Box<Integer> and gives a $BoxDto<String>
 GENERIC_SEALED_REFUSALS: generic beans whose property two different generic superclasses declare
-    $SrcChain.CHAIN cannot fill item: $Box gives it T, and $BoxDto U
+    $SrcChain.CHAIN cannot fill b.item: $Box gives it T, and $BoxDto U
     
         $Box.item     T
         $BoxDto.item  U
     
         Write  T item  in $BoxDto
 GENERIC_SEALED_REFUSALS: generic record fields passing their variable across, given different type arguments
-    $SrcChain.CHAIN cannot fill b: what a $Box holds is carried across as it is
+    $SrcChain.CHAIN cannot fill b: a $Box<Integer> has to become a $BoxDto<String>, and telescope does not know how to build a $BoxDto
     
         $Src.b  $Box<Integer>
         $Tgt.b  $BoxDto<String>
     
-        Write  .set($Tgt::b).from($Src::b, …)  a method of yours that makes the $BoxDto<String>
+        Write  .set($Tgt::b).from($Src::b, …)  a method of yours that takes the $Box<Integer> and gives a $BoxDto<String>
 GENERIC_SEALED_REFUSALS: generic records bounding their variable differently
-    $SrcChain.CHAIN cannot fill v: $Box bounds T by Number, and $BoxDto by Object
+    $SrcChain.CHAIN cannot fill b.v: $Box bounds T by Number, and $BoxDto by Object
     
         $Box.v     T
         $BoxDto.v  T
@@ -597,14 +597,14 @@ GENERIC_SEALED_REFUSALS: generic records bounding their variable differently
 GENERIC_SEALED_REFUSALS: paired cases giving the interfaces their type arguments in another order
     $SrcChain.CHAIN cannot be built: io.github.eschizoid.telescope.codegen.$Res → io.github.eschizoid.telescope.codegen.$ResDto: case io.github.eschizoid.telescope.codegen.$Ok gives io.github.eschizoid.telescope.codegen.$Res the type arguments <A, B>, and the case io.github.eschizoid.telescope.codegen.$OkDto it pairs with gives io.github.eschizoid.telescope.codegen.$ResDto <B, A>, with io.github.eschizoid.telescope.codegen.$OkDto's type variables read as io.github.eschizoid.telescope.codegen.$Ok's in the order each declares them. A value converted through the pair would not hold the type arguments its interface gives it. Pair io.github.eschizoid.telescope.codegen.$Ok with a case that gives the same type arguments.
 GENERIC_SEALED_REFUSALS: sealed fields given a wildcard
-    $SrcChain.CHAIN cannot fill r: the ? does not say what a $Res holds
+    $SrcChain.CHAIN cannot fill r: a $Res<? extends Number> has to become a $ResDto<? extends Number>, and telescope does not know how to build a $ResDto
     
         $Src.r  $Res<? extends Number>
         $Tgt.r  $ResDto<? extends Number>
     
-        Write  .set($Tgt::r).from($Src::r, …)  a method of yours that makes the $ResDto<? extends Number>
+        Write  .set($Tgt::r).from($Src::r, …)  a method of yours that takes the $Res<? extends Number> and gives a $ResDto<? extends Number>
 GENERIC_SEALED_REFUSALS: sealed fields given different type arguments
-    $SrcChain.CHAIN cannot fill rs: what a $Res holds is carried across as it is
+    $SrcChain.CHAIN cannot fill rs: a $Res<Integer> has to become a $ResDto<String>, and telescope does not know how to build a $ResDto
     
         $Src.rs  List<$Res<Integer>>
         $Tgt.rs  List<$ResDto<String>>

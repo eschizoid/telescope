@@ -455,11 +455,11 @@ class RenamedEachTest {
   @DisplayName("a mapper making a whole container is refused by name, proposing the lambda Java checks")
   void aMapperOfAWholeContainerIsRefused() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG cannot check what fills T.lines: the mapper of List to List does not say the type arguments of List<L>\n" +
+      "W.WRONG cannot check T.lines: a mapper of List to List cannot say that it gives a List<L>\n" +
       "\n" +
       "    T.lines  List<L>\n" +
       "\n" +
-      "    Write  .set(T::lines).from(s -> ….map(s.items()))  a lambda, whose result Java checks against the property";
+      "    Write  .set(T::lines).from(s -> ….map(s.items()))  a lambda, which Java checks against the List<L>";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -617,7 +617,7 @@ class RenamedEachTest {
   @DisplayName("a raw list read through a mapper of an element is refused by name, on both paths alike")
   void aRawListIsRefusedByName() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG cannot convert items: the mapper from names takes I, and R.items is a List\n" +
+      "W.WRONG cannot use the mapper in from(...) for items: it takes an I, and R.items is a List\n" +
       "\n" +
       "    R.items  List\n" +
       "\n" +
