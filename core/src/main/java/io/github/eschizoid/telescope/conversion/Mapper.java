@@ -65,6 +65,9 @@ public class Mapper<A, B> implements Function<A, B> {
   // for every other mapper.
   private final Supplier<Explanation> explained;
   private final Supplier<Explanation> explainedBound;
+  // For a mapper declared as a chain, the name of the field holding it, as a refusal names it;
+  // null for every other mapper, which a refusal names by its type.
+  private final Supplier<String> label;
 
   Mapper(final Getter<A, B> forward, final Class<A> sourceClass, final Class<B> targetClass) {
     this(forward, sourceClass, targetClass, List.of());
@@ -92,6 +95,7 @@ public class Mapper<A, B> implements Function<A, B> {
     this.explained = null;
     this.explainedBound = null;
     this.checker = null;
+    this.label = null;
     this.forward = forward;
     this.sourceClass = sourceClass;
     this.targetClass = targetClass;
@@ -126,6 +130,7 @@ public class Mapper<A, B> implements Function<A, B> {
     this.explained = built.explained;
     this.explainedBound = built.explainedBound;
     this.checker = built.checker;
+    this.label = built.label;
   }
 
   /**
@@ -133,7 +138,7 @@ public class Mapper<A, B> implements Function<A, B> {
    * Telescope.map(...)} is: every method answers as {@code built} does, the mapper of the chain's
    * words, built the first time a conversion, {@link #services()} or {@link #with} needs it, and
    * refused then; {@link #explain()} answers what {@code explained} gives, and on a copy {@link
-   * #with} binds what {@code explainedBound} gives.
+   * #with} binds what {@code explainedBound} gives; a refusal names it as {@code label} gives.
    *
    * @throws IllegalArgumentException for any class but the chain's own
    */
@@ -142,7 +147,8 @@ public class Mapper<A, B> implements Function<A, B> {
     final Class<B> target,
     final Supplier<Mapper<A, B>> built,
     final Supplier<Explanation> explained,
-    final Supplier<Explanation> explainedBound
+    final Supplier<Explanation> explainedBound,
+    final Supplier<String> label
   ) {
     if (!(this instanceof MapChain<?, ?>)) throw new IllegalArgumentException(
       "Only a chain started by Telescope.map(...) is built on first use"
@@ -157,6 +163,7 @@ public class Mapper<A, B> implements Function<A, B> {
     this.explained = explained;
     this.explainedBound = explainedBound;
     this.checker = null;
+    this.label = label;
   }
 
   /** {@code from}, holding {@code services}. */
@@ -185,6 +192,7 @@ public class Mapper<A, B> implements Function<A, B> {
     this.explained = explained;
     this.explainedBound = explainedBound;
     this.checker = checker;
+    this.label = from.label;
   }
 
   /**
@@ -233,8 +241,14 @@ public class Mapper<A, B> implements Function<A, B> {
   @SuppressWarnings("unchecked")
   public final Mapper<A, B> with(final Object... services) {
     if (chain != null) {
+      final var words = chain.get();
+      // A chain calling no service refuses any value by the name of the field holding it.
+      if (words.services == null) {
+        ServiceNeeds.refuseAny(label.get(), services);
+        return this;
+      }
       // The bound copy says what the chain says, its words, bound.
-      final var bound = chain.get().with(services);
+      final var bound = words.with(services);
       return new Mapper<>(bound, bound.services, explainedBound, explainedBound, bound.checker);
     }
     if (this.services == null) {

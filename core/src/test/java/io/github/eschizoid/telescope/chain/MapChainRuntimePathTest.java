@@ -95,10 +95,9 @@ class MapChainRuntimePathTest {
     });
     assertEquals(
       List.of(
-        "The mapper Captured.PICK_LIST (Order → PickList) runs on the runtime path: a lambda of its from captures a" +
-          " local value, which only the chain written where it runs holds, so telescope-codegen generates no code for" +
-          " it and it works out each conversion as it runs, which is slower. For generated code, declare the chain as" +
-          " a static field's initializer and read the value from a static field."
+        "The mapper Captured.PICK_LIST (Order → PickList) is not checked at compile time and runs slower: a lambda" +
+          " in its from(...) uses a local variable. Declare the mapper as a static final field, and read that value" +
+          " from a static field or a service."
       ),
       warned
     );
@@ -135,7 +134,7 @@ class MapChainRuntimePathTest {
     assertEquals(
       List.of(
         "The mapper io.github.eschizoid.telescope.chain.MapChainRuntimePathTest$Warned.PICK_LIST (Order →" +
-          " PickList) has no generated code, so it works out each conversion as it runs, which is slower:" +
+          " PickList) has no generated code and runs slower:" +
           " telescope-codegen compiled io.github.eschizoid.telescope.chain.MapChainRuntimePathTest$Warned and" +
           " generated no code for it, since" +
           " io.github.eschizoid.telescope.chain.MapChainRuntimePathTest.Warned is a nested class. The compiler's" +

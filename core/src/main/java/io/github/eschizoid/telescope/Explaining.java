@@ -138,8 +138,11 @@ final class Explaining {
   /** A step of a {@code from} that is a lambda, which a table names and never quotes. */
   static final String LAMBDA = "a lambda";
 
-  /** The note of an {@code each} whose every element sent {@code update} refuses. */
-  static final String UNMATCHED = "unmatched";
+  /**
+   * The note of an {@code each} whose every element sent {@code update} refuses, before the kind of
+   * collection it changes, as {@code unmatched:list}.
+   */
+  static final String UNMATCHED = "unmatched:";
 
   /** A value given to an {@code orElse} the running program does not print. */
   static final String A_DEFAULT = "a default";
@@ -789,10 +792,22 @@ final class Explaining {
       resolver,
       refer.reference().identifier(),
       null,
-      bound ? null : "; no " + resolver + " handed over yet",
+      bound ? null : "; no " + resolver + " given yet",
       false,
       null
     );
+  }
+
+  /**
+   * The kind of collection {@code property} of {@code held} is, as a sentence names it: a list or a
+   * set.
+   */
+  private static String collectionOf(final Class<?> held, final String property) {
+    final var declared = byName(held).get(property);
+    final var raw = declared == null ? null : PROPS.rawType(declared.member());
+    if (raw instanceof Class<?> type && Set.class.isAssignableFrom(type)) return "set";
+    if (raw instanceof Class<?> type && List.class.isAssignableFrom(type)) return "list";
+    return "collection";
   }
 
   /**
@@ -811,7 +826,7 @@ final class Explaining {
     final var comes = comes(word, held, sent, chain.caller(), null, null, context.bound);
     final var element = word instanceof ChainWord.EachEdit each ? each.mapper() : null;
     if (Applying.updateRefuses(step, element)) {
-      return new Line(name, belowWord(word, held, context), comes.noted(UNMATCHED));
+      return new Line(name, belowWord(word, held, context), comes.noted(UNMATCHED + collectionOf(held, name)));
     }
     if (context.bound || comes.note() != null || comes.mapper() == null) {
       return new Line(name, belowWord(word, held, context), comes);
@@ -1273,7 +1288,7 @@ final class Explaining {
 
   /**
    * The note of a mapper not yet handed {@code services}, the classes a mapper it names calls:
-   * {@code ; no Catalog handed over yet}, each named, the last after {@code or}.
+   * {@code ; no Catalog given yet}, each named, the last after {@code or}.
    */
   static String unhanded(final List<Class<?>> services) {
     final var names = services.stream().map(Class::getSimpleName).toList();
@@ -1281,7 +1296,7 @@ final class Explaining {
       names.size() == 1
         ? names.getFirst()
         : String.join(", ", names.subList(0, names.size() - 1)) + " or " + names.getLast();
-    return "; no " + listed + " handed over yet";
+    return "; no " + listed + " given yet";
   }
 
   /** {@link #comes}, its reads starting from no class yet. */
@@ -1330,7 +1345,7 @@ final class Explaining {
           "the " + service + " service's " + LambdaIntrospection.methodNameOf(using.method()),
           null,
           null,
-          bound ? null : "; no " + service + " handed over yet",
+          bound ? null : "; no " + service + " given yet",
           false,
           null
         );

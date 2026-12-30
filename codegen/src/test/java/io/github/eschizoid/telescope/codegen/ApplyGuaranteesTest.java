@@ -406,17 +406,19 @@ class ApplyGuaranteesTest {
   void withRefusesByName() {
     assertEquals(
       """
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed null in place 1
-        Hand it what it calls: a Clock and a Catalog
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed a String, which nothing in it calls
-        Hand it what it calls: a Clock and a Catalog
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed two values for its Catalog, a Catalog and a Catalog.
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).fromService(Clock::now) calls.
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).fromService(Clock::now) calls.
-      IllegalStateException: Mappers.PRICED cannot run: it was handed no Clock, which set(Held::getName).fromService(Clock::now) calls
+      IllegalArgumentException: Mappers.PRICED.with(...) got null as its first value, and takes a Clock and a Catalog
+      IllegalArgumentException: Mappers.PRICED.with(...) takes a Clock and a Catalog, and got a String
+      IllegalArgumentException: Mappers.PRICED.with(...) got two Catalog, and takes one
+      IllegalArgumentException: Mappers.PRICED.with(...) also needs a Clock: set(Held::getName).fromService(Clock::now) calls it
 
-          Write  Mappers.PRICED.with(clock, catalog)  for code no container runs
-          or     inject the Updater<Sent, Held> bean  the container hands it over
+          Write  Mappers.PRICED.with(clock, catalog)
+      IllegalArgumentException: Mappers.PRICED.with(...) also needs a Clock: set(Held::getName).fromService(Clock::now) calls it
+
+          Write  Mappers.PRICED.with(clock, catalog)
+      IllegalStateException: Mappers.PRICED cannot run without a Clock: set(Held::getName).fromService(Clock::now) calls it
+
+          Write  inject Updater<Sent, Held>           with Spring or Quarkus, which give it its services
+          or     Mappers.PRICED.with(clock, catalog)  anywhere else, as in a test: PRICED calls a Clock and a Catalog
       [class g.Model$Clock, class g.Model$Catalog]""",
       both("withRefusals")
     );
@@ -445,16 +447,10 @@ class ApplyGuaranteesTest {
     final var generated = ApplyColumns.run(columns.generated, "g.Model", "explained");
     final var parts = runtime.split("\n--\n");
     assertTrue(parts[0].startsWith("Mappers.PRICED changes a Held with a Sent\n"), runtime);
-    assertTrue(parts[0].contains("the Clock service's now, asked for each Sent; no Clock handed over yet\n"), runtime);
+    assertTrue(parts[0].contains("the Clock service's now, asked for each Sent; no Clock given yet\n"), runtime);
     assertTrue(parts[1].contains("the Clock service's now, asked for each Sent\n"), runtime);
-    assertTrue(
-      parts[0].contains("each one by LINE; lines not sent stay on update; no Catalog handed over yet\n"),
-      runtime
-    );
-    assertEquals(
-      parts[0].replace("; no Clock handed over yet", "").replace("; no Catalog handed over yet", ""),
-      parts[1]
-    );
+    assertTrue(parts[0].contains("each one by LINE; lines not sent stay on update; no Catalog given yet\n"), runtime);
+    assertEquals(parts[0].replace("; no Clock given yet", "").replace("; no Catalog given yet", ""), parts[1]);
     assertEquals(
       runtime.replace("at run time: telescope-codegen did not compile g.Mappers", "generated code"),
       generated

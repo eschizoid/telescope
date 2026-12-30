@@ -373,8 +373,11 @@ class TelescopeFromMapTest {
     final var refusal = assertThrows(IllegalArgumentException.class, () ->
       Telescope.fromMap(Concrete.class, extract("name", Concrete::name, Object::toString))
     );
-    assertTrue(refusal.getMessage().contains("component 'tags' of Concrete"), refusal::getMessage);
-    assertTrue(refusal.getMessage().contains("declare it as List/Set/Map/Optional"), refusal::getMessage);
+    assertTrue(
+      refusal.getMessage().startsWith("Telescope.fromMap(Concrete.class) cannot read tags"),
+      refusal::getMessage
+    );
+    assertTrue(refusal.getMessage().contains("Write  List<String> tags"), refusal::getMessage);
   }
 
   public record Plain(String city) {}

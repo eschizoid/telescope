@@ -161,7 +161,7 @@ class EachUpdateTest {
     final var m = load(compiled).loadClass(pkg + ".M");
     final var explained = (String) m.getMethod("explained").invoke(null);
     final var updated = (String) m.getMethod("updated").invoke(null);
-    final var says = explained.contains("update cannot tell which held element each one sent is");
+    final var says = explained.contains("has no matching(...), so update refuses this");
     assertEquals(updated.startsWith("refused"), says, shape + ": " + updated + "\n" + explained);
     if (says) assertTrue(updated.contains("has no matching"), updated);
     // The processor notes what update will refuse, which replace writes anew, where explain() says

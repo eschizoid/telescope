@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope.spring;
 
-import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.conversion.MapperProvider;
 import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
@@ -205,13 +204,9 @@ public final class TelescopeMapperFields
         final var row = need == null ? null : need.row();
         final var in = need == null ? null : need.in();
         throw new IllegalStateException(
-          mapper instanceof MapChain<?, ?>
-            ? names.length == 0
-              ? EndpointMappers.chainServiceBeanMissing(name, service.getName(), row, in, false)
-              : EndpointMappers.chainServiceBeansAmbiguous(name, service.getName(), row, in, List.of(names))
-            : names.length == 0
-              ? EndpointMappers.serviceBeanMissing(name, service.getName(), row, in, false)
-              : EndpointMappers.serviceBeansAmbiguous(name, service.getName(), row, in, List.of(names))
+          names.length == 0
+            ? EndpointMappers.serviceBeanMissing(name, field, service.getName(), row, in, false)
+            : EndpointMappers.serviceBeansAmbiguous(name, field, service.getName(), row, in, List.of(names), false)
         );
       }
       values[i] = bean;
@@ -225,12 +220,13 @@ public final class TelescopeMapperFields
     try {
       declaring = Class.forName(field.substring(0, dot), false, factory.getBeanClassLoader());
     } catch (final ClassNotFoundException e) {
-      throw new IllegalStateException("The class of the mapper field " + field + " cannot be loaded", e);
+      throw new IllegalStateException(
+        "The class " + field.substring(0, dot) + " of the mapper " + field + " is not on the class path",
+        e
+      );
     }
     final var provider = MapperRegistry.field(declaring, field.substring(dot + 1));
-    if (provider == null) throw new IllegalStateException(
-      "No mapper field provider records " + field + "; re-run telescope-codegen"
-    );
+    if (provider == null) throw new IllegalStateException(EndpointMappers.generatedCodeMissing(field));
     return provider;
   }
 }

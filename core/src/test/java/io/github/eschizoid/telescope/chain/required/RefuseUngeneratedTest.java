@@ -51,8 +51,7 @@ class RefuseUngeneratedTest {
       assertEquals(
         "telescope.require-generated is set, and the mapper " +
           HiddenCoins.class.getName() +
-          ".COIN (Coin → CoinDto) has no generated code: the field is private, and the code telescope-codegen" +
-          " generates finds a mapper by a field it can read. Declare the field package-private or wider.",
+          ".COIN (Coin → CoinDto) has no generated code: COIN is private. Take private off the field.",
         lines.get(1)
       );
     });

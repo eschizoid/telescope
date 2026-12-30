@@ -708,8 +708,8 @@ class FieldBeansTest {
         assertNotNull(failure);
         assertTrue(
           causes(failure).contains(
-            "The mapper Shop.LINE needs a bean of Catalog, for set(Line::getPrice).fromService(Catalog::price), and the" +
-              " application declares none. Declare a bean of fx.Catalog."
+            "The bean Shop.LINE cannot be made: set(Line::getPrice).fromService(Catalog::price) of the mapper" +
+              " fx.Shop.LINE calls a Catalog, and the container holds no bean of fx.Catalog"
           ),
           () -> causes(failure)
         );
@@ -726,8 +726,9 @@ class FieldBeansTest {
         assertNotNull(failure);
         assertTrue(
           causes(failure).contains(
-            "The mapper Shop.LINE needs one bean of Catalog, for set(Line::getPrice).fromService(Catalog::price), and the" +
-              " application declares 2, catalog and spare, with none primary."
+            "The bean Shop.LINE cannot be made: set(Line::getPrice).fromService(Catalog::price) of the mapper" +
+              " fx.Shop.LINE calls one Catalog, and the container holds 2 beans of fx.Catalog, catalog and spare, and" +
+              " marks none as the one to use"
           ),
           () -> causes(failure)
         );

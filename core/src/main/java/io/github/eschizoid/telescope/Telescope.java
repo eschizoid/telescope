@@ -2471,10 +2471,9 @@ public sealed class Telescope<
     // where the hop is appended after composition) reuse the other directly — no allocation. Only a
     // genuine two-sided join builds a fresh list.
     if (next.hasPendingEdits()) throw new IllegalArgumentException(
-      "then(...) received a telescope carrying pending chain edits (built via .with(...) /" +
-        " .update(path, fn) / Telescope.all(...)); composition would silently drop them." +
-        " Run them with .apply(source) first, or compose the pure paths and apply edits" +
-        " after."
+      "then(...) cannot take a path that already holds changes from with(...), update(path, fn) or" +
+        " Telescope.all(...): they would be lost. Call .apply(source) on it first, or join the paths before" +
+        " adding changes."
     );
     final List<OpticNode> joinedTrail;
     if (next.trail.isEmpty()) joinedTrail = trail;
@@ -2788,10 +2787,12 @@ public sealed class Telescope<
    * first hop until a later {@code .field(...)} names one.
    */
   private NoSuchElementException noValue() {
+    // A read finds nothing where a value on the way is null or empty, or where a step that picks a
+    // case or filters finds none.
     return new NoSuchElementException(
-      firstHopName != null
-        ? "Telescope has no value in this source (path starts at field '" + firstHopName + "')"
-        : "Telescope has no value in this source"
+      (firstHopName != null ? "the path starting at " + firstHopName : "the path") +
+        " has no value in this source: a value on the way is null or empty, or a case or filter on the way" +
+        " finds none. find(source) gives an Optional."
     );
   }
 

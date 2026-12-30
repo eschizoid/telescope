@@ -1,19 +1,26 @@
 package io.github.eschizoid.telescope;
 
+import io.github.eschizoid.telescope.conversion.FromMapProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.NullDefaults;
 import io.github.eschizoid.telescope.internal.Records;
+import io.github.eschizoid.telescope.internal.pairing.MapValueTypes;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
+import io.github.eschizoid.telescope.internal.pairing.RefusalLayout;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.Extract;
 import io.github.eschizoid.telescope.mapping.MapExtractStep;
 import io.github.eschizoid.telescope.mapping.Require;
+import java.lang.reflect.GenericArrayType;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
+import java.lang.reflect.WildcardType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -23,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 
@@ -57,10 +65,150 @@ final class FromMap {
    */
   private record Slot(String key, Function<Object, Object> converter, boolean required, boolean written) {}
 
+  /**
+   * The refusal of the property {@code name} of {@code target}, declared {@code declared}, which no
+   * row names and whose type has no conversion, as {@code refusal} says: what the map cannot
+   * become, the property, and the lines to write.
+   */
+  private static String unread(
+    final Class<?> target,
+    final String name,
+    final Type declared,
+    final FromMapCoercions.Refusal refusal,
+    final Beans.BeanWriter<?> writer
+  ) {
+    final var owner = target.getSimpleName();
+    final var at = refusal.at();
+    final var atName = typeText(at);
+    final var reason = switch (refusal.kind()) {
+      case NO_BINDER -> "nothing says how a Map becomes " + Tables.article(atName);
+      case COLLECTION_SUBTYPE -> !(at instanceof Class<?> raw) || !raw.isInterface()
+        ? atName + " is a class of its own for " + collectionWord(at)
+        : declared instanceof ParameterizedType
+          ? Tables.article(atName) + " is neither a List, a Set nor a Map"
+          : Tables.article(atName) +
+            (Map.class.isAssignableFrom(raw) ? " with no key and value types" : " with no element type") +
+            " cannot be read";
+      default -> switch (at) {
+        case Class<?> c when c.isArray() -> "an array cannot be read from a map value";
+        case GenericArrayType __ -> "an array cannot be read from a map value";
+        case TypeVariable<?> v -> "its type " +
+        v.getName() +
+        " is a type variable, which a map value cannot be read as";
+        case WildcardType w -> "its type argument " +
+        w.getTypeName() +
+        " is a wildcard, which a map value cannot be read as";
+        default -> Tables.article(atName) + " cannot be read from a map value";
+      };
+    };
+    final var accessor = target.isRecord() ? name : Applying.FACTS.accessor(target, name);
+    final var layout = RefusalLayout.of(
+      "Telescope.fromMap(" + owner + ".class) cannot read " + name + ": " + reason
+    ).side(owner + "." + name, typeText(declared));
+    if (refusal.kind() == MapValueTypes.Kind.NO_BINDER) layout.write(
+      "@FromMap",
+      "on " + atName + ", compiled with telescope-codegen"
+    );
+    if (refusal.kind() == MapValueTypes.Kind.COLLECTION_SUBTYPE) layout.write(
+      declaredAs(at, declared) + " " + name,
+      "in " + owner
+    );
+    layout.write(
+      "extract(\"" +
+        name +
+        "\", " +
+        owner +
+        "::" +
+        (accessor != null ? accessor : name) +
+        ", " +
+        RefusalLayout.UNKNOWN +
+        ")",
+      "a method of yours that takes the value of \"" + name + "\" and gives the " + typeText(declared)
+    );
+    if (refusal.kind() == MapValueTypes.Kind.NO_BINDER && at instanceof Class<?> nested) layout.then(
+      "In a named module, module-info.java also declares: provides " +
+        FromMapProvider.class.getName() +
+        " with " +
+        nested.getCanonicalName() +
+        "FromMap.Provider;"
+    );
+    return layout.text();
+  }
+
+  /**
+   * What {@code type}, a class of its own for a collection, is a class for: a list, a set, a map.
+   */
+  private static String collectionWord(final Type type) {
+    final var raw = type instanceof Class<?> c ? c : null;
+    if (raw == null) return "a collection";
+    if (List.class.isAssignableFrom(raw)) return "a list";
+    if (Set.class.isAssignableFrom(raw)) return "a set";
+    if (Map.class.isAssignableFrom(raw)) return "a map";
+    return "a collection";
+  }
+
+  /**
+   * The interface {@code at}, a class of its own for a collection, is declared as in its place: a
+   * {@code List}, {@code Set} or {@code Map} of the type arguments {@code declared} gives it, or
+   * {@code …} where none does.
+   */
+  private static String declaredAs(final Type at, final Type declared) {
+    final var word = collectionWord(at);
+    final var iface = switch (word) {
+      case "a list" -> "List";
+      case "a set" -> "Set";
+      case "a map" -> "Map";
+      default -> "Collection";
+    };
+    final var arguments = new ArrayList<String>();
+    if (declared instanceof ParameterizedType parameterized) {
+      for (final var argument : parameterized.getActualTypeArguments()) arguments.add(typeText(argument));
+    } else if (at instanceof Class<?> raw && raw.getGenericSuperclass() instanceof ParameterizedType parent) {
+      for (final var argument : parent.getActualTypeArguments()) arguments.add(typeText(argument));
+    }
+    if (arguments.isEmpty()) arguments.add(
+      iface.equals("Map") ? RefusalLayout.UNKNOWN + ", " + RefusalLayout.UNKNOWN : RefusalLayout.UNKNOWN
+    );
+    return iface + "<" + String.join(", ", arguments) + ">";
+  }
+
+  /** {@code type} by simple names, its arguments included. */
+  private static String typeText(final Type type) {
+    return switch (type) {
+      case Class<?> c when c.isArray() -> typeText(c.getComponentType()) + "[]";
+      case Class<?> c -> c.getSimpleName();
+      case ParameterizedType p -> {
+        final var arguments = new ArrayList<String>();
+        for (final var argument : p.getActualTypeArguments()) arguments.add(typeText(argument));
+        yield typeText(p.getRawType()) + "<" + String.join(", ", arguments) + ">";
+      }
+      case GenericArrayType a -> typeText(a.getGenericComponentType()) + "[]";
+      default -> type.getTypeName();
+    };
+  }
+
   @SuppressWarnings("unchecked")
   static <T> Mapper<Map<String, Object>, T> build(final Class<T> target, final MapExtractStep... rows) {
     Objects.requireNonNull(target, "target");
     Objects.requireNonNull(rows, "rows");
+    // A class nothing can make is refused by its cause, before anything asks how it is built.
+    if (!target.isRecord() && (target.isInterface() || Modifier.isAbstract(target.getModifiers()))) {
+      throw new IllegalArgumentException(
+        RefusalLayout.of(
+          "Telescope.fromMap(" +
+            target.getSimpleName() +
+            ".class) cannot make " +
+            Tables.article(target.getSimpleName()) +
+            ": it is " +
+            (target.isInterface() ? "an interface" : "abstract")
+        )
+          .write(
+            "Telescope.fromMap(" + RefusalLayout.UNKNOWN + ".class)",
+            "a record, or a class with setters, a builder or a constructor of its properties"
+          )
+          .text()
+      );
+    }
     final var byField = new LinkedHashMap<String, MapExtractStep>();
     for (final var row : rows) {
       if (!(row instanceof Extract<?, ?>) && !(row instanceof Require<?, ?>)) throw new IllegalArgumentException(
@@ -148,6 +296,10 @@ final class FromMap {
       // A component no row names reads the key with its own name, converted as the generated
       // binder converts it, and is required when the target's own @FromMap(required = ...) says
       // so. A type with no conversion is refused here, where the generated binder refuses it too.
+      final var refusal = FromMapCoercions.refusalOf(entry.getValue());
+      if (refusal.isPresent()) throw new IllegalArgumentException(
+        unread(target, name, entry.getValue(), refusal.get(), writer)
+      );
       final var converter = FromMapCoercions.converterFor(entry.getValue(), (reason, cause) ->
         new IllegalArgumentException(
           "Telescope.fromMap: " +

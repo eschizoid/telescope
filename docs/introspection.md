@@ -89,8 +89,8 @@ error names the mapper and the field.
 Changes.ORDER_CHANGES changes an Order with an OrderChanges
 
   FIELD        CHANGED BY
-  lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update; no Prices handed over yet
-  updatedAt    the Clock service's instant, asked at every change; no Clock handed over yet
+  lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update; no Prices given yet
+  updatedAt    the Clock service's instant, asked at every change; no Clock given yet
   margin       nothing, protected
 
   NOT CHANGED  Order.number, Order.customer, Order.shipTo, Order.payment
@@ -106,7 +106,7 @@ Changes.ORDER_LINE changes an OrderLine with a LineEdit
   id         finds the element: LineEdit.id; a LineEdit without one makes a new one
   sku        LineEdit.sku, for a new one only; another value for a held one is refused
   quantity   LineEdit.quantity, if sent
-  unitPrice  the Prices service's price, asked for a new one only; no Prices handed over yet
+  unitPrice  the Prices service's price, asked for a new one only; no Prices given yet
   discount   nothing, protected
 
   RUNS AS    generated code

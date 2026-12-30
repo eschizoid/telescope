@@ -151,7 +151,7 @@ class ApplyReferencesTest {
 
         FIELD        CHANGED BY
         product      ItemChanges.product.id, as a Product by its id, made by EntityManager with no query; \
-      no EntityManager handed over yet
+      no EntityManager given yet
         quantity     ItemChanges.quantity, if sent
         basket       the Basket holding it, set by Basket.items
 
@@ -185,14 +185,14 @@ class ApplyReferencesTest {
           .replace("apply(ItemChanges.class).to(BasketItem.class)", "ReferenceMappers.ITEM")
           .replaceAll(howItRuns, "")
       );
-      assertEquals(said.replace("; no EntityManager handed over yet", ""), bound, path.getKey());
+      assertEquals(said.replace("; no EntityManager given yet", ""), bound, path.getKey());
       final var refused = assertThrows(IllegalStateException.class, () ->
         path.getValue().update(new BasketItem(), new ItemChanges(new ProductRef(1L, null), null))
       );
       assertTrue(
         refused
           .getMessage()
-          .contains("was handed no EntityManager, which BasketItem.product, a reference to Product by id"),
+          .contains("cannot run without an EntityManager: BasketItem.product, a reference to Product by id calls it"),
         path.getKey() + ": " + refused.getMessage()
       );
     }

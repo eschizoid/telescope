@@ -248,7 +248,9 @@ public final class ServiceNeeds {
         .filter(n -> n.service() == service)
         .findFirst()
         .orElseThrow();
-      throw new IllegalArgumentException(PairingMessages.serviceWithMissing(who, names.get(c), need.row(), need.in()));
+      throw new IllegalArgumentException(
+        PairingMessages.serviceWithMissing(who, names.get(c), need.row(), need.in(), names)
+      );
     }
     for (final var need : needs()) {
       if (need.referenced() == null) continue;
@@ -268,10 +270,19 @@ public final class ServiceNeeds {
     if (needs == null || needs.isBound() || needs.needs().isEmpty()) return mapper;
     final var classes = needs.classes();
     final var ordered = new Object[classes.size()];
+    final var names = classes.stream().map(PairingMessages::className).toList();
     for (var c = 0; c < classes.size(); c++) {
       ordered[c] = services.get(classes.get(c));
-      if (ordered[c] == null) throw new IllegalStateException(
-        "No " + PairingMessages.className(classes.get(c)) + " was handed on to " + needs.nameOf(mapper)
+      if (ordered[c] != null) continue;
+      final var service = classes.get(c);
+      final var need = needs
+        .needs()
+        .stream()
+        .filter(n -> n.service() == service)
+        .findFirst()
+        .orElseThrow();
+      throw new IllegalStateException(
+        PairingMessages.serviceWithMissing(needs.nameOf(mapper), names.get(c), need.row(), need.in(), names)
       );
     }
     return needs.binder.apply(new Binding(needs.bound(ordered, needs.nameOf(mapper)), byClass(classes, ordered)));

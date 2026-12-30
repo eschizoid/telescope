@@ -81,7 +81,7 @@ What a client may change, and what no change touches, is what `explain()` prints
 OrderMappers.ORDER_CHANGES changes an Order with an OrderChanges
 
   FIELD        CHANGED BY
-  lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update; no Catalog handed over yet
+  lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update; no Catalog given yet
 
   NOT CHANGED  Order.number, Order.customer
   RUNS AS      generated code
@@ -94,7 +94,7 @@ OrderMappers.ORDER_LINE changes an OrderLine with a LineEdit
   id         finds the element: LineEdit.id; a LineEdit without one makes a new one
   sku        LineEdit.sku, for a new one only; another value for a held one is refused
   quantity   LineEdit.quantity, if sent
-  unitPrice  the Catalog service's price, asked for a new one only; no Catalog handed over yet
+  unitPrice  the Catalog service's price, asked for a new one only; no Catalog given yet
 
   RUNS AS    generated code
 ```

@@ -11,6 +11,7 @@ import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
+import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.lang.System.Logger.Level;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -285,7 +286,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
           updating.updater(),
           given
         );
-        default -> throw new IllegalStateException("orElse follows a from or a fromService");
+        default -> throw new IllegalStateException("orElse(...) comes after from(...) or fromService(...)");
       };
       words.add(once ? new ChainWord.Once(defaulted) : defaulted);
       return new ApplyChain<>(super.sent, super.held, super.caller, List.copyOf(words), null, new Holder<>());
@@ -558,6 +559,23 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     return known.forward(sent, values());
   }
 
+  /**
+   * The call {@code operation} names, as {@code OrderMappers.ORDER_CHANGES.update(order, changes)}.
+   */
+  private String call(final String operation) {
+    return built().name() + "." + operation + "(" + heldName() + ", " + sentName() + ")";
+  }
+
+  /** The name a message gives the object changed: its class, as a variable, as {@code order}. */
+  private String heldName() {
+    return PairingMessages.variable(held.getSimpleName());
+  }
+
+  /** The name a message gives the change, as the refusal of a null held object names it. */
+  private static String sentName() {
+    return "changes";
+  }
+
   // The runtime path's code, which check makes an element with; built the first time it is needed.
   private volatile ApplyCode<P, E> checking;
 
@@ -573,7 +591,9 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
   @Override
   public E replace(final E held, final P sent) {
     if (held == null) throw heldNull("replace");
-    Objects.requireNonNull(sent, "sent");
+    if (sent == null) throw new NullPointerException(
+      call("replace") + ": there is nothing to replace " + heldName() + " with, " + sentName() + " is null"
+    );
     requireBound();
     code().change(held, sent, false, values());
     return held;
@@ -808,9 +828,9 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
    */
   public static Object given(final Updater<?, ?> chain, final String target) {
     if (!(chain instanceof ApplyChain<?, ?> words)) throw new IllegalStateException(
-      "The code generated for an apply(...).to(...) mapper read the value it gives " +
+      "An updater was used while the class declaring it was still loading, before the value it gives " +
         target +
-        " before the field holding the mapper was set: a change ran while the class declaring it was initialised"
+        " existed. Use it after the class has loaded, not from a static initializer of that class."
     );
     for (final var word : words.words) {
       if (word.target() == null || !LambdaIntrospection.methodNameOf(word.target()).equals(target)) continue;
@@ -824,7 +844,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
       };
       if (given != null) return given;
     }
-    throw new IllegalStateException("The mapper holds no value for " + target + ": re-run the processor");
+    throw new IllegalStateException(ChainValues.stale(words.built().name()));
   }
 
   /** The words as read, for the runtime path. */

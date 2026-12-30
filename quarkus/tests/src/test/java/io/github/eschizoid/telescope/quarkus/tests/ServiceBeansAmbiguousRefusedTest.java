@@ -28,9 +28,10 @@ class ServiceBeansAmbiguousRefusedTest {
     )
     .assertException(
       refusedWith(
-        "The mapper ShopMappers.LINE needs one bean of Catalog, for set(Line::getPrice).fromService(Catalog::price), and" +
-          " the application declares 2, retail and wholesale, with none primary. Mark one primary, or keep one bean" +
-          " of io.github.eschizoid.telescope.quarkus.tests.services.Catalog."
+        "The bean ShopMappers.LINE cannot be made: set(Line::getPrice).fromService(Catalog::price) of the mapper" +
+          " io.github.eschizoid.telescope.quarkus.tests.services.ShopMappers.LINE calls one Catalog, and the container" +
+          " holds 2 beans of io.github.eschizoid.telescope.quarkus.tests.services.Catalog, retail and wholesale, and" +
+          " marks none as the one to use"
       )
     );
 

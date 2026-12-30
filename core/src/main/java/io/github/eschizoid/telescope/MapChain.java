@@ -418,7 +418,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
             through.mapper(),
             given
           );
-          default -> throw new IllegalStateException("orElse follows a from or a fromService");
+          default -> throw new IllegalStateException("orElse(...) comes after from(...) or fromService(...)");
         }
       );
       return new MapChain<>(
@@ -508,7 +508,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       target,
       () -> holder.chain.built(),
       () -> holder.chain.explanation(),
-      () -> holder.chain.boundExplanation()
+      () -> holder.chain.boundExplanation(),
+      () -> holder.chain.label()
     );
     holder.chain = this;
     this.source = source;
@@ -726,10 +727,9 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    */
   public static Object given(final Mapper<?, ?> chain, final String target) {
     if (!(chain instanceof MapChain<?, ?> words)) throw new IllegalStateException(
-      "The code generated for a map(...).to(...) mapper read the value it gives " +
+      "A mapper was used while the class declaring it was still loading, before the value it gives " +
         target +
-        " before the field holding the mapper was set: a conversion ran while the class declaring it was" +
-        " initialised"
+        " existed. Use it after the class has loaded, not from a static initializer of that class."
     );
     for (final var word : words.words) {
       if (
@@ -744,7 +744,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       };
       if (given != null) return given;
     }
-    throw new IllegalStateException("The mapper holds no value for " + target + ": re-run the processor");
+    throw new IllegalStateException(ChainValues.stale(words.label()));
   }
 
   // ---------------------------------------------------------------- building
@@ -1476,7 +1476,14 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         }
         case ChainWord.Constants __ -> {
         }
-        default -> throw new IllegalStateException("a word of apply(...) in a map(...) chain");
+        default -> throw new IllegalStateException(
+          name +
+            " cannot use " +
+            ChainWord.written(word) +
+            ": it belongs to apply(...), and " +
+            name.substring(name.lastIndexOf('.') + 1) +
+            " is a map(...)"
+        );
       }
     }
     final var twice = RULES.filledTwice(name, target, filled, kinds);

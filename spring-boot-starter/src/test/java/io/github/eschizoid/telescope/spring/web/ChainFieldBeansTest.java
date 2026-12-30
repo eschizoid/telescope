@@ -127,8 +127,11 @@ class ChainFieldBeansTest {
         final var failure = context.getStartupFailure();
         assertNotNull(failure);
         assertEquals(
-          "The mapper ShopMappers.PRICED needs a bean of Catalog, for set(Priced::price).fromService(Catalog::price), and" +
-            " the application declares none. Declare a bean of cf.Catalog.",
+          """
+          The bean ShopMappers.PRICED cannot be made: set(Priced::price).fromService(Catalog::price) of the mapper \
+          cf.ShopMappers.PRICED calls a Catalog, and the container holds no bean of cf.Catalog
+
+              Write  a bean of cf.Catalog  in the application: a class the container finds, or a method that makes one""",
           rootMessage(failure)
         );
       });
@@ -143,9 +146,13 @@ class ChainFieldBeansTest {
         final var failure = context.getStartupFailure();
         assertNotNull(failure);
         assertEquals(
-          "The mapper ShopMappers.PRICED needs one bean of Catalog, for set(Priced::price).fromService(Catalog::price), and" +
-            " the application declares 2, catalog and spare, with none primary. Mark one primary, or keep one bean" +
-            " of cf.Catalog.",
+          """
+          The bean ShopMappers.PRICED cannot be made: set(Priced::price).fromService(Catalog::price) of the mapper \
+          cf.ShopMappers.PRICED calls one Catalog, and the container holds 2 beans of cf.Catalog, catalog and spare, and \
+          marks none as the one to use
+
+              Write  @Primary                on the one to use
+              or     one bean of cf.Catalog  keep one, and take the others out""",
           rootMessage(failure)
         );
       });

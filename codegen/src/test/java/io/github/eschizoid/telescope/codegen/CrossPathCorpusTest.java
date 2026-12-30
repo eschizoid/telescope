@@ -5149,17 +5149,22 @@ class CrossPathCorpusTest {
         failures.add(column + ": converted with no service bound");
       } catch (final IllegalStateException refused) {
         final var owed = (
-          "$Mappers.SLIP cannot run: it was handed no $Fees, which set($Slip::fee).fromService($Fees::fee) calls\n\n" +
+          "$Mappers.SLIP cannot run without a $Fees: set($Slip::fee).fromService($Fees::fee) calls it\n\n" +
           String.join(
             "\n",
             Columns.lay(
               List.of(
-                Columns.Row.of(Columns.Mark.NONE, "Write", "$Mappers.SLIP.with(#Fees)", "for code no container runs"),
+                Columns.Row.of(
+                  Columns.Mark.NONE,
+                  "Write",
+                  "inject Mapper<$Ticket, $Slip>",
+                  "with Spring or Quarkus, which give it its services"
+                ),
                 Columns.Row.of(
                   Columns.Mark.NONE,
                   "or",
-                  "inject the Mapper<$Ticket, $Slip> bean",
-                  "the container hands it over"
+                  "$Mappers.SLIP.with(#Fees)",
+                  "anywhere else, as in a test: SLIP calls a $Fees"
                 )
               ),
               4,

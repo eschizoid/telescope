@@ -179,7 +179,9 @@ public final class ContainerCopy {
      */
     default Object resolve(final Object resolver, final Class<?> entity, final Object identifier) {
       throw new IllegalStateException(
-        "No container policy resolves a reference to " + entity.getSimpleName() + "; add telescope-jpa"
+        "Nothing on the class path finds the " +
+          entity.getSimpleName() +
+          " an edit refers to by its id: add telescope-jpa"
       );
     }
 
@@ -1302,12 +1304,15 @@ public final class ContainerCopy {
       if (policy.active()) registered.add(policy);
     }
     if (registered.size() > 1) throw new IllegalStateException(
-      "ContainerCopy: more than one active ContainerCopy.Policy is registered (" +
-        registered
-          .stream()
-          .map(policy -> policy.getClass().getName())
-          .toList() +
-        "); register at most one that is active."
+      "Two modules on the class path both say how JPA collections are copied (" +
+        String.join(
+          " and ",
+          registered
+            .stream()
+            .map(policy -> policy.getClass().getName())
+            .toList()
+        ) +
+        "). Keep one."
     );
     return registered.isEmpty() ? STANDARD : registered.getFirst();
   }

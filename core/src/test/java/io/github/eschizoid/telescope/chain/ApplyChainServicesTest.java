@@ -87,10 +87,15 @@ class ApplyChainServicesTest {
    */
   private static String refusal(final String field, final Runnable call) {
     final var thrown = assertThrows(RuntimeException.class, call::run);
-    return (thrown.getClass().getSimpleName() + ": " + thrown.getMessage()).replace(
-      "apply(Sent.class).to(Held.class)",
-      field
-    );
+    // Inside a native image a chain no processor compiled is named by its words, and a text
+    // naming the field alone says "it".
+    final var message = thrown.getClass().getSimpleName() + ": " + thrown.getMessage();
+    for (final var words : List.of("apply(Sent.class).to(Held.class)", "map(Sent.class).to(Shown.class)")) {
+      if (message.contains(words)) return message
+        .replace(words, field)
+        .replace(" it calls", " " + field.substring(field.lastIndexOf('.') + 1) + " calls");
+    }
+    return message;
   }
 
   @Test
@@ -99,14 +104,14 @@ class ApplyChainServicesTest {
     assertEquals(
       String.join(
         "\n",
-        "IllegalArgumentException: Mappers.PRICED.with(...) was handed null in place 1",
-        "  Hand it what it calls: a Catalog and a Stamps",
-        "IllegalArgumentException: Mappers.PRICED.with(...) was handed a String, which nothing in it calls",
-        "  Hand it what it calls: a Catalog and a Stamps",
-        "IllegalArgumentException: Mappers.PRICED.with(...) was handed two values for its Catalog, a Catalog and a" +
-          " Catalog.",
-        "IllegalArgumentException: Mappers.PRICED.with(...) was handed no Stamps, which" +
-          " set(Held::getStamp).fromService(Stamps::next) calls."
+        "IllegalArgumentException: Mappers.PRICED.with(...) got null as its first value, and takes a Catalog and a" +
+          " Stamps",
+        "IllegalArgumentException: Mappers.PRICED.with(...) takes a Catalog and a Stamps, and got a String",
+        "IllegalArgumentException: Mappers.PRICED.with(...) got two Catalog, and takes one",
+        "IllegalArgumentException: Mappers.PRICED.with(...) also needs a Stamps:" +
+          " set(Held::getStamp).fromService(Stamps::next) calls it",
+        "",
+        "    Write  Mappers.PRICED.with(catalog, stamps)"
       ),
       String.join(
         "\n",
@@ -125,11 +130,11 @@ class ApplyChainServicesTest {
     final var held = new Held();
     assertEquals(
       (
-        "IllegalStateException: Mappers.PRICED cannot run: it was handed no Catalog, which" +
-        " set(Held::getPrice).fromService(Catalog::price) calls\n" +
+        "IllegalStateException: Mappers.PRICED cannot run without a Catalog:" +
+        " set(Held::getPrice).fromService(Catalog::price) calls it\n" +
         "\n" +
-        "    Write  Mappers.PRICED.with(catalog, stamps)  for code no container runs\n" +
-        "    or     inject the Updater<Sent, Held> bean   the container hands it over"
+        "    Write  inject Updater<Sent, Held>            with Spring or Quarkus, which give it its services\n" +
+        "    or     Mappers.PRICED.with(catalog, stamps)  anywhere else, as in a test: PRICED calls a Catalog and a Stamps"
       ).replaceAll(" {3,}", "   "),
       // Inside a native image the updater is named by its words, which lays its columns out
       // wider.
@@ -149,12 +154,16 @@ class ApplyChainServicesTest {
     assertEquals(
       String.join(
         "\n",
-        "IllegalArgumentException: Mappers.PLAIN.with(...) was handed null in place 1",
-        "  Nothing in it calls a bean: take out the with(...)",
-        "IllegalArgumentException: Mappers.PLAIN.with(...) was handed a Catalog, which nothing in it calls",
-        "  Nothing in it calls a bean: take out the with(...)",
-        "IllegalArgumentException: Mapper<Sent, Shown>.with(...) was handed a Catalog, which nothing in it calls",
-        "  Nothing in it calls a bean: take out the with(...)"
+        "IllegalArgumentException: Mappers.PLAIN.with(...) got null as its first value, and takes nothing: PLAIN" +
+          " calls no service",
+        "",
+        "    Write  Mappers.PLAIN  without with(...)",
+        "IllegalArgumentException: Mappers.PLAIN.with(...) takes nothing: PLAIN calls no service",
+        "",
+        "    Write  Mappers.PLAIN  without with(...)",
+        "IllegalArgumentException: Mappers.SHOWN.with(...) takes nothing: SHOWN calls no service",
+        "",
+        "    Write  Mappers.SHOWN  without with(...)"
       ),
       String.join(
         "\n",
