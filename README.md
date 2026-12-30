@@ -107,10 +107,15 @@ public interface OrderMapper {
 }
 ```
 
-Both stop the build when the receipt gains a field nothing fills, or a third kind of payment appears. They differ in
-what they say about a field nobody reads: MapStruct's `toReceipt` stops when the order gains one, telescope's `RECEIPT`
-only as a `mapStrict`; telescope's `ITEM` and `ORDER` stop when the cart item or the checkout gains one, MapStruct's do
-not, because a whole parameter used as `source` counts as read; a call written in an `expression` gets that check back.
+Both stop the build when the receipt gains a field nothing fills, or a third kind of payment appears. They differ on a
+field nobody reads:
+
+- **The receipt.** MapStruct's `toReceipt` stops when the order gains one. Telescope's `RECEIPT` stops only as a
+  `mapStrict`.
+- **The item and the order.** Telescope's `ITEM` and `ORDER` stop when the cart item or the checkout gains one.
+  MapStruct's do not, because a whole parameter used as `source` counts as read; written with an `expression` instead,
+  they do.
+
 Telescope checks with `telescope-codegen` on the annotation processor path.
 
 - **Names.** MapStruct names a property or a parameter in a string, eight times here, and calls `order.total()` inside a
@@ -160,6 +165,20 @@ OrderMappers.RECEIPT cannot fill giftNote: Order has no giftNote
     Write  .set(Receipt::giftNote).from(…)   the property of Order that holds it
     or     .set(Receipt::giftNote).to(null)  left empty on purpose
 ```
+
+- **A field the checkout gains stops the build too,** since `ORDER` is a `mapStrict`. Someone adds `coupon`:
+
+  ```text
+  OrderMappers.ORDER does not use coupon: mapStrict(...) uses everything of Checkout
+
+      Checkout.coupon  not used
+
+      Write  .ignoring(Checkout::coupon)  not used, on purpose
+
+      Pricing.margin is handed the whole Checkout, so telescope cannot see what it reads: read those properties, or name them in ignoring(...)
+  ```
+
+  `.ignoring(Checkout::coupon)` says it is unused on purpose.
 
 - **Two payment cases it cannot tell apart stop the build too.** Give `Card` an `email` and it fits both `CardView` and
   `PayPalView`, so the build asks you to choose.

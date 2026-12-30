@@ -179,14 +179,20 @@ class ReadmeTest {
   }
 
   @Test
-  @DisplayName("a checkout property no word of the strict ORDER reads fails the build, as the README says")
+  @DisplayName("a coupon the checkout gains fails the build of the strict ORDER with the error the README shows")
   void anUnreadCheckoutPropertyStopsTheBuild() throws IOException {
-    assertThat(readme().replaceAll("\\s+", " ")).contains(
-      "With `mapStrict`, neither does a field of the source that nothing reads"
+    final var readme = readme();
+    assertThat(readme.replaceAll("\\s+", " ")).contains(
+      "With `mapStrict`, neither does a field of the source that nothing reads",
+      "`.ignoring(Checkout::coupon)` says it is unused on purpose."
     );
+    final var marker = "Someone adds `coupon`:\n\n  ```text\n";
+    final var start = readme.indexOf(marker) + marker.length();
+    assertThat(readme.indexOf(marker)).as("the README shows no coupon refusal").isNotNegative();
+    final var shown = readme.substring(start, readme.indexOf("\n  ```", start)).replaceAll("(?m)^  ", "");
     assertThat(
       errors("Checkout", checkout -> replaceOnce(checkout, "Payment payment)", "Payment payment, String coupon)"))
-    ).anySatisfy(error -> assertThat(error).startsWith("OrderMappers.ORDER").contains("Checkout.coupon"));
+    ).containsExactly(shown);
   }
 
   @Test
