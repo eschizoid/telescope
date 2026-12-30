@@ -30,8 +30,8 @@ import org.junit.jupiter.api.Test;
  * twice in a single JVM: once with {@code System.clearProperty(MhIso.DISABLE_PROPERTY)} (the MH
  * leaf) and once with {@code System.setProperty(MhIso.DISABLE_PROPERTY, "true")} (which makes
  * {@code MhIso.supports} return {@code false}, so {@code DeepMap.assembleIso} routes to the array
- * leaf). The two results — forward, backward, patch, and any thrown exception — must be
- * byte-identical. Any divergence is a parity bug.
+ * leaf). The two results, the value or any thrown exception, must be byte-identical. Any divergence
+ * is a parity bug.
  */
 @DisplayName("MhIso ↔ array-leaf differential parity")
 final class MhIsoDifferentialParityTest {
@@ -245,7 +245,7 @@ final class MhIsoDifferentialParityTest {
       this.str = v;
     }
 
-    // value equality so forward/backward results compare structurally
+    // value equality so the results compare structurally
     @Override
     public boolean equals(final Object o) {
       if (!(o instanceof PrimBean p)) return false;
@@ -573,9 +573,8 @@ final class MhIsoDifferentialParityTest {
   // ============================ the differential engine ============================
 
   /**
-   * Build the mapper under the current toggle, then compare forward/backward (and patch when
-   * supported) of the MH leaf against the array leaf for one sample. Both directions of any thrown
-   * exception must match by type.
+   * Build the mapper under the current toggle, then compare what the MH leaf and the array leaf
+   * make of one sample. A thrown exception must match by type.
    */
   private <A, B> void diff(
     final String shape,
@@ -597,21 +596,12 @@ final class MhIsoDifferentialParityTest {
     if (!mhFwd.ok() && !mhFwd.message().contains("a value is needed here")) {
       divergences.add(shape + ": the chain refused, " + mhFwd.exType() + ": " + mhFwd.message());
     }
-
-    // Backward: only meaningful when both forward directions produced an equal, non-null value.
-    if (mhFwd.ok() && arrFwd.ok() && mhFwd.value() != null && Objects.equals(mhFwd.value(), arrFwd.value())) {
-      final B b = mhFwd.value();
-      System.clearProperty(MhIso.DISABLE_PROPERTY);
-      System.setProperty(MhIso.DISABLE_PROPERTY, "true");
-      comparisons++;
-    }
   }
 
   /**
-   * Forward-only variant for {@code mapperForward(...)} cases (constant / compute / when) where the
-   * result is a {@link io.github.eschizoid.telescope.conversion.Mapper} with no backward. The
-   * {@code apply} closure builds the forward mapper under the CURRENT toggle and runs it, so
-   * toggling {@code MhIso.DISABLE_PROPERTY} between the two calls selects the leaf.
+   * As {@link #diff}, for a conversion the {@code applyUnderToggle} closure builds under the
+   * CURRENT toggle and runs, so toggling {@code MhIso.DISABLE_PROPERTY} between the two calls
+   * selects the leaf.
    */
   private <A, B> void diffForward(final String shape, final Function<A, B> applyUnderToggle, final A sample) {
     System.clearProperty(MhIso.DISABLE_PROPERTY);
@@ -709,7 +699,7 @@ final class MhIsoDifferentialParityTest {
       );
     }
     // Guardrail: the harness actually exercised a substantial corpus.
-    assertTrue(comparisons > 90, "expected >90 comparisons, ran " + comparisons);
+    assertTrue(comparisons >= 72, "expected at least 72 comparisons, ran " + comparisons);
     System.out.println("[MhIso parity] CLEAN — " + comparisons + " comparisons byte-identical");
   }
 

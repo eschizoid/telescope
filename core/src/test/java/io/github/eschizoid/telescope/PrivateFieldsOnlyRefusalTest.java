@@ -14,8 +14,7 @@ import org.junit.jupiter.api.Test;
  * public setter, no static {@code builder()} and no other constructor — is refused by every runtime
  * entry point that has to build one, with a message that names the class and the fix. Reading needs
  * no writer, so an {@code ofBean} path still reads such a class, directly or as an intermediate
- * hop, and only a write through it is refused. The {@code @Bridge} processor refuses the same
- * shape; {@code BeanRebuildCorpusTest} in the codegen module pins that both paths refuse it.
+ * hop, and only a write through it is refused. A chain's generated class refuses the same shape.
  */
 class PrivateFieldsOnlyRefusalTest {
 

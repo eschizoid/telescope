@@ -1,0 +1,15 @@
+# The cells of DEFAULT_UNBUILT in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a writeBeans BUILDER default on a target with no builder
+  unsaid OLDER_ONLY: writeBeans: a chain has no hint word; it builds each class the one way it can
+a writeBeans CONSTRUCTOR default on a target with no constructor taking its properties
+  unsaid OLDER_ONLY: writeBeans: a chain has no hint word; it builds each class the one way it can
+a writeBeans SETTERS default on a target built only by a constructor taking its properties
+  unsaid OLDER_ONLY: writeBeans: a chain has no hint word; it builds each class the one way it can
+a writeBeans SETTERS default on a target built only by its builder
+  unsaid OLDER_ONLY: writeBeans: a chain has no hint word; it builds each class the one way it can
+a writeBeans SETTERS default on the source of a two-way mapper, built only by its builder
+  unsaid OLDER_ONLY: writeBeans: a chain has no hint word; it builds each class the one way it can

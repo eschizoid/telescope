@@ -10,59 +10,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.regex.Pattern;
-import javax.tools.JavaFileObject;
 
 /**
- * The cells of the corpus tests that build their input and judge their answer in their own way,
- * each said as a chain by the column: the same classes, the same input, and the same answer owed.
+ * The cells of the chain column that build their input and judge their answer in their own way,
+ * each a chain written in {@link ChainColumnCorpus}.
  */
 final class ChainColumnCorpusFamilies {
 
   private ChainColumnCorpusFamilies() {}
 
   private static final String HEAD = "package " + PACKAGE + ";\n";
-
-  /**
-   * The class-form older pair of {@code Src} holding {@code srcField} and {@code Tgt} holding
-   * {@code tgtField}.
-   */
-  private static List<JavaFileObject> pair(
-    final String prefix,
-    final String srcField,
-    final String tgtField,
-    final String srcBody
-  ) {
-    return List.of(
-      source(
-        prefix + "Src",
-        HEAD +
-          "import io.github.eschizoid.telescope.annotations.Bridge;\n@Bridge(" +
-          prefix +
-          "Tgt.class)\npublic record " +
-          prefix +
-          "Src(" +
-          srcField +
-          " items) {" +
-          srcBody +
-          "}\n"
-      ),
-      source(prefix + "Tgt", HEAD + "public record " + prefix + "Tgt(" + tgtField + " items) {}\n")
-    );
-  }
-
-  private static List<JavaFileObject> leaves(final String prefix) {
-    return List.of(
-      source(prefix + "Leaf", HEAD + "public record " + prefix + "Leaf(String v) {}\n"),
-      source(prefix + "LeafDto", HEAD + "public record " + prefix + "LeafDto(String v) {}\n")
-    );
-  }
-
-  private static List<JavaFileObject> all(final List<JavaFileObject> first, final List<JavaFileObject> second) {
-    final var out = new ArrayList<>(first);
-    out.addAll(second);
-    return out;
-  }
 
   /**
    * What a conversion gave: the target, and the class of the container it holds as {@code items}.
@@ -73,25 +30,12 @@ final class ChainColumnCorpusFamilies {
 
   private static ChainColumn.Cell cell(
     final String name,
-    final Function<String, List<JavaFileObject>> sources,
     final ChainColumn.Input input,
     final ChainColumn.Render render,
     final Function<String, String> owed,
     final boolean owesRefusal
   ) {
-    return new ChainColumn.Cell(
-      "",
-      name,
-      sources,
-      prefix -> prefix + "Src",
-      prefix -> prefix + "Tgt",
-      input,
-      render,
-      owed,
-      owesRefusal,
-      List::of,
-      List.of("-parameters")
-    );
+    return new ChainColumn.Cell("", name, input, render, owed, owesRefusal, List::of, List.of("-parameters"));
   }
 
   private static <R> Column family(
@@ -110,13 +54,6 @@ final class ChainColumnCorpusFamilies {
     return family("SUBTYPE_VIEWS", "Sv", SUBTYPE_VIEWS, shape ->
       cell(
         shape.name(),
-        prefix -> {
-          final var declaration = shape.declaration().replace("%s", prefix);
-          return all(
-            all(leaves(prefix), List.of(source(declaration.split(" ")[2].split("<")[0], HEAD + declaration + "\n"))),
-            pair(prefix, shape.srcField().replace("%s", prefix), shape.tgtField().replace("%s", prefix), "")
-          );
-        },
         (classes, prefix) -> {
           final var declared = shape.declaration().replace("%s", prefix).split(" ")[2].split("<")[0];
           final var declaredClass = classes.get(PACKAGE + "." + declared);
@@ -158,30 +95,6 @@ final class ChainColumnCorpusFamilies {
     return family("ALLOCATIONS", "Al", ALLOCATIONS, row ->
       cell(
         row.name(),
-        prefix -> {
-          final var files = new ArrayList<>(leaves(prefix));
-          for (final var declaration : row.declarations().replace("%s", prefix).split("\n")) {
-            if (declaration.isBlank()) continue;
-            final var named = Pattern.compile("(?:class|interface|enum) (\\w+)").matcher(declaration);
-            if (!named.find()) throw new IllegalStateException(row.name() + " declares nothing it names");
-            files.add(source(named.group(1), HEAD + declaration + "\n"));
-          }
-          files.addAll(
-            pair(
-              prefix,
-              row.srcField().replace("%s", prefix),
-              row.tgtField().replace("%s", prefix),
-              "\n  public static " +
-                prefix +
-                "Src sample() { return new " +
-                prefix +
-                "Src(" +
-                row.sample().replace("%s", prefix) +
-                "); }\n"
-            )
-          );
-          return files;
-        },
         (classes, prefix) -> classes.get(PACKAGE + "." + prefix + "Src").getMethod("sample").invoke(null),
         (value, prefix) -> items(value),
         prefix ->
@@ -198,17 +111,6 @@ final class ChainColumnCorpusFamilies {
     return family("CONTAINER_CLASS_PAIRS", "Kc", CONTAINER_CLASS_PAIRS, shape ->
       cell(
         shape.name(),
-        prefix ->
-          all(
-            List.of(
-              source(prefix + "Leaf", HEAD + comparableRecord(prefix + "Leaf")),
-              source(prefix + "LeafDto", HEAD + comparableRecord(prefix + "LeafDto")),
-              source(prefix + "Plain", HEAD + "public record " + prefix + "Plain(String v) {}\n"),
-              source(prefix + "SA", HEAD + shape.srcDeclaration().replace("%s", prefix)),
-              source(prefix + "TB", HEAD + shape.tgtDeclaration().replace("%s", prefix))
-            ),
-            pair(prefix, prefix + "SA", prefix + "TB", "")
-          ),
         (classes, prefix) -> {
           final var srcDeclaration = shape.srcDeclaration().replace("%s", prefix);
           final var sa = classes.get(PACKAGE + "." + prefix + "SA");
@@ -252,7 +154,6 @@ final class ChainColumnCorpusFamilies {
     return family("RAW_PAIRINGS", "Rs", RAW_PAIRINGS, pairing ->
       cell(
         pairing.name(),
-        prefix -> List.of(rawSources(prefix, pairing)),
         (classes, prefix) ->
           classes
             .get(PACKAGE + "." + prefix + "Src")
@@ -275,14 +176,6 @@ final class ChainColumnCorpusFamilies {
     return family("ORDER_ROWS", "Ao", ORDER_ROWS, row ->
       cell(
         row.name(),
-        prefix ->
-          row
-            .declarations()
-            .stream()
-            .map(declaration -> declaration.formatted(prefix))
-            .filter(code -> !declaredName(code).equals(prefix + "Runtime"))
-            .map(code -> source(declaredName(code), HEAD + code))
-            .toList(),
         (classes, prefix) -> {
           log(classes.get(PACKAGE + "." + prefix + "Log")).setLength(0);
           return classes.get(PACKAGE + "." + prefix + "Src").getMethod("sample").invoke(null);
@@ -305,7 +198,7 @@ final class ChainColumnCorpusFamilies {
   static Column constructions() {
     return family("CONSTRUCTIONS", "Ct", CONSTRUCTIONS.stream()
       .filter(row -> row.strategy().equals("AUTO"))
-      .toList(), row -> cell(row.name(), prefix -> List.of(source(prefix + "Src", HEAD + "import io.github.eschizoid.telescope.annotations.Bridge;\n@Bridge(" + prefix + "Tgt.class)\npublic record " + prefix + "Src(String name) {}\n"), source(prefix + "Tgt", HEAD + row.target().formatted(prefix))), (classes, prefix) -> classes.get(PACKAGE + "." + prefix + "Src").getConstructors()[0].newInstance("x"), (value, prefix) -> String.valueOf(value), prefix -> row.owed(), row.owed().startsWith(ChainColumn.REFUSED)));
+      .toList(), row -> cell(row.name(), (classes, prefix) -> classes.get(PACKAGE + "." + prefix + "Src").getConstructors()[0].newInstance("x"), (value, prefix) -> String.valueOf(value), prefix -> row.owed(), row.owed().startsWith(ChainColumn.REFUSED)));
   }
 
   /**
@@ -323,27 +216,6 @@ final class ChainColumnCorpusFamilies {
       final var owed = fits == null ? ChainColumn.REFUSED + "the value does not fit the class the target fixes" : fits;
       return cell(
         row.name(),
-        prefix -> {
-          final var files = new ArrayList<JavaFileObject>();
-          files.add(source(prefix + "Base", HEAD + FIXED_SCALAR_BASE.replace("%s", prefix)));
-          for (final var other : row.others()) {
-            final var named = Pattern.compile("(?:record|enum) (\\w+)").matcher(other.replace("%s", prefix));
-            if (!named.find()) throw new IllegalStateException(row.name() + " declares nothing it names");
-            files.add(source(named.group(1), HEAD + other.replace("%s", prefix)));
-          }
-          files.add(
-            source(
-              prefix + "Src",
-              HEAD +
-                "@io.github.eschizoid.telescope.annotations.Bridge(" +
-                prefix +
-                "Tgt.class)\n" +
-                row.srcDecl().replace("%s", prefix)
-            )
-          );
-          files.add(source(prefix + "Tgt", HEAD + row.tgtDecl().replace("%s", prefix)));
-          return files;
-        },
         (classes, prefix) -> {
           final var named = new LinkedHashMap<String, Class<?>>();
           classes.forEach((name, cls) -> {
@@ -369,25 +241,6 @@ final class ChainColumnCorpusFamilies {
     return family("PASS_THROUGH", "Ptc", List.of("Ptc"), name ->
       cell(
         "a property a generic subclass passes through to its superclass",
-        prefix ->
-          List.of(
-            source(prefix + "Base", HEAD + PASS_THROUGH_BASE.replace("%s", prefix)),
-            source(
-              prefix + "Src",
-              HEAD +
-                "@io.github.eschizoid.telescope.annotations.Bridge(" +
-                prefix +
-                "Tgt.class)\npublic class " +
-                prefix +
-                "Src<X> extends " +
-                prefix +
-                "Base<String, X> {}\n"
-            ),
-            source(
-              prefix + "Tgt",
-              HEAD + "public class " + prefix + "Tgt<Y> extends " + prefix + "Base<String, Y> {}\n"
-            )
-          ),
         (classes, prefix) ->
           passThroughSample(classes.get(PACKAGE + "." + prefix + "Src"), "k", "a", List.of("b", "c")),
         (value, prefix) -> passedThrough(() -> value),
@@ -399,26 +252,6 @@ final class ChainColumnCorpusFamilies {
 
   /** One generic pair of a value-holding base: its prefix, base, source and target classes. */
   private record ValuePair(String prefix, String base, String src, String tgt) {}
-
-  /**
-   * The classes of {@code pair}, the class-form older pair of its source and target, and {@code
-   * others}.
-   */
-  private static List<JavaFileObject> valueSources(final ValuePair pair, final String prefix, final String other) {
-    return List.of(
-      source(prefix + "Base", HEAD + pair.base().replace("%1$s", prefix).replace("%s", prefix)),
-      source(prefix + "Box", HEAD + other.replace("%s", prefix)),
-      source(
-        prefix + "Src",
-        HEAD +
-          "@io.github.eschizoid.telescope.annotations.Bridge(" +
-          prefix +
-          "Tgt.class)\n" +
-          pair.src().replace(pair.prefix(), prefix)
-      ),
-      source(prefix + "Tgt", HEAD + pair.tgt().replace(pair.prefix(), prefix))
-    );
-  }
 
   /**
    * {@code aValueGivenArgumentsThatFitConvertsBothWays}: a value a generic subclass gives type
@@ -462,7 +295,6 @@ final class ChainColumnCorpusFamilies {
       final var arrayed = row.base().equals(ARRAY_BASE);
       return cell(
         row.prefix() + " " + row.src().strip() + " into " + row.tgt().strip(),
-        prefix -> valueSources(row, prefix, "public record %sBox<B>(B b) {}\n"),
         (classes, prefix) -> {
           final var box = classes.get(PACKAGE + "." + prefix + "Box").getConstructor(Object.class);
           final Object value = listed
@@ -508,7 +340,6 @@ final class ChainColumnCorpusFamilies {
     return family("SHARED_CONTAINED", "Sc", rows, row ->
       cell(
         row.prefix() + " " + row.src().strip() + " into " + row.tgt().strip(),
-        prefix -> valueSources(row, prefix, LIST_BOX),
         (classes, prefix) -> {
           final var held = classes
             .get(PACKAGE + "." + prefix + "Box")

@@ -1,0 +1,446 @@
+# The cells of BOTH_SIDES_PATHS in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a forward-only path into a path
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Mid customer, int qty) {
+      public static $Src sample() { return new $Src(new $Mid("n", 4), 3); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Mid
+    package io.github.eschizoid.telescope.codegen;
+    public record $Mid(String name, int age) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Dock> PATH0 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Dock.class)
+        .set($Dock::label).from($Src::customer, $Mid::name);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::ship).from(PATH0);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Dock ship, int qty) {
+      public static $Tgt sample() { return new $Tgt(null, 1); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Dock
+    package io.github.eschizoid.telescope.codegen;
+    public record $Dock(String label, int n) {}
+
+a path into a bean target, rebuilt through its setters
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Mid customer, int total) {
+      public static $Src sample() { return new $Src(new $Mid("a", 3), 2); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Mid
+    package io.github.eschizoid.telescope.codegen;
+    public record $Mid(String name, int age) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Line> PATH0 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Line.class)
+        .set($Line::getSku).from($Src::customer, $Mid::name)
+        .set($Line::getCount).from($Src::customer, $Mid::age);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::getLine).from(PATH0);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private $Line line;
+      public $Line getLine() { return line; }
+      public void setLine(final $Line v) { line = v; }
+      private int total;
+      public int getTotal() { return total; }
+      public void setTotal(final int v) { total = v; }
+      public static $Tgt sample() { final var l = new $Line(); l.setSku("s"); l.setCount(5); final var t = new $Tgt(); t.setLine(l); t.setTotal(1); return t; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Line
+    package io.github.eschizoid.telescope.codegen;
+    public class $Line {
+      private String sku;
+      public String getSku() { return sku; }
+      public void setSku(final String v) { sku = v; }
+      private int count = 4;
+      public int getCount() { return count; }
+      public void setCount(final int v) { count = v; }
+      public static $Line sample() { return new $Line(); }
+    }
+
+a path into a path whose first property pairs by name on both sides
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Box box, int qty) {
+      public static $Src sample() { return new $Src(new $Box("x", "y"), 3); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Box
+    package io.github.eschizoid.telescope.codegen;
+    public record $Box(String a, String b) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Box> PATH0 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Box.class)
+        .set($Box::b).from($Src::box, $Box::a);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::box).from(PATH0);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Box box, int qty) {
+      public static $Tgt sample() { return new $Tgt(new $Box("m", "k"), 1); }
+    }
+
+a path of three steps through a null object on each side, which writes nothing
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Outer customer, int qty) {
+      public static $Src sample() { return new $Src(null, 3); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Outer
+    package io.github.eschizoid.telescope.codegen;
+    public record $Outer($Inner address, String label) {}
+
+  file io.github.eschizoid.telescope.codegen.$Inner
+    package io.github.eschizoid.telescope.codegen;
+    public record $Inner(String city, int zip) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Spot> PATH0 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Spot.class)
+        .set($Spot::city).from($Src::customer, $Outer::address, $Inner::city)
+        .set($Spot::zip).from($Src::customer, $Outer::address, $Inner::zip);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Ship> PATH1 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Ship.class)
+        .set($Ship::place).from(PATH0);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::ship).from(PATH1);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Ship ship, int qty) {
+      public static $Tgt sample() { return new $Tgt(null, 1); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ship
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ship($Spot place, String tag) {}
+
+  file io.github.eschizoid.telescope.codegen.$Spot
+    package io.github.eschizoid.telescope.codegen;
+    public record $Spot(String city, int zip) {}
+
+a path of three steps through a null second object on each side
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Outer customer, int qty) {
+      public static $Src sample() { return new $Src(new $Outer(null, "L"), 3); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Outer
+    package io.github.eschizoid.telescope.codegen;
+    public record $Outer($Inner address, String label) {}
+
+  file io.github.eschizoid.telescope.codegen.$Inner
+    package io.github.eschizoid.telescope.codegen;
+    public record $Inner(String city, int zip) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Spot> PATH0 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Spot.class)
+        .set($Spot::city).from($Src::customer, $Outer::address, $Inner::city)
+        .set($Spot::zip).from($Src::customer, $Outer::address, $Inner::zip);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Ship> PATH1 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Ship.class)
+        .set($Ship::place).from(PATH0);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::ship).from(PATH1);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Ship ship, int qty) {
+      public static $Tgt sample() { return new $Tgt(new $Ship(null, "T"), 1); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ship
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ship($Spot place, String tag) {}
+
+  file io.github.eschizoid.telescope.codegen.$Spot
+    package io.github.eschizoid.telescope.codegen;
+    public record $Spot(String city, int zip) {}
+
+a path of two steps into a path of three steps, building each object for a value
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Mid customer, int qty) {
+      public static $Src sample() { return new $Src(new $Mid("n", 4), 3); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Mid
+    package io.github.eschizoid.telescope.codegen;
+    public record $Mid(String name, int age) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Spot> PATH0 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Spot.class)
+        .set($Spot::city).from($Src::customer, $Mid::name);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Ship> PATH1 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Ship.class)
+        .set($Ship::place).from(PATH0);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::ship).from(PATH1);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Ship ship, int qty) {
+      public static $Tgt sample() { return new $Tgt(new $Ship(new $Spot("R", 5), "T"), 1); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ship
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ship($Spot place, String tag) {}
+
+  file io.github.eschizoid.telescope.codegen.$Spot
+    package io.github.eschizoid.telescope.codegen;
+    public record $Spot(String city, int zip) {}
+
+a path of two steps into a path of two steps, two rows sharing each prefix, both ways
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Mid customer, int qty) {
+      public static $Src sample() { return new $Src(new $Mid("n", 4), 3); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Mid
+    package io.github.eschizoid.telescope.codegen;
+    public record $Mid(String name, int age) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Dock> PATH0 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Dock.class)
+        .set($Dock::label).from($Src::customer, $Mid::name)
+        .set($Dock::n).from($Src::customer, $Mid::age);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::ship).from(PATH0);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Dock ship, int qty) {
+      public static $Tgt sample() { return new $Tgt(new $Dock("m", 7), 1); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Dock
+    package io.github.eschizoid.telescope.codegen;
+    public record $Dock(String label, int n) {}
+
+a path out of a bean source, written back through its setters
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public class $Src {
+      private $Line line;
+      public $Line getLine() { return line; }
+      public void setLine(final $Line v) { line = v; }
+      private int total;
+      public int getTotal() { return total; }
+      public void setTotal(final int v) { total = v; }
+      public static $Src sample() { final var l = new $Line(); l.setSku("a"); final var s = new $Src(); s.setLine(l); s.setTotal(2); return s; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Line
+    package io.github.eschizoid.telescope.codegen;
+    public class $Line {
+      private String sku;
+      public String getSku() { return sku; }
+      public void setSku(final String v) { sku = v; }
+      private int count = 4;
+      public int getCount() { return count; }
+      public void setCount(final int v) { count = v; }
+      public static $Line sample() { return new $Line(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Dock> PATH0 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Dock.class)
+        .set($Dock::label).from($Src::getLine, $Line::getSku);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::ship).from(PATH0);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Dock ship, int total) {
+      public static $Tgt sample() { return new $Tgt(new $Dock("m", 7), 1); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Dock
+    package io.github.eschizoid.telescope.codegen;
+    public record $Dock(String label, int n) {}
+
+a path out of a property another row renames, which backward writes over
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Mid customer, int qty) {
+      public static $Src sample() { return new $Src(new $Mid("n", 4), 3); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Mid
+    package io.github.eschizoid.telescope.codegen;
+    public record $Mid(String name, int age) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Dock> PATH0 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Dock.class)
+        .set($Dock::label).from($Src::customer, $Mid::name);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::buyer).from($Src::customer)
+        .set($Tgt::ship).from(PATH0);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Mid buyer, $Dock ship, int qty) {
+      public static $Tgt sample() { return new $Tgt(new $Mid("m", 7), new $Dock("k", 5), 1); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Dock
+    package io.github.eschizoid.telescope.codegen;
+    public record $Dock(String label, int n) {}
+
+a path(...) of three steps into a path(...) of three steps, two rows sharing each prefix
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Outer customer, int qty) {
+      public static $Src sample() { return new $Src(new $Outer(new $Inner("P", 75), "L"), 3); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Outer
+    package io.github.eschizoid.telescope.codegen;
+    public record $Outer($Inner address, String label) {}
+
+  file io.github.eschizoid.telescope.codegen.$Inner
+    package io.github.eschizoid.telescope.codegen;
+    public record $Inner(String city, int zip) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Spot> PATH0 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Spot.class)
+        .set($Spot::city).from($Src::customer, $Outer::address, $Inner::city)
+        .set($Spot::zip).from($Src::customer, $Outer::address, $Inner::zip);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Ship> PATH1 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Ship.class)
+        .set($Ship::place).from(PATH0);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::ship).from(PATH1);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Ship ship, int qty) {
+      public static $Tgt sample() { return new $Tgt(new $Ship(new $Spot("R", 5), "T"), 1); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ship
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ship($Spot place, String tag) {}
+
+  file io.github.eschizoid.telescope.codegen.$Spot
+    package io.github.eschizoid.telescope.codegen;
+    public record $Spot(String city, int zip) {}
+
+a property read back through a target path, with a source path through it written over that
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Mid customer, int qty) {
+      public static $Src sample() { return new $Src(new $Mid("n", 4), 3); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Mid
+    package io.github.eschizoid.telescope.codegen;
+    public record $Mid(String name, int age) {}
+
+  file io.github.eschizoid.telescope.codegen.$Holder
+    package io.github.eschizoid.telescope.codegen;
+    public record $Holder($Mid mid) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Holder> PATH0 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Holder.class)
+        .set($Holder::mid).from($Src::customer);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::label).from($Src::customer, $Mid::name)
+        .set($Tgt::holder).from(PATH0);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Holder holder, String label, int qty) {
+      public static $Tgt sample() { return new $Tgt(new $Holder(new $Mid("m", 7)), "z", 1); }
+    }
+
+rows writing one leaf through a path apply in the order they came, in each direction
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Mid customer, String nick, int qty) {
+      public static $Src sample() { return new $Src(new $Mid("n", 4), "k", 3); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Mid
+    package io.github.eschizoid.telescope.codegen;
+    public record $Mid(String name, int age) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Dock> PATH0 = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Dock.class)
+        .set($Dock::label).from($Src::customer, $Mid::name)
+        .set($Dock::label).from($Src::nick);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::alias).from($Src::customer, $Mid::name)
+        .set($Tgt::ship).from(PATH0);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Dock ship, String alias, int qty) {
+      public static $Tgt sample() { return new $Tgt(new $Dock("m", 7), "a", 1); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Dock
+    package io.github.eschizoid.telescope.codegen;
+    public record $Dock(String label, int n) {}
+

@@ -1,0 +1,2905 @@
+# The cells of CONTAINER_GRID in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+collection/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Collection<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Collection<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+collection/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Collection<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Collection<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+collection/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Collection<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Collection<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+collection/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Collection<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Collection<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+concurrenthashmap/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentHashMap<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+concurrenthashmap/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentHashMap<java.lang.String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+concurrenthashmap/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentHashMap<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+concurrenthashmap/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentHashMap<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+concurrentmap/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentMap<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+concurrentmap/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentMap<java.lang.String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+concurrentmap/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentMap<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+concurrentmap/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentMap<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+cowlist/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.CopyOnWriteArrayList<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+cowlist/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.CopyOnWriteArrayList<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+cowlist/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.CopyOnWriteArrayList<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+cowlist/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.CopyOnWriteArrayList<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+cowset/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.CopyOnWriteArraySet<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+cowset/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.CopyOnWriteArraySet<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+cowset/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.CopyOnWriteArraySet<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+cowset/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.CopyOnWriteArraySet<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+deque/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Deque<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+deque/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Deque<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+deque/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Deque<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+deque/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Deque<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+hashmap/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.HashMap<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+hashmap/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.HashMap<java.lang.String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+hashmap/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.HashMap<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+hashmap/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.HashMap<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+hashset/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.HashSet<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+hashset/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.HashSet<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+hashset/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.HashSet<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+hashset/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.HashSet<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+identityhashmap/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.IdentityHashMap<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+identityhashmap/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.IdentityHashMap<java.lang.String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+identityhashmap/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.IdentityHashMap<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+identityhashmap/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.IdentityHashMap<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+iterable/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.lang.Iterable<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.lang.Iterable<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+iterable/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.lang.Iterable<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.lang.Iterable<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+iterable/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.lang.Iterable<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.lang.Iterable<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+iterable/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.lang.Iterable<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.lang.Iterable<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+linkedlist/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedList<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+linkedlist/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedList<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+linkedlist/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedList<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+linkedlist/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedList<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+list/concrete/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.ArrayList<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+list/concrete/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.ArrayList<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+list/concrete/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.ArrayList<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+list/concrete/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.ArrayList<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+list/iface/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+list/iface/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+list/iface/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+list/iface/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+map/concrete/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedHashMap<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+map/concrete/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedHashMap<java.lang.String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+map/concrete/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedHashMap<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+map/concrete/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedHashMap<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+map/iface/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+map/iface/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<java.lang.String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+map/iface/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+map/iface/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+navigablemap/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.NavigableMap<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+navigablemap/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.NavigableMap<java.lang.String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+navigablemap/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.NavigableMap<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+navigablemap/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.NavigableMap<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+navigableset/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.NavigableSet<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+navigableset/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.NavigableSet<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+navigableset/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.NavigableSet<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+navigableset/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.NavigableSet<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+queue/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Queue<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+queue/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Queue<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+queue/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Queue<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+queue/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Queue<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+set/concrete/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedHashSet<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+set/concrete/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedHashSet<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+set/concrete/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedHashSet<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+set/concrete/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedHashSet<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+set/iface/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Set<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+set/iface/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Set<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+set/iface/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Set<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+set/iface/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Set<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+skiplistmap/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentSkipListMap<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+skiplistmap/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentSkipListMap<java.lang.String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+skiplistmap/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentSkipListMap<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+skiplistmap/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentSkipListMap<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+skiplistset/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentSkipListSet<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+skiplistset/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentSkipListSet<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+skiplistset/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentSkipListSet<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+skiplistset/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentSkipListSet<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+sortedmap/iface/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.SortedMap<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+sortedmap/iface/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.SortedMap<java.lang.String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+sortedmap/iface/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.SortedMap<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+sortedmap/iface/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.SortedMap<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+sortedset/iface/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.SortedSet<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+sortedset/iface/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.SortedSet<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+sortedset/iface/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.SortedSet<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+sortedset/iface/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.SortedSet<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+stack/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Stack<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+stack/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Stack<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+stack/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Stack<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+stack/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Stack<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+treemap/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.TreeMap<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+treemap/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.TreeMap<java.lang.String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+treemap/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.TreeMap<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+treemap/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.TreeMap<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+treeset/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.TreeSet<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+treeset/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.TreeSet<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+treeset/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.TreeSet<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+treeset/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.TreeSet<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+vector/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Vector<? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+vector/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Vector<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+vector/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Vector<java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+vector/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Vector<?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+weakhashmap/bounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.WeakHashMap<java.lang.String, ? extends java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+weakhashmap/record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.WeakHashMap<java.lang.String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+weakhashmap/scalar
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.WeakHashMap<java.lang.String, java.lang.String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+weakhashmap/unbounded
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.WeakHashMap<java.lang.String, ?> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+

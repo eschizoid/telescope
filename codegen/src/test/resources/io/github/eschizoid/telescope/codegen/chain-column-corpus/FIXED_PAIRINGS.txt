@@ -1,0 +1,2474 @@
+# The cells of FIXED_PAIRINGS in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+GMap -> LeafDtoMap
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$GMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $GMap <T, V> extends java.util.LinkedHashMap<String, V> {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDtoMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafDtoMap extends java.util.LinkedHashMap<String, $LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($GMap<Long, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($LeafDtoMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+GSet -> LeafDtoSet
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDtoSet
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafDtoSet extends java.util.LinkedHashSet<$LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$GSet
+    package io.github.eschizoid.telescope.codegen;
+    public class $GSet <T, E> extends java.util.LinkedHashSet<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($GSet<String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($LeafDtoSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Groups -> List of lists
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Groups
+    package io.github.eschizoid.telescope.codegen;
+    public class $Groups extends java.util.ArrayList<java.util.List<$Leaf>> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Groups items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<java.util.List<$LeafDto>> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafList -> LeafDtoList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDtoList
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafDtoList extends java.util.ArrayList<$LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafList
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafList extends java.util.ArrayList<$Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($LeafDtoList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafList -> LinkedList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafList
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafList extends java.util.ArrayList<$Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedList<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafList -> List
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafList
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafList extends java.util.ArrayList<$Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafList -> Tagged
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tagged
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tagged <T, E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafList
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafList extends java.util.ArrayList<$Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Tagged<Long, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafList -> raw Gen
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Gen
+    package io.github.eschizoid.telescope.codegen;
+    public class $Gen <E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafList
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafList extends java.util.ArrayList<$Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Gen items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafMap -> GMap
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$GMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $GMap <T, V> extends java.util.LinkedHashMap<String, V> {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafMap extends java.util.LinkedHashMap<String, $Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($GMap<Long, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafMap -> LeafDtoMap
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDtoMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafDtoMap extends java.util.LinkedHashMap<String, $LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafMap extends java.util.LinkedHashMap<String, $Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($LeafDtoMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafMap -> LinkedHashMap
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafMap extends java.util.LinkedHashMap<String, $Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedHashMap<String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafMap -> Map
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafMap extends java.util.LinkedHashMap<String, $Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafSet -> GSet
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafSet
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafSet extends java.util.LinkedHashSet<$Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$GSet
+    package io.github.eschizoid.telescope.codegen;
+    public class $GSet <T, E> extends java.util.LinkedHashSet<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($GSet<Long, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafSet -> LeafDtoSet
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDtoSet
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafDtoSet extends java.util.LinkedHashSet<$LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafSet
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafSet extends java.util.LinkedHashSet<$Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($LeafDtoSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafSet -> LinkedHashSet
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafSet
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafSet extends java.util.LinkedHashSet<$Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedHashSet<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafSet -> Set
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafSet
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafSet extends java.util.LinkedHashSet<$Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Set<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafTree -> LeafDtoTree
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafTree
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafTree extends java.util.TreeSet<$Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDtoTree
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafDtoTree extends java.util.TreeSet<$LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafTree items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($LeafDtoTree items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafTree -> SortedSet
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafTree
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafTree extends java.util.TreeSet<$Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafTree items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.SortedSet<$LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafTreeMap -> LeafDtoTreeMap
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDtoTreeMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafDtoTreeMap extends java.util.TreeMap<String, $LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafTreeMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafTreeMap extends java.util.TreeMap<String, $Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafTreeMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($LeafDtoTreeMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+LeafTreeMap -> SortedMap
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafTreeMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafTreeMap extends java.util.TreeMap<String, $Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($LeafTreeMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.SortedMap<String, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+List -> LeafDtoList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDtoList
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafDtoList extends java.util.ArrayList<$LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($LeafDtoList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+List -> StrList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$StrList
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrList extends java.util.ArrayList<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($StrList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+List of raw Gen -> List of ObjectList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$ObjectList
+    package io.github.eschizoid.telescope.codegen;
+    public class $ObjectList extends java.util.ArrayList<Object> {}
+
+  file io.github.eschizoid.telescope.codegen.$Gen
+    package io.github.eschizoid.telescope.codegen;
+    public class $Gen <E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<$Gen> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<$ObjectList> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+ListKeyLeafMap -> ListKeyLeafDtoMap
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$ListKeyLeafMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ListKeyLeafMap extends java.util.LinkedHashMap<java.util.List<String>, $Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$ListKeyLeafDtoMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ListKeyLeafDtoMap extends java.util.LinkedHashMap<java.util.List<String>, $LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($ListKeyLeafMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($ListKeyLeafDtoMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+ListKeyLeafMap -> Map
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$ListKeyLeafMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ListKeyLeafMap extends java.util.LinkedHashMap<java.util.List<String>, $Leaf> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($ListKeyLeafMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<java.util.List<String>, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Map -> LeafDtoMap
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDtoMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafDtoMap extends java.util.LinkedHashMap<String, $LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($LeafDtoMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Map -> Map, both keyed by a list
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.util.List<String>, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<java.util.List<String>, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Map -> Map, both keyed by a wildcard list
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.util.List<?>, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<java.util.List<?>, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Map -> Map, keyed by different lists
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<java.util.List<String>, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<java.util.List<Integer>, $LeafDto> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Map of ObjectList -> Map of raw Gen
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$ObjectList
+    package io.github.eschizoid.telescope.codegen;
+    public class $ObjectList extends java.util.ArrayList<Object> {}
+
+  file io.github.eschizoid.telescope.codegen.$Gen
+    package io.github.eschizoid.telescope.codegen;
+    public class $Gen <E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<String, $ObjectList> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<String, $Gen> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Map of raw Gen -> Map of raw Gen2
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Gen2
+    package io.github.eschizoid.telescope.codegen;
+    public class $Gen2 <E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$Gen
+    package io.github.eschizoid.telescope.codegen;
+    public class $Gen <E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<String, $Gen> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<String, $Gen2> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+MapOfLists -> Map of lists
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$MapOfLists
+    package io.github.eschizoid.telescope.codegen;
+    public class $MapOfLists extends java.util.LinkedHashMap<String, java.util.List<$Leaf>> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($MapOfLists items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<String, java.util.List<$LeafDto>> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+ObjectList -> raw Gen
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$ObjectList
+    package io.github.eschizoid.telescope.codegen;
+    public class $ObjectList extends java.util.ArrayList<Object> {}
+
+  file io.github.eschizoid.telescope.codegen.$Gen
+    package io.github.eschizoid.telescope.codegen;
+    public class $Gen <E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($ObjectList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Gen items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+ObjectTree -> raw TreeSet
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$ObjectTree
+    package io.github.eschizoid.telescope.codegen;
+    public class $ObjectTree extends java.util.TreeSet<Object> {
+      public $ObjectTree() {}
+      public $ObjectTree(final java.util.Comparator<Object> c) { super(c); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($ObjectTree items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.TreeSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+OptList -> List of optionals
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$OptList
+    package io.github.eschizoid.telescope.codegen;
+    public class $OptList extends java.util.ArrayList<java.util.Optional<$Leaf>> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($OptList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<java.util.Optional<$Leaf>> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Set -> LeafDtoSet
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDtoSet
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafDtoSet extends java.util.LinkedHashSet<$LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<$Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($LeafDtoSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Set of raw Gen -> Set of ObjectList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$ObjectList
+    package io.github.eschizoid.telescope.codegen;
+    public class $ObjectList extends java.util.ArrayList<Object> {}
+
+  file io.github.eschizoid.telescope.codegen.$Gen
+    package io.github.eschizoid.telescope.codegen;
+    public class $Gen <E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set<$Gen> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Set<$ObjectList> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+SortedMap -> LeafDtoTreeMap
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDtoTreeMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafDtoTreeMap extends java.util.TreeMap<String, $LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.SortedMap<String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($LeafDtoTreeMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+SortedSet -> StrTree
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$StrTree
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrTree extends java.util.TreeSet<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.SortedSet<String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($StrTree items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+StrList -> ArrayList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$StrList
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrList extends java.util.ArrayList<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($StrList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.ArrayList<String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+StrList -> List
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$StrList
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrList extends java.util.ArrayList<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($StrList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+StrList -> StrList2
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$StrList2
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrList2 extends java.util.ArrayList<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$StrList
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrList extends java.util.ArrayList<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($StrList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($StrList2 items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+StrList -> Tagged
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tagged
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tagged <T, E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$StrList
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrList extends java.util.ArrayList<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($StrList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Tagged<Long, String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+StrMap -> Map
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$StrMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrMap extends java.util.LinkedHashMap<String, String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($StrMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<String, String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+StrMap -> StrMap2
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$StrMap2
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrMap2 extends java.util.LinkedHashMap<String, String> {}
+
+  file io.github.eschizoid.telescope.codegen.$StrMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrMap extends java.util.LinkedHashMap<String, String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($StrMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($StrMap2 items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+StrSet -> Set
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$StrSet
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrSet extends java.util.LinkedHashSet<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($StrSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Set<String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+StrSet -> StrSet2
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$StrSet
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrSet extends java.util.LinkedHashSet<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$StrSet2
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrSet2 extends java.util.LinkedHashSet<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($StrSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($StrSet2 items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+StrTree -> SortedSet
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$StrTree
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrTree extends java.util.TreeSet<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($StrTree items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.SortedSet<String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+StrTree -> StrTree2
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$StrTree
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrTree extends java.util.TreeSet<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$StrTree2
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrTree2 extends java.util.TreeSet<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($StrTree items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($StrTree2 items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Tagged -> LeafDtoList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tagged
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tagged <T, E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$LeafDtoList
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafDtoList extends java.util.ArrayList<$LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Tagged<String, $Leaf> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($LeafDtoList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Tagged -> StrList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tagged
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tagged <T, E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$StrList
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrList extends java.util.ArrayList<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Tagged<String, String> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($StrList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+WildMap -> Map of wildcard lists
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$WildMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $WildMap extends java.util.LinkedHashMap<String, java.util.List<?>> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($WildMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<String, java.util.List<?>> items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw AbstractList -> raw ArrayList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.AbstractList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.ArrayList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw ArrayDeque -> raw Deque
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.ArrayDeque items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Deque items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw ArrayList -> raw AbstractList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.ArrayList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.AbstractList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw ArrayList -> raw LinkedList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.ArrayList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw ConcurrentSkipListSet -> raw TreeSet
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.concurrent.ConcurrentSkipListSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.TreeSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw Deque -> raw ArrayDeque
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Deque items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.ArrayDeque items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw Gen -> LeafDtoList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDtoList
+    package io.github.eschizoid.telescope.codegen;
+    public class $LeafDtoList extends java.util.ArrayList<$LeafDto> {}
+
+  file io.github.eschizoid.telescope.codegen.$Gen
+    package io.github.eschizoid.telescope.codegen;
+    public class $Gen <E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Gen items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($LeafDtoList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw Gen -> ObjectList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$ObjectList
+    package io.github.eschizoid.telescope.codegen;
+    public class $ObjectList extends java.util.ArrayList<Object> {}
+
+  file io.github.eschizoid.telescope.codegen.$Gen
+    package io.github.eschizoid.telescope.codegen;
+    public class $Gen <E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Gen items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($ObjectList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw Gen -> StrList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Gen
+    package io.github.eschizoid.telescope.codegen;
+    public class $Gen <E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$StrList
+    package io.github.eschizoid.telescope.codegen;
+    public class $StrList extends java.util.ArrayList<String> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Gen items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($StrList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw Gen -> raw Gen2
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Gen2
+    package io.github.eschizoid.telescope.codegen;
+    public class $Gen2 <E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$Gen
+    package io.github.eschizoid.telescope.codegen;
+    public class $Gen <E> extends java.util.ArrayList<E> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Gen items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Gen2 items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw HashMap -> ObjectMap
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$ObjectMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ObjectMap extends java.util.LinkedHashMap<Object, Object> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.HashMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($ObjectMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw List -> raw ArrayList
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.ArrayList items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw Set -> raw LinkedHashSet
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Set items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.LinkedHashSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw SortedSet -> raw NavigableSet
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.SortedSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.NavigableSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw SortedSet -> raw TreeSet
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.SortedSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.TreeSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw TreeMap -> ObjectTreeMap
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$ObjectTreeMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ObjectTreeMap extends java.util.TreeMap<Object, Object> {
+      public $ObjectTreeMap() {}
+      public $ObjectTreeMap(final java.util.Comparator<Object> c) { super(c); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.TreeMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($ObjectTreeMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw TreeMap -> raw ConcurrentSkipListMap
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.TreeMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentSkipListMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw TreeMap -> raw SortedMap
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.TreeMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.SortedMap items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw TreeSet -> ObjectTree
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$ObjectTree
+    package io.github.eschizoid.telescope.codegen;
+    public class $ObjectTree extends java.util.TreeSet<Object> {
+      public $ObjectTree() {}
+      public $ObjectTree(final java.util.Comparator<Object> c) { super(c); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.TreeSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($ObjectTree items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw TreeSet -> raw ConcurrentSkipListSet
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.TreeSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.concurrent.ConcurrentSkipListSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+raw TreeSet -> raw sorted subtype with no public comparator constructor
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Leaf
+    package io.github.eschizoid.telescope.codegen;
+    public record $Leaf(String v) implements Comparable<$Leaf> {
+      public int compareTo(final $Leaf o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$LeafDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $LeafDto(String v) implements Comparable<$LeafDto> {
+      public int compareTo(final $LeafDto o) { return v.compareTo(o.v); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$GTree
+    package io.github.eschizoid.telescope.codegen;
+    public class $GTree <E> extends java.util.TreeSet<E> {
+      public $GTree() {}
+      $GTree(final java.util.Comparator<? super E> c) { super(c); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.TreeSet items) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($GTree items) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+

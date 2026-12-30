@@ -1,0 +1,686 @@
+# The cells of VIA_NEVER_FITS in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a List of Lists of a variable
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Ch c) { return new $ChDto(c.name().toUpperCase()); }
+      public static $Ch backward(final $ChDto d) { return new $Ch(d.name().toLowerCase()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src<X>(java.util.List<java.util.List<X>> children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from(s -> s.children() == null ? null : s.children().stream().map(e -> e == null ? null : $ChMap.forward(($Ch) e)).toList());
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<java.util.List<$ChDto>> children) {}
+
+a List of Lists of the child
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Ch c) { return new $ChDto(c.name().toUpperCase()); }
+      public static $Ch backward(final $ChDto d) { return new $Ch(d.name().toLowerCase()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<java.util.List<$Ch>> children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from(s -> s.children() == null ? null : s.children().stream().map(e -> e == null ? null : $ChMap.forward(e)).toList());
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<java.util.List<$ChDto>> children) {}
+
+a List of a variable bounded by a class the mapper does not take
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Ch c) { return new $ChDto(c.name().toUpperCase()); }
+      public static $Ch backward(final $ChDto d) { return new $Ch(d.name().toLowerCase()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Other
+    package io.github.eschizoid.telescope.codegen;
+    public record $Other(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src<X extends $Other>(java.util.List<X> children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from(s -> s.children() == null ? null : s.children().stream().map(e -> e == null ? null : $ChMap.forward(($Ch) e)).toList());
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<$ChDto> children) {}
+
+a List of text into a Set of numbers, through a class converting one element
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static Integer forward(final String s) { return 99; }
+      public static String backward(final Integer i) { return "via"; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<String> children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from(s -> s.children() == null ? null : s.children().stream().map(e -> e == null ? null : $ChMap.forward(e)).collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new)));
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Set<Integer> children) {}
+
+a List source whose element is ? extends Ch, into a mapper class whose backward takes any object
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Ch c) { return new $ChDto(c.name()); }
+      public static $Ch backward(final Object d) { return new $Ch((($ChDto) d).name()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends $Ch> children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from(s -> s.children() == null ? null : s.children().stream().map(($Ch e) -> e == null ? null : $ChMap.forward(e)).toList());
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<$ChDto> children) {}
+
+a List source whose element is ? super Ch, through the mapper class
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Ch c) { return new $ChDto(c.name().toUpperCase()); }
+      public static $Ch backward(final $ChDto d) { return new $Ch(d.name().toLowerCase()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? super $Ch> children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from(s -> s.children() == null ? null : s.children().stream().map(e -> e == null ? null : $ChMap.forward(e)).toList());
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<$ChDto> children) {}
+
+a Map whose keys are a variable
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Ch c) { return new $ChDto(c.name().toUpperCase()); }
+      public static $Ch backward(final $ChDto d) { return new $Ch(d.name().toLowerCase()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src<X>(java.util.Map<X, String> children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from(s -> s.children() == null ? null : s.children().entrySet().stream().collect(java.util.stream.Collectors.toMap(java.util.Map.Entry::getKey, e -> e.getValue() == null ? null : $ChMap.forward(($Ch) e.getValue()), (a, b) -> b, java.util.LinkedHashMap::new)));
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<$ChDto, String> children) {}
+
+a Map whose keys are the child
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Ch c) { return new $ChDto(c.name().toUpperCase()); }
+      public static $Ch backward(final $ChDto d) { return new $Ch(d.name().toLowerCase()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<$Ch, String> children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from(s -> s.children() == null ? null : s.children().entrySet().stream().collect(java.util.stream.Collectors.toMap(java.util.Map.Entry::getKey, e -> e.getValue() == null ? null : $ChMap.forward(e.getValue()), (a, b) -> b, java.util.LinkedHashMap::new)));
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<$ChDto, String> children) {}
+
+a String property, to a class whose forward takes a Comparable of another type
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static Integer forward(final Comparable<Integer> c) { return 1; }
+      public static String backward(final Integer i) { return "b"; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from($Src::children, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(Integer children) {}
+
+a child source into a List target
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Ch c) { return new $ChDto(c.name().toUpperCase()); }
+      public static $Ch backward(final $ChDto d) { return new $Ch(d.name().toLowerCase()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Ch children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from($Src::children, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<$ChDto> children) {}
+
+a mapper whose backward returns a class the source's fixed property does not take, on a variable the target passes through
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$Other
+    package io.github.eschizoid.telescope.codegen;
+    public record $Other(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Ch c) { return new $ChDto(c.name()); }
+      public static $Other backward(final $ChDto d) { return new $Other(d.name()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Base
+    package io.github.eschizoid.telescope.codegen;
+    public class $Base<T> {
+      private T child;
+      public T getChild() { return child; }
+      public void setChild(final T child) { this.child = child; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public class $Src extends $Base<$Ch> {
+      public static $Src sample() { final $Src s = new $Src(); s.setChild(new $Ch("a")); return s; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::getChild).from($Src::getChild, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt<Y> extends $Base<Y> {
+      public static $Tgt<$ChDto> sample() { final $Tgt<$ChDto> s = new $Tgt<$ChDto>(); s.setChild(new $ChDto("q")); return s; }
+    }
+
+a mapper whose forward returns a class the target's fixed property does not take, on a variable the source passes through
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$OtherDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $OtherDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $OtherDto forward(final $Ch c) { return new $OtherDto(c.name()); }
+      public static $Ch backward(final $ChDto d) { return new $Ch(d.name()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Base
+    package io.github.eschizoid.telescope.codegen;
+    public class $Base<T> {
+      private T child;
+      public T getChild() { return child; }
+      public void setChild(final T child) { this.child = child; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public class $Src<X> extends $Base<X> {
+      public static $Src<$Ch> sample() { final $Src<$Ch> s = new $Src<$Ch>(); s.setChild(new $Ch("a")); return s; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::getChild).from($Src::getChild, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt extends $Base<$ChDto> {
+      public static $Tgt sample() { final $Tgt s = new $Tgt(); s.setChild(new $ChDto("q")); return s; }
+    }
+
+a mapper whose forward returns an array into a property the target fixes to the array's component
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static String[] forward(final $Ch c) { return new String[] { c.name() }; }
+      public static $Ch backward(final String d) { return new $Ch(d); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Base
+    package io.github.eschizoid.telescope.codegen;
+    public class $Base<T> {
+      private T child;
+      public T getChild() { return child; }
+      public void setChild(final T child) { this.child = child; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public class $Src<X> extends $Base<X> {
+      public static $Src<$Ch> sample() { final $Src<$Ch> s = new $Src<$Ch>(); s.setChild(new $Ch("a")); return s; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::getChild).from($Src::getChild, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt extends $Base<String> {
+      public static $Tgt sample() { final $Tgt s = new $Tgt(); s.setChild("q"); return s; }
+    }
+
+a property typed by a variable bounded by the child, to a mapper of another class
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$Other
+    package io.github.eschizoid.telescope.codegen;
+    public record $Other(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Other c) { return new $ChDto(c.name()); }
+      public static $Other backward(final $ChDto d) { return new $Other(d.name()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src<X extends $Ch>(X child) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($ChDto child) {}
+
+a sealed interface none of whose cases is the mapper's class, which is not final
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$Shape
+    package io.github.eschizoid.telescope.codegen;
+    public sealed interface $Shape permits $Circle {}
+
+  file io.github.eschizoid.telescope.codegen.$Circle
+    package io.github.eschizoid.telescope.codegen;
+    public record $Circle(String name) implements $Shape {}
+
+  file io.github.eschizoid.telescope.codegen.$Plain
+    package io.github.eschizoid.telescope.codegen;
+    public class $Plain {
+      private String name;
+      public $Plain() {}
+      public String getName() { return name; }
+      public void setName(final String name) { this.name = name; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Plain p) { return new $ChDto(p.getName()); }
+      public static $Plain backward(final $ChDto d) { final var p = new $Plain(); p.setName(d.name()); return p; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Shape children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from($Src::children, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($ChDto children) {}
+
+an Integer target, to a class whose backward takes a Comparable of another type
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static Integer forward(final String s) { return 1; }
+      public static String backward(final Comparable<Long> c) { return "b"; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from($Src::children, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(Integer children) {}
+
+an array of a variable
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Ch c) { return new $ChDto(c.name().toUpperCase()); }
+      public static $Ch backward(final $ChDto d) { return new $Ch(d.name().toLowerCase()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src<X>(X[] children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from($Src::children, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($ChDto[] children) {}
+
+an array of the child
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Ch c) { return new $ChDto(c.name().toUpperCase()); }
+      public static $Ch backward(final $ChDto d) { return new $Ch(d.name().toLowerCase()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Ch[] children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from($Src::children, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($ChDto[] children) {}
+
+an interface the child, a record, does not implement
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Ch
+    package io.github.eschizoid.telescope.codegen;
+    public record $Ch(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $ChDto(String name) {}
+
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static $ChDto forward(final $Ch c) { return new $ChDto(c.name().toUpperCase()); }
+      public static $Ch backward(final $ChDto d) { return new $Ch(d.name().toLowerCase()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Named
+    package io.github.eschizoid.telescope.codegen;
+    public interface $Named { String name(); }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Named children) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::children).from($Src::children, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($ChDto children) {}
+

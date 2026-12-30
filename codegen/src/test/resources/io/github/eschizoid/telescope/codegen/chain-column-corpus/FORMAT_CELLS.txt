@@ -1,0 +1,485 @@
+# The cells of FORMAT_CELLS in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a date formats forward and parses back
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.time.LocalDate day) {
+      public static $Src sample() { return new $Src(java.time.LocalDate.of(2026, 12, 31)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String day) {
+      public static $Tgt sample() { return new $Tgt("01.02.2027"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final java.time.format.DateTimeFormatter FORMAT0 = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::day).from($Src::day, FORMAT0::format);
+    }
+
+a date pattern the JDK does not compile is refused by name
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.time.LocalDate day) {
+      public static $Src sample() { return new $Src(java.time.LocalDate.of(2026, 12, 31)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String day) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final java.time.format.DateTimeFormatter FORMAT0 = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy{");
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::day).from($Src::day, FORMAT0::format);
+    }
+
+a date that does not parse fails naming the target property, the text and the format
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.time.LocalDate day) {
+      public static $Src sample() { return new $Src(java.time.LocalDate.of(2026, 12, 31)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String shipped) {
+      public static $Tgt sample() { return new $Tgt("2026/12/31"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final java.time.format.DateTimeFormatter FORMAT0 = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::shipped).from($Src::day, FORMAT0::format);
+    }
+
+a forward-only formatted row is refused by a mapper that converts both ways
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.math.BigDecimal total) {
+      public static $Src sample() { return new $Src(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String total) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::total).from(s -> s.total() == null ? null : new java.text.DecimalFormat("0.00").format(s.total()));
+    }
+
+a fraction does not read back into an int
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(int count) {
+      public static $Src sample() { return new $Src(3); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String count) {
+      public static $Tgt sample() { return new $Tgt("1.5"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::count).from(s -> new java.text.DecimalFormat("0.#", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US)).format(s.count()));
+    }
+
+a locale given as a call
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.math.BigDecimal total) {
+      public static $Src sample() { return new $Src(new java.math.BigDecimal("1234.5")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String total) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::total).from(s -> s.total() == null ? null : new java.text.DecimalFormat("#,##0.00", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.of("de"))).format(s.total()));
+    }
+
+a null date converts to null both ways, and patch keeps the source's
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.time.LocalDate day, java.time.LocalDate due) {
+      public static $Src sample() { return new $Src(null, java.time.LocalDate.of(2026, 12, 31)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String day, String due) {
+      public static $Tgt sample() { return new $Tgt(null, null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final java.time.format.DateTimeFormatter FORMAT0 = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
+      public static final java.time.format.DateTimeFormatter FORMAT1 = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::day).from($Src::day, FORMAT0::format)
+        .set($Tgt::due).from($Src::due, FORMAT1::format);
+    }
+
+a number formats forward only in the default locale
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(long n) {
+      public static $Src sample() { return new $Src(42L); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String n) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::n).from(s -> new java.text.DecimalFormat("0000").format(s.n()));
+    }
+
+a number pattern the JDK does not compile is refused by name
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(double weight) {
+      public static $Src sample() { return new $Src(1.0); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String weight) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::weight).from(s -> new java.text.DecimalFormat("#.##.0").format(s.weight()));
+    }
+
+a number pattern writing fewer digits than a value has is refused on a mapper that converts both ways
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(long n) {
+      public static $Src sample() { return new $Src(1L); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String n) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::n).from(s -> new java.text.DecimalFormat("0.#E0").format(s.n()));
+    }
+
+a number with text after it fails rather than reading the number before it
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.math.BigDecimal total) {
+      public static $Src sample() { return new $Src(java.math.BigDecimal.ONE); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String total) {
+      public static $Tgt sample() { return new $Tgt("$$12.50 off"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::total).from(s -> s.total() == null ? null : new java.text.DecimalFormat("$$#,##0.00", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US)).format(s.total()));
+    }
+
+a pattern computed when the mapper is built
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.time.LocalDate day) {
+      public static $Src sample() { return new $Src(java.time.LocalDate.of(2026, 12, 31)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String day) {
+      public static $Tgt sample() { return new $Tgt("01.02.2027"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final java.time.format.DateTimeFormatter FORMAT0 = java.time.format.DateTimeFormatter.ofPattern($Patterns.DAY);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::day).from($Src::day, FORMAT0::format);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Patterns
+    package io.github.eschizoid.telescope.codegen;
+    public class $Patterns {
+      public static final String DAY = String.valueOf("dd.MM.yyyy");
+    }
+
+a pattern held in a constant, and one that does not read back, format forward only
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.time.LocalDateTime at, java.time.LocalDate day) {
+      public static $Src sample() { return new $Src(java.time.LocalDateTime.of(2026, 12, 31, 8, 5), java.time.LocalDate.of(2026, 12, 31)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String at, String day) {
+      public static $Tgt sample() { return new $Tgt(null, null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final java.time.format.DateTimeFormatter FORMAT0 = java.time.format.DateTimeFormatter.ofPattern($Patterns.STAMP);
+      public static final java.time.format.DateTimeFormatter FORMAT1 = java.time.format.DateTimeFormatter.ofPattern("MM/yyyy");
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::at).from($Src::at, FORMAT0::format)
+        .set($Tgt::day).from($Src::day, FORMAT1::format);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Patterns
+    package io.github.eschizoid.telescope.codegen;
+    public class $Patterns {
+      public static final String STAMP = "HH:mm 'on' dd.MM";
+    }
+
+a pattern naming a field the class lacks is refused
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.time.LocalTime opens) {
+      public static $Src sample() { return new $Src(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String opens) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final java.time.format.DateTimeFormatter FORMAT0 = java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm");
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::opens).from($Src::opens, FORMAT0::format);
+    }
+
+a pattern whose text does not read back is refused on a mapper that converts both ways
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.time.LocalDate day) {
+      public static $Src sample() { return new $Src(java.time.LocalDate.of(2026, 12, 31)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String day) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final java.time.format.DateTimeFormatter FORMAT0 = java.time.format.DateTimeFormatter.ofPattern("MM/yyyy");
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::day).from($Src::day, FORMAT0::format);
+    }
+
+a two-digit year reads another century back, and is refused on a mapper that converts both ways
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.time.LocalDate day) {
+      public static $Src sample() { return new $Src(java.time.LocalDate.of(2026, 12, 31)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String day) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final java.time.format.DateTimeFormatter FORMAT0 = java.time.format.DateTimeFormatter.ofPattern("yy-MM-dd");
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::day).from($Src::day, FORMAT0::format);
+    }
+
+a zone given as a call
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.time.Instant at) {
+      public static $Src sample() { return new $Src(java.time.Instant.parse("2026-12-31T22:30:00Z")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String at) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final java.time.format.DateTimeFormatter FORMAT0 = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(java.time.ZoneOffset.ofHours(2));
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::at).from($Src::at, FORMAT0::format);
+    }
+
+an Instant given no zone is refused, naming the overload that takes one
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.time.Instant at) {
+      public static $Src sample() { return new $Src(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String at) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final java.time.format.DateTimeFormatter FORMAT0 = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd");
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::at).from($Src::at, FORMAT0::format);
+    }
+
+an Instant is written and read in the zone a static final field holds
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.time.Instant at) {
+      public static $Src sample() { return new $Src(java.time.Instant.parse("2026-12-31T22:30:00Z")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String at) {
+      public static $Tgt sample() { return new $Tgt("2027-01-01 01:15"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final java.time.format.DateTimeFormatter FORMAT0 = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone($Zones.PLUS_TWO);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::at).from($Src::at, FORMAT0::format);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Zones
+    package io.github.eschizoid.telescope.codegen;
+    public class $Zones {
+      public static final java.time.ZoneId PLUS_TWO = java.time.ZoneOffset.ofHours(2);
+    }
+
+null text reads back into a primitive as its default, and a pattern outside ASCII is held as written
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(int count, java.math.BigDecimal total) {
+      public static $Src sample() { return new $Src(5, new java.math.BigDecimal("1234.5")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String count, String total) {
+      public static $Tgt sample() { return new $Tgt(null, "9.876,50 €"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::count).from(s -> new java.text.DecimalFormat("0", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US)).format(s.count()))
+        .set($Tgt::total).from(s -> s.total() == null ? null : new java.text.DecimalFormat("#,##0.00 €", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.GERMANY)).format(s.total()));
+    }
+
+numbers of each class format forward and parse back exactly
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.math.BigDecimal total, int count, Long big, double weight, java.math.BigInteger id) {
+      public static $Src sample() { return new $Src(new java.math.BigDecimal("1234.5"), 1200, 7L, 2.25, java.math.BigInteger.TEN); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String total, String count, String big, String weight, String id) {
+      public static $Tgt sample() { return new $Tgt("$$9,876.50", "3,400", "12", "0.125", "4"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::total).from(s -> s.total() == null ? null : new java.text.DecimalFormat("$$#,##0.00", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US)).format(s.total()))
+        .set($Tgt::count).from(s -> new java.text.DecimalFormat("#,##0", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US)).format(s.count()))
+        .set($Tgt::big).from(s -> s.big() == null ? null : new java.text.DecimalFormat("0", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US)).format(s.big()))
+        .set($Tgt::weight).from(s -> new java.text.DecimalFormat("0.0##", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US)).format(s.weight()))
+        .set($Tgt::id).from(s -> s.id() == null ? null : new java.text.DecimalFormat("#000", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US)).format(s.id()));
+    }
+

@@ -1,0 +1,49 @@
+# The cells of WHEN_ROWS in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a constant over a namesake a drop row reads, under a predicate the source fails
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a constant over a namesake it pairs with, under a predicate the source fails
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a constant over a namesake it pairs with, under a predicate the source passes
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a constant under a predicate that is a method of a static final field
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a constant under a predicate that is a method of the source
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a path into a path under a predicate the source passes, a null object on the way
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a source path into a namesake a drop row reads, under a predicate the source fails
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a source path of one step under a predicate, whose property still pairs by name
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a source path read into a converted namesake under a predicate the source fails
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a source path read into a converted namesake under a predicate the source passes
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a source property written through a gated target path and into another property, which claims it once
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a source property written through a target path under a predicate the source fails
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a source property written through a target path under a predicate the source passes, never read back
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a supplied value under a predicate held in a static final field
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a toOrElse given a null value, which takes the fallback without testing the predicate
+  unsaid OLDER_ONLY: toOrElse with a predicate: no word says when a value counts as missing
+a toOrElse whose predicate accepts a blank value, both ways
+  unsaid OLDER_ONLY: toOrElse with a predicate: no word says when a value counts as missing
+a toOrElse whose predicate accepts the value, which takes the fallback
+  unsaid OLDER_ONLY: toOrElse with a predicate: no word says when a value counts as missing
+a toOrElseGet whose predicate accepts the value, which takes the supplied fallback
+  unsaid OLDER_ONLY: toOrElseGet with a predicate: no word says when a value counts as missing
+a value computed from the source under a predicate the source passes
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a value supplied into a record no source property fills, under a predicate the source fails, which leaves its default tree
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a value supplied into a record of values no write strategy allocates, under a predicate the source fails
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a value supplied into a record that reaches itself, under a predicate the source fails, which leaves it null
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence

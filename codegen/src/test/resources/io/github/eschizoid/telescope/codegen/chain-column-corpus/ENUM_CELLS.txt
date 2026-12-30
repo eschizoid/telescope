@@ -1,0 +1,804 @@
+# The cells of ENUM_CELLS in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a source enum with a constant the target lacks, both ways
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Ea status) {
+      public static $Src sample() { return new $Src($Ea.A); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Eb status) {
+      public static $Tgt sample() { return new $Tgt($Eb.A); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+a source enum with a constant the target lacks, in an Optional, forward only
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src(java.util.Optional<$Ea> pick) {
+      public static $Src sample() { return new $Src(java.util.Optional.empty()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Optional<$Eb> pick) {
+      public static $Tgt sample() { return new $Tgt(java.util.Optional.empty()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+a target enum with a constant the source lacks, below a sub-pair a lenient bridge shares, both ways
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Other
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Other($Inner inner) {}
+
+  file io.github.eschizoid.telescope.codegen.$OtherDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $OtherDto($InnerDto inner) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Inner inner) {
+      public static $Src sample() { return new $Src(new $Inner($Ea.A)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($InnerDto inner) {
+      public static $Tgt sample() { return new $Tgt(new $InnerDto($Eb.C)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Inner
+    package io.github.eschizoid.telescope.codegen;
+    public record $Inner($Ea status) {}
+
+  file io.github.eschizoid.telescope.codegen.$InnerDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $InnerDto($Eb status) {}
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+a target enum with a constant the source lacks, both ways
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Ea status) {
+      public static $Src sample() { return new $Src($Ea.A); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Eb status) {
+      public static $Tgt sample() { return new $Tgt($Eb.C); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+a target enum with a constant the source lacks, forward only
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Ea status, java.util.List<$Ea> items, $Inner inner) {
+      public static $Src sample() { return new $Src($Ea.B, java.util.List.of($Ea.A), new $Inner($Ea.A)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Eb status, java.util.List<$Eb> items, $InnerDto inner) {
+      public static $Tgt sample() { return new $Tgt($Eb.C, java.util.List.of(), null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Inner
+    package io.github.eschizoid.telescope.codegen;
+    public record $Inner($Ea status) {}
+
+  file io.github.eschizoid.telescope.codegen.$InnerDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $InnerDto($Eb status) {}
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+a target enum with a constant the source lacks, in a list below a sub-pair a lenient bridge shares, both ways
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Other
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Other($Inner inner) {}
+
+  file io.github.eschizoid.telescope.codegen.$OtherDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $OtherDto($InnerDto inner) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src(java.util.List<$Inner> items) {
+      public static $Src sample() { return new $Src(java.util.List.of()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<$InnerDto> items) {
+      public static $Tgt sample() { return new $Tgt(java.util.List.of()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Inner
+    package io.github.eschizoid.telescope.codegen;
+    public record $Inner($Ea status) {}
+
+  file io.github.eschizoid.telescope.codegen.$InnerDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $InnerDto($Eb status) {}
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+a target enum with a constant the source lacks, inside a list, both ways
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src(java.util.List<$Ea> items) {
+      public static $Src sample() { return new $Src(java.util.List.of()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<$Eb> items) {
+      public static $Tgt sample() { return new $Tgt(java.util.List.of()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C, D }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+an enum in an Optional, and an Optional against a nullable enum
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src(java.util.Optional<$Ea> pick, java.util.Optional<$Ea> held) {
+      public static $Src sample() { return new $Src(java.util.Optional.of($Ea.B), java.util.Optional.of($Ea.A)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Optional<$Eb> pick, $Eb held) {
+      public static $Tgt sample() { return new $Tgt(java.util.Optional.empty(), $Eb.B); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+an enum pair below a sub-pair whose own bridge converts it with a transform, under a strict parent
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Inner inner, java.util.List<$Inner> items) {
+      public static $Src sample() { return new $Src(new $Inner($Ea.A), java.util.List.of(new $Inner($Ea.B))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($InnerDto inner, java.util.List<$InnerDto> items) {
+      public static $Tgt sample() { return new $Tgt(new $InnerDto($Eb.C), java.util.List.of(new $InnerDto($Eb.C))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Inner
+    package io.github.eschizoid.telescope.codegen;
+    public record $Inner($Ea status) {}
+
+  file io.github.eschizoid.telescope.codegen.$InnerCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $InnerCarrier {
+      public static final $Fn STEP0 = new $Fn();
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Inner, $InnerDto> MAPPER = io.github.eschizoid.telescope.Telescope.map($Inner.class).to($InnerDto.class)
+        .set($InnerDto::status).from($Inner::status, STEP0::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$InnerDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $InnerDto($Eb status) {}
+
+  file io.github.eschizoid.telescope.codegen.$Fn
+    package io.github.eschizoid.telescope.codegen;
+    public class $Fn implements io.github.eschizoid.telescope.conversion.MapperCode<$Ea, $Eb> {
+      public $Eb forward(final $Ea a) { return a == null ? null : $Eb.valueOf(a.name()); }
+      public $Ea backward(final $Eb b) {
+        return b == null ? null : b == $Eb.C ? $Ea.A : $Ea.valueOf(b.name());
+      }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::inner).from($Src::inner, $InnerCarrier.MAPPER)
+        .each($Tgt::items, $InnerCarrier.MAPPER);
+    }
+
+an enum pair below a sub-pair whose own bridge transforms it, where the sub-pair reaches back to the parent
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Mid m) {
+      public static $Src sample() { return new $Src(new $Mid($Ea.A, java.util.List.of())); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($MidDto m) {
+      public static $Tgt sample() { return new $Tgt(new $MidDto($Eb.C, java.util.List.of())); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Mid
+    package io.github.eschizoid.telescope.codegen;
+    public record $Mid($Ea status, java.util.List<$Src> back) {}
+
+  file io.github.eschizoid.telescope.codegen.$MidCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $MidCarrier {
+      public static final $Fn STEP0 = new $Fn();
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Mid, $MidDto> MAPPER = io.github.eschizoid.telescope.Telescope.map($Mid.class).to($MidDto.class)
+        .set($MidDto::status).from($Mid::status, STEP0::forward)
+        .set($MidDto::back).to(null);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$MidDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $MidDto($Eb status, java.util.List<$Tgt> back) {}
+
+  file io.github.eschizoid.telescope.codegen.$Fn
+    package io.github.eschizoid.telescope.codegen;
+    public class $Fn implements io.github.eschizoid.telescope.conversion.MapperCode<$Ea, $Eb> {
+      public $Eb forward(final $Ea a) { return a == null ? null : $Eb.valueOf(a.name()); }
+      public $Ea backward(final $Eb b) {
+        return b == null ? null : b == $Eb.C ? $Ea.A : $Ea.valueOf(b.name());
+      }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::m).from($Src::m, $MidCarrier.MAPPER);
+    }
+
+an enum pair below a sub-pair whose own lenient bridge converts it forward only, under a strict parent
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Inner i) {
+      public static $Src sample() { return new $Src(new $Inner($Ea.A)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($InnerDto i) {
+      public static $Tgt sample() { return new $Tgt(new $InnerDto($Eb.C)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Inner
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Inner($Ea status) {}
+
+  file io.github.eschizoid.telescope.codegen.$InnerDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $InnerDto($Eb status) {}
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+an enum pair below a sub-pair whose source declares a bridge to two targets, one with a transform
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Inner i) {
+      public static $Src sample() { return new $Src(new $Inner($Ea.A)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($InnerDto i) {
+      public static $Tgt sample() { return new $Tgt(new $InnerDto($Eb.C)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Inner
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Inner($Ea status) {}
+
+  file io.github.eschizoid.telescope.codegen.$InnerCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $InnerCarrier {
+      public static final $Fn STEP0 = new $Fn();
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Inner, $InnerDto> MAPPER = io.github.eschizoid.telescope.Telescope.map($Inner.class).to($InnerDto.class)
+        .set($InnerDto::status).from($Inner::status, STEP0::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$InnerDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $InnerDto($Eb status) {}
+
+  file io.github.eschizoid.telescope.codegen.$OtherDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $OtherDto($Ea status) {}
+
+  file io.github.eschizoid.telescope.codegen.$Fn
+    package io.github.eschizoid.telescope.codegen;
+    public class $Fn implements io.github.eschizoid.telescope.conversion.MapperCode<$Ea, $Eb> {
+      public $Eb forward(final $Ea a) { return a == null ? null : $Eb.valueOf(a.name()); }
+      public $Ea backward(final $Eb b) {
+        return b == null ? null : b == $Eb.C ? $Ea.A : $Ea.valueOf(b.name());
+      }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::i).from($Src::i, $InnerCarrier.MAPPER);
+    }
+
+an enum pair two levels below a sub-pair a lenient bridge shares, where the lower pair's own bridge converts it
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Mid x) {
+      public static $Src sample() { return new $Src(new $Mid(new $Inner($Ea.A))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($MidDto x) {
+      public static $Tgt sample() { return new $Tgt(new $MidDto(new $InnerDto($Eb.C))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Other
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Other($Mid x) {}
+
+  file io.github.eschizoid.telescope.codegen.$OtherDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $OtherDto($MidDto x) {}
+
+  file io.github.eschizoid.telescope.codegen.$Mid
+    package io.github.eschizoid.telescope.codegen;
+    public record $Mid($Inner i) {}
+
+  file io.github.eschizoid.telescope.codegen.$MidDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $MidDto($InnerDto i) {}
+
+  file io.github.eschizoid.telescope.codegen.$Inner
+    package io.github.eschizoid.telescope.codegen;
+    public record $Inner($Ea status) {}
+
+  file io.github.eschizoid.telescope.codegen.$InnerCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $InnerCarrier {
+      public static final $Fn STEP0 = new $Fn();
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Inner, $InnerDto> MAPPER = io.github.eschizoid.telescope.Telescope.map($Inner.class).to($InnerDto.class)
+        .set($InnerDto::status).from($Inner::status, STEP0::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$InnerDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $InnerDto($Eb status) {}
+
+  file io.github.eschizoid.telescope.codegen.$Fn
+    package io.github.eschizoid.telescope.codegen;
+    public class $Fn implements io.github.eschizoid.telescope.conversion.MapperCode<$Ea, $Eb> {
+      public $Eb forward(final $Ea a) { return a == null ? null : $Eb.valueOf(a.name()); }
+      public $Ea backward(final $Eb b) {
+        return b == null ? null : b == $Eb.C ? $Ea.A : $Ea.valueOf(b.name());
+      }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Mid, $MidDto> $^_MID_DTO = io.github.eschizoid.telescope.Telescope.map($Mid.class).to($MidDto.class).set($MidDto::i).from($Mid::i, $InnerCarrier.MAPPER);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::x).from($Src::x, $^_MID_DTO);
+    }
+
+enums as map values
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src(java.util.Map<String, $Ea> items) {
+      public static $Src sample() { return new $Src(new java.util.LinkedHashMap<>(java.util.Map.of("x", $Ea.B))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<String, $Eb> items) {
+      public static $Tgt sample() { return new $Tgt(new java.util.LinkedHashMap<>(java.util.Map.of("y", $Eb.C))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+enums in a list, a null among them
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src(java.util.List<$Ea> items) {
+      public static $Src sample() { return new $Src(java.util.Arrays.asList($Ea.C, null, $Ea.A)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<$Eb> items) {
+      public static $Tgt sample() { return new $Tgt(java.util.List.of($Eb.B)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+enums in a set
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src(java.util.Set<$Ea> items) {
+      public static $Src sample() { return new $Src(new java.util.LinkedHashSet<>(java.util.List.of($Ea.C, $Ea.A))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Set<$Eb> items) {
+      public static $Tgt sample() { return new $Tgt(new java.util.LinkedHashSet<>(java.util.List.of($Eb.B, $Eb.A))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+enums in an EnumSet, which no rebuild can build
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src(java.util.EnumSet<$Ea> items) {
+      public static $Src sample() { return new $Src(java.util.EnumSet.of($Ea.A)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.EnumSet<$Eb> items) {
+      public static $Tgt sample() { return new $Tgt(java.util.EnumSet.of($Eb.A)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+enums under a type-use annotation, as a field and as list elements
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src(@$Tu $Ea status, java.util.List<@$Tu $Ea> items) {
+      public static $Src sample() { return new $Src($Ea.B, java.util.List.of($Ea.A)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(@$Tu $Eb status, java.util.List<@$Tu $Eb> items) {
+      public static $Tgt sample() { return new $Tgt($Eb.A, java.util.List.of($Eb.B)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tu
+    package io.github.eschizoid.telescope.codegen;
+    @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)
+    public @interface $Tu {}
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+two enums with the same constants
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Ea status, $Ea tier) {
+      public static $Src sample() { return new $Src($Ea.B, $Ea.A); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Eb status, $Eb tier) {
+      public static $Tgt sample() { return new $Tgt($Eb.C, null); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B, C }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+two enums with the same constants on a bean
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public class $Src {
+      private $Ea status;
+      public $Ea getStatus() { return status; }
+      public void setStatus(final $Ea v) { status = v; }
+      public static $Src sample() {
+        final var s = new $Src();
+        s.setStatus($Ea.B);
+        return s;
+      }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private $Eb status;
+      public $Eb getStatus() { return status; }
+      public void setStatus(final $Eb v) { status = v; }
+      public static $Tgt sample() {
+        final var t = new $Tgt();
+        t.setStatus($Eb.A);
+        return t;
+      }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Ea
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Ea { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$Eb
+    package io.github.eschizoid.telescope.codegen;
+    public enum $Eb { A, B }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+

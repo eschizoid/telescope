@@ -220,6 +220,26 @@ class ChainNamesakeStepsTest {
    * null} and {@code java.util.List.of(...)}, from the classes of one column.
    */
   private record SampleReader(java.util.Map<String, Class<?>> classes, String q) {
+    /** The arguments {@code text} lists, split at each comma outside parentheses and quotes. */
+    private static List<String> arguments(final String text) {
+      final var out = new ArrayList<String>();
+      var depth = 0;
+      var quoted = false;
+      var from = 0;
+      for (var i = 0; i < text.length(); i++) {
+        final var c = text.charAt(i);
+        if (c == '"' && (i == 0 || text.charAt(i - 1) != '\\')) quoted = !quoted;
+        else if (!quoted && c == '(') depth++;
+        else if (!quoted && c == ')') depth--;
+        else if (!quoted && c == ',' && depth == 0) {
+          out.add(text.substring(from, i));
+          from = i + 1;
+        }
+      }
+      if (!text.substring(from).isBlank()) out.add(text.substring(from));
+      return out;
+    }
+
     Object read(final String text) throws ReflectiveOperationException {
       final var t = text.strip();
       if (t.equals("null")) return null;
@@ -228,7 +248,7 @@ class ChainNamesakeStepsTest {
       final var open = t.indexOf('(');
       final var callee = t.substring(0, open);
       final var arguments = new ArrayList<Object>();
-      for (final var argument : ChainForm.arguments(t.substring(open + 1, t.length() - 1))) {
+      for (final var argument : arguments(t.substring(open + 1, t.length() - 1))) {
         arguments.add(read(argument));
       }
       if (callee.equals("java.util.List.of")) return List.copyOf(arguments);
