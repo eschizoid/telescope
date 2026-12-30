@@ -438,40 +438,40 @@ final class ChainColumnRegisters {
     Map.entry(
       "NESTED_SOURCE_PATHS: a record path of three steps, null at its first object",
       new Difference(
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer (a value is needed here)",
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer.address.zip (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer.address.zip (a value is needed here)",
         "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
       )
     ),
     Map.entry(
       "NESTED_SOURCE_PATHS: a record path of three steps, null at its second object",
       new Difference(
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer (a value is needed here)",
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer.address.zip (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer.address.zip (a value is needed here)",
         "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
       )
     ),
     Map.entry(
       "NESTED_SOURCE_PATHS: a wrapper leaf into a primitive target and a primitive leaf into a wrapper target",
       new Difference(
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: m (a value is needed here)",
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: m (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: m.a (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: m.a (a value is needed here)",
         "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
       )
     ),
     Map.entry(
       "NESTED_SOURCE_PATHS: a forward-only record path of three steps, null at its first object",
       new Difference(
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer (a value is needed here)",
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer.address.zip (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer.address.zip (a value is needed here)",
         "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
       )
     ),
     Map.entry(
       "NESTED_SOURCE_PATHS: a bean path of two steps through setters, a null object leaving a primitive setter unwritten",
       new Difference(
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: line (a value is needed here)",
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: line (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: line.count (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: line.count (a value is needed here)",
         "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
       )
     ),
@@ -486,16 +486,16 @@ final class ChainColumnRegisters {
     Map.entry(
       "SHORTHAND_PATHS: a source path(...) of three steps, null at its second object",
       new Difference(
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer (a value is needed here)",
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer.address.zip (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: customer.address.zip (a value is needed here)",
         "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
       )
     ),
     Map.entry(
       "SHORTHAND_PATHS: a source path(...) of two steps through beans, a null object leaving a primitive setter unwritten",
       new Difference(
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: line (a value is needed here)",
-        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: line (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: line.count (a value is needed here)",
+        "refused: ValueRefused: $SrcCarrier.MAPPER could not make a $Tgt: line.count (a value is needed here)",
         "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
       )
     ),

@@ -244,8 +244,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /**
    * {@code value}, a word's result of a wrapper class written into the primitive {@code property}
-   * of {@code owner}, refused where it is null, as the runtime path refuses it: named by the first
-   * source property a path reads, or by the level around it.
+   * of {@code owner}, refused where it is null, as the runtime path refuses it: named by the source
+   * properties a path reads, joined by dots, or by the level around it.
    */
   private String presentInto(
     final String value,
@@ -2381,7 +2381,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final Function<String, String> readForwardPlain = targetName -> {
       final var path = forwardPaths.get(targetName);
       if (path != null) {
-        pathFields.put(targetName, path.row().properties().getFirst());
+        pathFields.put(targetName, String.join(".", path.row().properties()));
         return pathRead(path, forwardLocals, paired, sourceFields, source);
       }
       if (parsedConstants.containsKey(targetName)) return parsedConstants.get(targetName);

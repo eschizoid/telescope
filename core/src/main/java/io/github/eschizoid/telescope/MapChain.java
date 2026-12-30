@@ -1490,7 +1490,9 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       generated ? null : classMappers(name)
     );
     if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
-    refuseUnread(name, checked.byName());
+    // The processor has checked what generated code reads, the reads of its lambdas included, so
+    // the conversion check runs for it, built here, has nothing of its reads to say.
+    if (!generated) refuseUnread(name, checked.byName());
     final var all = inDeclaredOrder(rows, filled);
     for (final var pair : checked.casePairs()) all.add(Cases.cases((Class<?>) pair.source(), (Class<?>) pair.target()));
     return all.toArray(MapStep[]::new);
@@ -1759,12 +1761,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     final var steps = from.steps();
     final Accessor tgt = from.target();
     final var convert = converted(name, from, written, checks);
-    final var first = LambdaIntrospection.isLambda(steps.getFirst()) ? null : firstProperty(from);
-    final var orElse = orElse(
-      from.orElse(),
-      written,
-      first != null && propertyType(source, first) != null ? first : written
-    );
+    final var orElse = orElse(from.orElse(), written, sent(from, written));
     final FromSource<Object, Object> function =
       steps.size() == 1 && orElse == null && convert == null
         ? (FromSource<Object, Object>) steps.getFirst()
@@ -1832,8 +1829,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return switch (decided) {
       case ChainRules.Fits __ -> null;
       case ChainRules.Converts __ -> checks
-        ? ChainValues.checkingConverter(receiver, holds, written)
-        : ChainValues.converter(receiver, holds, written);
+        ? ChainValues.checkingConverter(receiver, holds, sent(from, written))
+        : ChainValues.converter(receiver, holds, sent(from, written));
       case ChainRules.Refers __ -> new ChainWord.Refer(
         target,
         written,
@@ -1844,6 +1841,15 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       );
       case ChainRules.Refused refused -> throw new IllegalStateException(refused.refusal());
     };
+  }
+
+  /**
+   * Where the value of {@code from} was sent, as a refusal of it names it: the source properties
+   * its steps read, joined by dots, as {@code addr.country}; target property {@code written} where
+   * its first step reads none, as a lambda over the whole source.
+   */
+  private String sent(final ChainWord.FromSource from, final String written) {
+    return CheckPlaces.stepsRead(from.steps(), from.steps().size(), source, written);
   }
 
   /**
