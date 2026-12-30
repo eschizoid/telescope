@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
@@ -410,14 +411,19 @@ final class MhComposedBuildParityTest {
   }
 
   @Test
-  @DisplayName("a slot no writer takes is read by neither leaf, so a throwing getter behind it is not called")
-  void aSlotNoWriterTakesIsReadByNeither() {
+  @DisplayName(
+    "a slot the source fills and no writer takes is refused by both leaves before either reads it, so a throwing getter behind it is not called"
+  )
+  void aSlotNoWriterTakesIsRefusedBeforeItIsRead() {
     final var src = new ThrowingSrc();
     src.setI(3);
     src.setStr("ab");
     diffForward("ThrowingSrc→ComputedBuilt", () -> Telescope.map(ThrowingSrc.class).to(ComputedBuilt.class).map(src));
     System.clearProperty(MhIso.DISABLE_PROPERTY);
-    assertEquals("AB", Telescope.map(ThrowingSrc.class).to(ComputedBuilt.class).map(src).getUpper());
+    final var refused = assertThrows(IllegalStateException.class, () ->
+      Telescope.map(ThrowingSrc.class).to(ComputedBuilt.class).map(src)
+    );
+    assertTrue(refused.getMessage().contains("its builder has no method for upper"), refused::getMessage);
     assertTrue(divergences.isEmpty(), () -> String.join("\n", divergences));
   }
 

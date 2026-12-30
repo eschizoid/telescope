@@ -202,7 +202,13 @@ class ChainUnbuiltTargetTest {
       sourcesOf(q, files)
     );
     assertFalse(processed.success(), "the processor took the chain");
-    final var generated = processed.errors().getFirst().getMessage(Locale.ROOT).replace(q + ".", "");
+    // javac indents each line of a processor's message after the first by two spaces.
+    final var generated = processed
+      .errors()
+      .getFirst()
+      .getMessage(Locale.ROOT)
+      .replace("\n  ", "\n")
+      .replace(q + ".", "");
     final var plain = ProcessorHarness.compileFully(List.of(), List.of("-parameters"), sourcesOf(q + "r", files));
     assertTrue(plain.success(), plain::errorMessages);
     final var classes = loadedApart(plain);
@@ -210,13 +216,27 @@ class ChainUnbuiltTargetTest {
     try {
       final var mapper = (Mapper<Object, Object>) classes.get(q + "r.M").getField("R").get(null);
       final var src = classes.get(q + "r.Src").getConstructors()[0];
-      mapper.map(src.newInstance(new Object[src.getParameterCount()]));
+      mapper.map(sample(classes.get(q + "r.Src")));
     } catch (final ExceptionInInitializerError e) {
       runtime = e.getCause().getMessage();
     } catch (final RuntimeException e) {
       runtime = e.getMessage();
     }
     return List.of(generated, String.valueOf(runtime).replace(q + "r.", ""));
+  }
+
+  /**
+   * A value of the record {@code type} whose record components are values of their own made so, and
+   * whose other components are null, so a pair below the chain's own is converted too.
+   */
+  private static Object sample(final Class<?> type) throws ReflectiveOperationException {
+    final var constructor = type.getConstructors()[0];
+    final var arguments = new Object[constructor.getParameterCount()];
+    for (var i = 0; i < arguments.length; i++) {
+      final var parameter = constructor.getParameterTypes()[i];
+      if (parameter.isRecord()) arguments[i] = sample(parameter);
+    }
+    return constructor.newInstance(arguments);
   }
 
   /**
