@@ -133,13 +133,14 @@ or named in `protect`. What `telescope-jpa` fills and the back-reference the own
 gives nowhere stops the build:
 
 ```text
-OrderMappers.ORDER_LINE cannot make a new OrderLine: nothing gives it a unitPrice
+OrderMappers.ORDER_LINE cannot make a new OrderLine: nothing sets its unitPrice
 
     LineEdit             has no unitPrice
     OrderLine.unitPrice  BigDecimal
 
-    Write  .setOnce(OrderLine::getUnitPrice).fromService(…)  a method of an object of yours, or .from(…), or .to(null)
-    or     .protect(OrderLine::getUnitPrice)                 what new OrderLine() gives it
+    Write  .setOnce(OrderLine::getUnitPrice).fromService(…)  a method of a service of yours
+    or     .setOnce(OrderLine::getUnitPrice).to(…)           a fixed value
+    or     .protect(OrderLine::getUnitPrice)                 leaves it as new OrderLine() makes it
 ```
 
 An updater named after a step changes what the step gives, or each element where it gives several. Where the change
@@ -196,13 +197,14 @@ they were set sends only the theme, so settings made by name, where the player h
 build stops there:
 
 ```text
-PlayerMappers.PLAYER cannot make a new Settings: nothing gives it a since
+PlayerMappers.PLAYER cannot make a new Settings for settings: nothing sets its since
 
     SettingsChanges  has no since
+    Settings.since   Instant
 
-    Write  .setOnce(Settings::getSince).fromService(…)                        in SETTINGS, an updater of SettingsChanges into Settings, or .from(…), or .to(null)
-    or     .protect(Settings::getSince)                                       in SETTINGS, what new Settings() gives it
-    and    .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)  naming SETTINGS here
+    Write  static final Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class).protect(Settings::getSince)  above PLAYER; protect leaves since as new Settings() makes it
+    and    .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)                                                                       in PLAYER
+    or     .setOnce(Settings::getSince).fromService(…)                                                                                             in SETTINGS, in place of protect: a method of a service of yours
 ```
 
 Declare the updater, and name it for the settings:
@@ -229,11 +231,11 @@ named this way gives a new object every property, with a `matching` or without, 
 object is found by its place:
 
 ```text
-PlayerMappers.PLAYER cannot change a nested object through PlayerMappers.SETTINGS: it has a matching
+PlayerMappers.PLAYER cannot use PlayerMappers.SETTINGS for settings: SETTINGS has matching(...), which finds one element of a list, and Player.settings is one Settings
 
-    .set(Player::getSettings).from(..., PlayerMappers.SETTINGS)
+    .set(Player::getSettings).from(PlayerChanges::settings, PlayerMappers.SETTINGS)
 
-    Write  take .matching(...) out  in PlayerMappers.SETTINGS; a nested object is found by its place
+    Write  take .matching(...) out of PlayerMappers.SETTINGS
 ```
 
 The objects of a map are written the same way, the key finding the one held: `each(Player::getPets, PET)` changes the
@@ -254,10 +256,14 @@ Updater<StepChanges, Step> STEP = apply(StepChanges.class).to(Step.class)
 A step held keeps its `madeAt`, and a `next` the change makes gets one. Without the word, the build stops:
 
 ```text
-TrailMappers.STEP cannot make a new Step where next is made: nothing gives it a madeAt
+TrailMappers.STEP cannot make a new Step for next: nothing sets its madeAt
 
-    Write  .setOnce(Step::getMadeAt).fromService(…)  in this updater, a method of an object of yours, or .from(…), or .to(null)
-    or     .protect(Step::getMadeAt)                 what new Step() gives it
+    StepChanges  has no madeAt
+    Step.madeAt  Instant
+
+    Write  .setOnce(Step::getMadeAt).fromService(…)  a method of a service of yours
+    or     .setOnce(Step::getMadeAt).to(…)           a fixed value
+    or     .protect(Step::getMadeAt)                 leaves it as new Step() makes it
 ```
 
 Every word of the updater counts below it, not `setOnce` alone: a `set(Step::getSeenAt).fromService(Clock::instant)`
@@ -400,7 +406,9 @@ The build stops as well, each time with the line to write, for:
 - a `set(...).to(null)`, which would clear the property on every change.
 
 Two held lines with one key, and an `update` through an `each` whose updater has no `matching`, are refused when they
-run, as errors in the program.
+run, as errors in the program. An `each` over a list or a set through such an updater is no refusal, since `replace`
+writes every element anew, and an updater used for `replace` alone is right to have none: the processor prints a note
+saying that `update` will refuse it.
 
 ## With telescope-jpa
 

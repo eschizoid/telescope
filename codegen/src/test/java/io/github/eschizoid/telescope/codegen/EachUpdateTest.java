@@ -11,7 +11,9 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Locale;
 import javax.annotation.processing.Processor;
+import javax.tools.Diagnostic;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -162,6 +164,62 @@ class EachUpdateTest {
     final var says = explained.contains("update cannot tell which held element each one sent is");
     assertEquals(updated.startsWith("refused"), says, shape + ": " + updated + "\n" + explained);
     if (says) assertTrue(updated.contains("has no matching"), updated);
+    // The processor notes what update will refuse, which replace writes anew, where explain() says
+    // it.
+    if (processed) {
+      final var noted = compiled
+        .diagnostics()
+        .stream()
+        .anyMatch(
+          d ->
+            d.getKind() == Diagnostic.Kind.NOTE &&
+            d.getMessage(Locale.ROOT).startsWith("M.X: update will refuse Order.")
+        );
+      assertEquals(says, noted, () -> shape + ": " + compiled.diagnostics());
+    }
+  }
+
+  @ParameterizedTest(name = "processed: {0}")
+  @CsvSource({ "false", "true" })
+  @DisplayName("an updater for replace alone changes a list through one with no matching, which the build only notes")
+  void replaceAloneIsAllowed(final boolean processed) throws Exception {
+    final var pkg = "eu" + ++compilations;
+    final var model = model(
+      "ListChanges",
+      ".each(Order::getItems, ITEM_U)",
+      "o.getItems().add(new Item(\"A\", 1));",
+      "new ListChanges(List.of(new ItemChange(\"B\", 2)))"
+    ).replace(
+      "static String explained()",
+      "static String replaced() {\n" +
+        "    final var o = new Order();\n" +
+        "    o.getItems().add(new Item(\"A\", 1));\n" +
+        "    return String.valueOf(X.replace(o, new ListChanges(List.of(new ItemChange(\"B\", 2)))).getItems());\n" +
+        "  }\n" +
+        "  static String explained()"
+    );
+    final var compiled = compile(pkg, "record ListChanges(List<ItemChange> items) {}", model, processed);
+    assertTrue(compiled.success(), () -> compiled.diagnostics().toString());
+    if (processed) {
+      final var notes = compiled
+        .diagnostics()
+        .stream()
+        .filter(d -> d.getKind() == Diagnostic.Kind.NOTE && d.getMessage(Locale.ROOT).startsWith("M.X: "))
+        .map(d -> d.getMessage(Locale.ROOT).replace("\n  ", "\n"))
+        .toList();
+      assertEquals(
+        List.of(
+          """
+          M.X: update will refuse Order.items whenever an element is sent: M.ITEM_U has no matching(...), so nothing \
+          says which held Item a sent ItemChange means
+
+              Write  .matching(…)                in M.ITEM_U, the property that tells two of them apart
+              or     replace in place of update  it writes every element anew"""
+        ),
+        notes
+      );
+    }
+    assertEquals("[Bx2]", load(compiled).loadClass(pkg + ".M").getMethod("replaced").invoke(null));
   }
 
   @ParameterizedTest(name = "{0}, processed: {5}")

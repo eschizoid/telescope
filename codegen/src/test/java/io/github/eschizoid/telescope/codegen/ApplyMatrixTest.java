@@ -500,7 +500,7 @@ class ApplyMatrixTest {
       ),
       "MRecordByName.U cannot change H.v: Money is a record\n" +
         "\n" +
-        "    Write  .set(H::getV).from(S::v)  which hands the sent Money across\n" +
+        "    Write  .set(H::getV).from(S::v)  puts the Money that was sent in its place\n" +
         "    or     take v out of S"
     ),
     // A matched element is changed in place, a new one added, and a replace removes one not

@@ -462,28 +462,185 @@ class ApplyGuaranteesTest {
   }
 
   @Test
-  @DisplayName("an each naming an updater declared after its own field is refused alike, for the null it is handed")
+  @DisplayName(
+    "an each naming an updater declared after its own field is refused for the null it is handed, the processor" +
+      " naming the field and where to move it"
+  )
   void anUpdaterDeclaredLaterIsRefused() {
+    final var owner =
+      "public class Owner { private List<Kid> kids = new ArrayList<>(); public List<Kid> getKids() { return kids; }" +
+      " public void setKids(List<Kid> v) { kids = v; } }";
+    final var kid =
+      "public class Kid { private Long id; private String name; public Long getId() { return id; }" +
+      " public void setId(Long v) { id = v; } public String getName() { return name; }" +
+      " public void setName(String v) { name = v; } }";
     assertEquals(
-      """
-      Mappers.M cannot use the updater each(Owner::getKids, ...) names: it is still null
+      List.of(
+        """
+        Mappers.M cannot use the updater in each(Owner::getKids, …): that field is still null
 
-          each(Owner::getKids, ...)  names Mappers.M itself, or an updater declared after it
+            Write  that updater above M                if Mappers declares it below M
+            or     that updater in a class of its own  if its class and Mappers use each other
+            or     take kids out of OwnerSent          if it is M itself""",
+        """
+        Mappers.M cannot use Mappers.LATER: LATER is declared below M, and is still null when M is made
 
-          Write  …                           the updater it names, declared above Mappers.M
-          or     take kids out of OwnerSent  where it is Mappers.M itself; change that collection in your service""",
-      refused(
+            Write  LATER above M  in Mappers"""
+      ),
+      onEachPath(
         "Updater<OwnerSent, Owner> M = apply(OwnerSent.class).to(Owner.class).each(Owner::getKids, Mappers.LATER);\n" +
           "  Updater<KidSent, Kid> LATER = apply(KidSent.class).to(Kid.class).matching(Kid::getId);",
-        "public class Owner { private List<Kid> kids = new ArrayList<>(); public List<Kid> getKids() { return kids; }" +
-          " public void setKids(List<Kid> v) { kids = v; } }",
-        "public class Kid { private Long id; private String name; public Long getId() { return id; }" +
-          " public void setId(Long v) { id = v; } public String getName() { return name; }" +
-          " public void setName(String v) { name = v; } }",
+        owner,
+        kid,
         "public record OwnerSent(List<KidSent> kids) {}",
         "public record KidSent(Long id, String name) {}"
       )
     );
+    assertEquals(
+      """
+      Mappers.M cannot use itself in each(Owner::getKids, …): M is still null while it is made
+
+          Write  take kids out of OwnerSent  and change that list in your service""",
+      onEachPath(
+        "Updater<OwnerSent, Owner> M = apply(OwnerSent.class).to(Owner.class).each(Owner::getKids, Mappers.M);",
+        owner.replace("List<Kid>", "List<Owner>"),
+        "public record OwnerSent(List<OwnerSent> kids) {}"
+      ).get(1)
+    );
+  }
+
+  private static final String LINES_ORDER =
+    "public class Order { private List<Line> lines = new ArrayList<>(); public List<Line> getLines() { return lines; }" +
+    " public void setLines(List<Line> v) { lines = v; } }";
+
+  private static final String LINE =
+    "public class Line { private Long id; private Integer qty; public Long getId() { return id; }" +
+    " public void setId(Long v) { id = v; } public Integer getQty() { return qty; }" +
+    " public void setQty(Integer v) { qty = v; } }";
+
+  private static final String LINE_SENT = "public record LineSent(Long id, Integer qty) {}";
+
+  private static final String LINE_UPDATER =
+    "Updater<LineSent, Line> LINE = apply(LineSent.class).to(Line.class).matching(Line::getId);\n  ";
+
+  @Test
+  @DisplayName("a setOnce changing each element through an updater is refused, offering the each that compiles")
+  void setOnceThroughAnUpdaterOfElements() {
+    assertEquals(
+      """
+      Mappers.M cannot use setOnce for lines: setOnce writes a new object once, and LINE changes the elements of a list
+
+          Write  .each(Order::getLines, Mappers.LINE)
+          and    .setOnce(…)                           in Mappers.LINE, for what only a new Line gets""",
+      refused(
+        LINE_UPDATER +
+          "Updater<OrderSent, Order> M = apply(OrderSent.class).to(Order.class)" +
+          ".setOnce(Order::getLines).from(OrderSent::lines, LINE);",
+        LINES_ORDER,
+        LINE,
+        LINE_SENT,
+        "public record OrderSent(List<LineSent> lines) {}"
+      )
+    );
+    assertEquals(
+      "[]",
+      refused(
+        LINE_UPDATER +
+          "Updater<OrderSent, Order> M = apply(OrderSent.class).to(Order.class).each(Order::getLines, Mappers.LINE);",
+        LINES_ORDER,
+        LINE,
+        LINE_SENT,
+        "public record OrderSent(List<LineSent> lines) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("an each whose sent class lacks the collection is refused, offering the declaration that compiles")
+  void eachOfNothingSent() {
+    assertEquals(
+      """
+      Mappers.M cannot read lines: OrderSent has no lines
+
+          .each(Order::getLines, Mappers.LINE)  reads lines
+
+          Write  List<LineSent> lines  in OrderSent""",
+      refused(
+        LINE_UPDATER +
+          "Updater<OrderSent, Order> M = apply(OrderSent.class).to(Order.class).each(Order::getLines, LINE)" +
+          ".ignoring(OrderSent::note);",
+        LINES_ORDER,
+        LINE,
+        LINE_SENT,
+        "public record OrderSent(String note) {}"
+      )
+    );
+    assertEquals(
+      "[]",
+      refused(
+        LINE_UPDATER +
+          "Updater<OrderSent, Order> M = apply(OrderSent.class).to(Order.class).each(Order::getLines, LINE)" +
+          ".ignoring(OrderSent::note);",
+        LINES_ORDER,
+        LINE,
+        LINE_SENT,
+        "public record OrderSent(String note, List<LineSent> lines) {}"
+      )
+    );
+  }
+
+  /**
+   * The refusal of field {@code M}, holding {@code mapper}, on the runtime path, then the
+   * processor's errors, joined: what each path says where one tells apart what the other cannot.
+   */
+  private static List<String> onEachPath(final String mapper, final String... models) {
+    final var sources = new ArrayList<JavaFileObject>();
+    for (final var model : models) {
+      final var name = model.replaceFirst("(?s)^.*?(?:class|record|interface|enum)\\s+(\\w+).*$", "$1");
+      sources.add(ProcessorHarness.source("r." + name, "package r;\n\nimport java.util.*;\n\n" + model));
+    }
+    sources.add(
+      ProcessorHarness.source(
+        "r.Mappers",
+        """
+          package r;
+
+          import static io.github.eschizoid.telescope.Telescope.apply;
+
+          import io.github.eschizoid.telescope.conversion.Updater;
+
+          public interface Mappers {
+          """ +
+          "  " +
+          mapper +
+          "\n}\n"
+      )
+    );
+    sources.add(
+      ProcessorHarness.source(
+        "r.Use",
+        """
+        package r;
+
+        public final class Use {
+          public static String run() {
+            try {
+              return Mappers.M.services().toString();
+            } catch (RuntimeException e) {
+              return e.getMessage();
+            }
+          }
+        }
+        """
+      )
+    );
+    final var array = sources.toArray(JavaFileObject[]::new);
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), array);
+    assertTrue(plain.success(), plain::errorMessages);
+    final var processed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), array);
+    final var errors = new ArrayList<String>();
+    for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));
+    return List.of(ApplyColumns.run(ApplyColumns.loader(plain), "r.Use", "run"), String.join("\n\n", errors));
   }
 
   @Test

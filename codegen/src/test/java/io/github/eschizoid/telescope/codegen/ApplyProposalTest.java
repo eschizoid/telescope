@@ -200,7 +200,7 @@ class ApplyProposalTest {
       program(PRICED, "apply(C.S.class).to(C.H.class)", "new H()", "new S(\"new\", new Money(\"10\"))"),
       "M.U cannot change H.price: Money is a record\n" +
         "\n" +
-        "    Write  .set(H::getPrice).from(S::price)  which hands the sent Money across\n" +
+        "    Write  .set(H::getPrice).from(S::price)  puts the Money that was sent in its place\n" +
         "    or     take price out of S"
     );
     works(
@@ -250,11 +250,9 @@ class ApplyProposalTest {
     );
     refused(
       broken,
-      "M.U cannot change each element of H.tags: String has no properties a change writes one by one\n" +
+      "M.U cannot use each for tags: its elements are String, and an updater changes a class of yours\n" +
         "\n" +
-        "    .each(H::getTags, M.TAG)  names a mapper of String\n" +
-        "\n" +
-        "    Write  take the each out  H.tags is then written from S.tags as values"
+        "    Write  take .each(H::getTags, M.TAG) out  tags is then replaced by the tags sent"
     );
     works(program(TAGGED, "apply(C.S.class).to(C.H.class)", "new H()", "new S(\"new\", List.of(\"x\"))"), "new [x]");
   }
@@ -334,9 +332,9 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", 2)"
       ),
-      "M.U cannot write H.count: H has no setCount\n" +
+      "M.U cannot write count: H has no setCount\n" +
         "\n" +
-        "    Write  public void setCount(… count)  in H\n" +
+        "    Write  public void setCount(int count)  in H\n" +
         "    or     take count out of S"
     );
     works(

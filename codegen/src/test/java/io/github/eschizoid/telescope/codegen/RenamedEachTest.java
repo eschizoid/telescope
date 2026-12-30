@@ -505,7 +505,8 @@ class RenamedEachTest {
       "@SuppressWarnings(\"rawtypes\") Updater<PartEdit, Part> SUB = apply(PartEdit.class).to(Part.class);"
     );
     assertTrue(
-      refused.contains("it changes Part with no type arguments") && refused.contains("against Holder.part"),
+      refused.contains("is an Updater of Part without <…>, and Holder.part is a Part<Integer>") &&
+        refused.contains("for Holder.part"),
       refused
     );
   }

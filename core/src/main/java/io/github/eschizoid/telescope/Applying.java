@@ -23,6 +23,7 @@ import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
+import io.github.eschizoid.telescope.internal.pairing.RefusalLayout;
 import java.io.Serializable;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
@@ -246,9 +247,15 @@ final class Applying implements ApplyCode<Object, Object> {
           }
           if (each.mapper() == null) {
             refusals.add(
-              ApplyWording.eachOfItself(
+              ApplyWording.updaterStillNull(
                 name,
-                held.getSimpleName() + "::" + ApplyChain.nameOf(each.target()),
+                "each(" +
+                  held.getSimpleName() +
+                  "::" +
+                  ApplyChain.nameOf(each.target()) +
+                  ", " +
+                  RefusalLayout.UNKNOWN +
+                  ")",
                 propertyOf(each.target(), held),
                 sent.getSimpleName()
               )
@@ -354,7 +361,20 @@ final class Applying implements ApplyCode<Object, Object> {
               final var mapper = updating.updater();
               if (mapper == null) {
                 refusals.add(
-                  ApplyWording.nestedOfItself(name, written, ApplyChain.nameOf(updating.step()), sent.getSimpleName())
+                  ApplyWording.updaterStillNull(
+                    name,
+                    "set(" +
+                      written +
+                      ").from(" +
+                      sent.getSimpleName() +
+                      "::" +
+                      ApplyChain.nameOf(updating.step()) +
+                      ", " +
+                      RefusalLayout.UNKNOWN +
+                      ")",
+                    propertyOf(updating.step(), sent),
+                    sent.getSimpleName()
+                  )
                 );
                 continue;
               }
@@ -527,7 +547,7 @@ final class Applying implements ApplyCode<Object, Object> {
     // setOnce(x).to(null) leaves a new object's property empty on purpose; on every change it would
     // clear what is held.
     if (word instanceof ChainWord.Fixed fixed && fixed.value() == null && !once) {
-      return ApplyWording.toNull(name, written);
+      return ApplyWording.toNull(name, written, held.getSimpleName(), propertyOf(word.target(), held));
     }
     final var given = orElseOf(word);
     if (given != null && given.value() == null && given.supplier() == null) {

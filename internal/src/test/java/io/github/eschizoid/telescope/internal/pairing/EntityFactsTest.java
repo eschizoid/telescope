@@ -320,12 +320,10 @@ class EntityFactsTest {
   @DisplayName("a reference sent as neither its identifier nor a value carrying it is refused, offering set")
   void referenceRefused() {
     assertEquals(
-      "Mappers.SHOP cannot refer to a Customer for Shop.customer: ShopByName.customer is a String, and its id is a Long\n" +
+      "Mappers.SHOP cannot find the Customer for Shop.customer: ShopByName.customer is a String, and Customer.id is a Long\n" +
         "\n" +
-        "    ShopByName.customer  String\n" +
-        "\n" +
-        "    Write  …                                 the id of the Customer, sent\n" +
-        "    or     set(Shop::getCustomer).from(...)",
+        "    Write  Long customer                                          in ShopByName\n" +
+        "    or     .set(Shop::getCustomer).from(ShopByName::customer, …)  a method of yours that gives the Customer",
       check(RULES, ShopByName.class).refusal()
     );
   }

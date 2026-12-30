@@ -139,24 +139,36 @@ public final class ChainWording {
 
   /**
    * A note: {@code target.property}, the back-reference an {@code owner}'s collection names, stays
-   * null where the chain builds a {@code target} on its own.
+   * null where the chain builds a {@code target} on its own; {@code collection} is the accessor of
+   * that collection, as {@code getLines}, or null where none is found.
    */
   public static String backReferenceUnfilled(
     final String field,
     final String target,
     final String property,
-    final String owner
+    final String owner,
+    final String collection
   ) {
+    final var self = field.contains("(") ? "this mapper" : field.substring(field.lastIndexOf('.') + 1);
     return (
       field +
       ": " +
       target +
       "." +
       property +
-      " stays null unless " +
-      ApplyWording.article(owner) +
-      "'s each adds the " +
-      target
+      " is not set by " +
+      self +
+      " alone. It is set when a mapper of " +
+      owner +
+      " names " +
+      self +
+      " in each(" +
+      owner +
+      "::" +
+      (collection == null ? UNKNOWN : collection) +
+      ", " +
+      (field.contains("(") ? UNKNOWN : field) +
+      ")."
     );
   }
 

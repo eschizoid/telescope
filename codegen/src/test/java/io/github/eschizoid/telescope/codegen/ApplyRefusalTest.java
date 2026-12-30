@@ -127,9 +127,9 @@ class ApplyRefusalTest {
   void noSetterRefused() {
     assertEquals(
       """
-      Mappers.M cannot write Order.total: Order has no setTotal
+      Mappers.M cannot write total: Order has no setTotal
 
-          Write  public void setTotal(… total)   in Order
+          Write  public void setTotal(String total)  in Order
           or     take total out of OrderChanges""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
@@ -162,9 +162,10 @@ class ApplyRefusalTest {
   void writtenAndProtectedRefused() {
     assertEquals(
       """
-      Mappers.M cannot write Order::getNote: protect(Order::getNote) says no change writes it
+      Mappers.M cannot both set and protect note
 
-          .set  writes it
+          .set(Order::getNote).to(…)
+          .protect(Order::getNote)
 
           Write  one of the two""",
       refused(
@@ -172,6 +173,79 @@ class ApplyRefusalTest {
           ".to(\"x\").protect(Order::getNote, Order::getId, Order::getGiftNote);",
         ORDER,
         "public record OrderChanges() {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a property set from what is sent under its name and protected is one refusal, not two")
+  void writtenProtectedAndSentRefusedOnce() {
+    assertEquals(
+      """
+      Mappers.M cannot both set and protect note
+
+          .set(Order::getNote).from(OrderChanges::note, …)
+          .protect(Order::getNote)
+
+          Write  one of the two""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).set(Order::getNote)" +
+          ".from(OrderChanges::note, String::trim).protect(Order::getNote, Order::getId, Order::getGiftNote);",
+        ORDER,
+        "public record OrderChanges(String note) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName(
+    "a matching whose key is not sent, on an updater whose new objects would miss several properties, is one refusal"
+  )
+  void matchingNothingSendsIsOneRefusal() {
+    final var order = """
+      public class Order {
+        private Long id;
+        private String note;
+        private String giftNote;
+        private String total;
+        public Long getId() { return id; }
+        public void setId(Long v) { id = v; }
+        public String getNote() { return note; }
+        public void setNote(String v) { note = v; }
+        public String getGiftNote() { return giftNote; }
+        public void setGiftNote(String v) { giftNote = v; }
+        public String getTotal() { return total; }
+        public void setTotal(String v) { total = v; }
+      }
+      """;
+    assertEquals(
+      """
+      Mappers.M cannot make a new Order: nothing sets its giftNote or total
+
+          Write  take .matching(Order::getId) out               the updater then only changes an Order you hold
+          or     .protect(Order::getGiftNote, Order::getTotal)  leaves each as new Order() makes it
+          or     .setOnce(Order::…).fromService(…)              for each one a new Order needs""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
+        order,
+        "public record OrderChanges(String note) {}"
+      )
+    );
+    assertEquals(
+      "[]",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class);",
+        order,
+        "public record OrderChanges(String note) {}"
+      )
+    );
+    assertEquals(
+      "[]",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId)" +
+          ".protect(Order::getGiftNote, Order::getTotal);",
+        order,
+        "public record OrderChanges(Long id, String note) {}"
       )
     );
   }
@@ -231,10 +305,11 @@ class ApplyRefusalTest {
       ".setOnce(Order::getSpot).from(OrderChanges::spot);";
     assertEquals(
       """
-      Mappers.M cannot compare a spot sent again: Point has no equals of its own
+      Mappers.M cannot tell whether a spot sent for a held Order is the one it has: setOnce(Order::getSpot) refuses \
+      another value, and Point has no equals
 
-          Write  public boolean equals(Object other)      in Point
-          or     .setOnce(Order::getSpot).fromService(…)""",
+          Write  public boolean equals(Object other)      and hashCode(), in Point; or make Point a record
+          or     .setOnce(Order::getSpot).fromService(…)  a method of a service of yours""",
       refused(
         mapper,
         order,
@@ -246,6 +321,16 @@ class ApplyRefusalTest {
       "[]",
       refused(mapper, order, "public record Point(int x) {}", "public record OrderChanges(Long id, Point spot) {}")
     );
+    assertEquals(
+      "[]",
+      refused(
+        mapper,
+        order,
+        "public class Point { public int x; public boolean equals(Object other) { return other instanceof Point p &&" +
+          " p.x == x; } public int hashCode() { return x; } }",
+        "public record OrderChanges(Long id, Point spot) {}"
+      )
+    );
   }
 
   @Test
@@ -256,13 +341,14 @@ class ApplyRefusalTest {
   void aNewElementGetsEveryProperty() {
     assertEquals(
       """
-      Mappers.M cannot make a new Order: nothing gives it a giftNote
+      Mappers.M cannot make a new Order: nothing sets its giftNote
 
           OrderChanges    has no giftNote
           Order.giftNote  String
 
-          Write  .setOnce(Order::getGiftNote).fromService(…)  a method of an object of yours, or .from(…), or .to(null)
-          or     .protect(Order::getGiftNote)                 what new Order() gives it""",
+          Write  .setOnce(Order::getGiftNote).fromService(…)  a method of a service of yours
+          or     .setOnce(Order::getGiftNote).to(…)           a fixed value
+          or     .protect(Order::getGiftNote)                 leaves it as new Order() makes it""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
         ORDER,
@@ -289,12 +375,13 @@ class ApplyRefusalTest {
     );
     assertEquals(
       """
-      Mappers.M cannot make a new Order: nothing gives it a giftNote
+      Mappers.M cannot make a new Order: nothing sets its giftNote
 
           OrderChanges    has no giftNote
           Order.giftNote  String
 
-          Write  .setOnce(Order::getGiftNote).fromService(…)  a method of an object of yours, or .from(…), or .to(null)""",
+          Write  .setOnce(Order::getGiftNote).fromService(…)  a method of a service of yours
+          or     .setOnce(Order::getGiftNote).to(…)           a fixed value""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
         ORDER.replace("private Long id;", "private Long id; public Order(Long id) { this.id = id; }"),
@@ -335,9 +422,9 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot write .set(Order::getGiftNote).to(null): it would clear the property on every change
 
-          Write  take .set(Order::getGiftNote).to(null) out  what nothing names is left as it is
+          Write  take .set(Order::getGiftNote).to(null) out  a property no line names is left as it is
 
-          Clear it in your service, where a change should.""",
+          To clear it in one change, call order.setGiftNote(null) in your service.""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).set(Order::getGiftNote)" +
           ".to(null);",

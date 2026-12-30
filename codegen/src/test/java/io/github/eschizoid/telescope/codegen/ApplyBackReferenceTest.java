@@ -236,10 +236,10 @@ class ApplyBackReferenceTest {
     assertEquals(
       JPA
         ? """
-          Mappers.M cannot point an element at its owner: Part.box, which Box.parts names, has no setter
+          Mappers.M cannot set Part.box when a Part is added to Box.parts: Part has no setBox
 
-              Write  setBox(Box) to Part
-              or     addPart(Part) and removePart(Part) to Box"""
+              Write  public void setBox(Box box)                               in Part
+              or     public void addPart(Part part) and removePart(Part part)  in Box"""
         : "[]",
       ApplyGuaranteesTest.refused(
         "Updater<PartEdit, Part> PART = apply(PartEdit.class).to(Part.class).matching(Part::getId);\n" +
