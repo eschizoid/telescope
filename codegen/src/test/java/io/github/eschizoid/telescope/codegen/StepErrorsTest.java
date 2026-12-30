@@ -185,7 +185,12 @@ class StepErrorsTest {
         "  WRITE  .set(ReceiptDay::deliverOn).from(Order::getNumber)",
       error.replace("\n  ", "\n")
     );
-    final var offered = error.substring(error.indexOf("Write  ") + "Write  ".length()).strip();
+    final var offered = error
+      .substring(error.indexOf("WRITE  ") + "WRITE  ".length())
+      .lines()
+      .findFirst()
+      .orElseThrow()
+      .strip();
     final var fixed = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), day(offered));
     assertTrue(fixed.success(), fixed::errorMessages);
   }

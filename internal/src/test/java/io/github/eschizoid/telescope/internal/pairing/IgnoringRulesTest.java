@@ -72,9 +72,7 @@ class IgnoringRulesTest {
       RULES.refusal("M.VISIT", Visit.class, List.of(named(Elsewhere.class, "code")), List.of())
     );
     assertEquals(
-      "M.VISIT cannot ignore Patient.mrn: ignoring(...) names Patient::mrn twice\n" +
-        "\n" +
-        "    Write  one of the two",
+      "M.VISIT cannot ignore Patient.mrn: ignoring(...) names Patient::mrn twice\n" + "\n" + "  WRITE  one of the two",
       RULES.refusal(
         "M.VISIT",
         Visit.class,

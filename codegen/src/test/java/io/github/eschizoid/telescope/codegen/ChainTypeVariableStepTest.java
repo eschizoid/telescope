@@ -154,7 +154,7 @@ class ChainTypeVariableStepTest {
     assertEquals(head, said.get(0));
     final var whole = said.get(1);
     final var line = ".set(T::items).from(s -> s.items().stream().map(item -> M.VIEW.map((Inner) item)).toList())";
-    for (final var shown : List.of(head, "S.items  List<V>", "T.items  List<InnerView>", "Write  " + line)) {
+    for (final var shown : List.of(head, "items  List<InnerView>  S.items, a List<V>", "WRITE  " + line)) {
       assertTrue(whole.contains(shown), () -> "the runtime path says " + shown + ": " + whole);
     }
     assertEquals(both("converted: T[items=[InnerView[name=in]]]"), answers("ctv2w", source, target, line, input));

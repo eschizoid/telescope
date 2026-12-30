@@ -131,8 +131,10 @@ class MapChainTest {
     assertEquals(
       "OrderMappers.RECEIPT cannot run without a TaxService: set(Receipt::tax).fromService(TaxService::taxFor) calls it\n" +
         "\n" +
-        "    Write  inject Mapper<Order, Receipt>          with Spring or Quarkus, which give it its services\n" +
-        "    or     OrderMappers.RECEIPT.with(taxService)  anywhere else, as in a test: RECEIPT calls a TaxService",
+        "  WRITE  inject Mapper<Order, Receipt>\n" +
+        "         with Spring or Quarkus, which give it its services\n" +
+        "  OR     OrderMappers.RECEIPT.with(taxService)\n" +
+        "         anywhere else, as in a test: RECEIPT calls a TaxService",
       refused.getMessage()
     );
   }

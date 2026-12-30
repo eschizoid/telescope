@@ -63,7 +63,8 @@ does the same. To price a line only when it is added, write `setOnce` in its pla
 ```text
 OrderMappers.CHANGES cannot use OrderChanges.version: the persistence provider writes Order.version
 
-    Write  .ignoring(OrderChanges::version)  compared with Order.version in your service
+  WRITE  .ignoring(OrderChanges::version)
+         compared with Order.version in your service
 ```
 
 Write the comparison in the same commit. Leave it out, and every PATCH answers 200 and a client holding an old read

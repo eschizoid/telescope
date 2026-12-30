@@ -342,11 +342,11 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot fill stock: its keys are Long, and the keys of StockByName.stock are String\n" +
         "\n" +
-        "    StockByName.stock  Map<String, Integer>\n" +
-        "    StockById.stock    Map<Long, Integer>\n" +
+        "  FIELD  TYPE                COMES FROM\n" +
+        "  stock  Map<Long, Integer>  StockByName.stock, a Map<String, Integer>\n" +
         "\n" +
-        "    Write  .set(StockById::stock).from(StockByName::stock, …)  a static method of yours that takes the" +
-        " Map<String, Integer> and gives a Map<Long, Integer>",
+        "  WRITE  .set(StockById::stock).from(StockByName::stock, …)\n" +
+        "         a static method of yours that takes the Map<String, Integer> and gives a Map<Long, Integer>",
       refusal(
         "Mapper<StockByName, StockById> X = map(StockByName.class).to(StockById.class);",
         "record StockByName(Map<String, Integer> stock) {}\nrecord StockById(Map<Long, Integer> stock) {}"

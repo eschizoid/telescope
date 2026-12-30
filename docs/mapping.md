@@ -302,7 +302,8 @@ it formats, so two requests formatting at once can garble each other's text:
 ```text
 ShippingMappers.EMAIL cannot call format for postage: a NumberFormat is not safe across threads
 
-    Write  .set(ShippingEmail::postage).from(…)  its steps, the last a static method of yours that makes its own NumberFormat
+  WRITE  .set(ShippingEmail::postage).from(…)
+         its steps, the last a static method of yours that makes its own NumberFormat
 ```
 
 `Money.show` is that static method: it makes a new `NumberFormat` on every call. A `DateTimeFormatter` is safe to share,
@@ -349,10 +350,10 @@ the module being built, and yours does not name it, the build stops and shows th
 ```text
 OrderMappers.ORDER cannot choose how to fill items: OrderMappers.ITEM also maps CartItem to Item, and ORDER does not name it
 
-    Checkout.items  List<CartItem>
-    Order.items     List<Item>
+  FIELD  TYPE        COMES FROM
+  items  List<Item>  Checkout.items, a List<CartItem>
 
-    Write  .each(Order::getItems, ITEM)
+  WRITE  .each(Order::getItems, ITEM)
 ```
 
 A mapper in another module or a jar is not looked for: there the values map by their names. Without the processor the
@@ -385,7 +386,8 @@ When the application has no bean of a class a mapper asks for, it does not start
 ```text
 The bean OrderMappers.ORDER cannot be made: set(Order::getMargin).fromService(Pricing::margin) of the mapper com.example.shop.OrderMappers.ORDER calls a Pricing, and the container holds no bean of com.example.shop.Pricing
 
-    Write  a bean of com.example.shop.Pricing  in the application: a class the container finds, or a method that makes one
+  WRITE  a bean of com.example.shop.Pricing
+         in the application: a class the container finds, or a method that makes one
 ```
 
 Without a container, as in a unit test, `with` hands a mapper its beans and gives back a new `Mapper` that has them:
@@ -403,8 +405,10 @@ refuses before it reads anything:
 ```text
 OrderMappers.ITEM cannot run without a Catalog: set(Item::getPrice).fromService(Catalog::price) calls it
 
-    Write  inject Mapper<CartItem, Item>    with Spring or Quarkus, which give it its services
-    or     OrderMappers.ITEM.with(catalog)  anywhere else, as in a test: ITEM calls a Catalog
+  WRITE  inject Mapper<CartItem, Item>
+         with Spring or Quarkus, which give it its services
+  OR     OrderMappers.ITEM.with(catalog)
+         anywhere else, as in a test: ITEM calls a Catalog
 ```
 
 ## A list of objects
@@ -472,11 +476,13 @@ mapper throws the same text the first time it runs.
 ```text
 OrderMappers.RECEIPT cannot fill giftNote: Order has no giftNote
 
-    Order             has no giftNote
-    Receipt.giftNote  String
+  FIELD     TYPE    COMES FROM
+  giftNote  String  nothing: Order has no giftNote
 
-    Write  .set(Receipt::giftNote).from(…)   the property of Order that holds it
-    or     .set(Receipt::giftNote).to(null)  left empty on purpose
+  WRITE  .set(Receipt::giftNote).from(…)
+         the property of Order that holds it
+  OR     .set(Receipt::giftNote).to(null)
+         left empty on purpose
 ```
 
 **Two types that do not map themselves.** The email's `shippedOn` is text and the shipment's is a `LocalDate`, and the
@@ -485,10 +491,11 @@ OrderMappers.RECEIPT cannot fill giftNote: Order has no giftNote
 ```text
 ShippingMappers.EMAIL cannot fill shippedOn: a LocalDate needs a format to become a String
 
-    Shipment.shippedOn       LocalDate
-    ShippingEmail.shippedOn  String
+  FIELD      TYPE    COMES FROM
+  shippedOn  String  Shipment.shippedOn, a LocalDate
 
-    Write  .set(ShippingEmail::shippedOn).from(Shipment::shippedOn, …::format)  a DateTimeFormatter constant of yours
+  WRITE  .set(ShippingEmail::shippedOn).from(Shipment::shippedOn, …::format)
+         a DateTimeFormatter constant of yours
 ```
 
 **A number that could lose its value.** Were the shipment to count parcels in a `long` and the email in an `int`:
@@ -496,10 +503,11 @@ ShippingMappers.EMAIL cannot fill shippedOn: a LocalDate needs a format to becom
 ```text
 ShippingMappers.EMAIL cannot fill parcels: a long may not fit an int
 
-    Shipment.parcels       long
-    ShippingEmail.parcels  int
+  FIELD    TYPE  COMES FROM
+  parcels  int   Shipment.parcels, a long
 
-    Write  .set(ShippingEmail::parcels).from(Shipment::parcels, Math::toIntExact)  throws when it does not fit
+  WRITE  .set(ShippingEmail::parcels).from(Shipment::parcels, Math::toIntExact)
+         throws when it does not fit
 ```
 
 Here that is `.set(ShippingEmail::parcels).from(Shipment::parcels, Math::toIntExact)`, which throws when the number does
@@ -522,9 +530,7 @@ out:
 ```text
 OrderMappers.RECEIPT cannot read customerName: Customer::getName takes a Customer, and is handed an Order
 
-    .set(Receipt::customerName).from(Customer::getName)
-
-    Write  .set(Receipt::customerName).from(Order::getCustomer, Customer::getName)
+  WRITE  .set(Receipt::customerName).from(Order::getCustomer, Customer::getName)
 ```
 
 A step of the wrong type, a first step of the class the mapper fills, a method its class does not have, a `Function`
@@ -536,11 +542,12 @@ hold are each one error of this kind, in place of javac's page of overloads.
 ```text
 OrderMappers.STATUS cannot map Status.REFUNDED: StatusView has no REFUNDED
 
-    Status.REFUNDED
-    StatusView       NEW, PAID, CLOSED
+  Status.REFUNDED
+  StatusView       NEW, PAID, CLOSED
 
-    Write  .set(StatusView.…).from(Status.REFUNDED)  the constant it becomes
-    or     add REFUNDED to StatusView
+  WRITE  .set(StatusView.…).from(Status.REFUNDED)
+         the constant it becomes
+  OR     add REFUNDED to StatusView
 ```
 
 `orElse` does not hide this one, or the two below: each needs a decision only you can make.
@@ -550,12 +557,13 @@ OrderMappers.STATUS cannot map Status.REFUNDED: StatusView has no REFUNDED
 ```text
 OrderMappers.RECEIPT cannot choose a case for Card: it has every property of CardView and of PayPalView
 
-    Card        last4, email
-    CardView    last4
-    PayPalView  email
+  Card        last4, email
+  CardView    last4
+  PayPalView  email
 
-    Write  static PaymentView paymentView(Payment payment)  a method of yours that switches on Payment, named in from(…)
-    or     a property in PayPalView that Card lacks
+  WRITE  static PaymentView paymentView(Payment payment)
+         a method of yours that switches on Payment, named in from(…)
+  OR     a property in PayPalView that Card lacks
 ```
 
 **A sealed case that fits none.** Give `PayPalView` a `payerId` that `PayPal` does not have:
@@ -563,13 +571,15 @@ OrderMappers.RECEIPT cannot choose a case for Card: it has every property of Car
 ```text
 OrderMappers.RECEIPT cannot map PayPal: no case of PaymentView takes it
 
-    PayPal      email
-    CardView    last4           PayPal has no last4
-    PayPalView  email, payerId  PayPal has no payerId
+  PayPal      email
+  CardView    last4           PayPal has no last4
+  PayPalView  email, payerId  PayPal has no payerId
 
-    Write  String payerId                                   in PayPal
-    or     take payerId out of PayPalView
-    or     static PaymentView paymentView(Payment payment)  a method of yours that switches on Payment, named in from(…)
+  WRITE  String payerId
+         in PayPal
+  OR     take payerId out of PayPalView
+  OR     static PaymentView paymentView(Payment payment)
+         a method of yours that switches on Payment, named in from(…)
 ```
 
 **A case another mapper maps with words.** A mapper between two sealed interfaces converts each case by name, so a
@@ -585,10 +595,11 @@ one in the mapper's class and the classes it extends, and none elsewhere, nested
 ```text
 OrderMappers.RECEIPT fills total twice
 
-    .set(Receipt::total).from(…)
-    .set(Receipt::total).from(…)
+  FIELD  COMES FROM
+  total  .set(Receipt::total).from(…)
+  total  .set(Receipt::total).from(…)
 
-    Write  one of the two
+  WRITE  one of the two
 ```
 
 **A lambda with a body.** A lambda is one expression; `from(order -> { return order.getCustomer().getName(); })` stops
@@ -597,9 +608,8 @@ the build:
 ```text
 OrderMappers.RECEIPT cannot read the lambda for customerName: it has a block body
 
-    .set(Receipt::customerName).from(order -> { ... })
-
-    Write  .set(Receipt::customerName).from(…)  a method of yours holding the body, taking an Order
+  WRITE  .set(Receipt::customerName).from(…)
+         a method of yours holding the body, taking an Order
 ```
 
 `set`, `fromService` and `orElse` take method references only.
@@ -609,9 +619,10 @@ OrderMappers.RECEIPT cannot read the lambda for customerName: it has a block bod
 ```text
 OrderMappers.RECEIPT cannot set toString: it is no property of Receipt
 
-    Receipt  number, customerName, shipTo, items, payment, total
+  Receipt  number, customerName, shipTo, items, payment, total
 
-    Write  .set(Receipt::…)  one of those
+  WRITE  .set(Receipt::…)
+         one of those
 ```
 
 **A private method.** A step calling a `private static` method of the interface, which the generated class cannot call:
@@ -619,9 +630,8 @@ OrderMappers.RECEIPT cannot set toString: it is no property of Receipt
 ```text
 ShippingMappers.EMAIL cannot call ShippingMappers.unlessBlank: it is private
 
-    .set(ShippingEmail::note).from(Shipment::note, ShippingMappers::unlessBlank)
-
-    Write  static String unlessBlank(String note)  without private
+  WRITE  static String unlessBlank(String note)
+         without private
 ```
 
 **`orElse(null)`:**
@@ -629,7 +639,8 @@ ShippingMappers.EMAIL cannot call ShippingMappers.unlessBlank: it is private
 ```text
 ShippingMappers.EMAIL cannot use orElse(null) for tracking: the field is null already when nothing fills it
 
-    Write  .orElse(…)  a value, or no orElse at all
+  WRITE  .orElse(…)
+         a value, or no orElse at all
 ```
 
 The rest are above: [a mapper you did not name](#one-mapper-using-another), [a `java.text.Format`](#dates-and-numbers),
@@ -645,8 +656,8 @@ The rest are above: [a mapper you did not name](#one-mapper-using-another), [a `
   ```text
   Parcels.PICKED cannot fill sku and quantity: Picking is an interface, whose properties are not matched by name
 
-      Write  .set(Picked::sku).from(Picking::getSku)
-      and    .set(Picked::quantity).from(Picking::getQuantity)
+    WRITE  .set(Picked::sku).from(Picking::getSku)
+    AND    .set(Picked::quantity).from(Picking::getQuantity)
   ```
 
 - **Map in both directions.** A mapper goes one way. For a second direction, declare a second mapper; one test line,

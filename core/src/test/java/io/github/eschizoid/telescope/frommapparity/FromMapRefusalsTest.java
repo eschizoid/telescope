@@ -340,7 +340,7 @@ class FromMapRefusalsTest {
     void classesWithoutABinder() {
       final var refused = refusal(UnboundRec.class);
       assertEquals(reading(UnboundRec.class, "nothing says how a Map becomes an Unbound"), first(UnboundRec.class));
-      assertTrue(refused.contains("    Write  @FromMap"), refused);
+      assertTrue(refused.contains("  WRITE  @FromMap"), refused);
       assertTrue(
         refused.endsWith(
           "In a named module, module-info.java also declares: provides" +

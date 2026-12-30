@@ -501,7 +501,8 @@ class ApplyGuaranteesTest {
       """
       Mappers.M cannot use itself in each(Owner::getKids, …): M is still null while it is made
 
-          Write  take kids out of OwnerSent  and change that list in your service""",
+        WRITE  take kids out of OwnerSent
+               and change that list in your service""",
       onEachPath(
         "Updater<OwnerSent, Owner> M = apply(OwnerSent.class).to(Owner.class).each(Owner::getKids, Mappers.M);",
         owner.replace("List<Kid>", "List<Owner>"),

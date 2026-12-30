@@ -154,7 +154,9 @@ class FromRefusalsTest {
       refusal(
         "  Mapper<Row, Tn> A = map(Row.class).to(Tn.class).set(Tn::v)" +
           ".from(Same::in, Same::same, Same::same, Same::same, In::l);"
-      ).endsWith("\n    Write  .set(Tn::v).from(…)  a static method of yours that takes a Row and gives the Integer")
+      ).endsWith(
+        "\n  WRITE  .set(Tn::v).from(…)\n         a static method of yours that takes a Row and gives the Integer"
+      )
     );
   }
 
@@ -188,8 +190,10 @@ class FromRefusalsTest {
       """
       M.A cannot use the mapper in set(Ti::v).from(…): the field that holds it is null when A is built
 
-          Write  that mapper above A                if M declares it below A
-          or     that mapper in a class of its own  if its class and M use each other""",
+        WRITE  that mapper above A
+               if M declares it below A
+        OR     that mapper in a class of its own
+               if its class and M use each other""",
       ApplyColumns.run(ApplyColumns.loader(plain), "fr.M", "run")
     );
   }

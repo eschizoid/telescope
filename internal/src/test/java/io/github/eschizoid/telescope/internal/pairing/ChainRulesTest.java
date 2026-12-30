@@ -261,9 +261,8 @@ class ChainRulesTest {
     assertEquals(
       "Mappers.X cannot convert lines: the mapper each names makes Line, and PickList.lines is a List<PickLine>\n" +
         "\n" +
-        "    PickList.lines  List<PickLine>\n" +
-        "\n" +
-        "    Write  .each(…, …)  a mapper that makes what PickList.lines holds",
+        "  WRITE  .each(…, …)\n" +
+        "         a mapper that makes what PickList.lines holds",
       RULES.eachRefusal("Mappers.X", Order.class, PickList.class, "lines", Line.class, Line.class)
     );
   }
