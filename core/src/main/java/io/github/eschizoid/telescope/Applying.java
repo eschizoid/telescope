@@ -911,7 +911,8 @@ final class Applying implements ApplyCode<Object, Object> {
         places.add(placeOf(step, sent));
       }
       node.ops = List.copyOf(ops);
-      node.places = List.copyOf(places);
+      // A fromService has no place, so a place may be null, which List.copyOf refuses.
+      node.places = Collections.unmodifiableList(places);
       node.declared = declaredOrder(sent);
       final var reads = new ArrayList<Function<Object, Object>>();
       final var nodes = new ArrayList<Node>();
@@ -1006,7 +1007,8 @@ final class Applying implements ApplyCode<Object, Object> {
 
     /**
      * The place a refusal of {@code step} names where it names none: the sent property it reads,
-     * else the held property it writes.
+     * else the held property it writes. A {@code fromService} reads no property: what its service
+     * refuses with no field is the whole object, which the levels around name, so it has none.
      */
     private String placeOf(final ApplyRules.Step<Type> step, final Class<?> sent) {
       return switch (step) {
@@ -1026,9 +1028,14 @@ final class Applying implements ApplyCode<Object, Object> {
             case ChainWord.Updating updating -> read(updating.step(), sent);
             default -> null;
           };
-          yield read != null ? read : worded.property();
+          yield read != null || isService(word) ? read : worded.property();
         }
       };
+    }
+
+    /** Whether {@code word}, after any {@code setOnce}, is a {@code fromService}. */
+    private static boolean isService(final ChainWord word) {
+      return (word instanceof ChainWord.Once once ? once.word() : word) instanceof ChainWord.Using;
     }
 
     /** The node of {@code pair}, made now where no node of it is made or being made. */

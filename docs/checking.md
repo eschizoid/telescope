@@ -68,9 +68,12 @@ sent with no `quantity` is refused too, since an `int` cannot hold nothing, with
 
 A problem reads as one sentence, its place and then its reason: telescope's own after `is`, as
 `deliverOn is not a date`, and one your code wrote after `was refused,`, as
-`items[1].sku was refused, no product with SKU BAG-99`. A refusal of one value is that sentence in `detail`; of several,
-how many are wrong and where. A `RefusedValueException`'s `getMessage()` leads it with the mapper's name, for your log;
-`getDetail()` names none, for the client.
+`items[1].sku was refused, no product with SKU BAG-99`. An object `fromService` hands the whole source has refused the
+whole where it names no field: the problem is its sentence alone, as `the order cannot be priced`, or, in a list, the
+element's, as `items[1] was refused, this line cannot be priced`. A refusal of one value is that sentence in `detail`,
+on one line, a line break in its reason read as a space; of several, how many are wrong and where. A
+`RefusedValueException`'s `getMessage()` leads it with the mapper's name, for your log; `getDetail()` names none, for
+the client.
 
 ## Many at once, and lists inside
 

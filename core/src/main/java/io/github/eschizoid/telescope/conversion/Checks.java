@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.conversion;
 
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -369,6 +370,9 @@ public final class Checks {
       } catch (final RefusedValueException refused) {
         checks.refused(refused, null);
         return checks.refusal();
+      } catch (final ValueRefused refused) {
+        checks.refused(refused);
+        return checks.refusal();
       } catch (final RuntimeException failure) {
         if (checks.problems.isEmpty() || failure == checks.bug) throw failure;
         checks.suppress(failure);
@@ -402,6 +406,9 @@ public final class Checks {
           made.add(source == null ? null : conversion.apply(source));
         } catch (final RefusedValueException refused) {
           checks.refused(refused, null);
+          made.add(null);
+        } catch (final ValueRefused refused) {
+          checks.refused(refused);
           made.add(null);
         } catch (final RuntimeException failure) {
           if (checks.problems.size() == mark || failure == checks.bug) throw failure;
@@ -515,6 +522,15 @@ public final class Checks {
       refuse(problem.field() == null ? fallback : problem.field(), problem.reason());
     // A failure the refusal keeps, as an updater's refusal keeps one met beside it, stays kept.
     for (final var kept : refused.getSuppressed()) if (KeptFailures.isKept(kept)) suppress((RuntimeException) kept);
+  }
+
+  /**
+   * Records every value {@code refused} names, below the current place: a value of an untyped map,
+   * or a key it lacks, that a mapper which records no place of its own, as {@code fromMap}'s,
+   * refuses.
+   */
+  private void refused(final ValueRefused refused) {
+    for (final var place : refused.places()) refuse(place, refused.reason());
   }
 
   /** Whether {@code failure} was thrown on as a bug by a place inside the one asking. */

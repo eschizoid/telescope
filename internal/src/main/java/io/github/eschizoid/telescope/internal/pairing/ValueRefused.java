@@ -2,6 +2,8 @@ package io.github.eschizoid.telescope.internal.pairing;
 
 import java.io.Serial;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
 
@@ -33,6 +35,9 @@ public final class ValueRefused extends IllegalArgumentException {
 
   /** Whether it refuses text a built-in conversion could not take, which {@link #text} makes. */
   private boolean textual;
+
+  /** The keys a map carries no value for, where {@link #missing} made it; null otherwise. */
+  private transient List<String> missingKeys;
 
   private ValueRefused(final Function<String, String> message, final Throwable cause) {
     this(message, cause, false);
@@ -92,7 +97,9 @@ public final class ValueRefused extends IllegalArgumentException {
    */
   public static ValueRefused missing(final List<String> missing) {
     final var named = List.copyOf(missing);
-    return new ValueRefused(path -> PairingMessages.mapMissingRequired(path, named), null);
+    final var refused = new ValueRefused(path -> PairingMessages.mapMissingRequired(path, named), null);
+    refused.missingKeys = named;
+    return refused;
   }
 
   /**
@@ -221,6 +228,18 @@ public final class ValueRefused extends IllegalArgumentException {
       path.append(segment);
     }
     return path.toString();
+  }
+
+  /**
+   * The place of each value refused, each refused for {@link #reason()}: every key a map carries no
+   * value for, inside the path, and otherwise the path alone, or null where no level added one.
+   */
+  public List<String> places() {
+    final var path = path();
+    if (missingKeys == null) return Collections.singletonList(path.isEmpty() ? null : path);
+    final var places = new ArrayList<String>(missingKeys.size());
+    for (final var key : missingKeys) places.add(path.isEmpty() ? key : path + "." + key);
+    return places;
   }
 
   @Override

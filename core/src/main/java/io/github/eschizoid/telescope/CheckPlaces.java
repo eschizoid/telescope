@@ -381,8 +381,9 @@ final class CheckPlaces {
 
   /**
    * A {@code fromService}, or any other function of the source a chain's row holds, filling target
-   * property {@code property}, as a place: a refusal naming no place of its own is named by the
-   * property.
+   * property {@code property}, as a place: a value telescope refuses with no place of its own is
+   * named by the property, and a {@link RefusedValueException} naming no field by none, since the
+   * client sent no property of that name.
    */
   private record Asked(
     MapChain.FromSource<Object, Object> function,
@@ -403,7 +404,7 @@ final class CheckPlaces {
     try {
       return function.apply(source);
     } catch (final RuntimeException failure) {
-      return recorded(checks, failure, mark, property);
+      return recorded(checks, failure, mark, failure instanceof RefusedValueException ? null : property);
     }
   }
 

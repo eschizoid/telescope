@@ -186,8 +186,9 @@ public final class Changes {
 
   /**
    * {@code refused}, its problems naming no place given {@code place}, the property a word reads,
-   * else the one it writes: two values one object refuses without naming them stay two problems
-   * once the object's property names them both.
+   * else the one it writes, or null for a {@code fromService}, whose refusal with no field is of
+   * the whole object: two values one object refuses without naming them stay two problems once the
+   * object's property names them both.
    */
   public static RefusedValueException placed(final RefusedValueException refused, final String place) {
     final var problems = refused.problems();

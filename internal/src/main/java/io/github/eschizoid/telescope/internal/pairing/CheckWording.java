@@ -14,6 +14,7 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * The words of {@code check}: the reason a value is refused, worded by the type the property
@@ -152,23 +153,26 @@ public final class CheckWording {
   /**
    * The sentence naming the value at {@code place} refused for {@code reason}: {@code
    * lines[1].quantity is not a number} for a reason of telescope's own, {@code lines[1].sku was
-   * refused, no product with SKU BAG-99} for one an application wrote. A value with no place is
-   * named {@code the value}.
+   * refused, no product with SKU BAG-99} for one an application wrote. With no place, telescope's
+   * own reason is said of {@code the value}, and an application's is the sentence alone, as {@code
+   * the order cannot be priced}.
    */
   public static String said(final String place, final String reason) {
-    final var at = place == null || place.isEmpty() ? "the value" : place;
-    return at + (own(reason) ? " is " : " was refused, ") + reason;
+    final var placed = place != null && !place.isEmpty();
+    if (own(reason)) return (placed ? place : "the value") + " is " + reason;
+    return placed ? place + " was refused, " + reason : reason;
   }
 
   /**
    * A refusal of the values at {@code places}, each refused for the reason at its position in
-   * {@code reasons}, as a 422 says it with no mapper's name: {@link #said} for one value, and for
-   * several how many and where, the first {@code named} places and an ellipsis after them: {@code 3
-   * values are wrong: lines[1].quantity, lines[3].quantity, deliverOn}. A value with no place is
-   * not named among them.
+   * {@code reasons}, on one line, as a 422 says it with no mapper's name: {@link #said} for one
+   * value, a line break in its reason read as a space, and for several how many and where, the
+   * first {@code named} places and an ellipsis after them: {@code 3 values are wrong:
+   * lines[1].quantity, lines[3].quantity, deliverOn}. A value with no place is not named among
+   * them.
    */
   public static String detail(final List<String> places, final List<String> reasons, final int named) {
-    if (places.size() == 1) return said(places.getFirst(), reasons.getFirst());
+    if (places.size() == 1) return said(places.getFirst(), oneLine(reasons.getFirst()));
     final var shown = new ArrayList<String>();
     for (final var place : places) if (place != null && shown.size() <= named) shown.add(place);
     if (shown.isEmpty()) return wrongCount(places.size());
@@ -176,6 +180,14 @@ public final class CheckWording {
     return (
       wrongCount(places.size()) + ": " + String.join(", ", more ? shown.subList(0, named) : shown) + (more ? ", …" : "")
     );
+  }
+
+  /** A line break, with the spaces around it. */
+  private static final Pattern LINE_BREAK = Pattern.compile("\\s*\\R\\s*");
+
+  /** {@code reason} on one line: each line break, with the spaces around it, is one space. */
+  private static String oneLine(final String reason) {
+    return LINE_BREAK.matcher(reason).replaceAll(" ");
   }
 
   /**

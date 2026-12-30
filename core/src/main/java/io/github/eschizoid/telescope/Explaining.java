@@ -1755,7 +1755,7 @@ final class Explaining {
         else if (each.startsWith(path + "[")) {
           var end = path.length();
           while (end < each.length() && each.charAt(end) == '[') {
-            final var close = each.indexOf(']', end);
+            final var close = closing(each, end);
             if (close < 0) break;
             end = close + 1;
           }
@@ -1829,6 +1829,19 @@ final class Explaining {
       if (place == null) return null;
       final var dot = place.indexOf('.');
       return dot < 0 ? null : place.substring(dot + 1);
+    }
+
+    /**
+     * The bracket closing the position or key opened at {@code open} in {@code path}: the first
+     * {@code ]} that ends the path or is followed by a property or another position, so a key
+     * holding brackets, as {@code counts[a.b[c]]}, is read whole; -1 where there is none.
+     */
+    private static int closing(final String path, final int open) {
+      for (var close = path.indexOf(']', open); close >= 0; close = path.indexOf(']', close + 1)) {
+        final var after = close + 1;
+        if (after == path.length() || path.charAt(after) == '.' || path.charAt(after) == '[') return close;
+      }
+      return -1;
     }
 
     /** How many places were recorded below {@code path}. */
