@@ -144,7 +144,7 @@ class NamelessTypesTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("nameless")
-  @DisplayName("under mapStrict, the note says what the lambda reads is not seen")
+  @DisplayName("under mapStrict, the note says the mapper is not checked at compile time")
   void mapStrictSaysItCannotSee(final String what, final String start, final String lambda, final String line) {
     final var compiled = ProcessorHarness.compileFully(processors(), List.of(), sources("mapStrict", lambda));
     assertTrue(compiled.success(), compiled::errorMessages);
@@ -152,9 +152,7 @@ class NamelessTypesTest {
       .diagnostics()
       .stream()
       .anyMatch(
-        d ->
-          d.getKind() == Diagnostic.Kind.NOTE &&
-          d.getMessage(Locale.ROOT).contains("and mapStrict cannot see what the lambda reads")
+        d -> d.getKind() == Diagnostic.Kind.NOTE && d.getMessage(Locale.ROOT).contains("is not checked at compile time")
       ), () -> String.valueOf(compiled.diagnostics()));
   }
 

@@ -1309,14 +1309,14 @@ class MapChainProcessorTest {
       warnings.contains(
         "Forms.STATIC: the processor reads a mapper written as the field's initializer, and this one is assigned in a" +
           " static block, so no code is generated for it and it works out each conversion as it runs, which is" +
-          " slower\n  Write map(...).to(...) as the initializer of STATIC"
+          " slower\n\n    Write map(...).to(...) as the initializer of STATIC"
       ),
       () -> String.join("\n", warnings)
     );
     assertTrue(
       warnings.contains(
         "Forms.inst: a mapper held by a field that is not static final gets no generated code, so it works out each" +
-          " conversion as it runs, which is slower\n  Declare inst static final"
+          " conversion as it runs, which is slower\n\n    Declare inst static final"
       ),
       () -> String.join("\n", warnings)
     );

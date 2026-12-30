@@ -5591,9 +5591,17 @@ class CrossPathCorpusTest {
       }
       // javac indents each line of a diagnostic after the first further than the message does, and
       // the runtime column's classes, one letter longer, widen the columns a refusal lays out: each
-      // line is read stripped, its runs of blanks as one gap.
+      // line is read stripped, its runs of blanks as one gap. A name a refusal derives from a
+      // class,
+      // as a method's or a parameter's, starts with the class's name in lower case.
+      final var lower = Character.toLowerCase(p.charAt(0)) + p.substring(1);
       final var atCompile = compiled.lines().map(CrossPathCorpusTest::gapped).toList();
-      final var atFirstUse = runtime.replace(p + "R", p).lines().map(CrossPathCorpusTest::gapped).toList();
+      final var atFirstUse = runtime
+        .replace(p + "R", p)
+        .replace(lower + "R", lower)
+        .lines()
+        .map(CrossPathCorpusTest::gapped)
+        .toList();
       final var same = mistake.getKey().equals("LAMBDA")
         ? atCompile.getFirst().equals(atFirstUse.getFirst())
         : atCompile.equals(atFirstUse);

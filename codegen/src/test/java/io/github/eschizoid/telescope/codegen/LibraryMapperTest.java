@@ -57,7 +57,7 @@ class LibraryMapperTest {
       notes(application).contains(
         "App.NESTED: no code is generated for this mapper, since lm.l.Out.In.IT is declared in a nested class, and" +
           " telescope-codegen generates no code for its mappers, so it works out each conversion as it runs, which" +
-          " is slower\n    Declare In in a file of its own"
+          " is slower\n  \n      Declare In in a file of its own"
       ),
       () -> notes(application).toString()
     );

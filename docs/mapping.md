@@ -445,7 +445,8 @@ generated for it, and the build says so:
 
 ```text
 Inner.PICKS: no code is generated for this mapper, since com.example.shop.Nested.Inner is a nested class, so it works out each conversion as it runs, which is slower
-  Declare Inner in a file of its own
+
+    Declare Inner in a file of its own
 ```
 
 A word naming a mapper of a library calls the code generated for that mapper where the library was compiled with the

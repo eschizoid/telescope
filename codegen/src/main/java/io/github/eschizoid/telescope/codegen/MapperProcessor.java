@@ -29,6 +29,7 @@ import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PairingRules;
 import io.github.eschizoid.telescope.internal.pairing.ReadsAll;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
+import io.github.eschizoid.telescope.internal.pairing.RefusalLayout;
 import io.github.eschizoid.telescope.internal.pairing.Scalar;
 import io.github.eschizoid.telescope.internal.pairing.SetterFit;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
@@ -806,11 +807,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
               type,
               field,
               Diagnostic.Kind.WARNING,
-              label +
-                ": a mapper held by a field that is not static final gets no generated code, so it works out each" +
-                " change as it runs, which is slower\n  Declare " +
-                field.getSimpleName() +
-                " static final",
+              RefusalLayout.of(
+                label +
+                  ": a mapper held by a field that is not static final gets no generated code, so it works out each" +
+                  " change as it runs, which is slower"
+              )
+                .then("Declare " + field.getSimpleName() + " static final")
+                .text(),
               "it is held by a field that is not static final"
             );
             continue;
@@ -859,11 +862,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
               type,
               field,
               Diagnostic.Kind.WARNING,
-              label +
-                ": a mapper held by a field that is not static final gets no generated code, so it works out each" +
-                " conversion as it runs, which is slower\n  Declare " +
-                field.getSimpleName() +
-                " static final",
+              RefusalLayout.of(
+                label +
+                  ": a mapper held by a field that is not static final gets no generated code, so it works out each" +
+                  " conversion as it runs, which is slower"
+              )
+                .then("Declare " + field.getSimpleName() + " static final")
+                .text(),
               "it is held by a field that is not static final"
             );
             continue;
@@ -891,11 +896,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
           type,
           field,
           Diagnostic.Kind.WARNING,
-          label +
-            ": the processor reads a mapper written as the field's initializer, and this one is assigned in a static" +
-            " block, so no code is generated for it and it works out each conversion as it runs, which is slower" +
-            "\n  Write map(...).to(...) as the initializer of " +
-            field.getSimpleName(),
+          RefusalLayout.of(
+            label +
+              ": the processor reads a mapper written as the field's initializer, and this one is assigned in a static" +
+              " block, so no code is generated for it and it works out each conversion as it runs, which is slower"
+          )
+            .then("Write map(...).to(...) as the initializer of " + field.getSimpleName())
+            .text(),
           "it is assigned in a static block rather than written as the field's initializer"
         );
       }
@@ -1135,14 +1142,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       carrier,
       field,
       Diagnostic.Kind.NOTE,
-      carrier.getSimpleName() +
-        "." +
-        field.getSimpleName() +
-        ": no code is generated for this mapper, since " +
-        nested.getQualifiedName() +
-        " is a nested class, so it works out each conversion as it runs, which is slower\n  Declare " +
-        nested.getSimpleName() +
-        " in a file of its own",
+      RefusalLayout.of(
+        carrier.getSimpleName() +
+          "." +
+          field.getSimpleName() +
+          ": no code is generated for this mapper, since " +
+          nested.getQualifiedName() +
+          " is a nested class, so it works out each conversion as it runs, which is slower"
+      )
+        .then("Declare " + nested.getSimpleName() + " in a file of its own")
+        .text(),
       nested.getQualifiedName() + " is a nested class"
     );
   }
@@ -1199,13 +1208,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       carrier,
       field,
       Diagnostic.Kind.NOTE,
-      carrier.getSimpleName() +
-        "." +
-        field.getSimpleName() +
-        ": no code is generated for this mapper, since " +
-        why +
-        ", so it works out each conversion as it runs, which is slower\n  " +
-        fix,
+      RefusalLayout.of(
+        carrier.getSimpleName() +
+          "." +
+          field.getSimpleName() +
+          ": no code is generated for this mapper, since " +
+          why +
+          ", so it works out each conversion as it runs, which is slower"
+      )
+        .then(fix)
+        .text(),
       named + " has no generated code"
     );
   }
@@ -7914,14 +7926,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       final var label = classLabel(write.qualifiedName());
       error(
         write.origin(),
-        (label == null ? write.simpleName() : label) +
-          ": calls the bean " +
-          type.getSimpleName() +
-          ", which is not public, so the code generated in " +
-          (pkg.isEmpty() ? "the unnamed package" : pkg) +
-          " cannot name it\n  Make " +
-          type.getSimpleName() +
-          " public"
+        RefusalLayout.of(
+          (label == null ? write.simpleName() : label) +
+            ": calls the bean " +
+            type.getSimpleName() +
+            ", which is not public, so the code generated in " +
+            (pkg.isEmpty() ? "the unnamed package" : pkg) +
+            " cannot name it"
+        )
+          .then("Make " + type.getSimpleName() + " public")
+          .text()
       );
       return;
     }

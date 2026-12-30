@@ -130,19 +130,23 @@ public final class ChainWording {
     final String accessor,
     final String read
   ) {
-    return (
+    final var layout = RefusalLayout.of(
       field +
-      ": " +
-      source +
-      "." +
-      property +
-      " is not written into " +
-      target +
-      "." +
-      property +
-      ", which the persistence mapping fills" +
-      (read == null ? "" : "\n  set(" + target + "::" + accessor + ").from(" + source + "::" + read + ") writes it")
+        ": " +
+        source +
+        "." +
+        property +
+        " is not written into " +
+        target +
+        "." +
+        property +
+        ", which the persistence mapping fills"
     );
+    if (read != null) layout.write(
+      "." + setWord(target, accessor) + ".from(" + source + "::" + read + ")",
+      "writes it"
+    );
+    return layout.text();
   }
 
   /**
@@ -2672,12 +2676,11 @@ public final class ChainWording {
    * and asks nothing about the properties of {@code type} it holds, which {@code readers} name.
    */
   public static String comparedOnly(final String place, final String type, final List<String> readers) {
-    return (
-      unchecked("the properties of " + type + " at " + place, "a lambda only compares the " + type) +
-      "\n\n    Write  .ignoring(" +
-      String.join(", ", readers) +
-      ")  if they are not used on purpose"
-    );
+    return RefusalLayout.of(
+      unchecked("the properties of " + type + " at " + place, "a lambda only compares the " + type)
+    )
+      .write(".ignoring(" + String.join(", ", readers) + ")", "if they are not used on purpose")
+      .text();
   }
 
   /**
@@ -2702,16 +2705,18 @@ public final class ChainWording {
    * about.
    */
   public static String sameClass(final String field, final String type) {
-    return (
+    return RefusalLayout.of(
       field +
-      ": mapStrict from " +
-      type +
-      " to " +
-      type +
-      " copies every property by name, so it cannot notice one " +
-      type +
-      " gains\n  To be asked about each new property, map into a class of its own"
-    );
+        ": mapStrict from " +
+        type +
+        " to " +
+        type +
+        " copies every property by name, so it cannot notice one " +
+        type +
+        " gains"
+    )
+      .then("To be asked about each new property, map into a class of its own")
+      .text();
   }
 
   /**
