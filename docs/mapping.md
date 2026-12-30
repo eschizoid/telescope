@@ -69,15 +69,17 @@ ways out: read those properties in words, name them in `ignoring`, or, for a sea
 in a `switch`. Without the annotation processor the mapper is checked when it is first used; where a lambda reads, it
 cannot see what, so it checks only what `ignoring` names, and says so.
 
-To be asked about every property a class gains, map it into another class; a class mapped to itself copies what it
-gains. An anonymizer that hands partners a customer without what is private reads it into a class of its own,
-`record PartnerCustomer(String number, String name, Country country)`, with
+To be asked about every property a class gains, map it into a class of its own. An anonymizer that hands partners a
+customer without what is private reads it into `record PartnerCustomer(String number, String name, Country country)`,
+with
 `mapStrict(Customer.class).to(PartnerCustomer.class).set(PartnerCustomer::name).to("***").ignoring(Customer::name, Customer::email, Customer::birthDate)`;
 `name` is named in `ignoring` too, since `"***"` fills it and no word reads it. When `Customer` gains `phone`, the build
-stops: `CustomerMappers.PARTNER does not use phone: mapStrict(...) uses everything of Customer`. Mapped into itself,
-`mapStrict(Customer.class).to(Customer.class)` copies every property by name, and the build notes once that it cannot
-notice one `Customer` gains. A value of one class handed across whole, as a `Money` or an `Address` both sides hold, is
-ordinary and gets no note.
+stops: `CustomerMappers.PARTNER does not use phone: mapStrict(...) uses everything of Customer`. A class mapped into
+itself, as `mapStrict(Customer.class).to(Customer.class)`, copies every property by name, a new one too, so nothing asks
+about it; the build says so in a note, once:
+`CustomerMappers.COPY: mapStrict from Customer to Customer copies every property by name, so it cannot notice one Customer gains`,
+and `To be asked about each new property, map into a class of its own`. A value of one class handed across whole, as a
+`Money` or an `Address` both sides hold, is ordinary and gets no note.
 
 `from(NAME)` hands the whole source to another mapper, which makes the nested object; the generated code calls `NAME`'s
 own, and the beans `NAME` asks come along.

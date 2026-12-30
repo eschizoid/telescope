@@ -21,6 +21,7 @@ import io.github.eschizoid.telescope.codegen.LawsValues.SetV;
 import io.github.eschizoid.telescope.conversion.Checked;
 import io.github.eschizoid.telescope.conversion.Checks;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
 import java.io.IOException;
@@ -65,6 +66,7 @@ final class LawsMachine {
     Map.entry("map.rule", "what is built holds, for each property, what its rule says"),
     Map.entry("map.paths", "the runtime path and the generated code give the same answer or the same refusal"),
     Map.entry("map.paths.first", "where a value holds two things to refuse, both paths name the same one"),
+    Map.entry("map.place", "a refused value is named where it was sent, by map and by check, on both paths"),
     Map.entry("map.source", "the source is unchanged"),
     Map.entry("map.null", "null gives null"),
     Map.entry("map.twice", "mapping twice gives equal results"),
@@ -285,6 +287,38 @@ final class LawsMachine {
     } catch (final Throwable e) {
       return "!" + describe(e);
     }
+  }
+
+  /**
+   * The fields of every problem {@code check} gives for {@code source}, or null where it accepts it
+   * or throws.
+   */
+  private static List<String> checkFields(final ClassLoader column, final MapModel m, final ObjV source) {
+    final var bridge = new Bridge(m.classes(), column, m.pkg());
+    LawsFaults.stop();
+    final var built = bridge.build(source, new Obj(m.source()));
+    try {
+      @SuppressWarnings("unchecked")
+      var mapper = (Mapper<Object, Object>) field(column, m.pkg(), "MAP");
+      if (m.usesBean()) mapper = mapper.with(bridge.type("Labels").getConstructor().newInstance());
+      return mapper.check(built) instanceof Checked.Refused<Object>(var problems)
+        ? problems.stream().map(Problem::field).toList()
+        : null;
+    } catch (final Throwable e) {
+      return null;
+    }
+  }
+
+  /**
+   * The place {@code result}, what {@code map} gave, names for the value it refused, the text
+   * between what it could not make and the reason in brackets; null where it names none.
+   */
+  private static String refusedPlace(final String result) {
+    final var line = result.lines().findFirst().orElse("");
+    final var made = line.indexOf(" could not make ");
+    final var at = made < 0 ? -1 : line.indexOf(": ", made);
+    final var reason = line.lastIndexOf(" (");
+    return at < 0 || reason < at ? null : line.substring(at + 2, reason);
   }
 
   /**
@@ -543,10 +577,12 @@ final class LawsMachine {
     final boolean report
   ) {
     String expected;
+    String place = null;
     try {
       expected = LawsValues.show(LawsInterpreter.map(m, value));
     } catch (final Refused e) {
       expected = "!refused: " + e.getMessage();
+      place = e.place();
     }
     final var rt = runMap(columns.runtime(), m, value, 0);
     final var gen = runMap(columns.generated(), m, value, 0);
@@ -584,6 +620,26 @@ final class LawsMachine {
         m.pkg(),
         source,
         shown + "\n" + (run == rt ? "runtime" : "generated") + " check: " + checked
+      );
+    }
+    if (place != null) for (final var run : List.of(rt, gen)) {
+      final var fields = checkFields(run == rt ? columns.runtime() : columns.generated(), m, value);
+      final var named = refusedPlace(run.result());
+      if (fields == null || !fields.contains(place) || named == null || !fields.contains(named)) holds &= fail(
+        report,
+        "map.place",
+        seed,
+        m.pkg(),
+        source,
+        shown +
+          "\nsent at:   " +
+          place +
+          "\n" +
+          (run == rt ? "runtime" : "generated") +
+          " map names " +
+          named +
+          ", check names " +
+          fields
       );
     }
     for (final var column : List.of(columns.runtime(), columns.generated())) {

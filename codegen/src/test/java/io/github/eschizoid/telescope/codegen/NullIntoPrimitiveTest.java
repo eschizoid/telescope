@@ -302,8 +302,8 @@ class NullIntoPrimitiveTest {
       String.join(
         "\n",
         "refused: Mappers.FROM could not make an One: qty (a value is needed here)",
-        "refused: Mappers.STEPS could not make an One: inner (a value is needed here)",
-        "refused: Mappers.STEPS could not make an One: inner (a value is needed here)",
+        "refused: Mappers.STEPS could not make an One: inner.n (a value is needed here)",
+        "refused: Mappers.STEPS could not make an One: inner.n (a value is needed here)",
         "refused: Mappers.LAMBDA could not make an One: n (a value is needed here)",
         "refused: Mappers.USING could not make an One: n (a value is needed here)",
         "refused: Mappers.RENAMED_OPT could not make an One: opt (a value is needed here)",
