@@ -375,6 +375,56 @@ public final class ChainRules<T> {
   }
 
   /**
+   * Whether the property {@code written} of {@code target}, filled by name from {@code read} of
+   * {@code source}, is a class of the JDK the walk would build from the source's properties, as it
+   * builds a record or a bean of its own, and which offers no constructor taking nothing to begin
+   * with: a class of the JDK is compiled without its parameter names and has no {@code builder()},
+   * so such a class is built no way at all, and no one can give it one.
+   */
+  private boolean unmade(final T source, final T target, final Property<T> read, final Property<T> written) {
+    final var made = props.rawType(written.member());
+    if (props.isRecordType(made) || !jdk(made)) return false;
+    if (props.noArgConstructorAccess(made) == PropertySystem.Access.PUBLIC) return false;
+    return rules.decidePair(read.member(), written.member(), written.name()) instanceof PairDecision.RecursePair;
+  }
+
+  /** Whether {@code type} is a class of the JDK. */
+  private boolean jdk(final T type) {
+    final var name = props.typeName(type);
+    return name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("jdk.");
+  }
+
+  /**
+   * The refusal of the chain {@code field} making the JDK class of {@code written} of {@code
+   * target} from {@code read} of {@code source}, which a step of the chain makes instead: written
+   * on the chain itself where the pair is its own, {@code rootSource} into {@code rootTarget}.
+   */
+  private String unmadeRefusal(
+    final String field,
+    final T source,
+    final T target,
+    final Property<T> read,
+    final Property<T> written,
+    final T rootSource,
+    final T rootTarget
+  ) {
+    final var top =
+      props.sameType(props.rawType(source), rootSource) && props.sameType(props.rawType(target), rootTarget);
+    return ChainWording.jdkClassUnmade(
+      field,
+      props.simpleName(target),
+      written.name(),
+      ChainWording.accessor(written.name(), props.isRecordType(target), false),
+      props.simpleName(source),
+      read.name(),
+      ChainWording.accessor(read.name(), props.isRecordType(source), false),
+      props.simpleName(props.rawType(read.member())),
+      props.simpleName(props.rawType(written.member())),
+      top
+    );
+  }
+
+  /**
    * The refusal of a word of {@code field} writing the version of {@code target}, which its
    * persistence provider increments, or null where none does.
    */
@@ -433,6 +483,7 @@ public final class ChainRules<T> {
     final String[] typesRefusal = { null };
     final List<ChainWording.TypesAt> typesAt = new ArrayList<>(1);
     final String[] referenceRefusal = { null };
+    final String[] unmadeRefusal = { null };
     final var walk = new PairWalk<>(props).walk(
       source,
       target,
@@ -521,6 +572,18 @@ public final class ChainRules<T> {
           final Property<T> written,
           final PairWalk.Via<T> via
         ) {
+          if (unmade(s, t, read, written)) {
+            if (unmadeRefusal[0] == null) unmadeRefusal[0] = unmadeRefusal(
+              field,
+              s,
+              t,
+              read,
+              written,
+              rootSource,
+              rootTarget
+            );
+            return true;
+          }
           if (entities == null) return false;
           // Reached through the owner's collection that points its elements back, the
           // back-reference is the owner's to fill: what the source sends under its name
@@ -601,6 +664,7 @@ public final class ChainRules<T> {
       );
     }
     if (referenceRefusal[0] != null) return new Checked<>(referenceRefusal[0], List.copyOf(cases));
+    if (unmadeRefusal[0] != null) return new Checked<>(unmadeRefusal[0], List.copyOf(cases));
     if (walk.open()) return new Checked<>(null, List.copyOf(cases));
     final var claimedAtTop = new HashSet<String>();
     for (final var row : rows) {

@@ -793,7 +793,7 @@ public final class ChainWording {
    * A class {@code bean} built through its builder, {@code builder}, which has no member taking the
    * properties {@code missing}, with no constructor or setters to write them instead.
    */
-  static String builderCannotCarry(
+  public static String builderCannotCarry(
     final String field,
     final String bean,
     final String builder,
@@ -949,6 +949,53 @@ public final class ChainWording {
       "each case mapped to a case"
     );
     return layout.text();
+  }
+
+  /**
+   * The JDK class {@code type} the chain {@code field} would make for the property {@code written}
+   * of {@code owner} from {@code read} of {@code source}, a {@code sourceType}, as it makes a
+   * record or a bean of its own: nobody can give a JDK class a way to be built, so the value is
+   * made in a step, written on the chain where {@code top} says the pair is its own, and in a
+   * mapper of the pair the chain names otherwise. {@code writer} and {@code reader} are the
+   * accessors naming the two properties.
+   */
+  public static String jdkClassUnmade(
+    final String field,
+    final String owner,
+    final String written,
+    final String writer,
+    final String source,
+    final String read,
+    final String reader,
+    final String sourceType,
+    final String type,
+    final boolean top
+  ) {
+    final var step = ".set(" + owner + "::" + writer + ").from(" + source + "::" + reader + ", " + UNKNOWN + ")";
+    return RefusalLayout.of(
+      field +
+        " cannot make " +
+        withArticle(type) +
+        " for " +
+        owner +
+        "." +
+        written +
+        ": telescope builds no class of the JDK from the properties of another"
+    )
+      .side(source + "." + read, sourceType)
+      .side(owner + "." + written, type)
+      .write(
+        step,
+        top
+          ? "a step of yours that makes the " + type
+          : "in the mapper of " +
+            source +
+            " into " +
+            owner +
+            " this chain names, a step of yours that makes the " +
+            type
+      )
+      .text();
   }
 
   /**

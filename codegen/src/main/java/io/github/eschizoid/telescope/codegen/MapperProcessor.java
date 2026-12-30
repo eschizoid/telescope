@@ -9028,13 +9028,12 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
           if (method == null) {
             error(
               annotationSite,
-              "builder " +
-                builderType.getQualifiedName() +
-                " (target " +
-                toFq +
-                ") has no method for '" +
-                f.name() +
-                "'"
+              ChainWording.builderCannotCarry(
+                chainLabel(),
+                to.getSimpleName().toString(),
+                builderType.getSimpleName().toString(),
+                List.of(f.name())
+              )
             );
             return null;
           }
