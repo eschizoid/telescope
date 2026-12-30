@@ -617,7 +617,7 @@ class RenamedEachTest {
   @DisplayName("a raw list read through a mapper of an element is refused by name, on both paths alike")
   void aRawListIsRefusedByName() throws ReflectiveOperationException {
     final var owed =
-      "W.WRONG cannot convert items: the mapper from names takes I, and R.items is a List\n" +
+      "W.WRONG cannot use the mapper in from(...) for items: it takes an I, and R.items is a List\n" +
       "\n" +
       "    R.items  List\n" +
       "\n" +

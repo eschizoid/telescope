@@ -5478,7 +5478,7 @@ class CrossPathCorpusTest {
     ),
     Map.entry(
       "LAMBDA",
-      "$Mappers.LAMBDA cannot check the lambda in set($Labelled::label).from(...): its parameter is typed"
+      "$Mappers.LAMBDA cannot read the lambda for label: its parameter has a type"
     ),
     Map.entry(
       "OR_ELSE_NULL",
@@ -5486,8 +5486,8 @@ class CrossPathCorpusTest {
     ),
     Map.entry(
       "OR_ELSE_LAMBDA",
-      "$Mappers.OR_ELSE_LAMBDA cannot use a lambda in orElse for $Labelled::label: the generated mapper and a native" +
-        " image take a method reference"
+      "$Mappers.OR_ELSE_LAMBDA cannot read orElse for $Labelled::label: it takes a method reference, and this is a" +
+        " lambda"
     ),
     Map.entry("FORMAT", "$Mappers.FORMAT cannot call format for label: a DecimalFormat is not safe across threads"),
     Map.entry("NOT_SET", "$Mappers.NOT_SET cannot set shout: it is no property of $Inner"),
@@ -5888,7 +5888,7 @@ class CrossPathCorpusTest {
     "MAYBE",
     "$Mappers.MAYBE cannot map $Status.ARCHIVED and $Status.DELETED: $StatusView has no ARCHIVED or DELETED",
     "KEYS",
-    "$Mappers.KEYS cannot fill notes: a map's keys are carried across as they are"
+    "$Mappers.KEYS cannot fill notes: its keys are $StatusView, and the keys of $Kept.notes are $Status"
   );
 
   @Test

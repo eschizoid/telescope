@@ -2611,7 +2611,9 @@ public final class ChainRules<T> {
       entry == null ? "" : placeBelow(entry, props.rawType(target)),
       outer(entry),
       cases == null ? null : List.copyOf(cases),
-      props.isInterfaceType(writtenClass) && !props.isSealedInterfaceType(writtenClass)
+      props.isInterfaceType(writtenClass) &&
+      !props.isSealedInterfaceType(writtenClass) &&
+      !props.packageName(writtenClass).startsWith("java.")
     );
   }
 

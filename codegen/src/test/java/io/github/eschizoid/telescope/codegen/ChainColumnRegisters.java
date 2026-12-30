@@ -576,7 +576,7 @@ final class ChainColumnRegisters {
       "CYCLES: a nested pair whose own bridge transforms a property, on a cycle closing at a walked pair around it",
       new Difference(
         "#0(a=#1(m=#2(back=null, label=\"M\")))",
-        "refused: IllegalStateException: $MidCarrier.MAPPER cannot use the mapper set($MidDto::getBack).from($Mid::getBack, ...) names: it is still null",
+        "refused: IllegalStateException: $MidCarrier.MAPPER cannot use the mapper in set($MidDto::getBack).from($Mid::getBack, …): the field that holds it is null when MAPPER is built",
         "DEFECT: the refusal of the pair on the cycle says to leave its way back empty in the mapper of the walked pair, which fills that property with a word of its own; named by each other, the two mappers of two classes convert in generated code, and on the runtime path one holds the other while it is still null"
       )
     ),
@@ -1502,7 +1502,7 @@ final class ChainColumnRegisters {
     "CYCLES: a nested pair whose own bridge transforms a property, on a cycle closing at a walked pair around it",
     new Difference(
       "#0(a=#1(m=#2(back=null, label=\"M\")))",
-      "refused: IllegalStateException: map($Mid.class).to($MidDto.class) cannot use the mapper set($MidDto::getBack).from($Mid::getBack, ...) names: it is still null",
+      "refused: IllegalStateException: map($Mid.class).to($MidDto.class) cannot use the mapper in set($MidDto::getBack).from($Mid::getBack, …): the field that holds it is null when this mapper is built",
       "GAP: the two classes holding the mappers of the cycle name each other's fields, so the word reads its" +
         " mapper as null where the other class's initialisation has not finished, which depends on the class a" +
         " run touches first and not on the substrate: run alone, the cell is refused on the JVM as well. The" +

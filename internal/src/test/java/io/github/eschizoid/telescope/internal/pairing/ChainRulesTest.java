@@ -289,7 +289,7 @@ class ChainRulesTest {
     assertFalse(RULES.convertsElements(lines, List.class), "a mapper of a list takes the list whole");
     assertFalse(RULES.convertsElements(typeOf(Order.class, "number"), Line.class), "a value is no container");
     assertEquals(
-      "M.X cannot convert items: the mapper from names takes Line, and Raw.items is a List\n" +
+      "M.X cannot use the mapper in from(...) for items: it takes a Line, and Raw.items is a List\n" +
         "\n" +
         "    Raw.items  List\n" +
         "\n" +

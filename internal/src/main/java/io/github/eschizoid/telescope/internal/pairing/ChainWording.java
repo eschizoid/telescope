@@ -675,18 +675,23 @@ public final class ChainWording {
           "a static method of yours that takes the one map and gives the other"
         )
         .text();
+      // Maps a container holds are keyed by the first type argument of what it holds.
+      final var targetKeys = at.element() ? firstArgument(firstArgument(at.targetType())) : firstArgument(at.targetType());
+      final var sourceKeys = at.element() ? firstArgument(firstArgument(at.sourceType())) : firstArgument(at.sourceType());
       return typesLayout(
         field +
           " cannot fill " +
           filledAt(keys.group(1), at) +
-          ": its keys are " +
-          firstArgument(at.targetType()) +
-          ", and the keys of " +
+          ": " +
+          (at.element() ? "the keys of its maps are " : "its keys are ") +
+          targetKeys +
+          ", and " +
+          (at.element() ? "those of " : "the keys of ") +
           at.source() +
           "." +
           at.read() +
           " are " +
-          firstArgument(at.sourceType()),
+          sourceKeys,
         at,
         null,
         "a static method of yours that takes the " + at.sourceType() + " and gives " + withArticle(at.targetType())
@@ -992,8 +997,8 @@ public final class ChainWording {
    * below the chain's own target, as {@code checkout}, empty at the top; {@code outer}, below it,
    * the line of the chain's own pair naming a mapper for what holds it, or null; and {@code cases},
    * where the property read holds a sealed interface and the one written a class, the cases of the
-   * interface, else null; {@code intoInterface} where the property written holds an interface that
-   * is not sealed.
+   * interface, else null; {@code intoInterface} where the property written holds an interface of
+   * the application that is not sealed.
    */
   public record TypesAt(
     String source,
@@ -2233,9 +2238,9 @@ public final class ChainWording {
       field +
         " cannot choose how to fill " +
         property +
-        ": it is " +
-        withArticle(held) +
-        " on both sides, and " +
+        ": both sides hold " +
+        held +
+        ", and " +
         mapper +
         " maps " +
         held +
@@ -2658,7 +2663,7 @@ public final class ChainWording {
     return (
       field +
       ": " +
-      unchecked(place, referenced(method) + " takes the whole " + inside + " and does not say what it reads")
+      unchecked(place, referenced(method) + " does not say what it reads of " + inside)
     );
   }
 

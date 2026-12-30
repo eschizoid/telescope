@@ -1868,12 +1868,12 @@ public final class PairingMessages {
     return (
       "Deep map: component '" +
       componentName +
-      "' is handed across unchanged from a side that holds it as " +
+      "' is passed on unchanged from a side that holds it as " +
       sendingType +
       " to a side that holds it as " +
       receivingType +
-      ", whose class fixes the type arguments the value must fit. Nothing shows the value handed" +
-      " across to have arguments of those classes, and a value's type arguments, a container's" +
+      ", whose class fixes the type arguments the value must fit. Nothing shows the value passed" +
+      " on to have arguments of those classes, and a value's type arguments, a container's" +
       " elements included, are not checked as it is written, so the pair is refused. A value that is" +
       " not copied across, a copied container's elements included, is held by both sides, so its" +
       " arguments have to be the receiving side's own or contained by a wildcard there. Give both" +
@@ -1984,7 +1984,7 @@ public final class PairingMessages {
       ownerClass +
       " is fixed to " +
       fixedClass +
-      ", but the value handed across for it is a " +
+      ", but the value given for it is a " +
       foundClass +
       ". The other side passes the type variable through, and the value it holds there is not of the" +
       " class this side fixes. Give both sides the same type argument, or convert it with " +

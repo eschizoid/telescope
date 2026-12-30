@@ -99,25 +99,25 @@ class NamelessTypesTest {
         "a list of a wildcard",
         "map",
         "s -> s.children().stream().map(e -> new ChDto(e.name().toUpperCase())).toList()",
-        "Write (Ch e) ->"
+        "(Ch e) ->"
       ),
       Arguments.of(
         "a lambda parameter's own wildcard",
         "map",
         "s -> s.plain().stream().flatMap(c -> c.kids().stream().map(k -> new ChDto(k.name().toUpperCase()))).toList()",
-        "Write (Ch k) ->"
+        "(Ch k) ->"
       ),
       Arguments.of(
         "a static method giving a wildcard",
         "map",
         "s -> F.kids(s).stream().map(e -> new ChDto(e.name().toUpperCase())).toList()",
-        "Write (Ch e) ->"
+        "(Ch e) ->"
       ),
       Arguments.of(
         "a map's entry",
         "map",
         "s -> s.byName().entrySet().stream().map(e -> new ChDto(e.getKey().toUpperCase())).toList()",
-        "Write the type of e before it"
+        "(… e) ->"
       )
     );
   }
