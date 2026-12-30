@@ -238,8 +238,10 @@ class ApplyBackReferenceTest {
         ? """
           Mappers.M cannot set Part.box when a Part is added to Box.parts: Part has no setBox
 
-              Write  public void setBox(Box box)                               in Part
-              or     public void addPart(Part part) and removePart(Part part)  in Box"""
+            WRITE  public void setBox(Box box)
+                   in Part
+            OR     public void addPart(Part part) and removePart(Part part)
+                   in Box"""
         : "[]",
       ApplyGuaranteesTest.refused(
         "Updater<PartEdit, Part> PART = apply(PartEdit.class).to(Part.class).matching(Part::getId);\n" +

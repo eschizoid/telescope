@@ -74,15 +74,19 @@ class SameClassUnnamedTest {
     assertEquals(
       "M.R cannot choose how to fill S.v: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  .set(T::v).from(S::v, ANON)  through ANON\n" +
-        "    or     .set(T::v).from(S::v)        the same XR, as it is",
+        "  WRITE  .set(T::v).from(S::v, ANON)\n" +
+        "         through ANON\n" +
+        "  OR     .set(T::v).from(S::v)\n" +
+        "         the same XR, as it is",
       refusal(PACKAGE + ".scu1", "XR", "")
     );
     assertEquals(
       "M.R cannot choose how to fill S.v: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  .each(T::v, ANON)      through ANON\n" +
-        "    or     .set(T::v).from(S::v)  the same XR, as it is",
+        "  WRITE  .each(T::v, ANON)\n" +
+        "         through ANON\n" +
+        "  OR     .set(T::v).from(S::v)\n" +
+        "         the same XR, as it is",
       refusal(PACKAGE + ".scu2", "java.util.List<XR>", "")
     );
     assertEquals(
@@ -107,7 +111,8 @@ class SameClassUnnamedTest {
     assertEquals(
       "M.R cannot choose how to fill H.x: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  …  a mapper of the class that holds H.x, naming ANON or copying it as it is",
+        "  WRITE  …\n" +
+        "         a mapper of the class that holds H.x, naming ANON or copying it as it is",
       refusalOf(
         PACKAGE + ".scu5",
         "H",
@@ -136,8 +141,10 @@ class SameClassUnnamedTest {
     assertEquals(
       "M.R cannot choose how to fill S.v: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  .each(T::v, ANON)      through ANON\n" +
-        "    or     .set(T::v).from(S::v)  the same XR, as it is",
+        "  WRITE  .each(T::v, ANON)\n" +
+        "         through ANON\n" +
+        "  OR     .set(T::v).from(S::v)\n" +
+        "         the same XR, as it is",
       refusalOf(PACKAGE + ".scu10", "java.util.List<XR>", "java.util.Set<XR>", "")
     );
     assertEquals(

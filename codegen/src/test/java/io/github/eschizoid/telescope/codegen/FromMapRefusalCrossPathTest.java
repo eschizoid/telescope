@@ -482,10 +482,11 @@ class FromMapRefusalCrossPathTest {
       """
       Telescope.fromMap(FmrMsgRec.class) cannot read value: an array cannot be read from a map value
 
-          FmrMsgRec.value  String[]
+        FIELD  TYPE      COMES FROM
+        value  String[]  the value of "value"
 
-          Write  extract("value", FmrMsgRec::value, …)  a method of yours that takes the value of "value" and gives \
-      the String[]""",
+        WRITE  extract("value", FmrMsgRec::value, …)
+               a method of yours that takes the value of "value" and gives the String[]""",
       refusal.getMessage()
     );
   }

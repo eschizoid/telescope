@@ -411,14 +411,16 @@ class ApplyGuaranteesTest {
       IllegalArgumentException: Mappers.PRICED.with(...) got two Catalog, and takes one
       IllegalArgumentException: Mappers.PRICED.with(...) also needs a Clock: set(Held::getName).fromService(Clock::now) calls it
 
-          Write  Mappers.PRICED.with(clock, catalog)
+        WRITE  Mappers.PRICED.with(clock, catalog)
       IllegalArgumentException: Mappers.PRICED.with(...) also needs a Clock: set(Held::getName).fromService(Clock::now) calls it
 
-          Write  Mappers.PRICED.with(clock, catalog)
+        WRITE  Mappers.PRICED.with(clock, catalog)
       IllegalStateException: Mappers.PRICED cannot run without a Clock: set(Held::getName).fromService(Clock::now) calls it
 
-          Write  inject Updater<Sent, Held>           with Spring or Quarkus, which give it its services
-          or     Mappers.PRICED.with(clock, catalog)  anywhere else, as in a test: PRICED calls a Clock and a Catalog
+        WRITE  inject Updater<Sent, Held>
+               with Spring or Quarkus, which give it its services
+        OR     Mappers.PRICED.with(clock, catalog)
+               anywhere else, as in a test: PRICED calls a Clock and a Catalog
       [class g.Model$Clock, class g.Model$Catalog]""",
       both("withRefusals")
     );
@@ -525,8 +527,9 @@ class ApplyGuaranteesTest {
       """
       Mappers.M cannot use setOnce for lines: setOnce writes a new object once, and LINE changes the elements of a list
 
-          Write  .each(Order::getLines, Mappers.LINE)
-          and    .setOnce(…)                           in Mappers.LINE, for what only a new Line gets""",
+        WRITE  .each(Order::getLines, Mappers.LINE)
+        AND    .setOnce(…)
+               in Mappers.LINE, for what only a new Line gets""",
       refused(
         LINE_UPDATER +
           "Updater<OrderSent, Order> M = apply(OrderSent.class).to(Order.class)" +
@@ -557,9 +560,8 @@ class ApplyGuaranteesTest {
       """
       Mappers.M cannot read lines: OrderSent has no lines
 
-          .each(Order::getLines, Mappers.LINE)  reads lines
-
-          Write  List<LineSent> lines  in OrderSent""",
+        WRITE  List<LineSent> lines
+               in OrderSent""",
       refused(
         LINE_UPDATER +
           "Updater<OrderSent, Order> M = apply(OrderSent.class).to(Order.class).each(Order::getLines, LINE)" +
@@ -649,7 +651,8 @@ class ApplyGuaranteesTest {
       """
       Mappers.M cannot change a Pet: it is sealed, and an updater changes one class
 
-          Write  …  an updater for each class Pet permits, picked in your service by the class held""",
+        WRITE  …
+               an updater for each class Pet permits, picked in your service by the class held""",
       refused(
         "Updater<PetSent, Pet> M = apply(PetSent.class).to(Pet.class);",
         "public sealed interface Pet permits Cat { String getName(); void setName(String v); }",
@@ -696,8 +699,10 @@ class ApplyGuaranteesTest {
       """
       Mappers.M cannot make a new Line: it is abstract
 
-          Write  …                                an updater for each class that extends Line
-          or     take .matching(Line::getId) out  the updater then only changes what is held""",
+        WRITE  …
+               an updater for each class that extends Line
+        OR     take .matching(Line::getId) out
+               the updater then only changes what is held""",
       refused(
         "Updater<LineSent, Line> M = apply(LineSent.class).to(Line.class).matching(Line::getId);",
         "public abstract class Line { private Long id; private String name; public Long getId() { return id; }" +
@@ -742,11 +747,12 @@ class ApplyGuaranteesTest {
       """
       Mappers.M cannot write H.n: X.n is a Boolean, and H.n is an Integer
 
-          X.n  Boolean
-          H.n  Integer
+        FIELD  TYPE     CHANGED BY
+        n      Integer  X.n, a Boolean
 
-          Write  .set(H::getN).from(X::n, …)  a static method of yours that takes a Boolean and gives an Integer
-          or     take n out of X""",
+        WRITE  .set(H::getN).from(X::n, …)
+               a static method of yours that takes a Boolean and gives an Integer
+        OR     take n out of X""",
       refused(
         "Updater<X, H> M = apply(X.class).to(H.class);",
         held,
@@ -774,7 +780,8 @@ class ApplyGuaranteesTest {
     final var inAnUpdater = """
       Mappers.M cannot write Cup.version: the persistence provider writes the version
 
-          Write  take .set(Cup::getVersion) out  compare the version the client read with Cup.version in your service""";
+        WRITE  take .set(Cup::getVersion) out
+               compare the version the client read with Cup.version in your service""";
     assertEquals(
       inAnUpdater,
       refused(
@@ -811,7 +818,8 @@ class ApplyGuaranteesTest {
       """
       Mappers.M cannot use CupSent.version: the persistence provider writes Cup.version
 
-          Write  .ignoring(CupSent::version)  compared with Cup.version in your service""",
+        WRITE  .ignoring(CupSent::version)
+               compared with Cup.version in your service""",
       refused(
         "Updater<CupSent, Cup> M = apply(CupSent.class).to(Cup.class);",
         CUP,

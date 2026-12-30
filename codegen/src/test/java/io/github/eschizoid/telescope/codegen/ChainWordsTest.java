@@ -134,10 +134,11 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot fill q: a long may not fit an int\n" +
         "\n" +
-        "    A.q  long\n" +
-        "    B.q  int\n" +
+        "  FIELD  TYPE  COMES FROM\n" +
+        "  q      int   A.q, a long\n" +
         "\n" +
-        "    Write  .set(B::q).from(A::q, Math::toIntExact)  throws when it does not fit",
+        "  WRITE  .set(B::q).from(A::q, Math::toIntExact)\n" +
+        "         throws when it does not fit",
       refusal(X, "record A(long q) {}\nrecord B(int q) {}")
     );
   }
@@ -148,10 +149,11 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot fill d: a LocalDate needs a format to become a String\n" +
         "\n" +
-        "    A.d  LocalDate\n" +
-        "    B.d  String\n" +
+        "  FIELD  TYPE    COMES FROM\n" +
+        "  d      String  A.d, a LocalDate\n" +
         "\n" +
-        "    Write  .set(B::d).from(A::d, …::format)  a DateTimeFormatter constant of yours",
+        "  WRITE  .set(B::d).from(A::d, …::format)\n" +
+        "         a DateTimeFormatter constant of yours",
       refusal(X, "record A(LocalDate d) {}\nrecord B(String d) {}")
     );
     assertEquals(
@@ -171,10 +173,11 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot fill c: nothing turns a List<String> into a Map<String, String>\n" +
         "\n" +
-        "    A.c  List<String>\n" +
-        "    B.c  Map<String, String>\n" +
+        "  FIELD  TYPE                 COMES FROM\n" +
+        "  c      Map<String, String>  A.c, a List<String>\n" +
         "\n" +
-        "    Write  .set(B::c).from(A::c, …)  a method of yours that takes a List<String>",
+        "  WRITE  .set(B::c).from(A::c, …)\n" +
+        "         a method of yours that takes a List<String>",
       refusal(X, "record A(List<String> c) {}\nrecord B(Map<String, String> c) {}")
     );
     refusal(X, "record C(String s) {}\nrecord A(C c) {}\nrecord B(String c) {}");
@@ -205,11 +208,13 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot fill c.d: a String needs a format to become a LocalDate\n" +
         "\n" +
-        "    C.d  String\n" +
-        "    D.d  LocalDate\n" +
+        "  FIELD  TYPE       COMES FROM\n" +
+        "  c.d    LocalDate  C.d, a String\n" +
         "\n" +
-        "    Write  .set(B::c).from(A::c, …)  a mapper of C to D\n" +
-        "    with   .set(D::d).from(C::d, …)  in that mapper: a method that reads your format, as LocalDate::parse",
+        "  WRITE  .set(B::c).from(A::c, …)\n" +
+        "         a mapper of C to D\n" +
+        "  WITH   .set(D::d).from(C::d, …)\n" +
+        "         in that mapper: a method that reads your format, as LocalDate::parse",
       refusal(X, DATE_BELOW)
     );
     final var fixed = said(
@@ -233,12 +238,14 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot fill items.q: F has no q\n" +
         "\n" +
-        "    F    has no q\n" +
-        "    H.q  int\n" +
+        "  FIELD    TYPE  COMES FROM\n" +
+        "  items.q  int   nothing: F has no q\n" +
         "\n" +
-        "    Write  .each(G::items, …)  a mapper of F to H that sets q\n" +
-        "    or     int q               in F\n" +
-        "    or     take q out of H",
+        "  WRITE  .each(G::items, …)\n" +
+        "         a mapper of F to H that sets q\n" +
+        "  OR     int q\n" +
+        "         in F\n" +
+        "  OR     take q out of H",
       refusal("Mapper<E, G> X = map(E.class).to(G.class);", ITEMS)
     );
     final var fixed = said(
@@ -261,11 +268,13 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot map P: it is a sealed interface, and Q is one class\n" +
         "\n" +
-        "    P  P1, P2\n" +
-        "    Q  l\n" +
+        "  FIELD  TYPE  COMES FROM\n" +
+        "  all    Q     P, which is a P1 or a P2\n" +
         "\n" +
-        "    Write  static Q q(P p)               a method of yours that switches on P; name it in from(…) where a P becomes a Q\n" +
-        "    or     sealed interface Q permits …  a case of Q for P1 and for P2",
+        "  WRITE  static Q q(P p)\n" +
+        "         a method of yours that switches on P; name it in from(…) where a P becomes a Q\n" +
+        "  OR     sealed interface Q permits …\n" +
+        "         a case of Q for P1 and for P2",
       refusal("Mapper<P, Q> X = map(P.class).to(Q.class);", SEALED)
     );
     assertEquals(
@@ -298,11 +307,11 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot fill customer: Named is an interface, so there is no class to make from a Customer\n" +
         "\n" +
-        "    WithCustomer.customer  Customer\n" +
-        "    WithNamed.customer     Named\n" +
+        "  FIELD     TYPE   COMES FROM\n" +
+        "  customer  Named  WithCustomer.customer, a Customer\n" +
         "\n" +
-        "    Write  .set(WithNamed::customer).from(WithCustomer::customer, …)  a method of yours that takes a Customer" +
-        " and gives a Named",
+        "  WRITE  .set(WithNamed::customer).from(WithCustomer::customer, …)\n" +
+        "         a method of yours that takes a Customer and gives a Named",
       refusal(
         "Mapper<WithCustomer, WithNamed> X = map(WithCustomer.class).to(WithNamed.class);",
         "record Customer(String name) {}\ninterface Named { String name(); }\nrecord WithCustomer(Customer customer) {}\n" +
@@ -384,12 +393,13 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot choose a case for Card2: it has every property of CardView2 and of PayPalView2\n" +
         "\n" +
-        "    Card2        last4, email\n" +
-        "    CardView2    last4\n" +
-        "    PayPalView2  email\n" +
+        "  Card2        last4, email\n" +
+        "  CardView2    last4\n" +
+        "  PayPalView2  email\n" +
         "\n" +
-        "    Write  static View2 view2(Pay2 pay2)               a method of yours that switches on Pay2, named in from(…)\n" +
-        "    or     a property in PayPalView2 that Card2 lacks",
+        "  WRITE  static View2 view2(Pay2 pay2)\n" +
+        "         a method of yours that switches on Pay2, named in from(…)\n" +
+        "  OR     a property in PayPalView2 that Card2 lacks",
       refusal("Mapper<Pay2Holder, View2Holder> X = map(Pay2Holder.class).to(View2Holder.class);", TWO_FIT)
     );
     final var switched = said(
@@ -442,9 +452,10 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot map Card: it would match Card to CardView by name and never use M.CARD\n" +
         "\n" +
-        "    Write  case Card card -> M.CARD.map(card);    in a method of yours that switches on Payment, used in place" +
-        " of X\n" +
-        "    or     take the set(...) lines out of M.CARD  X then maps Card by name",
+        "  WRITE  case Card card -> M.CARD.map(card);\n" +
+        "         in a method of yours that switches on Payment, used in place of X\n" +
+        "  OR     take the set(...) lines out of M.CARD\n" +
+        "         X then maps Card by name",
       refusal(card + "Mapper<Payment, PaymentView> X = map(Payment.class).to(PaymentView.class);", CARD_MAPPED)
     );
     final var switched = said(
@@ -467,10 +478,10 @@ class ChainWordsTest {
     assertEquals(
       "M.X maps Status.ARCHIVED twice\n" +
         "\n" +
-        "    .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED)\n" +
-        "    .set(StatusView.NEW).from(Status.ARCHIVED)\n" +
+        "  .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED)\n" +
+        "  .set(StatusView.NEW).from(Status.ARCHIVED)\n" +
         "\n" +
-        "    Write  one of the two",
+        "  WRITE  one of the two",
       refusal(
         "Mapper<Status, StatusView> X = map(Status.class).to(StatusView.class)\n" +
           "  .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED)\n" +
@@ -486,11 +497,11 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot fill box: a Box<Item> has to become a Box<Line>, and telescope does not know how to build a Box\n" +
         "\n" +
-        "    Holder.box  Box<Item>\n" +
-        "    View.box    Box<Line>\n" +
+        "  FIELD  TYPE       COMES FROM\n" +
+        "  box    Box<Line>  Holder.box, a Box<Item>\n" +
         "\n" +
-        "    Write  .set(View::box).from(Holder::box, …)  a method of yours that takes the Box<Item> and gives a" +
-        " Box<Line>",
+        "  WRITE  .set(View::box).from(Holder::box, …)\n" +
+        "         a method of yours that takes the Box<Item> and gives a Box<Line>",
       refusal(
         "Mapper<Holder, View> X = map(Holder.class).to(View.class);",
         "record Item(String sku) {}\nrecord Line(String sku) {}\nrecord Box<T>(T value) {}\n" +
@@ -508,7 +519,7 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot fill s: V is an interface, whose properties are not matched by name\n" +
         "\n" +
-        "    Write  .set(B::s).from(V::getS)",
+        "  WRITE  .set(B::s).from(V::getS)",
       refusal(mappers, "interface V { String getS(); }\nrecord B(String s) {}")
     );
     assertEquals(
@@ -584,7 +595,8 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot make a B: it is abstract\n" +
         "\n" +
-        "    Write  …  a record or a class with a builder, a constructor of its fields or setters, in place of B",
+        "  WRITE  …\n" +
+        "         a record or a class with a builder, a constructor of its fields or setters, in place of B",
       refusal(X, "record A(String c) {}\nabstract class B { public abstract String getC(); }")
     );
     assertEquals(

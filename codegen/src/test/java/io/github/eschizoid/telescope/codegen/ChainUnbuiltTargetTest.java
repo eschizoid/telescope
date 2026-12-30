@@ -46,10 +46,11 @@ class ChainUnbuiltTargetTest {
   private static final String URL_REFUSED =
     "M.R cannot make a URL for Tgt.link: telescope builds no class of the JDK from the properties of another\n" +
     "\n" +
-    "    Src.link  Ref\n" +
-    "    Tgt.link  URL\n" +
+    "  FIELD  TYPE  COMES FROM\n" +
+    "  link   URL   Src.link, a Ref\n" +
     "\n" +
-    "    Write  .set(Tgt::link).from(Src::link, …)  a step of yours that makes the URL";
+    "  WRITE  .set(Tgt::link).from(Src::link, …)\n" +
+    "         a step of yours that makes the URL";
 
   @Test
   @DisplayName("a JDK class nothing can build is refused alike on both paths, told to make it in a step, which works")
@@ -127,11 +128,12 @@ class ChainUnbuiltTargetTest {
   private static final String FINAL_REFUSED =
     "M.R cannot build Tgt: its builder has no method for z\n" +
     "\n" +
-    "    B  has no z\n" +
-    "\n" +
-    "    Write  public B z(… z)                           in B\n" +
-    "    or     mapStrict(Src.class) … .ignoring(Src::z)  leaves Tgt.z alone\n" +
-    "    or     …                                         a constructor of every property of Tgt, or setters";
+    "  WRITE  public B z(… z)\n" +
+    "         in B\n" +
+    "  OR     mapStrict(Src.class) … .ignoring(Src::z)\n" +
+    "         leaves Tgt.z alone\n" +
+    "  OR     …\n" +
+    "         a constructor of every property of Tgt, or setters";
 
   private static final String FINAL_REFUSED_STRICT =
     "M.R cannot build Tgt: its builder has no method for z\n" +

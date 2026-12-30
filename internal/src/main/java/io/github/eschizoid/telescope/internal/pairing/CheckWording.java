@@ -246,7 +246,7 @@ public final class CheckWording {
       couldNotMake(mapper, made) +
       ": " +
       said(place, reason) +
-      "\n\n    check(value), in place of map(value), gives every problem at once, each with its place"
+      "\n\n  check(value), in place of map(value), gives every problem at once, each with its place"
     );
   }
 

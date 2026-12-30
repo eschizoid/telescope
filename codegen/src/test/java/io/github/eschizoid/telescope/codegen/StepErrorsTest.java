@@ -190,9 +190,7 @@ class StepErrorsTest {
     assertEquals(
       "M.DAY cannot read deliverOn: ReceiptDay::number reads a ReceiptDay, the class the mapper fills\n" +
         "\n" +
-        "    .set(ReceiptDay::deliverOn).from(ReceiptDay::number)\n" +
-        "\n" +
-        "    Write  .set(ReceiptDay::deliverOn).from(Order::getNumber)",
+        "  WRITE  .set(ReceiptDay::deliverOn).from(Order::getNumber)",
       error.replace("\n  ", "\n")
     );
     final var offered = error.substring(error.indexOf("Write  ") + "Write  ".length()).strip();
@@ -238,13 +236,12 @@ class StepErrorsTest {
     assertEquals(1, refused.errors().size(), refused::errorMessages);
     final var error = refused.errors().getFirst().getMessage(Locale.ROOT);
     assertEquals(
-      "M.DAY cannot read from(Order::getNumber, UP) for deliverOn: UP is a Function, and a step is a method" +
-        " reference\n" +
+      "M.DAY cannot read from(Order::getNumber, UP) for deliverOn: UP is a Function, and a step is a method reference\n" +
         "\n" +
-        "    .set(ReceiptDay::deliverOn).from(Order::getNumber, UP)\n" +
-        "\n" +
-        "    Write  .set(ReceiptDay::deliverOn).from(o -> UP.apply(o.getNumber()))  one lambda that takes an Order\n" +
-        "    or     .set(ReceiptDay::deliverOn).from(Order::getNumber, …)           a method reference in place of UP",
+        "  WRITE  .set(ReceiptDay::deliverOn).from(o -> UP.apply(o.getNumber()))\n" +
+        "         one lambda that takes an Order\n" +
+        "  OR     .set(ReceiptDay::deliverOn).from(Order::getNumber, …)\n" +
+        "         a method reference in place of UP",
       error.replace("\n  ", "\n")
     );
     final var fixed = ProcessorHarness.compileFully(
@@ -289,9 +286,8 @@ class StepErrorsTest {
     assertEquals(
       "M.ITEM cannot call Pricing::margin for price: it takes a Checkout, and ITEM maps a CartItem\n" +
         "\n" +
-        "    .set(Item::price).fromService(Pricing::margin)\n" +
-        "\n" +
-        "    Write  .set(Item::price).fromService(Pricing::…)  a method of Pricing that takes a CartItem",
+        "  WRITE  .set(Item::price).fromService(Pricing::…)\n" +
+        "         a method of Pricing that takes a CartItem",
       refused.errors().getFirst().getMessage(Locale.ROOT).replace("\n  ", "\n")
     );
     final var right = ProcessorHarness.compileFully(

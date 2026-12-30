@@ -126,12 +126,11 @@ class ApplyProposalTest {
       ),
       "M.U cannot use S.n.c: N has no c\n" +
         "\n" +
-        "    S.n.c  String\n" +
-        "    N      has no c\n" +
-        "\n" +
-        "    Write  String c          in N, with its setter\n" +
-        "    or     .ignoring(NE::c)  read in your service\n" +
-        "    or     take c out of NE"
+        "  WRITE  String c\n" +
+        "         in N, with its setter\n" +
+        "  OR     .ignoring(NE::c)\n" +
+        "         read in your service\n" +
+        "  OR     take c out of NE"
     );
     works(
       program(
@@ -165,9 +164,10 @@ class ApplyProposalTest {
       ),
       "M.U cannot use S.n: protect(H::getN) says no change writes it\n" +
         "\n" +
-        "    Write  .ignoring(S::n)         nothing reads it\n" +
-        "    or     take n out of S\n" +
-        "    or     take it out of protect"
+        "  WRITE  .ignoring(S::n)\n" +
+        "         nothing reads it\n" +
+        "  OR     take n out of S\n" +
+        "  OR     take it out of protect"
     );
     works(
       program(
@@ -201,8 +201,9 @@ class ApplyProposalTest {
       program(PRICED, "apply(C.S.class).to(C.H.class)", "new H()", "new S(\"new\", new Money(\"10\"))"),
       "M.U cannot change H.price: Money is a record\n" +
         "\n" +
-        "    Write  .set(H::getPrice).from(S::price)  puts the Money that was sent in its place\n" +
-        "    or     take price out of S"
+        "  WRITE  .set(H::getPrice).from(S::price)\n" +
+        "         puts the Money that was sent in its place\n" +
+        "  OR     take price out of S"
     );
     works(
       program(
@@ -253,7 +254,8 @@ class ApplyProposalTest {
       broken,
       "M.U cannot use each for tags: its elements are String, and an updater changes a class of yours\n" +
         "\n" +
-        "    Write  take .each(H::getTags, M.TAG) out  tags is then replaced by the tags sent"
+        "  WRITE  take .each(H::getTags, M.TAG) out\n" +
+        "         tags is then replaced by the tags sent"
     );
     works(program(TAGGED, "apply(C.S.class).to(C.H.class)", "new H()", "new S(\"new\", List.of(\"x\"))"), "new [x]");
   }
@@ -296,10 +298,8 @@ class ApplyProposalTest {
       ),
       "M.U cannot write H.cart.lines: S.cart.lines holds LE, and H.cart.lines holds Line\n" +
         "\n" +
-        "    S.cart.lines  holds LE\n" +
-        "    H.cart.lines  holds Line\n" +
-        "\n" +
-        "    Write  …  the two of one class"
+        "  WRITE  …\n" +
+        "         the two of one class"
     );
     works(
       program(
@@ -335,9 +335,11 @@ class ApplyProposalTest {
       ),
       "M.U cannot write count: H has no setCount\n" +
         "\n" +
-        "    Write  .ignoring(S::count)              leaves H.count alone\n" +
-        "    or     public void setCount(int count)  in H\n" +
-        "    or     take count out of S"
+        "  WRITE  .ignoring(S::count)\n" +
+        "         leaves H.count alone\n" +
+        "  OR     public void setCount(int count)\n" +
+        "         in H\n" +
+        "  OR     take count out of S"
     );
     works(
       program(
@@ -402,11 +404,12 @@ class ApplyProposalTest {
       ),
       "M.U cannot write H.count: S.count is a LocalDate, and H.count is an int\n" +
         "\n" +
-        "    S.count  LocalDate\n" +
-        "    H.count  int\n" +
+        "  FIELD  TYPE  CHANGED BY\n" +
+        "  count  int   S.count, a LocalDate\n" +
         "\n" +
-        "    Write  .set(H::getCount).from(S::count, …)  a static method of yours that takes a LocalDate and gives an Integer\n" +
-        "    or     take count out of S"
+        "  WRITE  .set(H::getCount).from(S::count, …)\n" +
+        "         a static method of yours that takes a LocalDate and gives an Integer\n" +
+        "  OR     take count out of S"
     );
     works(
       program(
@@ -459,8 +462,10 @@ class ApplyProposalTest {
     final var words =
       "M.U cannot update H.lines: M.LINE has no matching(...), so nothing says which held Line a sent LE means\n" +
       "\n" +
-      "    Write  .matching(Line::getId)      in M.LINE\n" +
-      "    or     replace in place of update  it writes every element anew";
+      "  WRITE  .matching(Line::getId)\n" +
+      "         in M.LINE\n" +
+      "  OR     replace in place of update\n" +
+      "         it writes every element anew";
     assertEquals(words, ApplyColumns.run(columns.runtime, "fix.C", "update"));
     assertEquals(words, ApplyColumns.run(columns.generated, "fix.C", "update"));
     final var fixed = broken.replace(

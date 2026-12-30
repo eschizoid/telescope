@@ -1432,7 +1432,7 @@ class MapChainProcessorTest {
     assertEquals(
       "OrderMappers.STATUS cannot map Status.REFUNDED: it came after the mapper was generated\n" +
         "\n" +
-        "    Compile OrderMappers again, so the build says what REFUNDED becomes.",
+        "  Compile OrderMappers again, so the build says what REFUNDED becomes.",
       refused.getCause().getMessage()
     );
   }

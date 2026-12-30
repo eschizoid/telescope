@@ -238,7 +238,8 @@ class ApplyShapesTest {
     assertEquals(
       "LinesMappers.STUCK cannot write into Stuck.tags: it holds no collection; nothing was written\n" +
         "\n" +
-        "    Write  public void setTags(… tags)  a setter to give it one | [a]",
+        "  WRITE  public void setTags(… tags)\n" +
+        "         a setter to give it one | [a]",
       both("Lines", "stuck")
     );
   }

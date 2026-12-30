@@ -1617,17 +1617,15 @@ class ApplyMatrixTest {
       // elements are made first, and the set asked what it makes of them; it takes its elements
       // again where an order or a hash moved, and a clash is put back and refused.
       assertEquals(
-        "HomeMappers.RANKED could not change the Ranked: spots is not kept apart in spots: a new element equals" +
-          " one it holds | [1@1, 2@5]\n" +
+        "HomeMappers.RANKED could not change the Ranked: spots is not kept apart in spots: a new element equals one it holds | [1@1, 2@5]\n" +
           "ok [null@1, 1@3, 2@5]\n" +
-          "HomeMappers.VIEWED could not change the Viewed: spots is not kept apart in spots: a new element equals" +
-          " one it holds | [1@1, 2@5]\n" +
+          "HomeMappers.VIEWED could not change the Viewed: spots is not kept apart in spots: a new element equals one it holds | [1@1, 2@5]\n" +
           "ok [1:C, 2:B, null:D]\n" +
-          "HomeMappers.BIN could not change the Bin: codes is not kept apart in codes: this change makes two of" +
-          " its elements one | [1:A, 2:B]\n" +
+          "HomeMappers.BIN could not change the Bin: codes is not kept apart in codes: this change makes two of its elements one | [1:A, 2:B]\n" +
           "HomeMappers.DEEP cannot write into Deep.spots: its getter gives copies of the elements; nothing was written\n" +
           "\n" +
-          "    Write  …  a getter that gives the elements themselves | [1@1]\n" +
+          "  WRITE  …\n" +
+          "         a getter that gives the elements themselves | [1@1]\n" +
           "ok [1@1, null@3, 2@5]",
         ApplyColumns.run(loader, "structures.Structures", "selfDeciding")
       );

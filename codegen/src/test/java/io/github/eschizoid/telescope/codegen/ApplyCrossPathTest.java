@@ -199,8 +199,10 @@ class ApplyCrossPathTest {
     assertEquals(
       "OrderMappers.ORDER_CHANGES cannot update Order.lines: OrderMappers.ORDER_LINE has no matching(...), so nothing says which held OrderLine a sent LineEdit means\n" +
         "\n" +
-        "    Write  .matching(OrderLine::getId)  in OrderMappers.ORDER_LINE\n" +
-        "    or     replace in place of update   it writes every element anew | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
+        "  WRITE  .matching(OrderLine::getId)\n" +
+        "         in OrderMappers.ORDER_LINE\n" +
+        "  OR     replace in place of update\n" +
+        "         it writes every element anew | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
       both(unkeyed, "shop.Scenarios", "pinned")
     );
   }

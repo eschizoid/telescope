@@ -327,15 +327,16 @@ class ApplyConvertsTest {
       """
       Mappers.ORDER could not change the Order: 9 values are wrong
 
-          address.floor   not a number
-          address.kind    not one of HOME, WORK
-          lines[0].id     not a number
-          lines[1].qty    not a number
-          pets[rex].legs  not a number
-          prices          not a number
-          quantity        not a number
-          status          not one of NEW, DONE
-          tags            not a number
+        FIELD           REASON
+        address.floor   not a number
+        address.kind    not one of HOME, WORK
+        lines[0].id     not a number
+        lines[1].qty    not a number
+        pets[rex].legs  not a number
+        prices          not a number
+        quantity        not a number
+        status          not one of NEW, DONE
+        tags            not a number
       address.floor = not a number
       address.kind = not one of HOME, WORK
       lines[0].id = not a number
@@ -366,8 +367,9 @@ class ApplyConvertsTest {
       """
       Mappers.CHECKED_ORDER could not change the Order: 2 values are wrong
 
-          address.floor  not a floor of the building
-          address.kind   not a kind of address
+        FIELD          REASON
+        address.floor  not a floor of the building
+        address.kind   not a kind of address
       address.floor = not a floor of the building
       address.kind = not a kind of address
       unchanged true""",
@@ -388,8 +390,9 @@ class ApplyConvertsTest {
       """
       Mappers.CHECKED_ORDER could not change the Order: 2 values are wrong
 
-          address.floor  not a floor of the building
-          quantity       not a number
+        FIELD          REASON
+        address.floor  not a floor of the building
+        quantity       not a number
       address.floor = not a floor of the building
       quantity = not a number
       suppressed NullPointerException

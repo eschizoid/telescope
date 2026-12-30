@@ -57,8 +57,10 @@ class ComputedGetterTest {
     final var refusal =
       "M.R cannot write total: Order has no setTotal\n" +
       "\n" +
-      "    Write  mapStrict(OrderDto.class) … .ignoring(OrderDto::total)  leaves Order.total alone\n" +
-      "    or     public void setTotal(… total)                           in Order";
+      "  WRITE  mapStrict(OrderDto.class) … .ignoring(OrderDto::total)\n" +
+      "         leaves Order.total alone\n" +
+      "  OR     public void setTotal(… total)\n" +
+      "         in Order";
     assertEquals(
       List.of(refusal, refusal),
       both(
@@ -75,8 +77,10 @@ class ComputedGetterTest {
     final var refusal =
       "M.R cannot write total: Order has no setTotal\n" +
       "\n" +
-      "    Write  .ignoring(OrderDto::total)     leaves Order.total alone\n" +
-      "    or     public void setTotal(… total)  in Order";
+      "  WRITE  .ignoring(OrderDto::total)\n" +
+      "         leaves Order.total alone\n" +
+      "  OR     public void setTotal(… total)\n" +
+      "         in Order";
     assertEquals(
       List.of(refusal, refusal),
       both(
@@ -102,9 +106,11 @@ class ComputedGetterTest {
     final var refusal =
       "M.R cannot write total: Order has no setTotal\n" +
       "\n" +
-      "    Write  .ignoring(OrderDto::total)              leaves Order.total alone\n" +
-      "    or     public void setTotal(BigDecimal total)  in Order\n" +
-      "    or     take total out of OrderDto";
+      "  WRITE  .ignoring(OrderDto::total)\n" +
+      "         leaves Order.total alone\n" +
+      "  OR     public void setTotal(BigDecimal total)\n" +
+      "         in Order\n" +
+      "  OR     take total out of OrderDto";
     assertEquals(
       List.of(refusal, refusal),
       both(ORDER, "Updater<OrderDto, Order> R = apply(OrderDto.class).to(Order.class);", update)
@@ -139,7 +145,10 @@ class ComputedGetterTest {
   @DisplayName("a word writing a total nothing can write is refused, offering no ignoring")
   void aWordWritingItIsRefused() throws ReflectiveOperationException {
     final var refusal =
-      "M.R cannot write total: Order has no setTotal\n" + "\n" + "    Write  public void setTotal(… total)  in Order";
+      "M.R cannot write total: Order has no setTotal\n" +
+      "\n" +
+      "  WRITE  public void setTotal(… total)\n" +
+      "         in Order";
     assertEquals(
       List.of(refusal, refusal),
       both(
@@ -299,7 +308,7 @@ class ComputedGetterTest {
   @DisplayName("an adder and a collection the getter hands out are ways to write, so ignoring their source is refused")
   void anAdderOrALiveCollectionIsAWayToWrite() throws ReflectiveOperationException {
     final var refusal =
-      "M.R cannot ignore S.x: T.x is filled from it\n" + "\n" + "    Write  take S::x out of ignoring(...)";
+      "M.R cannot ignore S.x: T.x is filled from it\n" + "\n" + "  WRITE  take S::x out of ignoring(...)";
     for (final var shape : List.of(
       new String[] {
         "public record S(String id, java.util.List<String> x) {}",
@@ -354,7 +363,8 @@ class ComputedGetterTest {
       "public Co getB() { return b; } public void setB(final Co c) { b = c; } }",
     };
     final var run = "return \"\" + R.map(new S(new P(\"1\", \"V\"), new P(\"2\", \"W\")));";
-    final var setter = "M.R cannot write x: Co has no setX\n" + "\n" + "    Write  public void setX(… x)  in Co";
+    final var setter =
+      "M.R cannot write x: Co has no setX\n" + "\n" + "  WRITE  public void setX(… x)\n" + "         in Co";
     assertEquals(List.of(setter, setter), both(models, "Mapper<S, T> R = map(S.class).to(T.class);", run));
     final var refused =
       "M.R cannot ignore P.x: a property of its name is filled from it\n" +

@@ -456,9 +456,10 @@ class MapStrictTest {
     assertEquals(
       "error: Job.EVENT does not use phone: mapStrict(...) uses everything of Appointment\n" +
         "\n" +
-        "    Appointment.patient.phone  not used\n" +
+        "  NOT USED  Appointment.patient.phone\n" +
         "\n" +
-        "    Write  .ignoring(Patient::phone)  not used, on purpose",
+        "  WRITE  .ignoring(Patient::phone)\n" +
+        "         not used, on purpose",
       gained.generated()
     );
     assertEquals(seen, gained.runtime());

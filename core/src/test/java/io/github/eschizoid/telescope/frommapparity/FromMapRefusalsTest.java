@@ -272,10 +272,11 @@ class FromMapRefusalsTest {
         """
         Telescope.fromMap(ArrayRec.class) cannot read value: an array cannot be read from a map value
 
-            ArrayRec.value  String[]
+          FIELD  TYPE      COMES FROM
+          value  String[]  the value of "value"
 
-            Write  extract("value", ArrayRec::value, …)  a method of yours that takes the value of "value" and gives \
-        the String[]""",
+          WRITE  extract("value", ArrayRec::value, …)
+                 a method of yours that takes the value of "value" and gives the String[]""",
         refusal(ArrayRec.class)
       );
       assertEquals(
@@ -299,11 +300,13 @@ class FromMapRefusalsTest {
         """
         Telescope.fromMap(ArrayListRec.class) cannot read value: ArrayList is a class of its own for a list
 
-            ArrayListRec.value  ArrayList<String>
+          FIELD  TYPE               COMES FROM
+          value  ArrayList<String>  the value of "value"
 
-            Write  List<String> value                        in ArrayListRec
-            or     extract("value", ArrayListRec::value, …)  a method of yours that takes the value of "value" and \
-        gives the ArrayList<String>""",
+          WRITE  List<String> value
+                 in ArrayListRec
+          OR     extract("value", ArrayListRec::value, …)
+                 a method of yours that takes the value of "value" and gives the ArrayList<String>""",
         refusal(ArrayListRec.class)
       );
       assertEquals(reading(RawListRec.class, "a List with no element type cannot be read"), first(RawListRec.class));
@@ -377,10 +380,11 @@ class FromMapRefusalsTest {
         """
         Telescope.fromMap(ArrayBean.class) cannot read value: an array cannot be read from a map value
 
-            ArrayBean.value  String[]
+          FIELD  TYPE      COMES FROM
+          value  String[]  the value of "value"
 
-            Write  extract("value", ArrayBean::getValue, …)  a method of yours that takes the value of "value" and \
-        gives the String[]""",
+          WRITE  extract("value", ArrayBean::getValue, …)
+                 a method of yours that takes the value of "value" and gives the String[]""",
         assertThrows(IllegalArgumentException.class, () -> Telescope.fromMap(ArrayBean.class)).getMessage()
       );
     }

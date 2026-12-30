@@ -108,11 +108,13 @@ class ChainRulesTest {
     assertEquals(
       "Mappers.X cannot fill note: Order has no note\n" +
         "\n" +
-        "    Order      has no note\n" +
-        "    Gift.note  String\n" +
+        "  FIELD  TYPE    COMES FROM\n" +
+        "  note   String  nothing: Order has no note\n" +
         "\n" +
-        "    Write  .set(Gift::note).from(…)   the property of Order that holds it\n" +
-        "    or     .set(Gift::note).to(null)  left empty on purpose",
+        "  WRITE  .set(Gift::note).from(…)\n" +
+        "         the property of Order that holds it\n" +
+        "  OR     .set(Gift::note).to(null)\n" +
+        "         left empty on purpose",
       check(Order.class, Gift.class, List.of()).refusal()
     );
   }
@@ -137,12 +139,14 @@ class ChainRulesTest {
     assertEquals(
       "Mappers.X cannot fill lines.bin: Line has no bin\n" +
         "\n" +
-        "    Line       has no bin\n" +
-        "    Boxed.bin  String\n" +
+        "  FIELD      TYPE    COMES FROM\n" +
+        "  lines.bin  String  nothing: Line has no bin\n" +
         "\n" +
-        "    Write  .each(BoxList::lines, …)  a mapper of Line to Boxed that sets bin\n" +
-        "    or     String bin                in Line\n" +
-        "    or     take bin out of Boxed",
+        "  WRITE  .each(BoxList::lines, …)\n" +
+        "         a mapper of Line to Boxed that sets bin\n" +
+        "  OR     String bin\n" +
+        "         in Line\n" +
+        "  OR     take bin out of Boxed",
       check(Order.class, BoxList.class, List.of()).refusal()
     );
   }
@@ -171,12 +175,13 @@ class ChainRulesTest {
     assertEquals(
       "Mappers.X cannot choose a case for Card: it has every property of Masked and of Plain\n" +
         "\n" +
-        "    Card    last4, token\n" +
-        "    Masked  last4\n" +
-        "    Plain   last4\n" +
+        "  Card    last4, token\n" +
+        "  Masked  last4\n" +
+        "  Plain   last4\n" +
         "\n" +
-        "    Write  static Twice twice(Pay pay)          a method of yours that switches on Pay, named in from(…)\n" +
-        "    or     a property in Plain that Card lacks",
+        "  WRITE  static Twice twice(Pay pay)\n" +
+        "         a method of yours that switches on Pay, named in from(…)\n" +
+        "  OR     a property in Plain that Card lacks",
       check(Order.class, Ambiguous.class, List.of()).refusal()
     );
   }
@@ -187,12 +192,14 @@ class ChainRulesTest {
     assertEquals(
       "Mappers.X cannot map Card: no case of Elsewhere takes it\n" +
         "\n" +
-        "    Card  last4, token\n" +
-        "    Iban  iban          Card has no iban\n" +
+        "  Card  last4, token\n" +
+        "  Iban  iban          Card has no iban\n" +
         "\n" +
-        "    Write  String iban                          in Card\n" +
-        "    or     take iban out of Iban\n" +
-        "    or     static Elsewhere elsewhere(Pay pay)  a method of yours that switches on Pay, named in from(…)",
+        "  WRITE  String iban\n" +
+        "         in Card\n" +
+        "  OR     take iban out of Iban\n" +
+        "  OR     static Elsewhere elsewhere(Pay pay)\n" +
+        "         a method of yours that switches on Pay, named in from(…)",
       RULES.casePairs("Mappers.X", Pay.class, Elsewhere.class)
     );
   }
@@ -204,10 +211,11 @@ class ChainRulesTest {
     assertEquals(
       "Mappers.X fills note twice\n" +
         "\n" +
-        "    .set(Gift::note).from(…)\n" +
-        "    .set(Gift::note).to(…)\n" +
+        "  FIELD  COMES FROM\n" +
+        "  note   .set(Gift::note).from(…)\n" +
+        "  note   .set(Gift::note).to(…)\n" +
         "\n" +
-        "    Write  one of the two",
+        "  WRITE  one of the two",
       RULES.filledTwice(
         "Mappers.X",
         Gift.class,
@@ -235,10 +243,11 @@ class ChainRulesTest {
     assertEquals(
       "Mappers.X cannot fill note: Order has no note\n" +
         "\n" +
-        "    Order      has no note\n" +
-        "    Gift.note  String, filled by each(…, …)\n" +
+        "  FIELD  TYPE    COMES FROM\n" +
+        "  note   String  nothing: Order has no note\n" +
         "\n" +
-        "    Write  … note  in Order",
+        "  WRITE  … note\n" +
+        "         in Order",
       RULES.eachRefusal("Mappers.X", Order.class, Gift.class, "note", Line.class, PickLine.class)
     );
     assertEquals(
@@ -291,9 +300,8 @@ class ChainRulesTest {
     assertEquals(
       "M.X cannot use the mapper in from(...) for items: it takes a Line, and Raw.items is a List\n" +
         "\n" +
-        "    Raw.items  List\n" +
-        "\n" +
-        "    Write  .from(…, …)  a mapper that takes a List",
+        "  WRITE  .from(…, …)\n" +
+        "         a mapper that takes a List",
       RULES.wholeRefusal("M.X", Raw.class, PickList.class, "items", "lines", Line.class, PickLine.class)
     );
     // A mapper making List says nothing of what the list holds, whatever it takes.

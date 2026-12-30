@@ -92,10 +92,10 @@ class FromRefusalsTest {
       """
       M.A cannot check v: List::copyOf is generic, so Java does not say what it gives here, and v is a List<String>
 
-          .set(Tl::v).from(Row::li, List::copyOf)
-
-          Write  .set(Tl::v).from(…)       a static method of yours that takes a Row and gives the List<String>
-          or     .set(Tl::v).from(s -> …)  a lambda, which Java checks against the List<String>""",
+        WRITE  .set(Tl::v).from(…)
+               a static method of yours that takes a Row and gives the List<String>
+        OR     .set(Tl::v).from(s -> …)
+               a lambda, which Java checks against the List<String>""",
       refusal("  Mapper<Row, Tl> A = map(Row.class).to(Tl.class).set(Tl::v).from(Row::li, List::copyOf);")
     );
   }
@@ -121,9 +121,8 @@ class FromRefusalsTest {
       """
       M.A cannot fill v: Row::l gives a Long, and v is a short
 
-          .set(Ts::v).from(Row::l)
-
-          Write  .set(Ts::v).from(Row::l, …)  a method of yours that narrows a Long into a Short as you need""",
+        WRITE  .set(Ts::v).from(Row::l, …)
+               a method of yours that narrows a Long into a Short as you need""",
       refused
     );
   }

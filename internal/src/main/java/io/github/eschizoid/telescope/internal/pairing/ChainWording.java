@@ -424,7 +424,16 @@ public final class ChainWording {
         " does not name " +
         them;
     final var layout = RefusalLayout.of(head);
-    for (final var side : sides) layout.side(side.toArray(String[]::new));
+    // The source and the target side of one field are that field's row.
+    if (sides.size() == 2 && sides.get(0).size() == 2 && sides.get(1).size() == 2) {
+      final var read = sides.get(0);
+      final var written = sides.get(1);
+      layout.field(
+        fieldOf(written.get(0)),
+        written.get(1),
+        read.get(1).equals(written.get(1)) ? read.get(0) : read.get(0) + ", " + withArticle(read.get(1))
+      );
+    } else for (final var side : sides) layout.side(side.toArray(String[]::new));
     for (final var name : later)
       layout.side(name, "declared after " + chain + ": move it above, as " + chain + " holds it when declared");
     if (words.isEmpty()) return layout

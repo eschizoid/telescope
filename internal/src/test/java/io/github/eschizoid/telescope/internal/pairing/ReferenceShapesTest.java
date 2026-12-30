@@ -155,8 +155,10 @@ class ReferenceShapesTest {
     assertEquals(
       "Mappers.LINE cannot run without an EntityManager: OrderLine.product, a reference to Product by id calls it\n" +
         "\n" +
-        "    Write  inject Updater<LineDto, OrderLine>  with Spring or Quarkus, which give it its services\n" +
-        "    or     Mappers.LINE.with(entityManager)    anywhere else, as in a test: LINE calls an EntityManager",
+        "  WRITE  inject Updater<LineDto, OrderLine>\n" +
+        "         with Spring or Quarkus, which give it its services\n" +
+        "  OR     Mappers.LINE.with(entityManager)\n" +
+        "         anywhere else, as in a test: LINE calls an EntityManager",
       PairingMessages.serviceUnbound(
         "Mappers.LINE",
         "Updater<LineDto, OrderLine>",
