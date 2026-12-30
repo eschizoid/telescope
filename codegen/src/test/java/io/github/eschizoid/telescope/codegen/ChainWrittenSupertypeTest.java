@@ -34,12 +34,11 @@ import org.junit.jupiter.api.Test;
 /**
  * Chains that reach a class another processor writes in the first round only through a hand-written
  * class extending it. The telescope processor reads such a chain once the written class exists, a
- * round later, as it does a {@code @Bridge} field, so each chain compiles with every processor a
- * build finds and its generated mapper converts as the runtime path does, over the properties the
- * classes inherit. A supertype nothing writes, or one written only in the final round, is javac's
- * error alone, and a class file whose supertype is missing from the class path is refused on the
- * chain that reaches it, naming the supertype. Every case names its classes with a prefix of its
- * own.
+ * round later, so each chain compiles with every processor a build finds and its generated mapper
+ * converts as the runtime path does, over the properties the classes inherit. A supertype nothing
+ * writes, or one written only in the final round, is javac's error alone, and a class file whose
+ * supertype is missing from the class path is refused on the chain that reaches it, naming the
+ * supertype. Every case names its classes with a prefix of its own.
  *
  * <p>The cases of a sealed type a chain meets, and the builder that decides how a class is written,
  * count as classes the chain reaches. An {@code apply} chain waits by the same rule, and so does a

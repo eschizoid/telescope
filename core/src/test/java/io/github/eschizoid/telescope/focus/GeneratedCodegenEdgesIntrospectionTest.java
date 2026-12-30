@@ -10,11 +10,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Verifies the two codegen introspection edges beyond flat field navigation: a generated container
+ * Verifies the codegen introspection edges beyond flat field navigation: a generated container
  * step's {@code each()} records a single {@code Traverse} (matching a hand-written {@code
- * .each(...)}), and a bridge composed with a {@code Bridge} node recorded through {@code hop}
- * explains and traces through it. Uses the generated navigator for the {@code @Focus FocusTeam}
- * (with a {@code List<FocusPerson>}) and the bridge of {@code @Bridge(FocusDto) FocusEntity}.
+ * .each(...)}), and a generated {@code @BeanFocus} navigator records property-named {@code Focus}
+ * hops and traces through them. Uses the generated navigators for the {@code @Focus FocusTeam}
+ * (with a {@code List<FocusPerson>}) and the {@code @BeanFocus FocusSetterBean}.
  */
 class GeneratedCodegenEdgesIntrospectionTest {
 

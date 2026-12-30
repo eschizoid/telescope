@@ -3783,11 +3783,9 @@ class CrossPathCorpusTest {
       rows.add(new ViaContainer("a Map property's values, " + kind, "children={k=ChDto:A}"));
     }
     rows.add(new ViaContainer("a List property both sides type by a variable", "children=[ChDto:A]"));
-    // A mapper class that also converts the whole list keeps converting the whole property on the
-    // generated path, as it did before element mappers were lifted. A runtime via row's
-    // TwoWayMapper has
-    // one pair of classes and no overloads, so it can only express the element methods, which it
-    // lifts: the two paths are owed different results, and each holds its own.
+    // A mapper class that also converts the whole list converts the whole property on the generated
+    // path; the runtime path, which reads one pair of classes and no overloads, lifts the element
+    // methods: the two paths are owed different results, and each holds its own.
     for (final var generic : List.of(false, true)) {
       rows.add(
         new ViaContainer(
@@ -3901,7 +3899,8 @@ class CrossPathCorpusTest {
     // A String gives Comparable its own type, so it is never a
     // Comparable<Integer>, though it is a Comparable.
     new ViaNeverFits("a String property, to a class whose forward takes a Comparable of another type"),
-    // A two-way mapper calls the class's backward, which no Integer can be handed.
+    // The class's backward takes no Integer, and a chain, which converts forward, never calls
+    // it.
     new ViaNeverFits("an Integer target, to a class whose backward takes a Comparable of another type"),
     // Containers of two kinds are not lifted over, so the class's methods are
     // handed each whole property, which they cannot take.
@@ -4004,10 +4003,8 @@ class CrossPathCorpusTest {
   );
 
   /**
-   * A member a {@code via} row's result is written through: its declaration, with {@code %1$s} the
-   * class's name and {@code %2$s} the property's type, the accessor a row names it by, and whether
-   * the runtime writes the result into a bean already built, through {@code TwoWayMapper.into},
-   * which is the forward conversion's result written through the bean's setters.
+   * A member a conversion's result is written through: its declaration, with {@code %1$s} the
+   * class's name and {@code %2$s} the property's type, and the accessor a step names it by.
    */
   private enum ResultMember {
     RECORD("public record %1$s(%2$s v) {\n" + "  public static %1$s sample() { return new %1$s(%3$s); }\n}\n", "v"),

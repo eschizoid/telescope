@@ -19,10 +19,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A mapper onto a bean built through a constructor whose parameter names a {@code -g} build keeps
- * in the local variable table and nowhere else, declared as a {@code mapperForward} and as a chain.
- * On the JVM the mapper reads them from the class's bytes and converts. A native image has no class
- * bytes, and this suite also runs with the image flag set, so there the same mapper refuses and
- * says how to keep the names.
+ * in the local variable table and nowhere else, declared as a chain. On the JVM the mapper reads
+ * them from the class's bytes and converts. A native image has no class bytes, and this suite also
+ * runs with the image flag set, so there the same mapper refuses and says how to keep the names.
  */
 class ConstructorDebugNamesTest {
 
