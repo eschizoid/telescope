@@ -22,6 +22,7 @@ import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
 import io.github.eschizoid.telescope.internal.pairing.FixedFit;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedProperties;
+import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.KeptNames;
 import io.github.eschizoid.telescope.internal.pairing.Ordering;
 import io.github.eschizoid.telescope.internal.pairing.PairDecision;
@@ -1388,6 +1389,12 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       return;
     }
     final var parsed = (ChainReader.Parsed) read;
+    if (parsed.mapAll() != null && parsed.source() != null) chainIgnoring.put(
+      key,
+      parsed.mapAll().all()
+        ? new ChainIgnoring(parsed.mapAll().excepted(), "", new HashSet<>())
+        : new ChainIgnoring(List.of(), "mapStrict(" + parsed.source().getSimpleName() + ".class) … ", new HashSet<>())
+    );
     if (parsed.source() != null && parsed.target() != null) {
       final var readFrom = new HashMap<String, String>();
       parsed.renames().forEach((sourceName, targetName) -> readFrom.put(targetName, sourceName));
@@ -1406,6 +1413,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         .namesTaken(fields::contains)
         .inClass(processingEnv.getElementUtils().getBinaryName(carrier).toString())
         .withEntities(mirrorLinks().entities())
+        .ignoring(parsed.mapAll() != null && parsed.mapAll().all() ? parsed.mapAll().excepted() : List.of())
         .check(
           label,
           parsed.source().asType(),
@@ -1430,6 +1438,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       }
       for (final var note : checked.notes())
         processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE, note, field);
+      final var ignoring = chainIgnoring.get(key);
+      if (ignoring != null) ignoring.writtenFrom().addAll(checked.writtenFrom());
       namedByEach.addAll(parsed.eachNamed());
       for (final var note : checked.elementNotes()) {
         elementNotes.add(new ElementNote(field, carrier.getQualifiedName() + "#" + field.getSimpleName(), note));
@@ -1887,6 +1897,49 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   /** The chain field, as {@code Carrier#FIELD}, whose own pair is being planned, or null. */
   private String fieldOrigin;
 
+  /**
+   * What a chain's {@code ignoring} names, for a {@code mapStrict} chain; what comes before the
+   * {@code .ignoring(...)} a refusal of it offers, nothing on a {@code mapStrict} and the chain
+   * written as one on a plain {@code map}; and the source properties, as {@code OrderDto.total},
+   * its check found filling a property the target can write, whose {@code ignoring} is not offered.
+   */
+  private record ChainIgnoring(List<IgnoringRules.Named<TypeMirror>> named, String from, Set<String> writtenFrom) {}
+
+  /** Each chain field's {@code ignoring}, by {@code Carrier#FIELD}. */
+  private final Map<String, ChainIgnoring> chainIgnoring = new HashMap<>();
+
+  /** The {@code ignoring} of the chain a refusal made now belongs to, or null. */
+  private ChainIgnoring ignoringNow() {
+    final var origin = refusalOrigin();
+    return origin == null ? null : chainIgnoring.get(origin);
+  }
+
+  /**
+   * Whether {@code name} of {@code target} is left alone at the pair of {@code source} and {@code
+   * target}: the target has no way to write it, and the chain's {@code ignoring} names the source's
+   * property of its name.
+   */
+  private boolean leftAlone(final TypeElement source, final TypeElement target, final String name) {
+    final var ignoring = ignoringNow();
+    if (ignoring == null || ignoring.named().isEmpty()) return false;
+    final var rules = new IgnoringRules<>(mirrorProps());
+    return (
+      rules.cannotBeWritten(
+        target.asType(),
+        name,
+        (type, property) ->
+          processingEnv.getTypeUtils().asElement(type) instanceof TypeElement owner && noWriteMember(owner, property)
+      ) &&
+      rules.names(ignoring.named(), source.asType(), name)
+    );
+  }
+
+  /**
+   * The source property each target property of the pair being built reads by name, as {@code
+   * OrderDto::total}, by the target property's name; null outside a build.
+   */
+  private Map<String, String> readByName;
+
   /** The source property the refusal being reported is about, or null. */
   private String refusedProperty;
 
@@ -1921,7 +1974,14 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var rows = new ChainReader(processingEnv, trees).writtenBy(this::writtenParameter);
     final var row = refusedProperty == null || fieldOrigin == null ? null : rows.rowReading(field, refusedProperty);
     final var call = row != null ? row : rows.initializerCall(field);
-    final var text = ChainWording.inChainWords(chainLabel(), message);
+    final var ignoring = ignoringNow();
+    final var text = ChainWording.inChainWords(
+      chainLabel(),
+      message,
+      null,
+      ignoring == null ? null : ignoring.from(),
+      ignoring == null ? Set.of() : ignoring.writtenFrom()
+    );
     if (call == null) super.error(field, text);
     else errorAt(trees, field, call, text);
   }
@@ -2167,7 +2227,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         // A target property a word of a chain fills takes no source property of its name.
         final var filledByWord =
           chainFields.contains(fieldOrigin) && !renames.containsKey(sf.name()) && wordFilled.contains(sf.name());
-        if (!targetFieldNames.contains(mappedTarget) || taken.contains(sf.name()) || filledByWord) {
+        // A target property nothing can write, whose source namesake the chain's ignoring names,
+        // is left alone, and the source property read by nothing.
+        final var alone = !renames.containsKey(sf.name()) && leftAlone(source, target, mappedTarget);
+        if (!targetFieldNames.contains(mappedTarget) || taken.contains(sf.name()) || filledByWord || alone) {
           effectiveDrops.add(sf.name());
         }
       }
@@ -2541,6 +2604,21 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     // A chain converts the properties of one name first and the words after them, as the runtime
     // path does, so of two refusals in one value both paths name the same one.
     wordFilled = unwalkedTarget;
+    final var byNameReads = new HashMap<String, String>();
+    for (final var sf : sourceFields) {
+      if (effectiveDrops.contains(sf.name()) || renames.containsKey(sf.name())) continue;
+      byNameReads.put(
+        sf.name(),
+        source.getSimpleName() +
+          "::" +
+          ChainWording.accessor(
+            sf.name(),
+            source.getKind() == ElementKind.RECORD,
+            sf.type().getKind() == TypeKind.BOOLEAN
+          )
+      );
+    }
+    readByName = byNameReads;
     final String builtForward;
     try {
       builtForward = buildExpr(
@@ -2558,6 +2636,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       );
     } finally {
       wordFilled = null;
+      readByName = null;
     }
     if (builtForward == null) return;
     final var forwardBody = pointingBack(withPrelude(forwardLocals, builtForward), linked.forwardPointBack());
@@ -8349,13 +8428,15 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     if (!types.isAssignable(sourceType, mapped) && !types.isAssignable(mapped, sourceType)) {
       return ReadsAll.Reads.none();
     }
-    final var checked = new ChainRules<>(props).check(
-      ChainReader.chainKey(field),
-      named.source().asType(),
-      named.target().asType(),
-      named.chain(),
-      (type, property) -> types.asElement(type) instanceof TypeElement owner && noWriteMember(owner, property)
-    );
+    final var checked = new ChainRules<>(props)
+      .ignoring(named.mapAll().all() ? named.mapAll().excepted() : List.of())
+      .check(
+        ChainReader.chainKey(field),
+        named.source().asType(),
+        named.target().asType(),
+        named.chain(),
+        (type, property) -> types.asElement(type) instanceof TypeElement owner && noWriteMember(owner, property)
+      );
     var reads = checked
       .byName()
       .and(
@@ -9108,7 +9189,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
                     to.getSimpleName().toString()
                   )
                 : pairTarget != null
-                  ? settersDropMessage(annotationSite, pairTarget, to, f.name())
+                  ? settersDropMessage(
+                      annotationSite,
+                      pairTarget,
+                      to,
+                      f.name(),
+                      to == pairTarget && readByName != null ? readByName.get(f.name()) : null
+                    )
                   : toFq + " has a no-arg constructor but no setter for '" + f.name() + "'"
             );
             return null;
@@ -10020,13 +10107,15 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final TypeElement source,
     final TypeElement target,
     final TypeElement side,
-    final String property
+    final String property,
+    final String read
   ) {
     return PairingMessages.beanPropertyUnwritable(
       source.getSimpleName().toString(),
       target.getSimpleName().toString(),
       side.getSimpleName().toString(),
-      property
+      property,
+      read
     );
   }
 

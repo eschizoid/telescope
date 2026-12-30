@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiPredicate;
 
 /**
  * What a mapper's {@code ignoring(...)} may name: a property of a class its source reaches, at any
@@ -78,6 +79,37 @@ public final class IgnoringRules<T> {
       }
     }
     return null;
+  }
+
+  /**
+   * Whether {@code named}, what an {@code ignoring} names, holds {@code property} of {@code owner}:
+   * named on {@code owner} or on a class it extends.
+   */
+  public boolean names(final List<Named<T>> named, final T owner, final String property) {
+    final var raw = props.rawType(owner);
+    for (final var each : named) {
+      if (each.property().equals(property) && props.isAssignable(raw, props.rawType(each.owner()))) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether property {@code name} of {@code target} cannot be written, so an {@code ignoring} of
+   * its source namesake may leave it alone: no setter, constructor parameter or builder method
+   * writes it, which {@code noWriteMember} answers, and it holds no collection or map, which a
+   * mapper writes through an adder or into the one its getter hands out.
+   */
+  public boolean cannotBeWritten(final T target, final String name, final BiPredicate<T, String> noWriteMember) {
+    if (!noWriteMember.test(target, name)) return false;
+    for (final var property : props.properties(props.rawType(target))) {
+      if (!property.name().equals(name)) continue;
+      final var held = props.rawType(property.member());
+      return (
+        !props.isSubtypeOf(held, PropertySystem.WellKnown.COLLECTION) &&
+        !props.isSubtypeOf(held, PropertySystem.WellKnown.MAP)
+      );
+    }
+    return true;
   }
 
   /** Whether {@code owner} has a property named {@code property}. */

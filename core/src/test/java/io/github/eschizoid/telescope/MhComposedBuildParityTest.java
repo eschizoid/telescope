@@ -412,18 +412,30 @@ final class MhComposedBuildParityTest {
 
   @Test
   @DisplayName(
-    "a slot the source fills and no writer takes is refused by both leaves before either reads it, so a throwing getter behind it is not called"
+    "a slot the source fills and no writer takes is refused by both leaves, and once ignoring names it neither reads the throwing getter behind it"
   )
-  void aSlotNoWriterTakesIsRefusedBeforeItIsRead() {
+  void aSlotNoWriterTakesIsRefusedUntilIgnored() {
     final var src = new ThrowingSrc();
     src.setI(3);
     src.setStr("ab");
-    diffForward("ThrowingSrc→ComputedBuilt", () -> Telescope.map(ThrowingSrc.class).to(ComputedBuilt.class).map(src));
     System.clearProperty(MhIso.DISABLE_PROPERTY);
-    final var refused = assertThrows(IllegalStateException.class, () ->
+    final var composed = assertThrows(IllegalStateException.class, () ->
       Telescope.map(ThrowingSrc.class).to(ComputedBuilt.class).map(src)
     );
-    assertTrue(refused.getMessage().contains("its builder has no method for upper"), refused::getMessage);
+    System.setProperty(MhIso.DISABLE_PROPERTY, "true");
+    final var array = assertThrows(IllegalStateException.class, () ->
+      Telescope.map(ThrowingSrc.class).to(ComputedBuilt.class).map(src)
+    );
+    assertEquals(composed.getMessage(), array.getMessage());
+    assertTrue(composed.getMessage().contains("its builder has no method for upper"), composed::getMessage);
+    diffForward("ThrowingSrc→ComputedBuilt", () ->
+      Telescope.mapStrict(ThrowingSrc.class).to(ComputedBuilt.class).ignoring(ThrowingSrc::getUpper).map(src)
+    );
+    System.clearProperty(MhIso.DISABLE_PROPERTY);
+    assertEquals(
+      "AB",
+      Telescope.mapStrict(ThrowingSrc.class).to(ComputedBuilt.class).ignoring(ThrowingSrc::getUpper).map(src).getUpper()
+    );
     assertTrue(divergences.isEmpty(), () -> String.join("\n", divergences));
   }
 

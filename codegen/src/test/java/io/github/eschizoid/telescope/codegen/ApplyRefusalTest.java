@@ -129,7 +129,8 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot write total: Order has no setTotal
 
-          Write  public void setTotal(String total)  in Order
+          Write  .ignoring(OrderChanges::total)      Order works it out itself
+          or     public void setTotal(String total)  in Order
           or     take total out of OrderChanges""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
@@ -405,7 +406,8 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot use OrderChanges.note: protect(Order::getNote) says no change writes it
 
-          Write  take note out of OrderChanges
+          Write  .ignoring(OrderChanges::note)  nothing reads it
+          or     take note out of OrderChanges
           or     take it out of protect""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getNote);",

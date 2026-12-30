@@ -10,12 +10,14 @@ import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.conversion.Traced;
 import io.github.eschizoid.telescope.conversion.Updater;
+import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.Columns;
 import io.github.eschizoid.telescope.internal.pairing.ContainerView;
+import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.PairDecision;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingRules;
@@ -417,7 +419,7 @@ final class Explaining {
     final var source = chain.source();
     final var target = chain.target();
     if (target.isEnum() && source.isEnum()) return constantLines(chain, context);
-    final var pairs = new HashSet<String>();
+    final var pairs = new Listed(chain.readsAll() ? chain.exceptNamed() : List.of());
     pairs.add(key(source, target));
     final var lines = new ArrayList<Line>();
     if (PAIRING.decidePair(source, target, "") instanceof PairDecision.DispatchCases<Type>) {
@@ -437,7 +439,7 @@ final class Explaining {
         }
         if (word instanceof ChainWord.EachOf) read.add(property);
       }
-      final var byName = matched(source, target, read, claimed);
+      final var byName = matched(source, target, read, claimed, pairs);
       final var sourceProperties = byName(source);
       for (final var property : declared(target)) {
         final var word = words.get(property.name());
@@ -1039,7 +1041,7 @@ final class Explaining {
       return;
     }
     try {
-      final var byName = matched(source, target, Set.of(), Set.of());
+      final var byName = matched(source, target, Set.of(), Set.of(), pairs);
       final var sourceProperties = byName(source);
       final var lines = new ArrayList<Line>();
       for (final var property : declared(target)) {
@@ -1103,19 +1105,61 @@ final class Explaining {
 
   /**
    * The properties of {@code target} filled by name from {@code source}: those of one name, less
-   * the targets {@code claimed} and the sources {@code read} by a word of their own.
+   * the targets {@code claimed} and the sources {@code read} by a word of their own, and those
+   * {@code pairs} says the chain leaves alone.
    */
   private static Set<String> matched(
     final Type source,
     final Type target,
     final Set<String> read,
-    final Set<String> claimed
+    final Set<String> claimed,
+    final Set<String> pairs
   ) {
     final var sources = new ArrayList<String>();
     for (final var property : PROPS.properties(source)) sources.add(property.name());
     final var targets = new ArrayList<String>();
     for (final var property : PROPS.properties(target)) targets.add(property.name());
-    return new HashSet<>(PairingRules.matchFields(sources, targets, read, claimed).matched());
+    return new HashSet<>(
+      PairingRules.matchFields(
+        sources,
+        targets,
+        read,
+        claimed,
+        name -> pairs instanceof Listed listed && listed.leftAlone(source, target, name)
+      ).matched()
+    );
+  }
+
+  /**
+   * The pairs an explanation has listed, by {@link #key}, and the source properties its {@code
+   * mapStrict} chain's {@code ignoring} names, whose target namesake is left alone where nothing
+   * can write it.
+   */
+  private static final class Listed extends HashSet<String> {
+
+    private static final long serialVersionUID = 1L;
+
+    private final transient List<IgnoringRules.Named<Type>> ignored;
+
+    Listed(final List<IgnoringRules.Named<Type>> ignored) {
+      this.ignored = ignored;
+    }
+
+    /**
+     * Whether {@code name} of {@code target} is left alone at the pair of {@code source} and it.
+     */
+    boolean leftAlone(final Type source, final Type target, final String name) {
+      if (ignored.isEmpty()) return false;
+      final var ignoring = new IgnoringRules<>(PROPS);
+      return (
+        ignoring.cannotBeWritten(
+          target,
+          name,
+          (owner, property) -> PROPS.rawType(owner) instanceof Class<?> held && Beans.noWriteMember(held, property)
+        ) &&
+        ignoring.names(ignored, source, name)
+      );
+    }
   }
 
   // ---------------------------------------------------------------- words
