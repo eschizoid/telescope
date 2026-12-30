@@ -541,13 +541,14 @@ OrderMappers.STATUS cannot map Status.REFUNDED: StatusView has no REFUNDED
 **A sealed case that fits two cases.** Give `Card` an `email` and it has every field of both views:
 
 ```text
-OrderMappers.RECEIPT cannot choose a case for Card: it fits both CardView and PayPalView
+OrderMappers.RECEIPT cannot choose a case for Card: it has every property of CardView and of PayPalView
 
     Card        last4, email
     CardView    last4
     PayPalView  email
 
-    Write  a property in PayPalView that Card lacks
+    Write  static PaymentView paymentView(Payment payment)  a method of yours that switches on Payment, named in from(…)
+    or     a property in PayPalView that Card lacks
 ```
 
 **A sealed case that fits none.** Give `PayPalView` a `payerId` that `PayPal` does not have:
@@ -559,7 +560,9 @@ OrderMappers.RECEIPT cannot map PayPal: no case of PaymentView takes it
     CardView    last4           PayPal has no last4
     PayPalView  email, payerId  PayPal has no payerId
 
-    Write  String payerId  in PayPal
+    Write  String payerId                                   in PayPal
+    or     take payerId out of PayPalView
+    or     static PaymentView paymentView(Payment payment)  a method of yours that switches on Payment, named in from(…)
 ```
 
 **A case another mapper maps with words.** A mapper between two sealed interfaces converts each case by name, so a

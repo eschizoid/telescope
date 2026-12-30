@@ -218,7 +218,18 @@ public final class ChainRules<T> {
     final var named = new HashSet<String>();
     for (final var word : words) {
       for (final var constant : word.sources()) {
-        if (!named.add(constant)) return ChainWording.constantTwice(field, props.simpleName(source), constant);
+        if (!named.add(constant)) {
+          final var lines = new ArrayList<String>();
+          for (final var each : words) {
+            if (!each.sources().contains(constant)) continue;
+            final var from = new ArrayList<String>();
+            for (final var sent : each.sources()) from.add(props.simpleName(source) + "." + sent);
+            lines.add(
+              ".set(" + props.simpleName(target) + "." + each.target() + ").from(" + String.join(", ", from) + ")"
+            );
+          }
+          return ChainWording.constantTwice(field, props.simpleName(source), constant, lines);
+        }
       }
     }
     final var targetConstants = new HashSet<>(props.enumConstants(target));
@@ -308,13 +319,29 @@ public final class ChainRules<T> {
         for (final var property : shownOrder(closest)) {
           if (fewest.contains(property.name())) declarations.add(shown(property.declared()) + " " + property.name());
         }
-        return ChainWording.caseUnpaired(field, props.simpleName(targetRoot), shape, shapes, missing, declarations);
+        return ChainWording.caseUnpaired(
+          field,
+          props.simpleName(sourceRoot),
+          props.simpleName(targetRoot),
+          shape,
+          shapes,
+          missing,
+          declarations,
+          props.simpleName(closest),
+          fewest
+        );
       }
       final var ordered = new ArrayList<>(qualifying);
       ordered.sort((a, b) -> Integer.compare(props.properties(b).size(), props.properties(a).size()));
       final var candidates = new ArrayList<ChainWording.CaseShape>();
       for (final var candidate : ordered) candidates.add(caseShape(candidate));
-      return ChainWording.caseAmbiguous(field, shape, candidates);
+      return ChainWording.caseAmbiguous(
+        field,
+        props.simpleName(sourceRoot),
+        props.simpleName(targetRoot),
+        shape,
+        candidates
+      );
     }
     return List.copyOf(pairs);
   }
@@ -2536,7 +2563,8 @@ public final class ChainRules<T> {
       variables(props.rawType(source), declaredOf(source, read), props.rawType(target), declaredOf(target, written)),
       entry == null ? "" : placeBelow(entry, props.rawType(target)),
       outer(entry),
-      cases == null ? null : List.copyOf(cases)
+      cases == null ? null : List.copyOf(cases),
+      props.isInterfaceType(writtenClass) && !props.isSealedInterfaceType(writtenClass)
     );
   }
 

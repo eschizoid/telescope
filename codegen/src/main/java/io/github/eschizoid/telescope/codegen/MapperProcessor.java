@@ -840,7 +840,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
               type,
               field,
               Diagnostic.Kind.NOTE,
-              ChainWording.namelessParameter(label, nameless.parameter(), nameless.type(), nameless.all()),
+              ChainWording.namelessParameter(label, nameless.parameter(), nameless.type()),
               nameless.parameter() + " has no type Java can name"
             );
             continue;
@@ -1719,7 +1719,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         }
         continue;
       }
-      super.error(field, ChainWording.namedMapperLastRound(label, String.join(", ", entry.getValue())));
+      final var first = fieldPairs.get(entry.getValue().getFirst());
+      super.error(
+        field,
+        ChainWording.namedMapperLastRound(
+          label,
+          String.join(", ", entry.getValue()),
+          first == null ? ChainWording.UNKNOWN : first.sourceFq().substring(first.sourceFq().lastIndexOf('.') + 1),
+          first == null ? ChainWording.UNKNOWN : first.targetFq().substring(first.targetFq().lastIndexOf('.') + 1)
+        )
+      );
     }
     finalRoundAwaits.clear();
   }

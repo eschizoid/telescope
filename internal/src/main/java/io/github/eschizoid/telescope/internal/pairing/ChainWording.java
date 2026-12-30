@@ -247,11 +247,14 @@ public final class ChainWording {
    */
   public static String caseUnpaired(
     final String field,
+    final String source,
     final String target,
     final CaseShape sourceCase,
     final List<CaseShape> targetCases,
     final List<List<String>> missing,
-    final List<String> declarations
+    final List<String> declarations,
+    final String closest,
+    final List<String> lacking
   ) {
     final var layout = RefusalLayout.of(
       field + " cannot map " + sourceCase.name() + ": no case of " + target + " takes it"
@@ -260,7 +263,31 @@ public final class ChainWording {
       final var each = targetCases.get(i);
       layout.side(each.name(), each.listed(), sourceCase.name() + " has no " + listed(missing.get(i)));
     }
-    return layout.write(String.join(", ", declarations), "in " + sourceCase.name()).text();
+    return layout
+      .write(String.join(", ", declarations), "in " + sourceCase.name())
+      .write("take " + listed(lacking) + " out of " + closest, "")
+      .write(switchOn(source, target), "a method of yours that switches on " + source + ", named in from(" + UNKNOWN + ")")
+      .text();
+  }
+
+  /**
+   * The head of a method of the reader's that switches on the sealed {@code source} and gives a
+   * {@code target}, as {@code static PaymentView paymentView(Payment payment)}.
+   */
+  private static String switchOn(final String source, final String target) {
+    return (
+      "static " +
+      target +
+      " " +
+      Character.toLowerCase(target.charAt(0)) +
+      target.substring(1) +
+      "(" +
+      source +
+      " " +
+      Character.toLowerCase(source.charAt(0)) +
+      source.substring(1) +
+      ")"
+    );
   }
 
   /**
@@ -268,20 +295,24 @@ public final class ChainWording {
    * the target, {@code candidates}, the first of which has the most properties: each of the others
    * needs a property the source case lacks for it to become the first.
    */
-  public static String caseAmbiguous(final String field, final CaseShape sourceCase, final List<CaseShape> candidates) {
+  public static String caseAmbiguous(
+    final String field,
+    final String source,
+    final String target,
+    final CaseShape sourceCase,
+    final List<CaseShape> candidates
+  ) {
     final var names = new ArrayList<String>(candidates.size());
     for (final var candidate : candidates) names.add(candidate.name());
+    final var of = new ArrayList<String>(names.size());
+    for (final var name : names) of.add("of " + name);
     final var layout = RefusalLayout.of(
-      field +
-        " cannot choose a case for " +
-        sourceCase.name() +
-        ": it fits " +
-        (candidates.size() == 2 ? "both " : "") +
-        listed(names)
+      field + " cannot choose a case for " + sourceCase.name() + ": it has every property " + listed(of)
     ).side(sourceCase.name(), sourceCase.listed());
     for (final var candidate : candidates) layout.side(candidate.name(), candidate.listed());
     final var others = names.subList(1, names.size());
     return layout
+      .write(switchOn(source, target), "a method of yours that switches on " + source + ", named in from(" + UNKNOWN + ")")
       .write(
         "a property " +
           (others.size() == 1 ? "in " : "in each of ") +
@@ -307,31 +338,25 @@ public final class ChainWording {
     final List<String> others
   ) {
     final var named = String.join(" and ", others);
-    return (
+    final var self = field.contains(".") ? field.substring(field.lastIndexOf('.') + 1) : field;
+    final var variable = Character.toLowerCase(sourceCase.charAt(0)) + sourceCase.substring(1);
+    return RefusalLayout.of(
       field +
-      ": " +
-      field +
-      " maps " +
-      sourceCase +
-      " of " +
-      sourceRoot +
-      " to " +
-      targetCase +
-      " by name, and " +
-      named +
-      " maps " +
-      sourceCase +
-      " too, with words " +
-      field +
-      " does not run\n  Write a method whose switch hands each case of " +
-      sourceRoot +
-      " to its own mapper, " +
-      others.getFirst() +
-      " for " +
-      sourceCase +
-      ", or take the words off " +
-      named
-    );
+        " cannot map " +
+        sourceCase +
+        ": it would match " +
+        sourceCase +
+        " to " +
+        targetCase +
+        " by name and never use " +
+        named
+    )
+      .write(
+        "case " + sourceCase + " " + variable + " -> " + others.getFirst() + ".map(" + variable + ");",
+        "in a method of yours that switches on " + sourceRoot + ", used in place of " + self
+      )
+      .write("take the set(...) lines out of " + named, self + " then maps " + sourceCase + " by name")
+      .text();
   }
 
   /**
@@ -479,10 +504,13 @@ public final class ChainWording {
     final var privateOnly = ONLY_PRIVATE_FIELDS.matcher(unled);
     if (privateOnly.lookingAt()) {
       final var bean = simple(privateOnly.group(1));
-      return RefusalLayout.of(field + " cannot build " + bean + ": telescope writes no private field")
-        .side(bean, "a constructor taking nothing, and no setter, builder() or constructor of its properties")
-        .write("public void set" + UNKNOWN + "(" + UNKNOWN + ")", "in " + bean + ", for each property")
-        .write("public static " + UNKNOWN + " builder()", "in " + bean)
+      return RefusalLayout.of(
+        field +
+          " cannot make " +
+          withArticle(bean) +
+          ": it has no setter, no builder and no constructor that takes its properties"
+      )
+        .write("public " + bean + "(" + UNKNOWN + ")", "its parameters named after its properties")
         .text();
     }
     return named(field, unled);
@@ -494,27 +522,41 @@ public final class ChainWording {
    * where it is null: the class that writes it raw gives it the arguments.
    */
   private static String rawRefusal(final String field, final String filled, final String raw, final TypesAt at) {
-    final var layout = RefusalLayout.of(
-      field +
-        " cannot fill " +
-        filled +
-        ": " +
-        raw +
-        " is written without <" +
-        UNKNOWN +
-        ">, so nothing says what it holds"
-    );
     final var given = raw + "<" + UNKNOWN + ">";
-    if (at == null) return layout.write(given, "where " + raw + " is written").text();
-    layout.side(at.source() + "." + at.read(), at.sourceType()).side(at.target() + "." + at.written(), at.targetType());
+    if (at == null) return RefusalLayout.of(
+      field + " cannot fill " + filled + ": " + raw + " is written without <" + UNKNOWN + ">, so nothing says what it holds"
+    )
+      .write(given, "where " + raw + " is written")
+      .text();
     // The side written raw is the one naming the class without arguments: where both sides name it,
     // the one written without <...>.
     final var bare = raw.replaceAll("<.*", "");
     final var sourceNames = at.sourceType().replaceAll("<.*", "").equals(bare);
     final var targetNames = at.targetType().replaceAll("<.*", "").equals(bare);
     final var sourceRaw = sourceNames && targetNames ? !at.sourceType().contains("<") : sourceNames || !targetNames;
-    return layout
-      .write(given + " " + (sourceRaw ? at.read() : at.written()), "in " + (sourceRaw ? at.source() : at.target()))
+    // The other side, written with its arguments, gives them to the line to write.
+    final var other = sourceRaw ? at.targetType() : at.sourceType();
+    final var arguments = other.replaceAll("<.*", "").equals(bare) && other.contains("<")
+      ? other.substring(other.indexOf('<'))
+      : "<" + UNKNOWN + ">";
+    return RefusalLayout.of(
+      field +
+        " cannot fill " +
+        filled +
+        ": " +
+        (sourceRaw ? at.source() + "." + at.read() : at.target() + "." + at.written()) +
+        " is " +
+        withArticle(bare) +
+        " without <" +
+        UNKNOWN +
+        ">, so nothing says what it holds"
+    )
+      .side(at.source() + "." + at.read(), at.sourceType())
+      .side(at.target() + "." + at.written(), at.targetType())
+      .write(
+        bare + arguments + " " + (sourceRaw ? at.read() : at.written()),
+        "in " + (sourceRaw ? at.source() : at.target())
+      )
       .text();
   }
 
@@ -527,23 +569,37 @@ public final class ChainWording {
     final var keyless = KEYLESS.matcher(message);
     if (keyless.lookingAt()) {
       final var declared = simple(keyless.group(1));
-      final var layout = RefusalLayout.of(
+      final var bare = declared.replaceAll("<.*", "");
+      final var held = bare.endsWith("Map") ? "the enum of its keys" : "the enum it holds";
+      if (at == null) return RefusalLayout.of(
+        field + " cannot make " + withArticle(bare) + ": it is written without <" + UNKNOWN + ">, so " + held + " is not known"
+      )
+        .write(bare + "<" + UNKNOWN + (bare.endsWith("Map") ? ", " + UNKNOWN : "") + ">", "its enum named")
+        .text();
+      final var arguments = at.sourceType().indexOf('<');
+      return RefusalLayout.of(
         field +
           " cannot make " +
-          (at == null ? withArticle(declared) : at.written()) +
+          filledAt(at.written(), at) +
           ": " +
-          withArticle(declared) +
-          " is made from the class of its keys"
-      );
-      if (at == null) return layout.write(declared + "<" + UNKNOWN + ", " + UNKNOWN + ">", "its key type named").text();
-      layout
+          at.target() +
+          "." +
+          at.written() +
+          " is " +
+          withArticle(bare) +
+          " without <" +
+          UNKNOWN +
+          ">, so " +
+          held +
+          " is not known"
+      )
         .side(at.source() + "." + at.read(), at.sourceType())
-        .side(at.target() + "." + at.written(), at.targetType(), "written without <...>");
-      final var arguments = at.sourceType().indexOf('<');
-      return layout
+        .side(at.target() + "." + at.written(), at.targetType())
         .write(
-          declared +
-            (arguments < 0 ? "<" + UNKNOWN + ", " + UNKNOWN + ">" : at.sourceType().substring(arguments)) +
+          bare +
+            (arguments < 0
+              ? "<" + UNKNOWN + (bare.endsWith("Map") ? ", " + UNKNOWN : "") + ">"
+              : at.sourceType().substring(arguments)) +
             " " +
             at.written(),
           "in " + at.target()
@@ -573,37 +629,47 @@ public final class ChainWording {
       final var layout = RefusalLayout.of(
         field +
           " cannot make " +
-          (at == null ? withArticle(bare) : at.written()) +
+          (at == null ? withArticle(bare) : filledAt(at.written(), at)) +
           ": " +
           bare +
-          " has no constructor taking a Comparator"
+          " keeps an order, and has no constructor that takes a Comparator"
       );
       if (at != null) layout
         .side(at.source() + "." + at.read(), at.sourceType())
         .side(at.target() + "." + at.written(), at.targetType());
-      return layout.write("public " + bare + "(Comparator<? super E> order)", "in " + bare).text();
+      return layout
+        .write(
+          "public " + bare + "(Comparator<? super " + UNKNOWN + "> order)",
+          "in " + bare + ", the class of what it holds"
+        )
+        .text();
     }
     final var keys = KEYS_DIFFER.matcher(message);
     if (keys.lookingAt()) {
-      final var layout = RefusalLayout.of(
-        field +
-          " cannot fill " +
-          (at == null ? keys.group(1).replace("[*]", "") : at.written()) +
-          ": a map's keys are carried across as they are"
-      );
-      if (at == null) return layout
-        .write(".set(" + UNKNOWN + ").from(" + UNKNOWN + ", " + UNKNOWN + ")", "a method of yours that makes the map")
-        .text();
-      layout
-        .side(at.source() + "." + at.read(), at.sourceType())
-        .side(at.target() + "." + at.written(), at.targetType());
-      if (!at.top()) return layout.write(at.sourceType() + " " + at.written(), "in " + at.target()).text();
-      return layout
+      if (at == null) return RefusalLayout.of(
+        field + " cannot fill " + keys.group(1).replace("[*]", "") + ": the two maps have keys of different classes"
+      )
         .write(
-          "." + setWord(at.target(), at.writer()) + ".from(" + at.source() + "::" + at.reader() + ", " + UNKNOWN + ")",
-          "a method of yours that makes the map"
+          ".set(" + UNKNOWN + ").from(" + UNKNOWN + ", " + UNKNOWN + ")",
+          "a static method of yours that takes the one map and gives the other"
         )
         .text();
+      return typesLayout(
+        field +
+          " cannot fill " +
+          filledAt(keys.group(1), at) +
+          ": its keys are " +
+          firstArgument(at.targetType()) +
+          ", and the keys of " +
+          at.source() +
+          "." +
+          at.read() +
+          " are " +
+          firstArgument(at.sourceType()),
+        at,
+        null,
+        "a static method of yours that takes the " + at.sourceType() + " and gives " + withArticle(at.targetType())
+      ).text();
     }
     final var unwritable = UNWRITABLE.matcher(message);
     if (unwritable.lookingAt()) {
@@ -631,30 +697,30 @@ public final class ChainWording {
         simple(why.substring(4, why.indexOf(" is given"))),
         at
       );
-      final String reason;
-      if (why.startsWith("and a wildcard")) reason = "the ? does not say what " + withArticle(source) + " holds";
-      else if (why.endsWith(" declares no type variables")) {
-        final var fixed = simple(why.substring(4, why.indexOf(" declares")));
-        reason =
-          fixed +
-          " has no type variable to carry what " +
-          withArticle(fixed.equals(source) ? target : source) +
-          " holds";
-      } else reason = "what " + withArticle(source) + " holds is carried across as it is";
-      final var layout = RefusalLayout.of(field + " cannot fill " + filled + ": " + reason);
-      if (at == null) return layout
-        .write(".set(" + UNKNOWN + ").from(" + UNKNOWN + ", " + UNKNOWN + ")", "a method of yours that converts it")
-        .text();
-      layout
-        .side(at.source() + "." + at.read(), at.sourceType())
-        .side(at.target() + "." + at.written(), at.targetType());
-      if (!at.top()) return layout.write(at.targetType() + " " + at.read(), "in " + at.source()).text();
-      return layout
+      final var from = simple(generic.group(2));
+      final var to = simple(generic.group(3));
+      final var head =
+        field +
+        " cannot fill " +
+        (at == null ? filled : filledAt(at.written(), at)) +
+        ": " +
+        withArticle(from) +
+        " has to become " +
+        withArticle(to) +
+        ", and telescope does not know how to build " +
+        withArticle(target);
+      if (at == null) return RefusalLayout.of(head)
         .write(
-          "." + setWord(at.target(), at.writer()) + ".from(" + at.source() + "::" + at.reader() + ", " + UNKNOWN + ")",
-          "a method of yours that makes the " + at.targetType()
+          ".set(" + UNKNOWN + ").from(" + UNKNOWN + ", " + UNKNOWN + ")",
+          "a method of yours that takes the " + from + " and gives " + withArticle(to)
         )
         .text();
+      return typesLayout(
+        head,
+        at,
+        null,
+        "a method of yours that takes the " + at.sourceType() + " and gives " + withArticle(at.targetType())
+      ).text();
     }
     final var outside = CASE_OUTSIDE.matcher(message);
     if (outside.lookingAt()) {
@@ -669,11 +735,11 @@ public final class ChainWording {
           caseName +
           ": " +
           property +
-          " holds " +
+          " is " +
           withArticle(component) +
           ", and " +
-          withArticle(caseName) +
-          " is always " +
+          caseName +
+          " is " +
           withArticle(raw + gives)
       );
       if (at != null) layout.side(at.source() + "." + at.read(), at.sourceType());
@@ -709,6 +775,22 @@ public final class ChainWording {
         .text();
     }
     return null;
+  }
+
+  /**
+   * The first of the type arguments {@code type} is written with, as {@code String} of {@code
+   * Map<String, Integer>}; {@code …} where it is written without any.
+   */
+  private static String firstArgument(final String type) {
+    final var open = type.indexOf('<');
+    if (open < 0) return UNKNOWN;
+    var depth = 0;
+    for (var i = open + 1; i < type.length(); i++) {
+      final var c = type.charAt(i);
+      if (c == '<') depth++;
+      else if (c == '>' && depth-- == 0 || c == ',' && depth == 0) return type.substring(open + 1, i).strip();
+    }
+    return UNKNOWN;
   }
 
   /**
@@ -860,8 +942,10 @@ public final class ChainWording {
    * for a case.
    */
   public static String caseUnconverted(final String field, final String caseName, final String sealed) {
-    return RefusalLayout.of(field + " cannot map " + caseName + ": a chain names no mapper for a case of " + sealed)
-      .write(".set(" + UNKNOWN + ").from(" + UNKNOWN + ", " + UNKNOWN + ")", "a step that converts the " + sealed)
+    return RefusalLayout.of(
+      field + " cannot map " + caseName + ": it is a case of " + sealed + ", and nothing here says what " + withArticle(sealed) + " becomes"
+    )
+      .write(".set(" + UNKNOWN + ").from(" + UNKNOWN + ", " + UNKNOWN + ")", "a method of yours that takes the " + sealed)
       .text();
   }
 
@@ -877,7 +961,8 @@ public final class ChainWording {
    * below the chain's own target, as {@code checkout}, empty at the top; {@code outer}, below it,
    * the line of the chain's own pair naming a mapper for what holds it, or null; and {@code cases},
    * where the property read holds a sealed interface and the one written a class, the cases of the
-   * interface, else null.
+   * interface, else null; {@code intoInterface} where the property written holds an interface that
+   * is not sealed.
    */
   public record TypesAt(
     String source,
@@ -893,7 +978,8 @@ public final class ChainWording {
     String variables,
     String place,
     Outer outer,
-    List<String> cases
+    List<String> cases,
+    boolean intoInterface
   ) {}
 
   /**
@@ -908,7 +994,8 @@ public final class ChainWording {
    * {@code at} names where it is known, and the line to write: at the chain's own pair a step in
    * {@code from}, {@code step}, or a method {@code note} describes where {@code step} is null;
    * below it, the same line in a mapper of the pair holding the property, named on the line of the
-   * chain's own pair where that is known.
+   * chain's own pair where that is known, or, where the two differ in their type variables, the one
+   * type on both sides.
    */
   private static RefusalLayout typesLayout(final String head, final TypesAt at, final String step, final String note) {
     final var unknown = RefusalLayout.UNKNOWN;
@@ -920,6 +1007,8 @@ public final class ChainWording {
       "." + setWord(at.target(), at.writer()) + ".from(" + at.source() + "::" + at.reader() + ", " + written + ")";
     final var what = at.element() ? "a method of yours that makes the " + at.targetType() : note;
     if (at.top()) return layout.write(line, what);
+    // Two type variables, or a variable and a fixed type, differ in the classes, not in a value.
+    if (at.variables() != null) return layout.write(at.sourceType() + " " + at.written(), "in " + at.target());
     final var outer = at.outer();
     if (outer == null) return layout.write(line, "in a mapper of " + at.source() + " to " + at.target() + ": " + what);
     final var same = outer.source().equals(at.source()) && outer.target().equals(at.target());
@@ -953,6 +1042,25 @@ public final class ChainWording {
     final String to,
     final TypesAt at
   ) {
+    final var fromBare = simple(from).replaceAll("<.*", "");
+    final var toBare = simple(to).replaceAll("<.*", "");
+    if (fromBare.equals(toBare) && simple(from).contains("<") != simple(to).contains("<")) {
+      return rawRefusal(field, filledAt(property, at), fromBare, at);
+    }
+    if (at != null && at.intoInterface()) {
+      return typesRefused(
+        field +
+          " cannot fill " +
+          filledAt(property, at) +
+          ": " +
+          toBare +
+          " is an interface, so there is no class to make from " +
+          withArticle(simple(from)),
+        at,
+        null,
+        "a method of yours that takes " + withArticle(simple(from)) + " and gives " + withArticle(simple(to))
+      );
+    }
     if (at != null && at.cases() != null) {
       final var sealed = simple(from).replaceAll("<.*", "");
       final var into = simple(to).replaceAll("<.*", "");
@@ -1219,15 +1327,19 @@ public final class ChainWording {
         " cannot convert each element of " +
         read +
         ": " +
-        (kinds ? "the two maps have keys of different types" : "the one container is not made of the other")
+        (kinds
+          ? "the two maps have keys of different classes"
+          : read + " is " + withArticle(kindOf(gives)) + ", and " + written + " is " + withArticle(kindOf(holds)))
     )
       .side(read, gives)
       .side(written, holds)
-      .write(
-        UNKNOWN,
-        kinds ? "one key type on both sides" : "containers of one kind on both sides, or a list and a set"
-      )
+      .write(UNKNOWN, kinds ? "one class of keys on both sides" : "a list or a set on both sides, or a map on both")
       .text();
+  }
+
+  /** The class of a container {@code type} is written as, without its type arguments. */
+  private static String kindOf(final String type) {
+    return type.replaceAll("<.*", "");
   }
 
   /**
@@ -1246,14 +1358,16 @@ public final class ChainWording {
   ) {
     final var layout = RefusalLayout.of(
       field +
-        " cannot convert each element of " +
+        " cannot use " +
+        word +
+        " for " +
         read +
-        ": an element of no class of its own is not what a mapper takes"
+        ": its elements are of no class of their own, and a mapper takes a class of yours"
     )
       .side(read, gives)
       .side(written, holds);
     if (line == null) return layout.write(UNKNOWN, "a class for the elements of both").text();
-    return layout.write(line, "one lambda over the list").text();
+    return layout.write(line, "one lambda that makes the whole list").text();
   }
 
   /**
@@ -1308,19 +1422,19 @@ public final class ChainWording {
   ) {
     final var layout = RefusalLayout.of(
       field +
-        " cannot check what fills " +
+        " cannot check " +
         place +
-        ": the mapper of " +
+        ": a mapper of " +
         taken +
         " to " +
         made +
-        " does not say the type arguments of " +
-        holds
+        " cannot say that it gives " +
+        withArticle(holds)
     ).side(place, holds);
     return (
       step == null
         ? layout.write(UNKNOWN, "the same type arguments on both sides, or a mapper of a class that is not generic")
-        : layout.write("." + step, "a lambda, whose result Java checks against the property")
+        : layout.write("." + step, "a lambda, which Java checks against the " + holds)
     ).text();
   }
 
@@ -1382,9 +1496,11 @@ public final class ChainWording {
         owner +
         "." +
         property +
-        " is a " +
-        variable +
-        ", which may be narrower than the " +
+        " is " +
+        withArticle(variable) +
+        ", and " +
+        withArticle(variable) +
+        " may be a subclass of the " +
         made +
         " the mapper makes"
     )
@@ -1407,12 +1523,12 @@ public final class ChainWording {
   ) {
     return RefusalLayout.of(
       field +
-        " cannot convert " +
+        " cannot use the mapper in from(...) for " +
         property +
-        ": the mapper from names " +
+        ": it " +
         verb +
         " " +
-        element +
+        withArticle(element) +
         ", and " +
         owner +
         "." +
@@ -1531,13 +1647,7 @@ public final class ChainWording {
     // English too.
     final var named = word.equals("fromService") || word.equals("ignoring") ? word + "(...)" : word;
     return RefusalLayout.of(
-      field +
-        " cannot use a lambda in " +
-        named +
-        " for " +
-        target +
-        ": the generated mapper and a native image take a" +
-        " method reference"
+      field + " cannot read " + named + " for " + target + ": it takes a method reference, and this is a lambda"
     )
       .write(
         line.startsWith(".") || !Character.isLowerCase(line.charAt(0)) ? line : "." + line,
@@ -1594,14 +1704,14 @@ public final class ChainWording {
   public static String supplierUnwritten(final String field, final String written, final String target) {
     return RefusalLayout.of(
       field +
-        " cannot use orElse(" +
+        " cannot read orElse(" +
         written +
         ") for " +
         propertyOf(target) +
-        ": it is no method reference, and may be" +
-        " a lambda"
+        ": orElse takes a value or a method reference, written here"
     )
-      .write(".orElse(" + UNKNOWN + ")", "a method reference taking nothing, written in place")
+      .write(".orElse(" + UNKNOWN + ")", "the value itself")
+      .write(".orElse(" + UNKNOWN + "::" + UNKNOWN + ")", "a method that takes nothing")
       .text();
   }
 
@@ -1638,8 +1748,8 @@ public final class ChainWording {
     final String why
   ) {
     return RefusalLayout.of(field + " cannot call " + step + " for " + propertyOf(target) + ": " + receiver + " " + why)
-      .write("static final " + UNKNOWN + " " + receiver, "a field the generated mapper can reach")
-      .write(".set(" + target + ").from(" + UNKNOWN + ")", "a static method in place of " + step)
+      .write("static final " + UNKNOWN + " " + receiver, "in the class that declares it")
+      .write(".set(" + target + ").from(" + UNKNOWN + ")", "a static method of yours in place of " + step)
       .text();
   }
 
@@ -1697,10 +1807,30 @@ public final class ChainWording {
    * compilation because a side of its pair carries a Lombok annotation, whose members no round sees
    * and which this chain's class is planned from.
    */
-  public static String namedMapperLastRound(final String field, final String other) {
-    return RefusalLayout.of(field + " cannot use " + other + ": its mapper is written only in the last round")
-      .then("A side of its pair carries a Lombok annotation, and this mapper is planned from the one it uses.")
-      .write(".set(" + UNKNOWN + ").from(" + UNKNOWN + ")", "without that mapper, or both pairs free of Lombok")
+  public static String namedMapperLastRound(
+    final String field,
+    final String other,
+    final String source,
+    final String target
+  ) {
+    final var mapper = other.contains(".") ? other.substring(other.lastIndexOf('.') + 1) : other;
+    final var self = field.contains(".") ? field.substring(field.lastIndexOf('.') + 1) : field;
+    return RefusalLayout.of(
+      field +
+        " cannot use " +
+        other +
+        " yet: " +
+        source +
+        " or " +
+        target +
+        " is a Lombok class, so " +
+        mapper +
+        "'s code is written after " +
+        self +
+        "'s"
+    )
+      .write(".set(" + UNKNOWN + ").from(" + UNKNOWN + ")", "with a method of yours in place of " + other)
+      .write(source + " and " + target + " without Lombok annotations", "")
       .text();
   }
 
@@ -1721,8 +1851,11 @@ public final class ChainWording {
    * by case, so no word of the chain reaches a property.
    */
   public static String caseWordsUnreached(final String field, final String sealed) {
-    return RefusalLayout.of(field + " cannot map " + sealed + ": it maps case by case, and no word reaches a case")
-      .write("map(" + UNKNOWN + ".class).to(" + UNKNOWN + ".class)", "a mapper of each case, holding its words")
+    final var mapper = field.contains(".") ? field.substring(field.lastIndexOf('.') + 1) : field;
+    return RefusalLayout.of(
+      field + " cannot use set(...): " + sealed + " is a sealed interface, and " + mapper + " maps each case by its names"
+    )
+      .write("map(" + UNKNOWN + ".class).to(" + UNKNOWN + ".class)", "a mapper for the case, with the set(...) lines")
       .text();
   }
 
@@ -1753,11 +1886,19 @@ public final class ChainWording {
       .text();
   }
 
-  /** A constant of the enum {@code source} that the {@code from}s of a chain name twice. */
-  public static String constantTwice(final String field, final String source, final String constant) {
-    return RefusalLayout.of(field + " cannot map " + source + "." + constant + ": two words name it")
-      .write("one of the two", "")
-      .text();
+  /**
+   * A constant of the enum {@code source} that the {@code from}s of a chain name twice, on the
+   * lines {@code lines}.
+   */
+  public static String constantTwice(
+    final String field,
+    final String source,
+    final String constant,
+    final List<String> lines
+  ) {
+    final var layout = RefusalLayout.of(field + " maps " + source + "." + constant + " twice");
+    for (final var line : lines) layout.side(line);
+    return layout.write("one of the two", "").text();
   }
 
   /** A {@code set(constant)} on a chain building {@code target}, which is no enum. */
@@ -1883,10 +2024,25 @@ public final class ChainWording {
     final String from,
     final String to
   ) {
-    return RefusalLayout.of(field + " cannot fill " + property + ": a map's keys are carried across as they are")
+    return RefusalLayout.of(
+      field +
+        " cannot fill " +
+        property +
+        ": its keys are " +
+        to +
+        ", and the keys of " +
+        source +
+        "." +
+        property +
+        " are " +
+        from
+    )
       .side(source + "." + property, "keyed by " + from)
       .side(target + "." + property, "keyed by " + to)
-      .write(".set(" + UNKNOWN + ").from(" + UNKNOWN + ", " + UNKNOWN + ")", "a step of yours that makes the map")
+      .write(
+        ".set(" + UNKNOWN + ").from(" + UNKNOWN + ", " + UNKNOWN + ")",
+        "a static method of yours that takes the map and gives one keyed by " + to
+      )
       .text();
   }
 
@@ -1960,25 +2116,28 @@ public final class ChainWording {
       field +
         " cannot choose how to fill " +
         property +
-        ": " +
+        ": it is " +
+        withArticle(held) +
+        " on both sides, and " +
         mapper +
         " maps " +
         held +
         " to " +
-        held +
-        ", and it is" +
-        " copied as it is"
+        held
     );
     if (named != null) return layout
-      .write(named.startsWith(".") ? named : "." + named, "")
-      .write(copy.startsWith(".") ? copy : "." + copy, "to copy it")
+      .write(named.startsWith(".") ? named : "." + named, "through " + mapper)
+      .write(copy.startsWith(".") ? copy : "." + copy, "the same " + held + ", as it is")
       .text();
     if (inLambda) return layout
-      .write(UNKNOWN, "its elements converted through " + mapper + " in a lambda")
-      .write(copy.startsWith(".") ? copy : "." + copy, "to copy it")
+      .write(UNKNOWN, "a lambda that converts its elements through " + mapper)
+      .write(copy.startsWith(".") ? copy : "." + copy, "the same " + held + ", as it is")
       .text();
     return layout
-      .write(UNKNOWN, mapper + " named in a mapper of the pair holding it, or a word of its own there")
+      .write(
+        UNKNOWN,
+        "a mapper of the class that holds " + property + ", naming " + mapper + " or copying it as it is"
+      )
       .text();
   }
 
@@ -2088,19 +2247,41 @@ public final class ChainWording {
   }
 
   /**
-   * A word of the chain {@code field} handed null for the mapper it names: a mapper field holds
-   * null until its class has set it, so one declared after {@code field}, {@code field} itself, or
-   * one of a class whose initialisation started {@code field}'s class is null when the word is
-   * written.
+   * A word of the chain {@code field}, written {@code word}, whose mapper is null: a mapper field
+   * holds null until its class has set it, so one declared after {@code field}, {@code field}
+   * itself, or one of a class whose initialisation started {@code field}'s class is null when the
+   * word is written.
    */
   public static String mapperDeclaredLater(final String field, final String word) {
-    // A chain no field is known to hold is named by its words, map(A.class).to(B.class), whose last
-    // dot is no class's: the sentence then names the class declaring it.
-    final var unheld = field.contains("(");
-    final var owner = unheld ? "the class declaring it" : field.substring(0, field.lastIndexOf('.'));
-    return RefusalLayout.of(field + " cannot use the mapper " + word + " names: it is still null")
-      .side(word, "names a mapper declared after this one, this one, or one of a class this one's started")
-      .write(UNKNOWN, "the mapper it names, declared above " + field + " or in a class that does not use " + owner)
+    final var self = field.contains("(") ? "this mapper" : field.substring(field.lastIndexOf('.') + 1);
+    final var owner = field.contains("(") ? "the class declaring it" : field.substring(0, field.lastIndexOf('.'));
+    return RefusalLayout.of(
+      field +
+        " cannot use the mapper in " +
+        word.replace("...", UNKNOWN) +
+        ": the field that holds it is null when " +
+        self +
+        " is built"
+    )
+      .write("that mapper above " + self, "if " + owner + " declares it below " + self)
+      .write("that mapper in a class of its own", "if its class and " + owner + " use each other")
+      .text();
+  }
+
+  /**
+   * A word of the chain {@code field}, written {@code word} with {@code ...} for the mapper,
+   * naming {@code mapper}, a field its class declares below {@code field}, which is null when
+   * {@code field} is built.
+   */
+  public static String mapperDeclaredBelow(final String field, final String word, final String mapper) {
+    final var self = field.substring(field.lastIndexOf('.') + 1);
+    final var owner = field.substring(0, field.lastIndexOf('.'));
+    final var named = mapper.substring(mapper.lastIndexOf('.') + 1);
+    return RefusalLayout.of(
+      field + " cannot use " + mapper + ": " + named + " is declared below " + self + ", so it is null when " + self + " is built"
+    )
+      .side("." + word.replace("...", named))
+      .write(named + " above " + self, "in " + owner)
       .text();
   }
 
@@ -2119,20 +2300,25 @@ public final class ChainWording {
     final Offer offer
   ) {
     final var from = word.substring(0, word.indexOf(").from(") + ").from(".length());
+    final var first = word.substring(from.length());
+    final var named = first.indexOf("::") > 0 ? first.substring(0, first.indexOf("::")).replaceAll(".*\\.", "") : "";
+    final var parameter = named.isEmpty() ? "s" : Character.toLowerCase(named.charAt(0)) + named.substring(1);
     return RefusalLayout.of(
       field +
-        " cannot check what fills " +
+        " cannot check " +
         property +
         ": " +
-        (step == null ? "the steps do not say the type they give" : step + " does not say the type it gives") +
+        (step == null
+          ? "its steps are generic, so Java does not say what they give here"
+          : step + " is generic, so Java does not say what it gives here") +
         ", and " +
         property +
         " is " +
         ApplyWording.article(holds)
     )
       .side("." + word)
+      .write("." + from + parameter + " -> " + UNKNOWN + ")", "a lambda, which Java checks against the " + holds)
       .write(offer.line(), offer.note())
-      .write("." + from + "s -> " + UNKNOWN + ")", "a lambda from the source")
       .text();
   }
 
@@ -2312,14 +2498,21 @@ public final class ChainWording {
    * as {@code secret}, or a method of no getter's name, as {@code secret()}.
    */
   public static String unseenReader(final String owner, final String member) {
-    return (
-      "mapStrict does not ask about " +
-      owner +
-      "." +
-      member +
-      (member.endsWith("()") ? ", a method that is none of its properties" : ", a public field") +
-      ", since only a record component, or a class's getter, is a property"
-    );
+    return unchecked(owner + "." + member, "it is " + (member.endsWith("()") ? "a method" : "a public field") + " and no property");
+  }
+
+  /** What a property added later at a place {@code mapStrict} cannot check costs. */
+  private static final String UNCHECKED_COST = ". A property added there later will not stop the build.";
+
+  /** The note that {@code mapStrict} cannot check {@code place}, for {@code why}. */
+  private static String unchecked(final String place, final String why) {
+    return "mapStrict cannot check " + place + ": " + why + UNCHECKED_COST;
+  }
+
+  /** {@code method}, written {@code Class.name}, as a method reference, {@code Class::name}. */
+  private static String referenced(final String method) {
+    final var dot = method.lastIndexOf('.');
+    return dot < 0 || method.contains("::") ? method : method.substring(0, dot) + "::" + method.substring(dot + 1);
   }
 
   /**
@@ -2327,15 +2520,7 @@ public final class ChainWording {
    * {@code place}, holds of the application's class {@code inside}.
    */
   public static String unseenHolder(final String place, final String holder, final String inside) {
-    return (
-      "telescope cannot see what " +
-      holder +
-      " at " +
-      place +
-      " holds of " +
-      inside +
-      ", so mapStrict does not ask about it"
-    );
+    return unchecked(place, "it is " + withArticle(holder) + ", which does not say that it holds " + withArticle(inside));
   }
 
   /**
@@ -2344,16 +2529,7 @@ public final class ChainWording {
    * inside}.
    */
   public static String unseenRead(final String field, final String place, final String method, final String inside) {
-    return (
-      field +
-      ": telescope cannot see what " +
-      method +
-      " reads of " +
-      inside +
-      ", so mapStrict counts " +
-      place +
-      " as read whole"
-    );
+    return field + ": " + unchecked(place, referenced(method) + " takes the whole " + inside + " and does not say what it reads");
   }
 
   /**
@@ -2362,39 +2538,33 @@ public final class ChainWording {
    */
   public static String comparedOnly(final String place, final String type, final List<String> readers) {
     return (
-      "mapStrict counts " +
-      place +
-      " read, since a lambda only compares it, and does not ask about the properties of " +
-      type +
-      " there\n  Read them in a word, or say they are not used on purpose: ignoring(" +
+      unchecked("the properties of " + type + " at " + place, "a lambda only compares the " + type) +
+      "\n\n    Write  .ignoring(" +
       String.join(", ", readers) +
-      ")"
+      ")  if they are not used on purpose"
     );
   }
 
   /**
-   * The note that the mapper {@code label} runs on the runtime path, since the lambda parameter
-   * {@code parameter} has no type Java can name, and, for a {@code mapStrict}, that what the lambda
-   * reads is not seen; written with its type, {@code type} where it is known, the mapper is
-   * generated.
+   * The note that the mapper {@code label} is not generated, so neither checked at compile time
+   * nor as fast, since the lambda parameter {@code parameter} has no type Java can name; written
+   * with its type, {@code type} where it is known, the mapper is generated.
    */
-  public static String namelessParameter(
-    final String label,
-    final String parameter,
-    final String type,
-    final boolean all
-  ) {
-    return (
+  public static String namelessParameter(final String label, final String parameter, final String type) {
+    return RefusalLayout.of(
       label +
-      ": " +
-      parameter +
-      " has no type Java can name here, so no code is generated for this mapper and it works out each" +
-      " conversion as it runs" +
-      (all ? ", and mapStrict cannot see what the lambda reads" : "") +
-      "\n  " +
-      (type == null ? "Write the type of " + parameter + " before it" : "Write (" + type + " " + parameter + ") ->") +
-      " and telescope generates this mapper"
-    );
+        " is not checked at compile time, and runs slower: Java gives " +
+        parameter +
+        " no type in " +
+        parameter +
+        " -> " +
+        UNKNOWN
+    )
+      .write(
+        "(" + (type == null ? UNKNOWN : type) + " " + parameter + ") ->",
+        type == null ? "in that lambda, the class of " + parameter + " where it holds " + UNKNOWN : "in that lambda"
+      )
+      .text();
   }
 
   /**
@@ -2421,16 +2591,7 @@ public final class ChainWording {
    * nothing asks about.
    */
   public static String unseenCast(final String field, final String place, final String inside) {
-    return (
-      field +
-      ": a lambda casts what " +
-      place +
-      " holds to " +
-      inside +
-      ", which its type does not name, so mapStrict does not ask about the properties of " +
-      inside +
-      " there"
-    );
+    return field + ": " + unchecked(place, "a lambda casts it to " + inside + ", which its type does not name");
   }
 
   /**
@@ -2438,20 +2599,14 @@ public final class ChainWording {
    * holds.
    */
   public static String unseenRaw(final String place, final String holder) {
-    return (
-      "telescope cannot see what the raw " + holder + " at " + place + " holds, so mapStrict does not ask about it"
-    );
+    return unchecked(place, "it is " + withArticle(holder) + " without <" + UNKNOWN + ">");
   }
 
   /** The note that {@code place} holds an abstract class or an open interface, {@code type}. */
   public static String openType(final String place, final String type) {
-    return (
-      "telescope cannot see every subclass of " +
-      type +
-      " at " +
-      place +
-      ", so mapStrict asks only about the properties of " +
-      type
+    return unchecked(
+      "the subclasses of " + type + " at " + place,
+      type + " is not sealed, so only its own properties are checked"
     );
   }
 
@@ -2460,7 +2615,7 @@ public final class ChainWording {
    * place}.
    */
   public static String unseenVariable(final String place, final String variable) {
-    return "mapStrict does not ask about what " + place + " holds, a " + variable + " no class gives a type";
+    return unchecked(place, "it is " + withArticle(variable) + ", and no class says what " + variable + " is");
   }
 
   /**
@@ -2468,7 +2623,7 @@ public final class ChainWording {
    * map at {@code place}.
    */
   public static String unseenKeys(final String place, final String keys) {
-    return "mapStrict does not ask about the keys of " + place + ", each of class " + keys;
+    return unchecked("the keys of " + place, "they are " + keys + " objects, and only the values are read");
   }
 
   /**
@@ -2493,14 +2648,7 @@ public final class ChainWording {
    * source}, to {@code mapper}, which is no chain, and so counts every property read.
    */
   public static String wholeToMapper(final String field, final String source, final String mapper) {
-    return (
-      field +
-      ": mapStrict counts every property of " +
-      source +
-      " as read, since it hands the whole source to " +
-      mapper +
-      ", whose reads it cannot see"
-    );
+    return field + ": " + unchecked(source, "the whole " + source + " goes to " + mapper + ", which does not say what it reads");
   }
 
   /**
@@ -2626,6 +2774,22 @@ public final class ChainWording {
       .write(
         head + ".fromService(" + service + "::" + UNKNOWN + ")",
         "a method of " + service + " that takes " + withArticle(source)
+      )
+      .text();
+  }
+
+  /**
+   * The word {@code word} of the mapper {@code field}, as {@code each(Order::getItems, …)}, naming
+   * a mapper by something other than a static final field holding one; {@code taken} and {@code
+   * made} are the classes the mapper is to convert, or null where they are not known.
+   */
+  public static String mapperNotAField(final String field, final String word, final String taken, final String made) {
+    return RefusalLayout.of(field + " cannot use " + word + ": the mapper has to be a static final field")
+      .write(
+        "." + word,
+        taken == null || made == null
+          ? "the static final field that holds the mapper"
+          : "the field that holds the mapper of " + taken + " to " + made
       )
       .text();
   }
