@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope.quarkus.runtime;
 
-import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.conversion.MapperRegistry;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
@@ -41,7 +40,7 @@ public final class TelescopeFieldCreator implements BeanCreator<Object> {
   private static Object bound(final Class<?> declaring, final String fieldName, final String name) {
     final var provider = MapperRegistry.field(declaring, fieldName);
     if (provider == null) throw new IllegalStateException(
-      "No mapper field provider for the bean " + name + " is registered; re-run telescope-codegen"
+      EndpointMappers.generatedCodeMissing(declaring.getName() + "." + fieldName)
     );
     final var field = provider.field();
     final var services = provider.services();
@@ -54,11 +53,9 @@ public final class TelescopeFieldCreator implements BeanCreator<Object> {
         final var need = ServiceNeeds.needOf(field, service);
         final var row = need == null ? null : need.row();
         final var in = need == null ? null : need.in();
-        final var chain = field instanceof MapChain<?, ?>;
+        final var mapper = declaring.getName() + "." + fieldName;
         if (found.isUnsatisfied()) throw new IllegalStateException(
-          chain
-            ? EndpointMappers.chainServiceBeanMissing(name, service.getName(), row, in, true)
-            : EndpointMappers.serviceBeanMissing(name, service.getName(), row, in, true)
+          EndpointMappers.serviceBeanMissing(name, mapper, service.getName(), row, in, true)
         );
         final var names = new ArrayList<String>();
         for (final var handle : found.handles()) {
@@ -67,9 +64,7 @@ public final class TelescopeFieldCreator implements BeanCreator<Object> {
         }
         names.sort(null);
         throw new IllegalStateException(
-          chain
-            ? EndpointMappers.chainServiceBeansAmbiguous(name, service.getName(), row, in, names)
-            : EndpointMappers.serviceBeansAmbiguous(name, service.getName(), row, in, names)
+          EndpointMappers.serviceBeansAmbiguous(name, mapper, service.getName(), row, in, names, true)
         );
       }
       values[i] = found.get();

@@ -249,7 +249,7 @@ class ExplainTest {
 
         FIELD     COMES FROM
         sku       Cart2.sku
-        price     the Cat2 service's price, asked for each Cart2; no Cat2 handed over yet
+        price     the Cat2 service's price, asked for each Cart2; no Cat2 given yet
 
         NOT SEEN  Cart2.coupon, which Cat2.price may use
         RUNS AS   generated code"""
@@ -607,7 +607,7 @@ class ExplainTest {
 
         FIELD    COMES FROM
         sku      Item.sku
-        price    the Catalog service's price, asked for each Item, or BigDecimal.ZERO if missing; no Catalog handed over yet
+        price    the Catalog service's price, asked for each Item, or BigDecimal.ZERO if missing; no Catalog given yet
 
         RUNS AS  generated code""";
     bothPaths(SERVICE, SERVICE_TYPES, "X", unbound, "or BigDecimal.ZERO if missing", "or 0 if missing");
@@ -615,7 +615,7 @@ class ExplainTest {
       final var run = explained(SERVICE, SERVICE_TYPES, processed, null, "X");
       final var expected = (
         processed ? unbound : unbound.replace("generated code", NOT_COMPILED).replace("BigDecimal.ZERO", "0")
-      ).replace("; no Catalog handed over yet", "");
+      ).replace("; no Catalog given yet", "");
       try {
         final var m = run.loader().loadClass(run.pkg() + ".M");
         for (final var method : List.of("bound", "again")) {
@@ -701,8 +701,8 @@ class ExplainTest {
       M.Y changes an Order with an OrderChanges
 
         FIELD        CHANGED BY
-        items        OrderChanges.items, each one by PLAIN; update cannot tell which held element each one sent \
-      is: PLAIN has no matching; replace writes every element anew
+        items        OrderChanges.items, each one by PLAIN; PLAIN has no matching(...), so update refuses this \
+      list and replace writes every item anew
         margin       nothing, protected
         note         OrderChanges.note, if sent
 

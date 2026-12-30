@@ -220,18 +220,22 @@ public final class ChainValues {
 
   /**
    * The failure of the generated class {@code generated} whose chain {@code field} was built and
-   * handed it no function for a lambda step: the chain ran on the runtime path instead.
+   * gave it no function for a lambda step: the class was generated from another version of the
+   * chain.
    */
   public static IllegalStateException unbuilt(final String generated, final String field) {
-    return new IllegalStateException(
-      generated +
-        ": the chain " +
-        field +
-        " was built without handing this class the functions of its lambda steps, so it runs on the runtime" +
-        " path, as when the code on the class path was generated from another version of the chain; re-run the" +
-        " annotation processor where " +
-        field +
-        " is compiled"
+    return new IllegalStateException(stale(field));
+  }
+
+  /**
+   * That the generated code of the mapper {@code field}, as {@code OrderMappers.RECEIPT}, is older
+   * than the mapper, and what to do.
+   */
+  static String stale(final String field) {
+    final var dot = field.lastIndexOf('.');
+    final var declaring = dot < 0 ? field : field.substring(0, dot);
+    return (
+      field + ": its generated code is older than the mapper. Compile " + declaring + " again, with a clean build."
     );
   }
 

@@ -1,7 +1,7 @@
 OrderMappers.ORDER_CHANGES changes an Order with an OrderChanges
 
   FIELD        CHANGED BY
-  lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update; no Catalog handed over yet
+  lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update; no Catalog given yet
 
   NOT CHANGED  Order.number, Order.customer
   RUNS AS      at run time: telescope-codegen did not compile io.github.eschizoid.telescope.shop.lines.OrderMappers

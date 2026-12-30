@@ -324,16 +324,7 @@ final class RuntimePaths {
     );
     if (WARNED.get(caller).add(source.getName() + " -> " + target.getName())) LOGGER.log(
       Level.WARNING,
-      () ->
-        capitalised(subject) +
-        " (" +
-        pair +
-        ") has no generated code, so it works out each " +
-        (updater ? "change" : "conversion") +
-        " as it runs, which is slower: " +
-        why +
-        "." +
-        fix
+      () -> capitalised(subject) + " (" + pair + ") " + reason[2] + ": " + why + "." + fix
     );
     return declared != null ? declared : new OpticNode.Declared(caller.getName(), OpticNode.Runs.RUNTIME, why);
   }
@@ -359,11 +350,12 @@ final class RuntimePaths {
   }
 
   /**
-   * Why the chain {@code field} of {@code caller} holds has no generated code, and the fix, which
-   * leads with a space where there is one: {@code declared}'s reason where the declaration found
-   * one, the processor's own where it read the chain and left it, a private field, which no
-   * generated provider names, a provider the processor wrote that {@code ServiceLoader} does not
-   * find, or a processor that never ran.
+   * Why the chain {@code field} of {@code caller} holds has no generated code, the fix, which leads
+   * with a space where there is one, and what that means for the mapper: {@code declared}'s reason
+   * where the declaration found one, the processor's own where it read the chain and left it, a
+   * private field, which no generated provider names, a provider the processor wrote that {@code
+   * ServiceLoader} does not find, or a processor that never ran, the one case where nothing checked
+   * the chain at compile time.
    */
   private static String[] noCode(
     final Class<?> caller,
@@ -372,31 +364,35 @@ final class RuntimePaths {
     final Class<?> target,
     final OpticNode.Declared declared
   ) {
-    if (declared != null) return new String[] { declared.why(), "" };
+    if (declared != null) return new String[] { declared.why(), "", SLOWER };
     final var left = leftReason(caller, field);
     if (left != null) return new String[] {
       "telescope-codegen compiled " + caller.getName() + " and generated no code for it, since " + left,
       " The compiler's message on the field says what to write.",
+      SLOWER,
     };
-    if (isPrivate(caller, field)) return new String[] {
-      "the field is private, and the code telescope-codegen generates finds a mapper by a field it can read",
-      " Declare the field package-private or wider.",
-    };
+    if (isPrivate(caller, field)) return new String[] { field + " is private", " Take private off the field.", SLOWER };
     for (final var each : RECORDED.get(caller)) {
       if (each.source().equals(source.getName()) && each.target().equals(target.getName())) return new String[] {
         "telescope-codegen generated " +
         each.provider().replaceFirst("Provider$", "") +
         " for it, but ServiceLoader finds no provider for it",
         " " + providerFix(caller, each.provider()),
+        SLOWER,
       };
     }
     return new String[] {
       "telescope-codegen did not compile " + caller.getName(),
-      " Put telescope-codegen on the annotation processor path of the module that compiles it. Where it is there" +
-      " already, a processor ahead of it claimed every annotation and started no further round, so javac never" +
-      " called it: put telescope-codegen before the other processors on the path.",
+      " Put it on the annotation processor path of that module; if it is there, put it first.",
+      UNCHECKED,
     };
   }
+
+  /** What a mapper telescope-codegen read but generated no code for is. */
+  private static final String SLOWER = "has no generated code and runs slower";
+
+  /** What a mapper telescope-codegen never read is. */
+  private static final String UNCHECKED = "is not checked at compile time and runs slower";
 
   /**
    * Whether {@code caller} declares {@code field} private; false where its fields cannot be read.
@@ -508,11 +504,11 @@ final class RuntimePaths {
       source,
       target,
       name,
-      "no static field of " +
-        caller.getName() +
-        " typed as a mapper holds it, and the code telescope-codegen generates belongs to the field whose" +
-        " chain it was generated from, so it works out each conversion as it runs, which is slower. For generated" +
-        " code, declare the chain as the initializer of a static field typed Mapper."
+      "it is not the value of a static final field. Declare it as static final Mapper<" +
+        PairingMessages.className(source) +
+        ", " +
+        PairingMessages.className(target) +
+        "> NAME = map(...)...;"
     );
   }
 
@@ -527,10 +523,8 @@ final class RuntimePaths {
       source,
       target,
       name,
-      "a lambda of its from captures a local value, which only the chain written where it runs holds, so" +
-        " telescope-codegen generates no code for it and it works out each conversion as it runs, which is" +
-        " slower. For generated code, declare the chain as a static field's initializer and read the value" +
-        " from a static field."
+      "a lambda in its from(...) uses a local variable. Declare the mapper as a static final field, and read that" +
+        " value from a static field or a service."
     );
   }
 
@@ -547,7 +541,7 @@ final class RuntimePaths {
   ) {
     if (!WARNED.get(caller).add(source.getName() + " -> " + target.getName())) return;
     final var pair = PairingMessages.className(source) + " → " + PairingMessages.className(target);
-    LOGGER.log(Level.WARNING, () -> "The mapper " + name + " (" + pair + ") runs on the runtime path: " + whyAndFix);
+    LOGGER.log(Level.WARNING, () -> "The mapper " + name + " (" + pair + ") " + UNCHECKED + ": " + whyAndFix);
   }
 
   private static String capitalised(final String text) {

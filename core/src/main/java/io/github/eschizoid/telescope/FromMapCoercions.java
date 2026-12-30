@@ -48,7 +48,20 @@ final class FromMapCoercions {
     }
   }
 
-  private record Refused(String reason) implements Resolved {}
+  private record Refused(String reason, MapValueTypes.Kind kind, Type at) implements Resolved {}
+
+  /**
+   * Why a type has no conversion: {@code kind}, as {@link MapValueTypes#classify} sorted the
+   * innermost type at fault, and {@code at}, that type.
+   */
+  record Refusal(MapValueTypes.Kind kind, Type at) {}
+
+  /** Why {@code type} cannot be filled without a row, or empty when it can. */
+  static Optional<Refusal> refusalOf(final Type type) {
+    return resolve(type) instanceof Refused refused
+      ? Optional.of(new Refusal(refused.kind(), refused.at()))
+      : Optional.empty();
+  }
 
   /**
    * Why {@code type} cannot be filled without a row, naming the innermost type at fault and the
@@ -167,9 +180,15 @@ final class FromMapCoercions {
       case AS_IS -> Converts.to(Function.identity());
       case STRING_BUILT -> Converts.to(v -> MapValueConversions.toValue(v, raw, null));
       case COLLECTION_SUBTYPE -> new Refused(
-        raw.getName() + " is a collection subtype; declare it as List/Set/Map/Optional, or " + ROW
+        raw.getName() + " is a collection subtype; declare it as List/Set/Map/Optional, or " + ROW,
+        classified.kind(),
+        raw
       );
-      case UNKNOWN_JDK -> new Refused(raw.getName() + " can't be built from a map value; " + ROW);
+      case UNKNOWN_JDK -> new Refused(
+        raw.getName() + " can't be built from a map value; " + ROW,
+        classified.kind(),
+        raw
+      );
       case NO_BINDER -> new Refused(
         raw.getName() +
           " has no registered @FromMap binder; annotate it with @FromMap and recompile (on the module path its" +
@@ -178,10 +197,14 @@ final class FromMapCoercions {
           " with " +
           raw.getCanonicalName() +
           "FromMap.Provider;\"), or " +
-          ROW
+          ROW,
+        classified.kind(),
+        raw
       );
       case UNSUPPORTED -> new Refused(
-        type.getTypeName() + " can't be coerced from a map value (type variable / array / unsupported kind); " + ROW
+        type.getTypeName() + " can't be coerced from a map value (type variable / array / unsupported kind); " + ROW,
+        classified.kind(),
+        type
       );
     };
   }

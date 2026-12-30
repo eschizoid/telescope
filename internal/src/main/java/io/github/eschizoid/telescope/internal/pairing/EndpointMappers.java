@@ -42,118 +42,91 @@ public final class EndpointMappers {
   }
 
   /**
-   * The refusal of the bean of the field {@code field}, whose {@code row}, in the mapper {@code in}
-   * where that is not the field's own, calls the service {@code service}, a binary name, of which
-   * the application declares no bean. {@code quarkus} adds that a bean only something built at run
-   * time looks up is one Quarkus removes unless it is marked unremovable.
+   * The refusal of the bean {@code bean}, the mapper of the field {@code field}, a binary name,
+   * whose {@code row}, in the mapper {@code in} where that is not the field's own, calls the
+   * service {@code service}, a binary name, of which the container holds no bean. Both starters
+   * refuse with these words; {@code quarkus} adds that a bean Quarkus removed as unused is kept by
+   * marking it unremovable, which is true of Quarkus alone.
    */
   public static String serviceBeanMissing(
+    final String bean,
     final String field,
     final String service,
     final String row,
     final String in,
     final boolean quarkus
   ) {
-    return (
-      "The bean of the field " +
-      field +
-      " needs a bean of " +
-      service +
-      rowOf(row, in) +
-      ", and the application declares none. Declare one" +
-      (quarkus ? ", or, if only a mapper built at run time looks it up, mark it @Unremovable." : ".")
+    final var layout = RefusalLayout.of(
+      "The bean " +
+        bean +
+        " cannot be made: " +
+        caller(row, in, field) +
+        " calls " +
+        ApplyWording.article(simpleName(service)) +
+        ", and the container holds no bean of " +
+        service
+    ).write("a bean of " + service, "in the application: a class the container finds, or a method that makes one");
+    if (quarkus) layout.write(
+      "@Unremovable on " + simpleName(service),
+      "where it is declared: Quarkus removed it as unused"
     );
+    return layout.text();
   }
 
   /**
-   * The refusal of the bean of the field {@code field}, whose {@code row} calls the service {@code
-   * service}, of which the application declares the beans {@code names} and none is primary.
+   * The refusal of the bean {@code bean}, the mapper of the field {@code field}, whose {@code row}
+   * calls the service {@code service}, of which the container holds the beans {@code names} and
+   * marks none as the one to use. Both starters refuse with these words, but for the annotation
+   * that marks a bean as the one to use, which is each container's own.
    */
   public static String serviceBeansAmbiguous(
+    final String bean,
     final String field,
     final String service,
     final String row,
     final String in,
-    final List<String> names
-  ) {
-    return (
-      "The bean of the field " +
-      field +
-      " needs one bean of " +
-      service +
-      rowOf(row, in) +
-      ", and the application declares " +
-      names.size() +
-      ", " +
-      String.join(" and ", names) +
-      ", with none primary. Mark one primary, or keep one bean of that type."
-    );
-  }
-
-  /**
-   * The refusal of the bean of the mapper {@code field}, declared as {@code map(...).to(...)},
-   * whose word {@code row}, in the mapper {@code in} where that is not the field's own, calls the
-   * service {@code service}, a binary name, of which the application declares no bean. {@code
-   * quarkus} adds that a bean Quarkus removed as unused is kept by marking it unremovable.
-   */
-  public static String chainServiceBeanMissing(
-    final String field,
-    final String service,
-    final String row,
-    final String in,
+    final List<String> names,
     final boolean quarkus
   ) {
-    return (
-      "The mapper " +
-      field +
-      " needs a bean of " +
-      simpleName(service) +
-      wordOf(row, in) +
-      ", and the application declares none. Declare a bean of " +
-      service +
-      (quarkus ? ", or, if the application declares one that Quarkus removed as unused, mark it @Unremovable." : ".")
-    );
+    return RefusalLayout.of(
+      "The bean " +
+        bean +
+        " cannot be made: " +
+        caller(row, in, field) +
+        " calls one " +
+        simpleName(service) +
+        ", and the container holds " +
+        names.size() +
+        " beans of " +
+        service +
+        ", " +
+        String.join(" and ", names) +
+        ", and marks none as the one to use"
+    )
+      .write(quarkus ? "@Alternative @Priority(1)" : "@Primary", "on the one to use")
+      .write("one bean of " + service, "keep one, and take the others out")
+      .text();
   }
 
   /**
-   * The refusal of the bean of the mapper {@code field}, declared as {@code map(...).to(...)},
-   * whose word {@code row} calls the service {@code service}, of which the application declares the
-   * beans {@code names} and none is primary.
+   * The refusal of the bean of the mapper of the field {@code field}, a binary name, whose
+   * generated code the class path does not hold. Both starters refuse with these words.
    */
-  public static String chainServiceBeansAmbiguous(
-    final String field,
-    final String service,
-    final String row,
-    final String in,
-    final List<String> names
-  ) {
+  public static String generatedCodeMissing(final String field) {
     return (
-      "The mapper " +
+      "The generated code of " +
       field +
-      " needs one bean of " +
-      simpleName(service) +
-      wordOf(row, in) +
-      ", and the application declares " +
-      names.size() +
-      ", " +
-      String.join(" and ", names) +
-      ", with none primary. Mark one primary, or keep one bean of " +
-      service +
-      "."
+      " is not on the class path. Compile its module again with telescope-codegen on the annotation processor path."
     );
   }
 
-  private static String wordOf(final String row, final String in) {
-    if (row == null) return "";
-    return ", for " + row + (in == null ? "" : " in " + in);
+  /** Who calls a service: {@code row} of the mapper {@code in}, else of the field's mapper. */
+  private static String caller(final String row, final String in, final String field) {
+    if (row == null) return "the mapper " + field;
+    return row + " of the mapper " + (in == null ? field : in);
   }
 
   private static String simpleName(final String binaryName) {
     return binaryName.substring(Math.max(binaryName.lastIndexOf('.'), binaryName.lastIndexOf('$')) + 1);
-  }
-
-  private static String rowOf(final String row, final String in) {
-    if (row == null) return "";
-    return " for " + row + (in == null ? "" : " in " + in);
   }
 }

@@ -26,6 +26,19 @@ sealed interface ChainWord {
   /** The target property the word fills, or null for a word naming none. */
   Accessor<?, ?> target();
 
+  /** How a refusal names {@code word}: the method it is written with, as {@code protect(...)}. */
+  static String written(final ChainWord word) {
+    return switch (word) {
+      case Once __ -> "setOnce(...)";
+      case Protect __ -> "protect(...)";
+      case Matching __ -> "matching(...)";
+      case Except __ -> "ignoring(...)";
+      case EachEdit __ -> "each(...) through an updater";
+      case Updating __ -> "from(..., an updater)";
+      default -> word.getClass().getSimpleName();
+    };
+  }
+
   /** {@code set(target).from(steps...)}, with its {@code orElse} or null. */
   record FromSource(Accessor<?, ?> target, List<Accessor<?, ?>> steps, Default orElse) implements ChainWord {}
 

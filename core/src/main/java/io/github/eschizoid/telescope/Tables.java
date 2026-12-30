@@ -114,6 +114,11 @@ final class Tables {
     }
   }
 
+  /** Whether {@code comes}, an {@code each}, changes a collection {@code update} refuses. */
+  private static boolean unmatched(final Comes comes) {
+    return comes.note() != null && comes.note().startsWith(Explaining.UNMATCHED);
+  }
+
   /** Where the value of {@code field} comes from, in words, as {@code explain()} says it. */
   static String words(final Comes comes, final About about, final String field) {
     final var text = switch (comes.kind()) {
@@ -140,12 +145,16 @@ final class Tables {
       comes.mapper() +
       (!about.changes()
         ? ""
-        : Explaining.UNMATCHED.equals(comes.note())
-          ? "; update cannot tell which held element each one sent is: " +
+        : unmatched(comes)
+          ? "; " +
             comes.mapper() +
-            " has no matching; replace writes every element anew"
+            " has no matching(...), so update refuses this " +
+            comes.note().substring(Explaining.UNMATCHED.length()) +
+            " and replace writes every " +
+            (field.endsWith("s") ? field.substring(0, field.length() - 1) : "element") +
+            " anew"
           : "; " + field + " not sent stay on update") +
-      (Explaining.UNMATCHED.equals(comes.note()) ? "" : note(comes));
+      (unmatched(comes) ? "" : note(comes));
       case REFERENCE -> place(comes) +
       ", as " +
       article(comes.value()) +

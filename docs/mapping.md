@@ -377,7 +377,9 @@ private final Mapper<Checkout, Order> toOrder; // OrderMappers.ORDER
 When the application has no bean of a class a mapper asks for, it does not start:
 
 ```text
-The mapper OrderMappers.ORDER needs a bean of Pricing, for set(Order::getMargin).fromService(Pricing::margin), and the application declares none. Declare a bean of com.example.shop.Pricing.
+The bean OrderMappers.ORDER cannot be made: set(Order::getMargin).fromService(Pricing::margin) of the mapper com.example.shop.OrderMappers.ORDER calls a Pricing, and the container holds no bean of com.example.shop.Pricing
+
+    Write  a bean of com.example.shop.Pricing  in the application: a class the container finds, or a method that makes one
 ```
 
 Without a container, as in a unit test, `with` hands a mapper its beans and gives back a new `Mapper` that has them:
@@ -393,10 +395,10 @@ The mapper in the field never changes, so a test cannot leak its beans into anot
 refuses before it reads anything:
 
 ```text
-OrderMappers.ITEM cannot run: it was handed no Catalog, which set(Item::getPrice).fromService(Catalog::price) calls
+OrderMappers.ITEM cannot run without a Catalog: set(Item::getPrice).fromService(Catalog::price) calls it
 
-    Write  OrderMappers.ITEM.with(catalog)         for code no container runs
-    or     inject the Mapper<CartItem, Item> bean  the container hands it over
+    Write  inject Mapper<CartItem, Item>    with Spring or Quarkus, which give it its services
+    or     OrderMappers.ITEM.with(catalog)  anywhere else, as in a test: ITEM calls a Catalog
 ```
 
 ## A list of objects
@@ -435,7 +437,7 @@ Without the processor the mappers still run, at 1.1 to 2.3 times MapStruct's tim
 refused then, in the same words. Each mapper logs a warning once:
 
 ```text
-The mapper com.example.shop.OrderMappers.RECEIPT (Order → Receipt) has no generated code, so it works out each conversion as it runs, which is slower: telescope-codegen did not compile com.example.shop.OrderMappers. Put telescope-codegen on the annotation processor path of the module that compiles it. Where it is there already, a processor ahead of it claimed every annotation and started no further round, so javac never called it: put telescope-codegen before the other processors on the path.
+The mapper com.example.shop.OrderMappers.RECEIPT (Order → Receipt) is not checked at compile time and runs slower: telescope-codegen did not compile com.example.shop.OrderMappers. Put it on the annotation processor path of that module; if it is there, put it first.
 ```
 
 Spring and Quarkus register no bean for such a mapper. A mapper declared in a nested class is checked, but nothing is

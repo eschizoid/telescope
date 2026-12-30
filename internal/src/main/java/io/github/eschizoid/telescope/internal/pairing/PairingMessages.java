@@ -2160,7 +2160,7 @@ public final class PairingMessages {
 
   /**
    * The refusal of a call on {@code mapper}, which needs {@code service} for {@code row} and was
-   * handed none. {@code in} names the mapper the row belongs to where it is not {@code mapper}
+   * given none. {@code in} names the mapper the row belongs to where it is not {@code mapper}
    * itself, {@code type} is the mapper's declared type, which the container's bean has, and {@code
    * services} every service the mapper and the mappers it converts through call, each of which its
    * {@code with} takes. Both paths refuse with these words.
@@ -2173,23 +2173,39 @@ public final class PairingMessages {
     final String row,
     final String in
   ) {
-    final var handed = new ArrayList<String>(services.size());
-    for (final var each : services) handed.add(variable(each));
+    final var given = new ArrayList<String>(services.size());
+    for (final var each : services) given.add(variable(each));
+    final var held = mapper.equals(type);
     return RefusalLayout.of(
       mapper +
-        " cannot run: it was handed no " +
-        service +
-        ", which " +
+        " cannot run without " +
+        ApplyWording.article(service) +
+        ": " +
         row +
         (in == null ? "" : " in " + in) +
-        " calls"
+        " calls it"
     )
+      .write("inject " + type, "with Spring or Quarkus, which give it its services")
       .write(
-        (mapper.equals(type) ? "" : mapper + ".") + "with(" + String.join(", ", handed) + ")",
-        "for code no container runs"
+        (held ? "" : mapper + ".") + "with(" + String.join(", ", given) + ")",
+        "anywhere else, as in a test: " + (held ? "it" : shortName(mapper)) + " calls " + articled(services)
       )
-      .write("inject the " + type + " bean", "the container hands it over")
       .text();
+  }
+
+  /** The field of {@code mapper}, a name as {@code OrderMappers.ORDER}, without its class. */
+  private static String shortName(final String mapper) {
+    return mapper.substring(mapper.lastIndexOf('.') + 1);
+  }
+
+  /**
+   * {@code services}, each after its article, joined as a sentence joins them: {@code a Pricing and
+   * a Catalog}.
+   */
+  private static String articled(final List<String> services) {
+    final var articled = new ArrayList<String>(services.size());
+    for (final var service : services) articled.add(ApplyWording.article(service));
+    return listed(articled);
   }
 
   /**
@@ -2403,50 +2419,68 @@ public final class PairingMessages {
     );
   }
 
-  /** {@code with(...)} handed null as its {@code position}th service, counted from one. */
+  /**
+   * {@code with(...)} given null as its {@code position}-th value, counted from one, on {@code
+   * mapper}, which calls {@code services}.
+   */
   public static String serviceWithNull(final String mapper, final int position, final List<String> services) {
-    return mapper + ".with(...) was handed null in place " + position + whatItCalls(services);
+    final var at = position <= ORDINALS.length ? "its " + ORDINALS[position - 1] + " value" : "value " + position;
+    if (services.isEmpty()) return callsNone(mapper, "got null as " + at + ", and takes nothing");
+    return mapper + ".with(...) got null as " + at + ", and takes " + articled(services);
   }
 
-  /** What a refusal of {@code with(...)} says to do, for a mapper calling {@code services}. */
-  private static String whatItCalls(final List<String> services) {
-    if (services.isEmpty()) return "\n  Nothing in it calls a bean: take out the with(...)";
-    final var articled = new ArrayList<String>(services.size());
-    for (final var service : services) articled.add(ApplyWording.article(service));
-    return "\n  Hand it what it calls: " + listed(articled);
+  private static final String[] ORDINALS = { "first", "second", "third", "fourth", "fifth" };
+
+  /**
+   * {@code with(...)} on {@code mapper}, which calls no service: {@code what} it got and took, then
+   * the field without {@code with}.
+   */
+  private static String callsNone(final String mapper, final String what) {
+    return RefusalLayout.of(mapper + ".with(...) " + what + ": " + shortName(mapper) + " calls no service")
+      .write(mapper, "without with(...)")
+      .text();
   }
 
-  /** {@code with(...)} handed a value of {@code given}, which no service of the mapper accepts. */
+  /** {@code with(...)} given a value of {@code given}, which no service of the mapper accepts. */
   public static String serviceWithUnneeded(final String mapper, final String given, final List<String> services) {
-    return (
-      mapper +
-      ".with(...) was handed " +
-      ApplyWording.article(given) +
-      ", which nothing in it calls" +
-      whatItCalls(services)
-    );
+    if (services.isEmpty()) return callsNone(mapper, "takes nothing");
+    return mapper + ".with(...) takes " + articled(services) + ", and got " + ApplyWording.article(given);
   }
 
-  /** {@code with(...)} handed two values that are each a {@code service}. */
+  /** {@code with(...)} given two values that are each a {@code service}. */
   public static String serviceWithRepeated(
     final String mapper,
     final String service,
     final String first,
     final String second
   ) {
-    return (mapper + ".with(...) was handed two values for its " + service + ", a " + first + " and a " + second + ".");
+    return mapper + ".with(...) got two " + service + ", and takes one";
   }
 
-  /** {@code with(...)} handed no {@code service}, which {@code row} needs. */
+  /**
+   * {@code with(...)}, or a container's binding, gave {@code mapper} no {@code service}, which
+   * {@code row} calls; {@code services} are all it calls, each of which its {@code with} takes.
+   */
   public static String serviceWithMissing(
     final String mapper,
     final String service,
     final String row,
-    final String in
+    final String in,
+    final List<String> services
   ) {
-    return (
-      mapper + ".with(...) was handed no " + service + ", which " + row + (in == null ? "" : " in " + in) + " calls."
-    );
+    final var given = new ArrayList<String>(services.size());
+    for (final var each : services) given.add(variable(each));
+    return RefusalLayout.of(
+      mapper +
+        ".with(...) also needs " +
+        ApplyWording.article(service) +
+        ": " +
+        row +
+        (in == null ? "" : " in " + in) +
+        " calls it"
+    )
+      .write(mapper + ".with(" + String.join(", ", given) + ")", "")
+      .text();
   }
 
   /**

@@ -78,12 +78,12 @@ class ExplainedTest {
         FIELD     COMES FROM
         sku       CartItem.sku
         quantity  CartItem.quantity
-        price     the Catalog service's price, asked for each CartItem; no Catalog handed over yet
+        price     the Catalog service's price, asked for each CartItem; no Catalog given yet
 
         RUNS AS   generated code"""
     );
     assertThat(OrderMappers.ITEM.with(new Catalog()).explain().toString()).isEqualTo(
-      OrderMappers.ITEM.explain().toString().replace("; no Catalog handed over yet", "")
+      OrderMappers.ITEM.explain().toString().replace("; no Catalog given yet", "")
     );
     assertThat(OrderMappers.ORDER.with(new Catalog(), new Pricing()).explain().toString()).isEqualTo(
       """
