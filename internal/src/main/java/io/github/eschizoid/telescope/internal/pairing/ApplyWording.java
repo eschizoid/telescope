@@ -33,9 +33,9 @@ public final class ApplyWording {
   ) {
     final var name = path.substring(path.lastIndexOf('.') + 1);
     final var layout = heldHas
-      ? RefusalLayout.of(field + " does not use " + path + ": nothing in the chain reads it").side(path, "not used")
-      : RefusalLayout.of(field + " cannot use " + path + ": " + held + " has no " + name).side(path, type);
-    if (!heldHas) layout.side(held, "has no " + name).write(type + " " + name, "in " + held + ", with its setter");
+      ? RefusalLayout.of(field + " does not use " + path + ": nothing in the chain reads it")
+      : RefusalLayout.of(field + " cannot use " + path + ": " + held + " has no " + name);
+    if (!heldHas) layout.write(type + " " + name, "in " + held + ", with its setter");
     else if (read != null) layout.write(
       ".set(" + held + "::" + RefusalLayout.UNKNOWN + ").from(" + read + ")",
       "the property it changes"
@@ -342,8 +342,8 @@ public final class ApplyWording {
         " is " +
         article(heldType)
     )
-      .side(sentPath, sentType)
-      .side(path, heldType);
+      .changedBy()
+      .field(place(path), heldType, sentPath + ", " + article(sentType));
     return (other == null ? layout.write(RefusalLayout.UNKNOWN, "the two of one type") : offered(layout, other)).text();
   }
 
@@ -369,9 +369,7 @@ public final class ApplyWording {
           path +
           " holds " +
           heldElement
-      )
-        .side(sentPath, "holds " + sentElement)
-        .side(path, "holds " + heldElement),
+      ),
       other
     ).text();
   }
@@ -398,9 +396,8 @@ public final class ApplyWording {
     final String protect
   ) {
     return RefusalLayout.of(field + " cannot both " + verb + " and protect " + property)
-      .side(word)
-      .side(protect)
-      .write("one of the two", "")
+      .write("take " + protect + " out", "a change may then write the " + property)
+      .write("take " + word + " out", "no change writes it")
       .text();
   }
 
@@ -449,12 +446,12 @@ public final class ApplyWording {
         ", and " +
         self +
         " makes none"
-    ).side("It makes one with matching(...), or where another chain names " + self + ".");
+    );
     return (
       word != null
         ? layout.write(word, "to write the " + property + " on every change")
         : layout.write("take " + once + " out", "it never runs here")
-    ).text();
+    ).then("It makes one with matching(...), or where another chain names " + self + ".").text();
   }
 
   /**
@@ -485,7 +482,9 @@ public final class ApplyWording {
     final var layout = RefusalLayout.of(
       field + " cannot make a new " + held + " for " + place + ": nothing sets its " + listed(properties)
     );
-    if (one) layout.side(sent, "has no " + properties.getFirst()).side(held + "." + properties.getFirst(), type);
+    if (one) layout
+      .changedBy()
+      .field(properties.getFirst(), type, "nothing: " + sent + " has no " + properties.getFirst());
     final var declared =
       "static final Updater<" +
       sent +
@@ -588,7 +587,6 @@ public final class ApplyWording {
         path +
         (map ? " finds each " + element + " by its key" : " is one " + element)
     )
-      .side(word)
       .write("take .matching(...) out of " + mapper, "")
       .text();
   }
@@ -623,7 +621,6 @@ public final class ApplyWording {
         " is " +
         article(held)
     )
-      .side("." + word)
       .write(
         RefusalLayout.UNKNOWN,
         "a class that extends " + held + ", as the type of " + place + " and the class " + mapper + " changes"
@@ -655,7 +652,6 @@ public final class ApplyWording {
         article(type) +
         ", which holds no elements"
     )
-      .side(sent, type)
       .write(RefusalLayout.UNKNOWN, "a list, a set or a map of " + element + ", sent in place of " + sent)
       .text();
   }
@@ -697,7 +693,6 @@ public final class ApplyWording {
     return RefusalLayout.of(
       field + " cannot change " + held + " through " + mapper + ": it changes " + mapperHeld + " from " + mapperSent
     )
-      .side("." + word, "names " + mapper)
       .write(RefusalLayout.UNKNOWN, "an updater of " + from + " to " + held)
       .text();
   }
@@ -832,7 +827,9 @@ public final class ApplyWording {
     final String matching
   ) {
     final var one = properties.size() == 1;
-    if (one) layout.side(sent, "has no " + properties.getFirst()).side(held + "." + properties.getFirst(), type);
+    if (one) layout
+      .changedBy()
+      .field(properties.getFirst(), type, "nothing: " + sent + " has no " + properties.getFirst());
     if (matching != null) layout.write(
       "take .matching(" + matching + ") out",
       "the updater then only changes " + article(held) + " you hold"
@@ -1056,8 +1053,6 @@ public final class ApplyWording {
         ", " +
         article(sentType)
     )
-      .side(held, heldType)
-      .side(sent, sentType)
       .write(".matching(" + held + ").from(" + RefusalLayout.UNKNOWN + ")", "a sent key of one type with it")
       .text();
   }
@@ -1081,7 +1076,6 @@ public final class ApplyWording {
     final String declared
   ) {
     return RefusalLayout.of(field + " cannot read " + property + ": " + sent + " has no " + property)
-      .side("." + word, "reads " + property)
       .write(declared + " " + property, "in " + sent)
       .text();
   }
@@ -1089,7 +1083,6 @@ public final class ApplyWording {
   /** An {@code each} naming a property that holds no collection. */
   public static String eachNoCollection(final String field, final String word, final String path) {
     return RefusalLayout.of(field + " cannot change each element of " + path + ": it holds no collection")
-      .side("." + word)
       .write(RefusalLayout.UNKNOWN, "a List or a Set, for " + path)
       .text();
   }
