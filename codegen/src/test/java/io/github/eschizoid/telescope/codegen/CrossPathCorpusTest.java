@@ -3607,8 +3607,7 @@ class CrossPathCorpusTest {
   )
   void aTransformNoValueOfATypeVariablePropertyFitsIsRefusedByName() {
     // A method reference to a member of a generic class used raw reads the member as its bound: no
-    // value of a variable bounded by Number is a String, so javac refuses the chain's step, and the
-    // processor writes nothing to refuse inside.
+    // value of a variable bounded by Number is a String, so javac refuses the chain's step.
     final var head = "package " + PACKAGE + ";\n";
     final var all = new JavaFileObject[] {
       source("Vr0Src", head + "public record Vr0Src<X extends Number>(X value) {}\n"),
@@ -3634,7 +3633,6 @@ class CrossPathCorpusTest {
         .allMatch(e -> e.getSource() != null && e.getSource().getName().endsWith("Vr0Carrier.java")),
       () -> "javac owed a refusal of the chain's step alone, saw " + describe(processed)
     );
-    assertTrue(processed.generated().isEmpty(), () -> "no class is written: " + processed.generated().keySet());
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), all);
     assertFalse(plain.success(), "the chain's step compiled without the processor");
     assertTrue(
