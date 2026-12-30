@@ -477,11 +477,11 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   // doesn't re-defer (we're ALREADY in the final pass — Lombok is patched).
   private boolean inDeferredDrain = false;
 
-  // FQNs of generated <Carrier>MapperProvider classes. A carrier-form generated class lives in the
-  // carrier's
-  // package, which the source-keyed runtime probe can't reach — so each is registered as a
-  // ServiceLoader provider (written to META-INF/services in processingOver()) for mapperForward's
-  // package-agnostic registry. Cleared after the write so a reused instance starts clean.
+  // FQNs of generated <Carrier>MapperProvider classes. A chain's generated class lives in the
+  // package of the class declaring it, which the source-keyed runtime probe can't reach, so each
+  // is registered as a ServiceLoader provider (written to META-INF/services in processingOver())
+  // for the runtime path's package-agnostic lookup. Cleared after the write so a reused instance
+  // starts clean.
   private final Set<String> providers = new LinkedHashSet<>();
 
   // The words calling a service of each pair a chain declares, and the service of each class a
@@ -2562,10 +2562,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     if (builtForward == null) return;
     final var forwardBody = pointingBack(withPrelude(forwardLocals, builtForward), linked.forwardPointBack());
 
-    // Carrier-form generated classes live in the carrier's package, unreachable by the source-keyed
-    // runtime
-    // probe — register a ServiceLoader provider so mapperForward discovers them by (source,
-    // target).
+    // A chain's generated class lives in the package of the class declaring it, unreachable by the
+    // source-keyed runtime probe: a ServiceLoader provider lets the runtime path find it by
+    // (source, target).
     if (carrierEl != null) {
       emitProvider(source, target, generatedName, pkg, cfgForEmission);
     }
@@ -7497,7 +7496,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    * generated class and record it for the {@code META-INF/services} registration written in {@link
    * #writeProviderServices()}. This is what makes a carrier-form generated class discoverable at
    * runtime: it lives in the carrier's package, so the source-keyed name probe can't find it, but
-   * the provider lets {@code mapperForward} look it up by {@code (source, target)} through {@link
+   * the provider lets the runtime path look it up by {@code (source, target)} through {@link
    * java.util.ServiceLoader}. The public class has an implicit no-arg constructor for {@code
    * ServiceLoader}; the source, the target and the carrier are imported and named by their simple
    * names, but for one whose simple name another of the three shares, as a source and a target in
