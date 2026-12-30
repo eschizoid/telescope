@@ -101,8 +101,8 @@ class ApplyCrossPathTest {
   @DisplayName("a replace sending null for a primitive is refused before anything is written")
   void replaceRefusesNullPrimitive() {
     assertEquals(
-      "settings.sound: a value is needed here (Settings.sound is a boolean);" +
-        " nothing was written | p1 Ada bio=plays chess level=7 settings=dark/sound badges=[first win]",
+      "ProfileMappers.PROFILE_CHANGES could not change the Profile: settings.sound is missing" +
+        " | p1 Ada bio=plays chess level=7 settings=dark/sound badges=[first win]",
       both(game, "game.Scenarios", "replaceRefusesNullSound")
     );
   }
@@ -159,7 +159,7 @@ class ApplyCrossPathTest {
   @DisplayName("a sent key the order holds no line of is refused as a refused value, and nothing is written")
   void unknownKeyRefused() {
     assertEquals(
-      "lines[0].id: Order.lines holds no OrderLine of this id; nothing was written" +
+      "OrderMappers.ORDER_CHANGES could not change the Order: lines[0].id is unknown" +
         " | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
       both(shop, "shop.Scenarios", "updateUnknownKey")
     );
@@ -169,7 +169,7 @@ class ApplyCrossPathTest {
   @DisplayName("a key sent twice, and two held lines of one key, are refused before anything is written")
   void duplicateKeysRefused() {
     assertEquals(
-      "lines[1].id: this id is sent for an element before it; nothing was written" +
+      "OrderMappers.ORDER_CHANGES could not change the Order: lines[1].id is sent twice, also as lines[0].id" +
         " | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
       both(shop, "shop.Scenarios", "updateKeyTwice")
     );
@@ -242,7 +242,8 @@ class ApplyCrossPathTest {
   @DisplayName("a null sent among the lines is refused as a refused value, naming where it was sent")
   void aNullLineIsRefused() {
     assertEquals(
-      "lines[1]: null was sent where an element is expected; nothing was written | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
+      "OrderMappers.ORDER_CHANGES could not change the Order: lines[1] is missing" +
+        " | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
       both(shop, "shop.Scenarios", "updateNullLine")
     );
   }
@@ -263,13 +264,13 @@ class ApplyCrossPathTest {
   @DisplayName("a value an element refuses is named where the client sent it, two levels deep")
   void anElementsRefusalNamesWhereItWasSent() {
     assertEquals(
-      "lines[0].quantity: a value is needed here (OrderLine.quantity is an int); nothing" +
-        " was written | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
+      "OrderMappers.ORDER_CHANGES could not change the Order: lines[0].quantity is missing" +
+        " | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
       both(shop, "shop.Scenarios", "replaceNullQuantity")
     );
     final var guild = new ApplyColumns(ApplyModels.guild());
     assertEquals(
-      "quests[0].reward.points: a value is needed here (Reward.points is an int);" + " nothing was written | owls 5",
+      "GuildMappers.GUILD_CHANGES could not change the Guild: quests[0].reward.points is missing | owls 5",
       both(guild, "guild.Scenarios", "replaceNullPoints")
     );
   }

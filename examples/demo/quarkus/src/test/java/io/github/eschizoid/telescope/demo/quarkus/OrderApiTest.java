@@ -173,7 +173,7 @@ class OrderApiTest {
       .extract()
       .jsonPath();
     assertThat(json.getString("detail")).isEqualTo(
-      "RequestMappers.IMPORT could not make a PlaceOrder: lines[0].quantity (a value is needed here)\n" +
+      "RequestMappers.IMPORT could not make a PlaceOrder: lines[0].quantity is missing\n" +
         "\n" +
         "    check(value), in place of map(value), gives every problem at once, each with its place"
     );
@@ -193,7 +193,7 @@ class OrderApiTest {
       .statusCode(400)
       .extract()
       .jsonPath();
-    assertThat(json.getString("detail")).isEqualTo("'lines[0].quantity' got 2, not a String, at line 1, column 74");
+    assertThat(json.getString("detail")).isEqualTo("lines[0].quantity is not text, at line 1, column 74");
   }
 
   @Test

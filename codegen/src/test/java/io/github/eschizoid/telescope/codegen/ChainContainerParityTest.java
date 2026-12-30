@@ -234,7 +234,7 @@ class ChainContainerParityTest {
       final var chain = (Mapper<Object, Object>) classes.get(q + ".M").getField(field).get(null);
       final String answer = checked(chain, outer);
       assertTrue(
-        answer.contains(q + ".Throwing could not be built") && !answer.contains("a value is needed here"),
+        answer.contains(q + ".Throwing could not be built") && !answer.contains("missing"),
         () -> field + ": " + answer
       );
     }

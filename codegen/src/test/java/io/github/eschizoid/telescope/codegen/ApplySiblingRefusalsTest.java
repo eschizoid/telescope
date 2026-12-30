@@ -154,9 +154,15 @@ class ApplySiblingRefusalsTest {
   void allNamed() {
     assertEquals(
       """
-      5 values were refused: devices[0].id, devices[1].id, zone, plan, volume
-      devices[0].id = Settings.devices holds no Device of this id; nothing was written
-      devices[1].id = Settings.devices holds no Device of this id; nothing was written
+      Mappers.SETTINGS could not change the Settings: 5 values are wrong
+
+          devices[0].id  unknown
+          devices[1].id  unknown
+          zone           not a time zone
+          plan           no such plan
+          volume         not a number
+      devices[0].id = unknown
+      devices[1].id = unknown
       zone = not a time zone
       plan = no such plan
       volume = not a number

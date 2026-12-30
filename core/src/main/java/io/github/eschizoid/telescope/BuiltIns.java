@@ -134,7 +134,7 @@ final class BuiltIns {
         return parse.apply(text);
       } catch (final IllegalArgumentException e) {
         // NumberFormatException is one, and so is what Enum.valueOf throws for an unknown name.
-        final var refusal = PairingMessages.notAValue(componentName, text, what);
+        final var refusal = PairingMessages.notAValue(componentName, what);
         if (checks) throw new NotAValue(refusal, e, out);
         throw new IllegalArgumentException(clientValues ? refusal + "\n    " + CheckWording.clientSent() : refusal, e);
       }

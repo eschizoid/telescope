@@ -333,7 +333,7 @@ public final class OrderRun {
       PartnerFeed.read(bad);
       expect(false, "a number where the feed promises text was read");
     } catch (final IllegalArgumentException refused) {
-      expect(refused.getMessage().startsWith("'lines[0].quantity' got 4, not a String"), refused.getMessage());
+      expect(refused.getMessage().startsWith("lines[0].quantity is not text"), refused.getMessage());
       try {
         TelescopeJson.fromJson(ImportedOrder.class).read(bad);
         expect(false, "the runtime binder read what the generated one refused");
@@ -352,7 +352,7 @@ public final class OrderRun {
       CarrierScanFromJson.BINDER.read("{\"attempt\":2.5}");
       expect(false, "a fraction was read into an int");
     } catch (final IllegalArgumentException refused) {
-      expect(refused.getMessage().equals("'attempt' got 2.5, not an int, at line 1, column 12"), refused.getMessage());
+      expect(refused.getMessage().equals("attempt is not a number, at line 1, column 12"), refused.getMessage());
     }
   }
 

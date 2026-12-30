@@ -221,12 +221,12 @@ return ImportedOrderFromJson.BINDER.read(json);
 
 The binder holds the payload to the keys `@FromMap(required = ...)` names on `ImportedOrder`, and reads each value only
 from the JSON kind the record declares. A partner who sends a quantity as the number `2` where the feed promises text
-gets a 400 that says so, `'lines[0].quantity' got 2, not a String, at line 1, column 74`, instead of a guess. Every
-field has the name the service uses, so `RequestMappers.IMPORT` needs few words: the built-in conversions turn
-`"EXPRESS"` into the `Delivery` enum and `"true"` into a `boolean`, and a gift wrap the partner leaves out is `false`,
-said with `orElse`, since a missing value never becomes `false` on its own. Each line converts through `IMPORT_LINE`,
-which `each` names and which turns `"2"` into an `int`. Partners also type SKUs by hand, so its one word cleans each SKU
-as it is mapped. Both starters register every mapper field as a bean of its own type, and the import handler injects
+gets a 400 that says so, `lines[0].quantity is not text, at line 1, column 74`, instead of a guess. Every field has the
+name the service uses, so `RequestMappers.IMPORT` needs few words: the built-in conversions turn `"EXPRESS"` into the
+`Delivery` enum and `"true"` into a `boolean`, and a gift wrap the partner leaves out is `false`, said with `orElse`,
+since a missing value never becomes `false` on its own. Each line converts through `IMPORT_LINE`, which `each` names and
+which turns `"2"` into an `int`. Partners also type SKUs by hand, so its one word cleans each SKU as it is mapped. Both
+starters register every mapper field as a bean of its own type, and the import handler injects
 `Mapper<ImportedOrder, PlaceOrder>` and calls its `map`. The import reads with `JsonBinder` rather than through the
 module because a partner's text has to be checked key by key, with the position of each refusal, before anything is
 mapped; the module serves types that the application's own JSON mapper reads and writes for a handler.
@@ -247,8 +247,8 @@ public static final Mapper<ImportedOrder, PlaceOrder> IMPORT = map(ImportedOrder
 [`ImportTrace`](domain/src/main/java/io/github/eschizoid/telescope/demo/api/ImportTrace.java), the same binding built at
 run time over the parsed payload, which says for each field the key it read and the value it took. Only a refused
 payload is parsed into that map. A quantity sent as `qty` shows up as a line with `quantity=null`, next to the refusal
-`RequestMappers.IMPORT could not make a PlaceOrder: lines[0].quantity (a value is needed here)`: the mapper refuses a
-missing number rather than make it 0.
+`RequestMappers.IMPORT could not make a PlaceOrder: lines[0].quantity is missing`: the mapper refuses a missing number
+rather than make it 0.
 
 ### 2. Service: domain rules, computed values and an invoice
 

@@ -293,9 +293,9 @@ final class ChainColumn {
 
   private static final Pattern LEADS = Pattern.compile(LEAD);
 
-  /** How a value telescope cannot convert is named: {@code 'paid' got "yes", not a boolean}. */
+  /** How a value telescope cannot convert is named: {@code 'paid' is not true or false}. */
   private static final Pattern VALUE_REFUSED = Pattern.compile(
-    "^'[^']+' got |^property '[^']+' of \\S+ is fixed to |^\\S+ keeps its (?:elements|keys) in order, and |" +
+    "^'[^']+' is not |^property '[^']+' of \\S+ is fixed to |^\\S+ keeps its (?:elements|keys) in order, and |" +
       "^\\S+ declares no public constructor taking a Comparator|^[\\w$.<>]+ → [\\w$.<>]+: "
   );
 

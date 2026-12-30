@@ -99,13 +99,7 @@ class StaleEditConflictTest {
       .statusCode(409)
       .contentType("application/problem+json")
       .body("status", equalTo(409))
-      .body(
-        "detail",
-        equalTo(
-          "The counter has changed since you read it: it is at version 1, and the edit sends version 0. Read it" +
-            " again and resend the edit."
-        )
-      )
+      .body("detail", equalTo("this has changed since you read it: read it again and send the change again"))
       .body("heldVersion", equalTo(1))
       .body("sentVersion", equalTo(0));
     assertThat(stored(id).getCount()).isEqualTo(1);

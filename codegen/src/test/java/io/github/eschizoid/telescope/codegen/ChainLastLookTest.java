@@ -198,7 +198,7 @@ class ChainLastLookTest {
     });
     assertEquals(answers.get(0), answers.get(1), "both paths owe one answer");
     for (final var line : answers.get(0).strip().split("\n")) {
-      assertTrue(line.contains("nothing was written | [1x1, 2x2]"), () -> answers.get(0));
+      assertTrue(line.contains(" is sent twice, also as lines[0].id | [1x1, 2x2]"), () -> answers.get(0));
     }
   }
 

@@ -13,14 +13,14 @@ import jakarta.ws.rs.ext.Providers;
  * exception handed to it or any exception it was caused by. A value refused with a {@link
  * RefusedValueException}, by a row's function, as a reference naming no entity, or as every value a
  * change refused, answers {@code 422 Unprocessable Content} with an {@code
- * application/problem+json} body whose {@code detail} is the refusal's message and whose property
- * {@code errors} lists each value as its {@code field} and {@code reason}; a refusal of one value
- * also has the property {@code field}, where the request sent it. A write Hibernate refused for
- * breaking a unique constraint telescope-jpa places on one property of one entity answers {@code
- * 409 Conflict}, naming the property in {@code detail} and {@code field}. A refusal of a class the
- * application maps itself, found among the causes, is answered by the application's mapper, and
- * every other exception is thrown on, as Quarkus REST does with an exception no mapper takes, so it
- * is answered as it was before.
+ * application/problem+json} body whose {@code detail} is the refusal's sentence, naming no mapper,
+ * and whose property {@code errors} lists each value as its {@code field} and {@code reason}; a
+ * refusal of one value also has the property {@code field}, where the request sent it. A write
+ * Hibernate refused for breaking a unique constraint telescope-jpa places on one property of one
+ * entity answers {@code 409 Conflict}, naming the property in {@code detail} and {@code field}. A
+ * refusal of a class the application maps itself, found among the causes, is answered by the
+ * application's mapper, and every other exception is thrown on, as Quarkus REST does with an
+ * exception no mapper takes, so it is answered as it was before.
  *
  * <p>The build registers it for the refusal itself and for the persistence API's base exception,
  * which Hibernate's refusal reaches a resource wrapped in, each only where the application declares
@@ -54,7 +54,7 @@ public class TelescopeRefusalMapper implements ExceptionMapper<Throwable> {
       .type(TelescopeStaleEditMapper.PROBLEM_JSON)
       .entity(
         "{\"type\":\"about:blank\",\"title\":\"Conflict\",\"status\":409,\"detail\":" +
-          TelescopeStaleEditMapper.quoted(EndpointMappers.duplicateDetail(unique.entity(), unique.property())) +
+          TelescopeStaleEditMapper.quoted(EndpointMappers.duplicateDetail(unique.property())) +
           ",\"field\":" +
           TelescopeStaleEditMapper.quoted(unique.property()) +
           "}"
@@ -79,7 +79,7 @@ public class TelescopeRefusalMapper implements ExceptionMapper<Throwable> {
       .type(TelescopeStaleEditMapper.PROBLEM_JSON)
       .entity(
         "{\"type\":\"about:blank\",\"title\":\"Unprocessable Content\",\"status\":422,\"detail\":" +
-          TelescopeStaleEditMapper.quoted(refused.getMessage()) +
+          TelescopeStaleEditMapper.quoted(refused.getDetail()) +
           (field == null ? "" : ",\"field\":" + TelescopeStaleEditMapper.quoted(field)) +
           ",\"errors\":" +
           errors +

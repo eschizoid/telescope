@@ -140,8 +140,7 @@ class JsonBinderAnnotationsTest {
       assertEquals(new Required("P-1", null), same(Required.class, "{\"partner_id\":\"P-1\"}"));
       assertThrows(MismatchedInputException.class, () -> DATABIND.readValue("{\"name\":\"n\"}", Required.class));
       assertEquals(
-        "TelescopeJson.fromJson: the document carries no value for required key \"partner_id\" (component 'id')" +
-          " of Required, at line 1, column 12",
+        "partner_id is missing, at line 1, column 12",
         refusal(() -> TelescopeJson.fromJson(Required.class).read("{\"name\":\"n\"}")).getMessage()
       );
       // The README's difference: the binder counts a null value as missing, databind as a value.
@@ -446,30 +445,29 @@ class JsonBinderAnnotationsTest {
     void bothPaths() {
       final var feeds = TelescopeJson.fromJson(Feed.class);
       assertEquals(
-        "'partner.id' (JSON 'partner_info.partner_id') got 12, not a String, at line 1, column 31",
+        "partner_info.partner_id is not text, at line 1, column 31",
         refusal(() -> feeds.read("{\"partner_info\":{\"partner_id\":12}}")).getMessage()
       );
       assertEquals(
-        "'partners[1].id' (JSON 'partners[1].partner_id') got 7, not a String, at line 1, column 47",
+        "partners[1].partner_id is not text, at line 1, column 47",
         refusal(() -> feeds.read("{\"partners\":[{\"partner_id\":\"a\"},{\"partner_id\":7}]}")).getMessage()
       );
       assertEquals(
-        "'partners[0].tier' got \"x\", not an Integer, at line 1, column 22",
+        "partners[0].tier is not a number, at line 1, column 22",
         refusal(() -> feeds.read("{\"partners\":[{\"tier\":\"x\"}]}")).getMessage()
       );
       assertEquals(
-        "'name' (JSON 'partnerName') got 1, not a String, at line 1, column 16",
+        "partnerName is not text, at line 1, column 16",
         refusal(() -> TelescopeJson.fromJson(Partner.class).read("{\"partnerName\":1}")).getMessage()
       );
     }
 
     @Test
-    @DisplayName("a missing required key under a renamed object names the object both ways")
+    @DisplayName("a missing required key under a renamed object names the object by its key")
     void missingUnderRenamedObject() {
       final var binder = TelescopeJson.fromJson(Feed.class, required("pid", Partner::id, String::valueOf));
       assertEquals(
-        "TelescopeJson.fromJson: the object at 'partner' (JSON 'partner_info') carries no value for required key" +
-          " \"pid\" (component 'id') of Partner, at line 1, column 18",
+        "partner_info.pid is missing, at line 1, column 18",
         refusal(() -> binder.read("{\"partner_info\":{}}")).getMessage()
       );
     }

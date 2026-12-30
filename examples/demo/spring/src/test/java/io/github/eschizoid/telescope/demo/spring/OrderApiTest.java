@@ -192,11 +192,7 @@ class OrderApiTest {
     final var stale = send(HttpMethod.PATCH, path, Map.of("version", read, "delivery", "STANDARD", "giftWrap", true));
     assertThat(stale.getStatusCode().value()).isEqualTo(409);
     assertThat(JsonPath.<String>read(stale.getBody(), "$.detail")).isEqualTo(
-      "The order has changed since you read it: it is at version " +
-        (read + 1) +
-        ", and the edit sends version " +
-        read +
-        ". Read it again and resend the edit."
+      "this has changed since you read it: read it again and send the change again"
     );
     assertThat(JsonPath.<Number>read(stale.getBody(), "$.heldVersion").longValue()).isEqualTo(read + 1);
     assertThat(JsonPath.<Number>read(stale.getBody(), "$.sentVersion").longValue()).isEqualTo(read);
@@ -256,7 +252,7 @@ class OrderApiTest {
     final var refused = send(HttpMethod.POST, "/orders/import", payload);
     assertThat(refused.getStatusCode().value()).isEqualTo(400);
     assertThat(JsonPath.<String>read(refused.getBody(), "$.detail")).isEqualTo(
-      "RequestMappers.IMPORT could not make a PlaceOrder: lines[0].quantity (a value is needed here)\n" +
+      "RequestMappers.IMPORT could not make a PlaceOrder: lines[0].quantity is missing\n" +
         "\n" +
         "    check(value), in place of map(value), gives every problem at once, each with its place"
     );
@@ -275,7 +271,7 @@ class OrderApiTest {
     );
     assertThat(refused.getStatusCode().value()).isEqualTo(400);
     assertThat(JsonPath.<String>read(refused.getBody(), "$.detail")).isEqualTo(
-      "'lines[0].quantity' got 2, not a String, at line 1, column 74"
+      "lines[0].quantity is not text, at line 1, column 74"
     );
   }
 

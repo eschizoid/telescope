@@ -370,16 +370,24 @@ class ApplyProblemsTest {
   void many() {
     assertEquals(
       """
-      8 values were refused: note, quantity, address.floor, lines[1].id, lines[3].id, lines[0].qty, pets[rex].legs, \
-      pets[tom].legs | field null
+      Mappers.ORDER could not change the Order: 8 values are wrong
+
+          note            not a note
+          quantity        missing
+          address.floor   missing
+          lines[1].id     unknown
+          lines[3].id     sent twice, also as lines[2].id
+          lines[0].qty    missing
+          pets[rex].legs  missing
+          pets[tom].legs  missing | field null
       note = not a note
-      quantity = a value is needed here (Order.quantity is an int); nothing was written
-      address.floor = a value is needed here (Address.floor is an int); nothing was written
-      lines[1].id = Order.lines holds no Line of this id; nothing was written
-      lines[3].id = this id is sent for an element before it; nothing was written
-      lines[0].qty = a value is needed here (Line.qty is an int); nothing was written
-      pets[rex].legs = a value is needed here (Pet.legs is an int); nothing was written
-      pets[tom].legs = a value is needed here (Pet.legs is an int); nothing was written
+      quantity = missing
+      address.floor = missing
+      lines[1].id = unknown
+      lines[3].id = sent twice, also as lines[2].id
+      lines[0].qty = missing
+      pets[rex].legs = missing
+      pets[tom].legs = missing
       asked 1, unchanged true""",
       run("many")
     );
@@ -390,9 +398,8 @@ class ApplyProblemsTest {
   void single() {
     assertEquals(
       """
-      quantity: a value is needed here (Order.quantity is an int); nothing was written \
-      | field quantity
-      quantity = a value is needed here (Order.quantity is an int); nothing was written
+      Mappers.ORDER could not change the Order: quantity is missing | field quantity
+      quantity = missing
       asked 1, unchanged true""",
       run("single")
     );
@@ -403,7 +410,7 @@ class ApplyProblemsTest {
   void twice() {
     assertEquals(
       """
-      note: not a note | field note
+      Mappers.ORDER could not change the Order: note is not a note | field note
       note = not a note
       asked 1, unchanged true""",
       run("twice")
@@ -415,9 +422,12 @@ class ApplyProblemsTest {
   void twiceThenAnother() {
     assertEquals(
       """
-      2 values were refused: note, quantity | field null
+      Mappers.ORDER could not change the Order: 2 values are wrong
+
+          note      not a note
+          quantity  missing | field null
       note = not a note
-      quantity = a value is needed here (Order.quantity is an int); nothing was written
+      quantity = missing
       asked 1, unchanged true""",
       run("twiceThenAnother")
     );
@@ -426,14 +436,17 @@ class ApplyProblemsTest {
   @Test
   @DisplayName("a failure after a refusal does not win: the refusal is thrown, the failure suppressed in it")
   void failureAfterARefusal() {
-    assertEquals("sku: no product with this SKU | suppressed NullPointerException, unchanged true", run("failure"));
+    assertEquals(
+      "Mappers.FAILING could not change the Order: sku was refused, no product with this SKU | suppressed NullPointerException, unchanged true",
+      run("failure")
+    );
   }
 
   @Test
   @DisplayName("a change sent for another object answers alone, nothing below it worked out")
   void otherKey() {
     assertEquals(
-      "id: LineEdit.id names another Line than the one changed; nothing was written | 1 | 1:ax1",
+      "Mappers.LINE could not change the Line: id is not the id of what you are changing | 1 | 1:ax1",
       run("otherKey")
     );
   }

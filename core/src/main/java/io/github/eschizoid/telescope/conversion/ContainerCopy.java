@@ -738,7 +738,7 @@ public final class ContainerCopy {
   public static Object carried(final Object sent, final Object identifier, final Class<?> entity, final String field) {
     if (sent != null && identifier == null) throw new RefusedValueException(
       field,
-      ApplyWording.carriedNoIdentifier(entity.getSimpleName(), field.substring(field.lastIndexOf('.') + 1))
+      ApplyWording.carriedNoIdentifier(field.substring(field.lastIndexOf('.') + 1))
     );
     return identifier;
   }
@@ -795,7 +795,7 @@ public final class ContainerCopy {
    * it.
    */
   private static RefusedValueException missingReference(final Class<?> entity) {
-    return new RefusedValueException(PairingMessages.referenceMissing(entity.getSimpleName()));
+    return new RefusedValueException(PairingMessages.referenceMissing());
   }
 
   /** The references the edit converting on this thread has made, or null outside one. */
@@ -1188,6 +1188,23 @@ public final class ContainerCopy {
     if (failure instanceof RefusedValueException refused) return refused.under(property);
     final var text = ValueRefused.text(failure);
     return text == null ? failure : text;
+  }
+
+  /**
+   * {@code failure} led by {@code lead}, what the mapper or updater it travelled out of could not
+   * do, as {@code OrderMappers.ORDER could not make an Order}, where it is a refused value an
+   * application or telescope threw as a {@link RefusedValueException}; {@code failure} itself
+   * otherwise.
+   *
+   * <p>Module-internal seam: a chain's {@code map} and an updater's {@code update} and {@code
+   * replace} lead the refusals they throw through it.
+   *
+   * @param failure the failure travelling out
+   * @param lead what could not be done
+   * @return the failure to throw on
+   */
+  public static RuntimeException led(final RuntimeException failure, final String lead) {
+    return failure instanceof RefusedValueException refused ? refused.led(lead) : failure;
   }
 
   /**

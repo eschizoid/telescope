@@ -18,6 +18,7 @@ import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
 import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
@@ -743,10 +744,7 @@ final class Applying implements ApplyCode<Object, Object> {
       final var holds = heldKey.apply(held);
       if (key != null && !key.equals(holds)) throw new RefusedValueException(
         plan.rules().keySent(),
-        ApplyWording.keyDiffers(
-          Beans.persistentClassOf(sent).getSimpleName() + "." + plan.rules().keySent(),
-          Beans.persistentClassOf(held).getSimpleName()
-        )
+        ApplyWording.keyDiffers(plan.rules().keySent())
       );
     }
     root.prepare(held, sent, update, writes);
@@ -1075,7 +1073,7 @@ final class Applying implements ApplyCode<Object, Object> {
     final Function<Object, Object> convert =
       applying != null
         ? copy.primitive()
-          ? v -> Changes.needed(applying.apply(v), field(sentPath), ApplyWording.nullIntoPrimitive(path, type))
+          ? v -> Changes.needed(applying.apply(v), field(sentPath), CheckWording.missing())
           : applying
         : copy.widen() == null
           ? v -> v
@@ -1089,10 +1087,7 @@ final class Applying implements ApplyCode<Object, Object> {
         final var value = read.apply(s);
         if (value == null) {
           if (update) return;
-          if (copy.primitive()) throw new RefusedValueException(
-            field(sentPath),
-            ApplyWording.nullIntoPrimitive(path, type)
-          );
+          if (copy.primitive()) throw new RefusedValueException(field(sentPath), CheckWording.missing());
         }
         final var converted = value == null ? empty : convert.apply(value);
         writes.set(() -> holds.apply(h), v -> write.accept(h, v), converted);
@@ -1103,10 +1098,7 @@ final class Applying implements ApplyCode<Object, Object> {
         final var value = read.apply(s);
         if (value == null && copy.primitive()) {
           // A new element is complete: a null sent for a primitive is refused, its key aside.
-          if (element && !copy.key()) throw new RefusedValueException(
-            field(sentPath),
-            ApplyWording.nullIntoPrimitive(path, type)
-          );
+          if (element && !copy.key()) throw new RefusedValueException(field(sentPath), CheckWording.missing());
           return;
         }
         write.accept(made, value == null ? empty : convert.apply(value));
@@ -1495,11 +1487,7 @@ final class Applying implements ApplyCode<Object, Object> {
           rest,
           true,
           primitive,
-          () ->
-            new RefusedValueException(
-              reads == null ? worded.property() : reads,
-              ApplyWording.nullIntoPrimitive(path, type)
-            ),
+          () -> new RefusedValueException(reads == null ? worded.property() : reads, CheckWording.missing()),
           () ->
             new RefusedValueException(
               reads == null ? worded.property() : reads,
@@ -1526,11 +1514,7 @@ final class Applying implements ApplyCode<Object, Object> {
           },
           true,
           primitive,
-          () ->
-            new RefusedValueException(
-              reads == null ? worded.property() : reads,
-              ApplyWording.nullIntoPrimitive(path, type)
-            ),
+          () -> new RefusedValueException(reads == null ? worded.property() : reads, CheckWording.missing()),
           null,
           element
         );

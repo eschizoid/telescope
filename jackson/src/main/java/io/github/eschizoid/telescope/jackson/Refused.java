@@ -1,11 +1,11 @@
 package io.github.eschizoid.telescope.jackson;
 
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.function.BiFunction;
 import tools.jackson.core.JsonParser;
-import tools.jackson.core.JsonToken;
 
 /**
  * A value the binder refuses, on its way out of the nested readers. Each level it passes through
@@ -35,26 +35,35 @@ final class Refused extends RuntimeException {
    * type does not take, or one it takes but cannot hold, such as an integer past its range.
    */
   static Refused value(final JsonParser parser, final String what, final Throwable cause) {
-    final var got = got(parser);
+    return because(parser, CheckWording.whatNot(what), cause);
+  }
+
+  /**
+   * The value under the parser's current token, which is no {@code wanted}, in the words {@link
+   * CheckWording#reason} gives the class.
+   */
+  static Refused wanted(final JsonParser parser, final Class<?> wanted, final Throwable cause) {
+    return because(parser, CheckWording.reason(wanted), cause);
+  }
+
+  /** The value under the parser's current token, refused for {@code reason}, never shown. */
+  private static Refused because(final JsonParser parser, final String reason, final Throwable cause) {
     final var at = parser.currentTokenLocation();
     final var line = at.getLineNr();
     final var column = at.getColumnNr();
-    return new Refused(
-      (path, jsonPath) -> PairingMessages.jsonNotAValue(path, jsonPath, got, what, line, column),
-      cause
-    );
+    return new Refused((path, jsonPath) -> PairingMessages.jsonNotAValue(path, jsonPath, reason, line, column), cause);
   }
 
   /**
    * The object under the parser, on its {@code END_OBJECT}, which carries no value for the required
-   * keys {@code missing}, each named beside the property it fills.
+   * keys {@code missing}.
    */
-  static Refused missing(final JsonParser parser, final List<String> missing, final String target) {
+  static Refused missing(final JsonParser parser, final List<String> missing) {
     final var at = parser.currentTokenLocation();
     final var line = at.getLineNr();
     final var column = at.getColumnNr();
     return new Refused(
-      (path, jsonPath) -> PairingMessages.jsonMissingRequired(path, jsonPath, missing, target, line, column),
+      (path, jsonPath) -> PairingMessages.jsonMissingRequired(path, jsonPath, missing, line, column),
       null
     );
   }
@@ -95,21 +104,5 @@ final class Refused extends RuntimeException {
       path.append(segment);
     }
     return path.toString();
-  }
-
-  /**
-   * The value under the current token as the document writes it: text in quotes, a number or a
-   * literal as it stands, and a structure by its kind.
-   */
-  private static String got(final JsonParser parser) {
-    final var token = parser.currentToken();
-    if (token == null) return "no value";
-    return switch (token) {
-      case START_OBJECT -> "an object";
-      case START_ARRAY -> "an array";
-      case VALUE_STRING -> "\"" + parser.getString() + "\"";
-      case PROPERTY_NAME -> "\"" + parser.currentName() + "\"";
-      default -> token == JsonToken.VALUE_NULL ? "null" : parser.getString();
-    };
   }
 }

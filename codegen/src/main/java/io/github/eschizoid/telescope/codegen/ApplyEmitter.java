@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.codegen;
 import com.sun.source.util.Trees;
 import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
@@ -1135,7 +1136,7 @@ final class ApplyEmitter {
               ", \"" +
               escape(sentField(copy.sent())) +
               "\", \"" +
-              escape(ApplyWording.nullIntoPrimitive(heldPath + "." + copy.property(), copy.type().toString())) +
+              escape(CheckWording.missing()) +
               "\")"
             : applied)
         );
@@ -1165,11 +1166,7 @@ final class ApplyEmitter {
             out.line("    if (" + value + " == null) {");
             out.line("      throw new RefusedValueException(");
             out.line("        \"" + escape(sentField(copy.sent())) + "\",");
-            out.line(
-              "        \"" +
-                escape(ApplyWording.nullIntoPrimitive(heldPath + "." + property, copy.type().toString())) +
-                "\""
-            );
+            out.line("        \"" + escape(CheckWording.missing()) + "\"");
             out.line("      );");
             out.line("    }");
             out.line("    " + write + "(" + converted(copy, value) + ");");
@@ -1413,13 +1410,7 @@ final class ApplyEmitter {
         out.line("    if (" + key + " != null && !" + key + ".equals(" + holds + ")) {");
         out.line("      throw new RefusedValueException(");
         out.line("        \"" + plan.keySent() + "\",");
-        out.line(
-          "        \"" +
-            escape(
-              ApplyWording.keyDiffers(sent.getSimpleName() + "." + plan.keySent(), held.getSimpleName().toString())
-            ) +
-            "\""
-        );
+        out.line("        \"" + escape(ApplyWording.keyDiffers(plan.keySent())) + "\"");
         out.line("      );");
         out.line("    }");
       }
@@ -1567,11 +1558,7 @@ final class ApplyEmitter {
       out.line("    if (" + value + " == null) {");
       out.line("      throw new RefusedValueException(");
       out.line("        \"" + escape(sentField(copy.sent())) + "\",");
-      out.line(
-        "        \"" +
-          escape(ApplyWording.nullIntoPrimitive(heldPath + "." + copy.property(), copy.type().toString())) +
-          "\""
-      );
+      out.line("        \"" + escape(CheckWording.missing()) + "\"");
       out.line("      );");
       out.line("    }");
     }
@@ -1657,11 +1644,7 @@ final class ApplyEmitter {
             out.line("    if (" + value + " == null) {");
             out.line("      throw new RefusedValueException(");
             out.line("        \"" + escape(sentField(copy.sent())) + "\",");
-            out.line(
-              "        \"" +
-                escape(ApplyWording.nullIntoPrimitive(heldPath + "." + property, copy.type().toString())) +
-                "\""
-            );
+            out.line("        \"" + escape(CheckWording.missing()) + "\"");
             out.line("      );");
             out.line("    }");
             out.line("    " + setTo(property, converted(copy, value)));
@@ -2224,7 +2207,7 @@ final class ApplyEmitter {
             " == null) throw new RefusedValueException(\"" +
             escape(word.reads() != null ? word.reads() : property) +
             "\", \"" +
-            escape(ApplyWording.nullIntoPrimitive(path, type.toString())) +
+            escape(CheckWording.missing()) +
             "\");"
         );
         return;

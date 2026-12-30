@@ -62,11 +62,7 @@ class StaleEditIntegrationTest {
     assertThat(refused.getResponseHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
     assertThat(refused.getResponseBodyAs(JSON_OBJECT))
       .containsEntry("status", 409)
-      .containsEntry(
-        "detail",
-        "The counter has changed since you read it: it is at version 4, and the edit sends version 3. Read it again" +
-          " and resend the edit."
-      )
+      .containsEntry("detail", "this has changed since you read it: read it again and send the change again")
       .containsEntry("heldVersion", 4)
       .containsEntry("sentVersion", 3);
   }

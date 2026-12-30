@@ -308,6 +308,8 @@ class RenamedEachTest {
     final var halves = runtime.split(" \\| ", -1);
     var renamed = halves[1];
     for (var i = 0; i < renames.length; i += 2) renamed = renamed.replace(renames[i], renames[i + 1]);
+    // Each half is led by the name of its own mapper.
+    renamed = renamed.replace("RENAMED could not ", "SAME could not ");
     assertEquals(halves[0], renamed, probe + ": the renamed each gives what the same each gives");
     return runtime;
   }
@@ -339,7 +341,7 @@ class RenamedEachTest {
   @DisplayName("a null for a primitive is refused naming the place in what was sent, items[1].quantity")
   void aRefusalNamesThePlaceSent() {
     final var answer = sameOnBoth("refused", "items[", "lines[", "M.RENAMED", "M.SAME");
-    assertTrue(answer.split(" \\| ")[1].contains(": items[1].quantity (a value is needed here)"), answer);
+    assertTrue(answer.split(" \\| ")[1].contains(": items[1].quantity is missing"), answer);
   }
 
   @Test
@@ -408,7 +410,7 @@ class RenamedEachTest {
   void anUnknownKeyIsRefusedAtThePlaceSent() {
     final var answer = sameOnBoth("unknownKey", "items[", "lines[");
     final var parts = answer.split(" \\| ");
-    assertTrue(parts[1].startsWith("items[1].id: "), answer);
+    assertTrue(parts[1].contains(": items[1].id is "), answer);
     assertEquals("[1 s1 x1, 2 s2 x2, 3 s3 x3]", parts[2]);
   }
 
@@ -419,7 +421,7 @@ class RenamedEachTest {
     assertEquals(runtime, ApplyColumns.run(columns.generated, "re.Probe", "fanned"));
     final var both = "V[lines=[L[sku=a, quantity=1], L[sku=b, quantity=2]], labels=[Label[sku=a], Label[sku=b]]]";
     final var refused =
-      " could not make a V: lines[1].quantity (a value is needed here)\n\n" +
+      " could not make a V: lines[1].quantity is missing\n\n" +
       "    check(value), in place of map(value), gives every problem at once, each with its place";
     assertEquals(
       String.join(" ", both, both, both, "V[lines=null, labels=null]", "M.FAN" + refused, "M.FAN_EACH_LAST" + refused),

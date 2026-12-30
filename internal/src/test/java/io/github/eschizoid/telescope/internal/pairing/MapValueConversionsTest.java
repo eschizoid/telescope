@@ -99,28 +99,19 @@ class MapValueConversionsTest {
     @Test
     @DisplayName("refuses a value past its range, a fraction, a non-finite number and text no parse reads")
     void refusesLoss() {
-      assertEquals("'b' got 128, not a byte", refusal(() -> MapValueConversions.toByte(128, true, "b")));
-      assertEquals("'b' got \"-129\", not a Byte", refusal(() -> MapValueConversions.toByte("-129", false, "b")));
-      assertEquals("'s' got 40000, not a short", refusal(() -> MapValueConversions.toShort(40_000, true, "s")));
-      assertEquals(
-        "'i' got 3000000000, not an int",
-        refusal(() -> MapValueConversions.toInt(3_000_000_000L, true, "i"))
-      );
-      assertEquals("'i' got 1.5, not an int", refusal(() -> MapValueConversions.toInt(1.5d, true, "i")));
-      assertEquals("'i' got NaN, not an Integer", refusal(() -> MapValueConversions.toInt(Float.NaN, false, "i")));
-      assertEquals("'i' got \"12.0\", not an int", refusal(() -> MapValueConversions.toInt("12.0", true, "i")));
-      assertEquals(
-        "'l' got 18446744073709551616, not a long",
-        refusal(() -> MapValueConversions.toLong(BigInteger.TWO.pow(64), true, "l"))
-      );
-      assertEquals(
-        "'l' got 2.5, not a long",
-        refusal(() -> MapValueConversions.toLong(new BigDecimal("2.5"), true, "l"))
-      );
-      assertEquals("'l' got true, not a long", refusal(() -> MapValueConversions.toLong(true, true, "l")));
+      assertEquals("b is not a number", refusal(() -> MapValueConversions.toByte(128, true, "b")));
+      assertEquals("b is not a number", refusal(() -> MapValueConversions.toByte("-129", false, "b")));
+      assertEquals("s is not a number", refusal(() -> MapValueConversions.toShort(40_000, true, "s")));
+      assertEquals("i is not a number", refusal(() -> MapValueConversions.toInt(3_000_000_000L, true, "i")));
+      assertEquals("i is not a number", refusal(() -> MapValueConversions.toInt(1.5d, true, "i")));
+      assertEquals("i is not a number", refusal(() -> MapValueConversions.toInt(Float.NaN, false, "i")));
+      assertEquals("i is not a number", refusal(() -> MapValueConversions.toInt("12.0", true, "i")));
+      assertEquals("l is not a number", refusal(() -> MapValueConversions.toLong(BigInteger.TWO.pow(64), true, "l")));
+      assertEquals("l is not a number", refusal(() -> MapValueConversions.toLong(new BigDecimal("2.5"), true, "l")));
+      assertEquals("l is not a number", refusal(() -> MapValueConversions.toLong(true, true, "l")));
       final var adder = new DoubleAdder();
       adder.add(Double.POSITIVE_INFINITY);
-      assertEquals("'l' got Infinity, not a long", refusal(() -> MapValueConversions.toLong(adder, true, "l")));
+      assertEquals("l is not a number", refusal(() -> MapValueConversions.toLong(adder, true, "l")));
     }
 
     @Test
@@ -132,18 +123,9 @@ class MapValueConversionsTest {
       assertEquals(BigInteger.valueOf(7), MapValueConversions.toValue((short) 7, BigInteger.class, "n"));
       assertEquals(BigInteger.valueOf(7), MapValueConversions.toValue((byte) 7, BigInteger.class, "n"));
       assertEquals(new BigInteger("99"), MapValueConversions.toValue("99", BigInteger.class, "n"));
-      assertEquals(
-        "'n' got 1.5, not a BigInteger",
-        refusal(() -> MapValueConversions.toValue(1.5d, BigInteger.class, "n"))
-      );
-      assertEquals(
-        "'n' got NaN, not a BigInteger",
-        refusal(() -> MapValueConversions.toValue(Double.NaN, BigInteger.class, "n"))
-      );
-      assertEquals(
-        "'n' got 'x', not a BigInteger",
-        refusal(() -> MapValueConversions.toValue('x', BigInteger.class, "n"))
-      );
+      assertEquals("n is not a number", refusal(() -> MapValueConversions.toValue(1.5d, BigInteger.class, "n")));
+      assertEquals("n is not a number", refusal(() -> MapValueConversions.toValue(Double.NaN, BigInteger.class, "n")));
+      assertEquals("n is not a number", refusal(() -> MapValueConversions.toValue('x', BigInteger.class, "n")));
     }
   }
 
@@ -167,15 +149,15 @@ class MapValueConversionsTest {
     @Test
     @DisplayName("refuses a number that overflows into an infinity, and what is no number")
     void refusesOverflow() {
-      assertEquals("'f' got 1.0E300, not a float", refusal(() -> MapValueConversions.toFloat(1e300d, true, "f")));
-      assertEquals("'d' got \"1e400\", not a double", refusal(() -> MapValueConversions.toDouble("1e400", true, "d")));
+      assertEquals("f is not a number", refusal(() -> MapValueConversions.toFloat(1e300d, true, "f")));
+      assertEquals("d is not a number", refusal(() -> MapValueConversions.toDouble("1e400", true, "d")));
       assertEquals(
-        "'d' got 1E+400, not a Double",
+        "d is not a number",
         refusal(() -> MapValueConversions.toDouble(new BigDecimal("1e400"), false, "d"))
       );
-      assertEquals("'d' got \"x\", not a double", refusal(() -> MapValueConversions.toDouble("x", true, "d")));
-      assertEquals("'f' got a List, not a float", refusal(() -> MapValueConversions.toFloat(List.of(), true, "f")));
-      assertEquals("'d' got false, not a double", refusal(() -> MapValueConversions.toDouble(false, true, "d")));
+      assertEquals("d is not a number", refusal(() -> MapValueConversions.toDouble("x", true, "d")));
+      assertEquals("f is not a number", refusal(() -> MapValueConversions.toFloat(List.of(), true, "f")));
+      assertEquals("d is not a number", refusal(() -> MapValueConversions.toDouble(false, true, "d")));
     }
   }
 
@@ -185,13 +167,13 @@ class MapValueConversionsTest {
     assertEquals(true, MapValueConversions.toBoolean("TRUE", true, "z"));
     assertEquals(false, MapValueConversions.toBoolean("False", true, "z"));
     assertEquals(true, MapValueConversions.toBoolean(Boolean.TRUE, true, "z"));
-    assertEquals("'z' got \"yes\", not a boolean", refusal(() -> MapValueConversions.toBoolean("yes", true, "z")));
-    assertEquals("'z' got 1, not a Boolean", refusal(() -> MapValueConversions.toBoolean(1, false, "z")));
+    assertEquals("z is not true or false", refusal(() -> MapValueConversions.toBoolean("yes", true, "z")));
+    assertEquals("z is not true or false", refusal(() -> MapValueConversions.toBoolean(1, false, "z")));
     assertEquals('q', MapValueConversions.toChar("q", true, "c"));
     assertEquals('q', MapValueConversions.toChar('q', true, "c"));
-    assertEquals("'c' got \"\", not a char", refusal(() -> MapValueConversions.toChar("", true, "c")));
-    assertEquals("'c' got \"ab\", not a Character", refusal(() -> MapValueConversions.toChar("ab", false, "c")));
-    assertEquals("'c' got 65, not a char", refusal(() -> MapValueConversions.toChar(65, true, "c")));
+    assertEquals("c is not one character", refusal(() -> MapValueConversions.toChar("", true, "c")));
+    assertEquals("c is not one character", refusal(() -> MapValueConversions.toChar("ab", false, "c")));
+    assertEquals("c is not one character", refusal(() -> MapValueConversions.toChar(65, true, "c")));
   }
 
   @Test
@@ -205,36 +187,30 @@ class MapValueConversionsTest {
     assertEquals(1.5d, MapValueConversions.toDouble(new StringBuilder("1.5"), true, "d"));
     assertEquals(true, MapValueConversions.toBoolean(new StringBuilder("TRUE"), true, "z"));
     assertEquals('q', MapValueConversions.toChar(new StringBuilder("q"), true, "c"));
+    assertEquals("t is not one of LOW, HIGH", refusal(() -> MapValueConversions.toEnum(Pitch.HIGH, Tone.class, "t")));
+    assertEquals("t is not one of LOW, HIGH", refusal(() -> MapValueConversions.toEnum(1, Tone.class, "t")));
     assertEquals(
-      "'t' got HIGH, not a constant of Tone",
-      refusal(() -> MapValueConversions.toEnum(Pitch.HIGH, Tone.class, "t"))
-    );
-    assertEquals("'t' got 1, not a constant of Tone", refusal(() -> MapValueConversions.toEnum(1, Tone.class, "t")));
-    assertEquals(
-      "'s' got \"ab\", not a char",
+      "s is not one character",
       refusal(() -> MapValueConversions.toChar(new StringBuilder("ab"), true, "s"))
     );
     assertEquals("q", MapValueConversions.toText(new Rendered("q"), "s"));
     assertEquals('q', MapValueConversions.toChar(new Rendered("q"), true, "c"));
     assertNull(MapValueConversions.toText(null, "s"));
-    assertEquals("'s' got 12, not a String", refusal(() -> MapValueConversions.toText(12, "s")));
+    assertEquals("s is not text", refusal(() -> MapValueConversions.toText(12, "s")));
     assertEquals("cs", MapValueConversions.toCharSequence(new StringBuilder("cs"), "s").toString());
     assertNull(MapValueConversions.toCharSequence(null, "s"));
-    assertEquals("'s' got 12, not a CharSequence", refusal(() -> MapValueConversions.toCharSequence(12, "s")));
+    assertEquals("s is not a CharSequence", refusal(() -> MapValueConversions.toCharSequence(12, "s")));
     assertEquals(Tone.HIGH, MapValueConversions.toEnum("HIGH", Tone.class, "t"));
     assertEquals(Tone.LOW, MapValueConversions.toEnum(Tone.LOW, Tone.class, "t"));
     assertNull(MapValueConversions.toEnum(null, Tone.class, "t"));
-    assertEquals(
-      "'t' got \"high\", not a constant of Tone",
-      refusal(() -> MapValueConversions.toEnum("high", Tone.class, "t"))
-    );
+    assertEquals("t is not one of LOW, HIGH", refusal(() -> MapValueConversions.toEnum("high", Tone.class, "t")));
     assertEquals(Instant.EPOCH, MapValueConversions.toValue("1970-01-01T00:00:00Z", Instant.class, "w"));
     assertEquals(Instant.EPOCH, MapValueConversions.toValue(Instant.EPOCH, Instant.class, "w"));
     assertNull(MapValueConversions.toValue(null, UUID.class, "w"));
     final var unparsable = assertThrows(ValueRefused.class, () ->
       MapValueConversions.toValue("then", Instant.class, "w")
     );
-    assertEquals("'w' got \"then\", not an Instant", unparsable.getMessage());
+    assertEquals("w is not a date and time", unparsable.getMessage());
     assertInstanceOf(DateTimeParseException.class, unparsable.getCause());
     assertEquals(new BigDecimal("0.1"), MapValueConversions.toValue(0.1d, BigDecimal.class, "m"));
     assertEquals(new BigDecimal("7"), MapValueConversions.toValue(BigInteger.valueOf(7), BigDecimal.class, "m"));
@@ -242,14 +218,8 @@ class MapValueConversionsTest {
     assertEquals(new BigDecimal("7"), MapValueConversions.toValue((short) 7, BigDecimal.class, "m"));
     assertEquals(new BigDecimal("7"), MapValueConversions.toValue((byte) 7, BigDecimal.class, "m"));
     assertEquals(new BigDecimal("1.10"), MapValueConversions.toValue("1.10", BigDecimal.class, "m"));
-    assertEquals(
-      "'m' got NaN, not a BigDecimal",
-      refusal(() -> MapValueConversions.toValue(Double.NaN, BigDecimal.class, "m"))
-    );
-    assertEquals(
-      "'m' got true, not a BigDecimal",
-      refusal(() -> MapValueConversions.toValue(true, BigDecimal.class, "m"))
-    );
+    assertEquals("m is not a number", refusal(() -> MapValueConversions.toValue(Double.NaN, BigDecimal.class, "m")));
+    assertEquals("m is not a number", refusal(() -> MapValueConversions.toValue(true, BigDecimal.class, "m")));
     assertThrows(IllegalStateException.class, () -> MapValueConversions.toValue("x", Thread.class, "m"));
   }
 
@@ -257,19 +227,10 @@ class MapValueConversionsTest {
   @DisplayName("a locale is read from a well-formed language tag only")
   void locale() {
     assertEquals(Locale.UK, MapValueConversions.toValue("en-GB", Locale.class, "l"));
-    assertEquals(
-      "'l' got \"::bad::\", not a Locale",
-      refusal(() -> MapValueConversions.toValue("::bad::", Locale.class, "l"))
-    );
-    assertEquals(
-      "'l' got \"en_US\", not a Locale",
-      refusal(() -> MapValueConversions.toValue("en_US", Locale.class, "l"))
-    );
-    assertEquals("'l' got true, not a Locale", refusal(() -> MapValueConversions.toValue(true, Locale.class, "l")));
-    assertEquals(
-      "'l' got NaN, not a Locale",
-      refusal(() -> MapValueConversions.toValue(Double.NaN, Locale.class, "l"))
-    );
+    assertEquals("l is not a Locale", refusal(() -> MapValueConversions.toValue("::bad::", Locale.class, "l")));
+    assertEquals("l is not a Locale", refusal(() -> MapValueConversions.toValue("en_US", Locale.class, "l")));
+    assertEquals("l is not a Locale", refusal(() -> MapValueConversions.toValue(true, Locale.class, "l")));
+    assertEquals("l is not a Locale", refusal(() -> MapValueConversions.toValue(Double.NaN, Locale.class, "l")));
   }
 
   @Test
@@ -302,21 +263,15 @@ class MapValueConversionsTest {
     @Test
     @DisplayName("refuses a value of another shape, and an element by its position")
     void refuses() {
-      assertEquals("'a' got \"x\", not a List", refusal(() -> MapValueConversions.toList("x", "a", integer)));
-      assertEquals("'a' got a Map, not a Set", refusal(() -> MapValueConversions.toSet(Map.of(), "a", integer)));
+      assertEquals("a is not a List", refusal(() -> MapValueConversions.toList("x", "a", integer)));
+      assertEquals("a is not a Set", refusal(() -> MapValueConversions.toSet(Map.of(), "a", integer)));
+      assertEquals("a is not a Map", refusal(() -> MapValueConversions.toMap(new int[0], "a", integer, integer)));
+      assertEquals("a[1] is not a number", refusal(() -> MapValueConversions.toList(List.of(1, 1.5d), "a", integer)));
       assertEquals(
-        "'a' got an array, not a Map",
-        refusal(() -> MapValueConversions.toMap(new int[0], "a", integer, integer))
-      );
-      assertEquals(
-        "'a[1]' got 1.5, not an Integer",
-        refusal(() -> MapValueConversions.toList(List.of(1, 1.5d), "a", integer))
-      );
-      assertEquals(
-        "'a[k]' got \"x\", not an Integer",
+        "a[k] is not a number",
         refusal(() -> MapValueConversions.toMap(Map.of("k", "x"), "a", v -> v, integer))
       );
-      assertEquals("the value got \"x\", not an int", ValueRefused.value("x", "an int", null).getMessage());
+      assertEquals("the value is not a number", ValueRefused.value("an int", null).getMessage());
     }
 
     @Test
@@ -326,41 +281,26 @@ class MapValueConversionsTest {
       assertEquals(3, MapValueConversions.nested(Map.of("n", 3), "inner", "Inner", binder));
       assertNull(MapValueConversions.nested(null, "inner", "Inner", binder));
       assertEquals(
-        "'inner' got 4, not an Inner",
+        "inner is not a valid value",
         refusal(() -> MapValueConversions.nested(4, "inner", "Inner", binder))
       );
       assertEquals(
-        "'inner.n' got 1.5, not an int",
+        "inner.n is not a number",
         refusal(() -> MapValueConversions.nested(Map.of("n", 1.5d), "inner", "Inner", binder))
       );
     }
   }
 
   @Test
-  @DisplayName("a map missing required keys is refused naming each key and where the map is")
+  @DisplayName("a map missing required keys is refused naming each key where the map is, and nothing of the target")
   void missing() {
-    final var refused = ValueRefused.missing("Telescope.fromMap", List.of("\"id\" (component 'id')"), "Row");
-    assertEquals(
-      "Telescope.fromMap: the map carries no value for required key \"id\" (component 'id') of Row",
-      refused.getMessage()
-    );
+    final var refused = ValueRefused.missing(List.of("id"));
+    assertEquals("id is missing", refused.getMessage());
     refused.at(2).under("rows");
     assertEquals("rows[2]", refused.path());
     assertEquals(
-      "Telescope.fromMap: the map at 'rows[2]' carries no value for required keys \"a\" (component 'a'), \"b\" (component 'b') of Row",
-      ValueRefused.missing("Telescope.fromMap", List.of("\"a\" (component 'a')", "\"b\" (component 'b')"), "Row")
-        .at(2)
-        .under("rows")
-        .getMessage()
+      "2 values are wrong: rows[2].a, rows[2].b",
+      ValueRefused.missing(List.of("a", "b")).at(2).under("rows").getMessage()
     );
-  }
-
-  @Test
-  @DisplayName("a value is shown as the map holds it")
-  void shown() {
-    assertEquals("null", PairingMessages.mapValueShown(null));
-    assertEquals("HIGH", PairingMessages.mapValueShown(Tone.HIGH));
-    assertEquals("a Set", PairingMessages.mapValueShown(Set.of()));
-    assertEquals("an Instant", PairingMessages.mapValueShown(Instant.EPOCH));
   }
 }

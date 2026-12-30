@@ -292,21 +292,9 @@ public final class FromMapProcessor extends AbstractTelescopeProcessor {
       .collect(Collectors.joining(" || "));
     final var args = required
       .stream()
-      .map(slot -> local(slot) + " == null ? \"\\\"" + slot + "\\\" (" + kind + " '" + slot + "')\" : null")
+      .map(slot -> local(slot) + " == null ? \"" + slot + "\" : null")
       .collect(Collectors.joining(", "));
-    out.println(
-      "    if (" +
-        guard +
-        ") throw " +
-        Coercion.VALUES +
-        ".missing(\"" +
-        name +
-        "FromMap.fromMap\", \"" +
-        name +
-        "\", " +
-        args +
-        ");"
-    );
+    out.println("    if (" + guard + ") throw " + Coercion.VALUES + ".missing(" + args + ");");
   }
 
   /** The coerced value expression for a property, read from the local its key was hoisted into. */

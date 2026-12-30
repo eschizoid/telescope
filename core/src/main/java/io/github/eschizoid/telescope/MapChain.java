@@ -1,15 +1,18 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
+import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.MapperCode;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
@@ -703,6 +706,10 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    */
   private RuntimeException led(final RuntimeException refused) {
     if (refused instanceof IllegalArgumentException value) return refusedValue(value, label());
+    if (refused instanceof RefusedValueException value) return ContainerCopy.led(
+      value,
+      CheckWording.couldNotMake(label(), target.getSimpleName())
+    );
     if (!(refused instanceof IllegalStateException)) return refused;
     final var message = refused.getMessage();
     if (message == null || !(message.contains(" a rebuild can call") || message.startsWith("Cannot write "))) {
@@ -1904,7 +1911,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * What fills target property {@code written} where its word gives null: what {@code given}, the
    * word's {@code orElse}, gives, or null where it has none. Into a primitive, a null is refused
    * instead, named by {@code field} where it is not null, the source property the word reads or the
-   * target property, as {@code quantity: a value is needed here (Item.quantity is an int)}.
+   * target property, as {@code quantity is missing (Item.quantity is an int)}.
    */
   private Supplier<?> orElse(final ChainWord.Default given, final String written, final String field) {
     final var fallback = given == null ? null : given.fallback();

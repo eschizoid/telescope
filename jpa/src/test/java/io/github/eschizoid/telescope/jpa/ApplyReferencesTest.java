@@ -110,9 +110,9 @@ class ApplyReferencesTest {
         );
         assertEquals(1, item.getQuantity(), path.getKey() + ": nothing is written");
         assertSame(held, item.getProduct(), path.getKey() + ": the product stays");
-        return thrown.getMessage();
+        return thrown.getDetail();
       });
-      assertEquals("product.id: a Product is named by its id, and none was sent", refused, path.getKey());
+      assertEquals("product.id is missing its id", refused, path.getKey());
     }
   }
 
@@ -279,7 +279,7 @@ class ApplyReferencesTest {
           path.getValue().with(session, stock).update(held, new BasketLines(List.of(first, second)))
         );
       });
-      assertEquals("items[1].product: no Product has this id", refused.getMessage(), path.getKey());
+      assertEquals("items[1].product is not an id that exists", refused.getDetail(), path.getKey());
       assertEquals(List.of(first, second), stock.asked, path.getKey() + ": each item asked once, in order");
     }
   }

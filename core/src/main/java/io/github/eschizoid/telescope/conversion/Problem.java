@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.conversion;
 
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import java.io.Serializable;
 import java.util.Objects;
 
@@ -26,10 +27,12 @@ public record Problem(String field, String reason) implements Serializable {
   }
 
   /**
-   * {@code reason}, after {@code field} and a colon where there is one: {@code items[1].sku: ...}.
+   * The problem in a sentence: {@code items[1].quantity is not a number} after a reason of
+   * telescope's own, {@code items[1].sku was refused, no product with SKU BAG-99} after one an
+   * application wrote.
    */
   @Override
   public String toString() {
-    return field == null ? reason : field + ": " + reason;
+    return CheckWording.said(field, reason);
   }
 }

@@ -187,7 +187,7 @@ final class LawsInterpreter {
 
   /** {@code value}, refused where it is a null a primitive {@code target} would have to take. */
   private static Object needed(final Object value, final Ty target) throws Refused {
-    if (value == null && target == Scalar.INT) throw new Refused("a value is needed here");
+    if (value == null && target == Scalar.INT) throw new Refused("missing");
     return value;
   }
 
@@ -217,7 +217,7 @@ final class LawsInterpreter {
     if (v == null) {
       // A null never becomes 0 or false: one a primitive would have to take is refused. A
       // nullable value lifts to an empty Optional.
-      if (to == Scalar.INT) throw new Refused("a value is needed here");
+      if (to == Scalar.INT) throw new Refused("missing");
       if (to instanceof Opt && !(from instanceof Opt)) return Optional.empty();
       return null;
     }

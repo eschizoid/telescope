@@ -88,10 +88,7 @@ class FromMapBeanSlotsTest {
     );
 
     final var refusal = assertThrows(IllegalArgumentException.class, () -> mapper.map(Map.of()));
-    assertEquals(
-      "Telescope.fromMap: the map carries no value for required key \"given_name\" (property 'first') of DerivedBean",
-      refusal.getMessage()
-    );
+    assertEquals("given_name is missing", refusal.getMessage());
     assertEquals("Ada", mapper.map(Map.of("given_name", "Ada")).getFirst());
   }
 

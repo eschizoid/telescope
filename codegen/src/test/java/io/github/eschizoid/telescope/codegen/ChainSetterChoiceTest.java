@@ -47,8 +47,7 @@ class ChainSetterChoiceTest {
   private static final String SAME = "the same refusal: ";
 
   /** How an owed refusal of a value begins, on both paths. */
-  private static final String NEEDED =
-    "IllegalArgumentException: M.R could not make a Bean: count (a value is needed here)";
+  private static final String NEEDED = "IllegalArgumentException: M.R could not make a Bean: count is missing";
 
   private static final String[] CONVERTER = {
     "$.Conv",

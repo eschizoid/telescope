@@ -259,10 +259,10 @@ class OrderDeskTest {
     assertThat(PartnerFeed.read(json)).isEqualTo(ImportedOrderFromMap.fromMap(payload));
     assertThatThrownBy(() -> PartnerFeed.read("{\"lines\":[]}"))
       .isInstanceOf(IllegalArgumentException.class)
-      .hasMessageContaining("required key \"customerEmail\"");
+      .hasMessageContaining("customerEmail is missing");
     assertThatThrownBy(() -> PartnerFeed.read("{\"customerEmail\":\"a\",\"lines\":[{\"quantity\":4}]}"))
       .isInstanceOf(IllegalArgumentException.class)
-      .hasMessage("'lines[0].quantity' got 4, not a String, at line 1, column 43");
+      .hasMessage("lines[0].quantity is not text, at line 1, column 43");
     assertThat(ImportTrace.of(Map.of("customerEmail", 7))).startsWith("the payload could not be replayed: ");
   }
 
@@ -293,7 +293,7 @@ class OrderDeskTest {
     assertThatThrownBy(() -> RequestMappers.IMPORT.map(ImportedOrderFromMap.fromMap(payload)))
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessage(
-        "RequestMappers.IMPORT could not make a PlaceOrder: lines[0].quantity (a value is needed here)\n" +
+        "RequestMappers.IMPORT could not make a PlaceOrder: lines[0].quantity is missing\n" +
           "\n" +
           "    check(value), in place of map(value), gives every problem at once, each with its place"
       );

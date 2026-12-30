@@ -12,6 +12,7 @@ import java.time.OffsetTime;
 import java.time.Period;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -96,31 +97,116 @@ public final class CheckWording {
 
   /**
    * The place and reason of {@code message}, a refusal of text a built-in conversion gives in
-   * {@link PairingMessages#notAValue}'s words, {@code 'qty' got "x", not an int}, never the value;
-   * null for any other message.
+   * {@link PairingMessages#notAValue}'s words, {@code 'qty' is not a number}; null for any other
+   * message.
    */
   public static TextRefused textRefused(final String message) {
     if (message == null || !message.startsWith("'")) return null;
     final var first = message.lines().findFirst().orElse("");
-    final var close = first.indexOf("' got ");
-    final var not = first.lastIndexOf(", not ");
-    if (close < 1 || not < close) return null;
+    final var close = first.indexOf("' is not ");
+    if (close < 1) return null;
     final var named = first.substring(1, close);
     final var renamed = named.indexOf(" → ");
-    return new TextRefused(renamed < 0 ? named : named.substring(0, renamed), whatNot(first.substring(not + 6)));
+    return new TextRefused(renamed < 0 ? named : named.substring(0, renamed), first.substring(close + 5));
   }
 
   /** Why a null was refused for a property that cannot hold one, a primitive. */
-  public static String valueNeeded() {
-    return "a value is needed here";
+  public static String missing() {
+    return "missing";
   }
 
   /**
-   * How a refusal of {@code count} values, more than one, sums itself up: {@code 3 values were
-   * refused}.
+   * How a refusal of {@code count} values, more than one, sums itself up: {@code 3 values are
+   * wrong}.
    */
-  public static String refusedCount(final int count) {
-    return count + " values were refused";
+  public static String wrongCount(final int count) {
+    return count + " values are wrong";
+  }
+
+  /**
+   * Whether {@code reason} is one of telescope's own, which says what the value is not, that it is
+   * missing, unknown or already taken, or that it was sent twice, and so follows {@code is}; a
+   * reason an application wrote follows {@code was refused,}. A reason of the application's that
+   * says what the value is not reads as telescope's does.
+   */
+  public static boolean own(final String reason) {
+    return (
+      reason.startsWith("not ") ||
+      reason.startsWith("missing") ||
+      reason.startsWith("sent twice") ||
+      reason.equals(unknown()) ||
+      reason.equals(alreadyTaken())
+    );
+  }
+
+  /** Why a key that names nothing held was refused. */
+  public static String unknown() {
+    return "unknown";
+  }
+
+  /** Why a value another object already holds, where one may hold it, was refused. */
+  public static String alreadyTaken() {
+    return "already taken";
+  }
+
+  /**
+   * The sentence naming the value at {@code place} refused for {@code reason}: {@code
+   * lines[1].quantity is not a number} for a reason of telescope's own, {@code lines[1].sku was
+   * refused, no product with SKU BAG-99} for one an application wrote. A value with no place is
+   * named {@code the value}.
+   */
+  public static String said(final String place, final String reason) {
+    final var at = place == null || place.isEmpty() ? "the value" : place;
+    return at + (own(reason) ? " is " : " was refused, ") + reason;
+  }
+
+  /**
+   * A refusal of the values at {@code places}, each refused for the reason at its position in
+   * {@code reasons}, as a 422 says it with no mapper's name: {@link #said} for one value, and for
+   * several how many and where, the first {@code named} places and an ellipsis after them: {@code 3
+   * values are wrong: lines[1].quantity, lines[3].quantity, deliverOn}. A value with no place is
+   * not named among them.
+   */
+  public static String detail(final List<String> places, final List<String> reasons, final int named) {
+    if (places.size() == 1) return said(places.getFirst(), reasons.getFirst());
+    final var shown = new ArrayList<String>();
+    for (final var place : places) if (place != null && shown.size() <= named) shown.add(place);
+    if (shown.isEmpty()) return wrongCount(places.size());
+    final var more = shown.size() > named;
+    return (
+      wrongCount(places.size()) + ": " + String.join(", ", more ? shown.subList(0, named) : shown) + (more ? ", …" : "")
+    );
+  }
+
+  /**
+   * A refusal of the values at {@code places}, led by {@code lead}, the mapper and what it could
+   * not do: {@link #said} after it for one value, and for several how many, then a row for each,
+   * its place and its reason: {@code 3 values are wrong} and {@code lines[1].quantity not a
+   * number}.
+   */
+  public static String led(final String lead, final List<String> places, final List<String> reasons) {
+    if (places.size() == 1) return lead + ": " + said(places.getFirst(), reasons.getFirst());
+    var width = 0;
+    for (final var place : places) width = Math.max(width, shown(place).length());
+    final var text = new StringBuilder(lead).append(": ").append(wrongCount(places.size())).append('\n');
+    for (var i = 0; i < places.size(); i++) {
+      final var place = shown(places.get(i));
+      text.append("\n    ").append(place).append(" ".repeat(width - place.length() + 2)).append(reasons.get(i));
+    }
+    return text.toString();
+  }
+
+  /** {@code place} as a row of several refused values shows it: {@code the value} for none. */
+  private static String shown(final String place) {
+    return place == null || place.isEmpty() ? "the value" : place;
+  }
+
+  /**
+   * What an updater {@code updater} could not do with a {@code held}: {@code could not change the
+   * Order}.
+   */
+  public static String couldNotChange(final String updater, final String held) {
+    return updater + " could not change the " + held;
   }
 
   /**
@@ -137,16 +223,18 @@ public final class CheckWording {
    * that {@code check} gives every problem at once.
    */
   public static String couldNotMake(final String mapper, final String made, final String place, final String reason) {
-    final var article = "AEIOU".indexOf(Character.toUpperCase(made.charAt(0))) >= 0 ? "an " : "a ";
     return (
-      mapper +
-      " could not make " +
-      article +
-      made +
+      couldNotMake(mapper, made) +
       ": " +
-      (place == null || place.isEmpty() ? reason : place + " (" + reason + ")") +
+      said(place, reason) +
       "\n\n    check(value), in place of map(value), gives every problem at once, each with its place"
     );
+  }
+
+  /** What the mapper {@code mapper} could not do: {@code could not make an Order}. */
+  public static String couldNotMake(final String mapper, final String made) {
+    final var article = "AEIOU".indexOf(Character.toUpperCase(made.charAt(0))) >= 0 ? "an " : "a ";
+    return mapper + " could not make " + article + made;
   }
 
   private static Class<?> boxed(final Class<?> type) {

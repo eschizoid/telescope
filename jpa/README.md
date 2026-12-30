@@ -81,9 +81,9 @@ The processor reads the persistence mapping from the class path of the module it
 telescope-jpa absent from its class path generates code that knows no reference: from a `CustomerRef` it builds a new
 `Customer` by name. Put telescope-jpa on the class path of every module whose mappers build entities.
 
-A refusal a line's conversion throws is named by its position, as `lines[1].sku: no product with SKU pen`, so a starter
-answers `422` naming the field. Every mapper names it so, with or without the module, and the name is put together as
-the refusal travels out, so a mapping that refuses nothing pays nothing for it.
+A refusal a line's conversion throws is named by its position, as `lines[1].sku was refused, no product with SKU pen`,
+so a starter answers `422` naming the field. Every mapper names it so, with or without the module, and the name is put
+together as the refusal travels out, so a mapping that refuses nothing pays nothing for it.
 
 An `OrderLine` reached both through the order's `lines` and as a single `giftLine` converts in two ways: in `lines` its
 `order` is the owner's to fill, and in `giftLine` it is an ordinary reference, whichever property comes first.
@@ -232,7 +232,7 @@ none for an entity the persistence context holds loaded. An identifier that name
 
 ```java
 lines.update(line, new LineChanges(9999L, null));
-// RefusedValueException: product: no Product has this id
+// RefusedValueException: product is not an id that exists
 // getField() is "product"; a product sent by the third line of an order's lines is "lines[2].product".
 ```
 

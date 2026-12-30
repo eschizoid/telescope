@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.codegen;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -282,8 +283,16 @@ class ApplyAgainstMapTest {
           );
         }
       }
+      // A value refused is no refusal of the mapper, though its reason says what the value is not.
       final var mapRefused = Pattern.compile("IllegalStateException!MM|Deep map|is not|no conversion")
-        .matcher(String.join(" ; ", mapped))
+        .matcher(
+          String.join(
+            " ; ",
+            Arrays.stream(mapped)
+              .filter(m -> !m.startsWith("ValueRefused!"))
+              .toList()
+          )
+        )
         .find();
       if (builtRefused || mapRefused) {
         if (builtRefused != mapRefused && !(mapRefused && FromAgainstByNameTest.WIDER.contains(p.target()))) {
@@ -307,9 +316,9 @@ class ApplyAgainstMapTest {
         final var byMap = mapped[v];
         if (value.equals("null") && PRIMITIVES.contains(p.target())) {
           if (
-            !byApply.startsWith("REFUSED!v: a value is needed here (H") ||
+            !(byApply.startsWith("REFUSED!") && byApply.endsWith(" could not change the H" + i + ": v is missing")) ||
             !byMap.startsWith("ValueRefused!MM") ||
-            !byMap.contains(": v (a value is needed here)")
+            !byMap.contains(": v is missing")
           ) failures.add(pair + " " + value + ": replace writes\n  " + byApply + "\nwhere map gives\n  " + byMap);
           continue;
         }
@@ -322,12 +331,14 @@ class ApplyAgainstMapTest {
         // Where nothing is held, a container is made as the class its declared type is rebuilt as.
         if (p.target().equals("Collection<String>") && elements(byApply).equals(elements(byMap))) continue;
         if (mapFailed) {
-          if (!byApply.startsWith("REFUSED!v: ")) failures.add(
+          if (!(byApply.startsWith("REFUSED!") && byApply.contains(": v is "))) failures.add(
             pair + " " + value + ": map refuses\n  " + byMap + "\nwhile apply gives\n  " + byApply
           );
-          else if (value.length() > 3 && byApply.contains(value.replace("\"", ""))) failures.add(
-            pair + " " + value + ": apply repeats the value\n  " + byApply
-          );
+          // The updater's name, which may hold the pair's number, leads the refusal; the value is
+          // not in it.
+          else if (
+            value.length() > 3 && byApply.substring(byApply.indexOf(": ") + 2).contains(value.replace("\"", ""))
+          ) failures.add(pair + " " + value + ": apply repeats the value\n  " + byApply);
           continue;
         }
         if (!byApply.equals(byMap)) failures.add(

@@ -282,7 +282,7 @@ class TraceTest {
     Map.entry(
       "RECEIPT bad date",
       """
-      M.RECEIPT could not make a Receipt: placedOn (not a date)
+      M.RECEIPT could not make a Receipt: placedOn is not a date
 
         FIELD         VALUE        COMES FROM
       ✓ number        "SO-2"       Order.number
@@ -316,12 +316,12 @@ class TraceTest {
     Map.entry(
       "SHIP null count",
       """
-      M.SHIP could not make a ShipView: count (a value is needed here)
+      M.SHIP could not make a ShipView: count is missing
 
         FIELD    VALUE  COMES FROM
       ✓ parcels  "3"    Ship.parcels
       ✓ weight   9      Ship.weight
-      ✗ count    -      Ship.count is missing, a value is needed here
+      ✗ count    -      Ship.count is missing
       ✓ status   B      Ship.status
       ✓ kind     "A"    Ship.kind"""
     ),

@@ -314,16 +314,16 @@ class CheckBothPathsTest {
     assertEquals(runtime, generated, "the runtime path and the generated code check alike");
     final var lines = runtime.split("\n");
     assertEquals(
-      "[count: not a number, kind: not one of A, B, lines[1].quantity: not a number," +
-        " lines[1].sku: no product with SKU CUP-2, codes: not a number, codes: not a number," +
-        " prices[eur]: not a number, qty: a value is needed here, day: not a date]",
+      "[count is not a number, kind is not one of A, B, lines[1].quantity is not a number," +
+        " lines[1].sku was refused, no product with SKU CUP-2, codes is not a number, codes is not a number," +
+        " prices[eur] is not a number, qty is missing, day is not a date]",
       lines[0]
     );
     assertEquals(sorted(lines[0]), sorted(lines[1]), "a bean names the same properties, never an accessor");
     assertEquals("accepted", lines[2]);
     assertEquals("accepted", lines[3]);
-    assertEquals("[n: too many]", lines[4], "a constructor's refusal is a refusal of the object it builds");
-    assertEquals("[n: not a number]", lines[5], "a refused value never reaches the constructor");
+    assertEquals("[n was refused, too many]", lines[4], "a constructor's refusal is a refusal of the object it builds");
+    assertEquals("[n is not a number]", lines[5], "a refused value never reaches the constructor");
   }
 
   @Test
@@ -334,61 +334,61 @@ class CheckBothPathsTest {
     assertEquals(runtime, generated, "the runtime path and the generated code check alike");
     final var lines = runtime.split("\n");
     assertEquals(
-      "[one.q: not a number] kept java.lang.IllegalStateException" +
+      "[one.q is not a number] kept java.lang.IllegalStateException" +
         " | WARNING a java.lang.IllegalStateException was met after a value was refused at one",
       lines[0],
       "a getter failing in an object whose value was refused is kept and logged with its place"
     );
     assertEquals(
-      "[l[0].q: not a number] kept java.lang.IllegalStateException" +
+      "[l[0].q is not a number] kept java.lang.IllegalStateException" +
         " | WARNING a java.lang.IllegalStateException was met after a value was refused at l[0]",
       lines[1],
       "the same in a list's element"
     );
     assertEquals(
-      "[l[0].q: not a number] kept java.lang.IllegalStateException" +
+      "[l[0].q is not a number] kept java.lang.IllegalStateException" +
         " | WARNING a java.lang.IllegalStateException was met after a value was refused at l[1]",
       lines[2],
       "the same in the element after a refused one"
     );
     assertEquals(
-      "[m[k].q: not a number] kept java.lang.IllegalStateException" +
+      "[m[k].q is not a number] kept java.lang.IllegalStateException" +
         " | WARNING a java.lang.IllegalStateException was met after a value was refused at m[k]",
       lines[3],
       "the same in a map's value"
     );
     assertEquals(
-      "[a: not a number, l[0].qty: not a number, l[0].d: not a date]",
+      "[a is not a number, l[0].qty is not a number, l[0].d is not a date]",
       lines[4],
       "a step of an updater an each names refuses text it cannot parse, element by element"
     );
     assertEquals(
-      "[a: not a number] kept java.lang.IllegalStateException" +
+      "[a is not a number] kept java.lang.IllegalStateException" +
         " | WARNING a java.lang.IllegalStateException was met after a value was refused at l[0]",
       lines[5],
       "a bug in an updater's step after a refusal is kept and logged with its place"
     );
     assertEquals(
-      "[l[0].d: not a date] kept java.lang.IllegalStateException" +
+      "[l[0].d is not a date] kept java.lang.IllegalStateException" +
         " | WARNING a java.lang.IllegalStateException was met after a value was refused at l[0]",
       lines[6],
       "a bug the updater's own refusal keeps stays kept by the check's"
     );
     assertEquals("1", lines[7], "map through the same updater is unchanged");
     assertEquals(
-      "[day: not a date, ad: a value is needed here]",
+      "[day is not a date, ad is missing]",
       lines[8],
       "a mapper a lambda calls is named by what the lambda reads"
     );
-    assertEquals("[day: not a date, ad: not a number]", lines[9]);
-    assertEquals("[u: not a UUID]", lines[10], "a step's parse is collected");
-    assertEquals("[u: not a UUID]", lines[11], "a lambda's IllegalArgumentException is a refused value");
+    assertEquals("[day is not a date, ad is not a number]", lines[9]);
+    assertEquals("[u is not a UUID]", lines[10], "a step's parse is collected");
+    assertEquals("[u is not a UUID]", lines[11], "a lambda's IllegalArgumentException is a refused value");
     assertEquals("threw IllegalArgumentException", lines[12], "map is unchanged");
     assertEquals("threw IllegalArgumentException", lines[13], "an object fromService asks has its own failure thrown");
-    assertEquals("[u: not a UUID, k: not one of A, B, d: not a date]", lines[14], "lambdas into a record");
+    assertEquals("[u is not a UUID, k is not one of A, B, d is not a date]", lines[14], "lambdas into a record");
     assertEquals(lines[14], lines[15], "lambdas into a bean, named by its properties");
     assertEquals(
-      "[one.u: not a UUID, many[1].u: not a UUID, many[1].k: not one of A, B, many[1].d: not a date]",
+      "[one.u is not a UUID, many[1].u is not a UUID, many[1].k is not one of A, B, many[1].d is not a date]",
       lines[16],
       "lambdas nested and in an element"
     );

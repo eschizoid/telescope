@@ -13,53 +13,36 @@ import org.junit.jupiter.api.Test;
 class JsonMessagesTest {
 
   @Test
-  @DisplayName("a refused value names its path, the value as the document writes it, the type and its position")
+  @DisplayName("a refused value names its path, the reason and its position, never the value")
   void notAValue() {
     assertEquals(
-      "'lines[1].quantity' got 1.5, not an int, at line 3, column 18",
-      PairingMessages.jsonNotAValue("lines[1].quantity", "lines[1].quantity", "1.5", "an int", 3, 18)
+      "lines[1].quantity is not a number, at line 3, column 18",
+      PairingMessages.jsonNotAValue("lines[1].quantity", "lines[1].quantity", "not a number", 3, 18)
     );
     assertEquals(
-      "'partner.id' (JSON 'partner.partner_id') got 12, not a String, at line 1, column 30",
-      PairingMessages.jsonNotAValue("partner.id", "partner.partner_id", "12", "a String", 1, 30)
+      "partner.partner_id is not text, at line 1, column 30",
+      PairingMessages.jsonNotAValue("partner.id", "partner.partner_id", "not text", 1, 30)
     );
     assertEquals(
-      "the document got an array, not an Order, at line 1, column 1",
-      PairingMessages.jsonNotAValue("", "", "an array", "an Order", 1, 1)
+      "the value is not a valid value, at line 1, column 1",
+      PairingMessages.jsonNotAValue("", "", "not a valid value", 1, 1)
     );
   }
 
   @Test
-  @DisplayName("a missing required key names the key, the property it fills, the object and its position")
+  @DisplayName("a missing required key names where it is missing and its position, and nothing of the target")
   void missingRequired() {
     assertEquals(
-      "TelescopeJson.fromJson: the object at 'lines[0]' carries no value for required key \"sku\" (component" +
-        " 'sku') of Line, at line 1, column 24",
-      PairingMessages.jsonMissingRequired("lines[0]", "lines[0]", List.of("\"sku\" (component 'sku')"), "Line", 1, 24)
+      "lines[0].sku is missing, at line 1, column 24",
+      PairingMessages.jsonMissingRequired("lines[0]", "lines[0]", List.of("sku"), 1, 24)
     );
     assertEquals(
-      "TelescopeJson.fromJson: the object at 'partner' (JSON 'partner_info') carries no value for required key" +
-        " \"partner_id\" (component 'id') of Partner, at line 1, column 17",
-      PairingMessages.jsonMissingRequired(
-        "partner",
-        "partner_info",
-        List.of("\"partner_id\" (component 'id')"),
-        "Partner",
-        1,
-        17
-      )
+      "partner_info.partner_id is missing, at line 1, column 17",
+      PairingMessages.jsonMissingRequired("partner", "partner_info", List.of("partner_id"), 1, 17)
     );
     assertEquals(
-      "TelescopeJson.fromJson: the document carries no value for required keys \"a\" (component 'a'), \"b\"" +
-        " (component 'b') of Pair, at line 1, column 2",
-      PairingMessages.jsonMissingRequired(
-        "",
-        "",
-        List.of("\"a\" (component 'a')", "\"b\" (component 'b')"),
-        "Pair",
-        1,
-        2
-      )
+      "2 values are wrong: a, b, at line 1, column 2",
+      PairingMessages.jsonMissingRequired("", "", List.of("a", "b"), 1, 2)
     );
   }
 

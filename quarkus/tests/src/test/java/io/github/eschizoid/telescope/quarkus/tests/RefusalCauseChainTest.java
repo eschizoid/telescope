@@ -243,7 +243,7 @@ class RefusalCauseChainTest {
       .then()
       .statusCode(422)
       .contentType("application/problem+json")
-      .body("detail", equalTo("sku: no product with SKU MUG-9"))
+      .body("detail", equalTo("sku was refused, no product with SKU MUG-9"))
       .body("field", equalTo("sku"))
       .body("errors.field", contains("sku"))
       .body("errors.reason", contains("no product with SKU MUG-9"));
@@ -257,7 +257,7 @@ class RefusalCauseChainTest {
       .then()
       .statusCode(422)
       .contentType("application/problem+json")
-      .body("detail", equalTo("2 values were refused: lines[1].sku, lines[2].sku"))
+      .body("detail", equalTo("2 values are wrong: lines[1].sku, lines[2].sku"))
       .body("$", not(hasKey("field")))
       .body("errors.field", contains("lines[1].sku", "lines[2].sku"))
       .body("errors.reason", contains("no product with SKU MUG-9", "too long"));
@@ -282,7 +282,7 @@ class RefusalCauseChainTest {
       .ifValidationFails()
       .statusCode(409)
       .contentType("application/problem+json")
-      .body("detail", equalTo("number: another order has this number"))
+      .body("detail", equalTo("number is already taken"))
       .body("field", equalTo("number"));
   }
 
