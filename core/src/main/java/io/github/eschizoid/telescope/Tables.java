@@ -356,7 +356,14 @@ final class Tables {
     final var first = Character.toUpperCase(name.charAt(0));
     final var spelled =
       name.length() == 1 || Character.isUpperCase(name.charAt(1)) || Character.isDigit(name.charAt(1));
-    return ((spelled ? "AEFHILMNORSX" : "AEIO").indexOf(first) >= 0 ? "an " : "a ") + name;
+    // A word starting with U and two consonants is said with a vowel, as an Unbound or an Update;
+    // with one consonant and a vowel, as a User or a Unit.
+    final var vowelU =
+      first == 'U' &&
+      name.length() > 2 &&
+      "aeiou".indexOf(Character.toLowerCase(name.charAt(1))) < 0 &&
+      "aeiou".indexOf(Character.toLowerCase(name.charAt(2))) < 0;
+    return ((spelled ? "AEFHILMNORSX" : "AEIO").indexOf(first) >= 0 || (!spelled && vowelU) ? "an " : "a ") + name;
   }
 
   /** {@code names} joined as a sentence joins them: {@code a, b and c}. */

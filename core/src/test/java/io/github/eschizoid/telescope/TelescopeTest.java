@@ -171,7 +171,7 @@ class TelescopeTest {
         .filter(u -> u.age() >= 30)
         .field(User::name);
       final var ex = assertThrows(NoSuchElementException.class, () -> adults.read(new Team("t", List.of())));
-      assertTrue(ex.getMessage().contains("'users'"), ex.getMessage());
+      assertTrue(ex.getMessage().startsWith("the path starting at users has no value"), ex.getMessage());
     }
 
     @Test

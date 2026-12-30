@@ -160,9 +160,9 @@ class ApplyChainServicesTest {
         "IllegalArgumentException: Mappers.PLAIN.with(...) takes nothing: PLAIN calls no service",
         "",
         "    Write  Mappers.PLAIN  without with(...)",
-        "IllegalArgumentException: Mappers.SHOWN.with(...) takes nothing: SHOWN calls no service",
+        "IllegalArgumentException: map(Sent.class).to(Shown.class).with(...) takes nothing: it calls no service",
         "",
-        "    Write  Mappers.SHOWN  without with(...)"
+        "    Write  map(Sent.class).to(Shown.class)  without with(...)"
       ),
       String.join(
         "\n",

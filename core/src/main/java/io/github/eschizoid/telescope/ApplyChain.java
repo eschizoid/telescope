@@ -576,7 +576,6 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     return "changes";
   }
 
-
   // The runtime path's code, which check makes an element with; built the first time it is needed.
   private volatile ApplyCode<P, E> checking;
 

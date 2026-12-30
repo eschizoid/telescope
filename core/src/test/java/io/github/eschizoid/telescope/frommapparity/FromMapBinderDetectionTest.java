@@ -103,7 +103,7 @@ class FromMapBinderDetectionTest {
 
     final var refusal = assertThrows(IllegalArgumentException.class, () -> Telescope.fromMap(LookalikeHolder.class));
     assertTrue(
-      refusal.getMessage().contains(Lookalike.class.getName() + " has no registered @FromMap binder"),
+      refusal.getMessage().contains("cannot read value: nothing says how a Map becomes a Lookalike"),
       refusal::getMessage
     );
   }
