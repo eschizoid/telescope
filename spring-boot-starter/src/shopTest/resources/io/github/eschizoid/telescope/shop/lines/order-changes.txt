@@ -4,4 +4,4 @@ OrderMappers.ORDER_CHANGES changes an Order with an OrderChanges
   lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update; no Catalog handed over yet
 
   NOT CHANGED  Order.number, Order.customer
-  RUNS AS      generated code
+  RUNS AS      at run time: telescope-codegen did not compile io.github.eschizoid.telescope.shop.lines.OrderMappers

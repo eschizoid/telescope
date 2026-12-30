@@ -96,7 +96,7 @@ class LinesGuideTest {
   @Test
   @DisplayName("what a client may change is kept in a file beside the test, as the guide shows")
   void whatAClientMayChange() throws IOException {
-    final var kept = new String(getClass().getResourceAsStream("order-changes.txt").readAllBytes(), UTF_8);
+    final var kept = new String(getClass().getResourceAsStream("order-changes.txt").readAllBytes(), UTF_8).strip();
     assertEquals(kept, OrderMappers.ORDER_CHANGES.explain().toString());
   }
 

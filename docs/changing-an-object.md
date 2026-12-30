@@ -106,7 +106,7 @@ new property shows in review as a change to that file:
 ```java
 @Test
 void whatAClientMayChange() throws IOException {
-  final var kept = new String(getClass().getResourceAsStream("order-changes.txt").readAllBytes(), UTF_8);
+  final var kept = new String(getClass().getResourceAsStream("order-changes.txt").readAllBytes(), UTF_8).strip();
   assertEquals(kept, OrderMappers.ORDER_CHANGES.explain().toString());
 }
 ```
