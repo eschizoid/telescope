@@ -1,0 +1,153 @@
+# The cells of DERIVED_UNPAIRED in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a source bean's derived getter
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public class $Src {
+      private String first;
+      private String last;
+      public $Src() {}
+      public String getFirst() { return first; }
+      public void setFirst(final String v) { first = v; }
+      public String getLast() { return last; }
+      public void setLast(final String v) { last = v; }
+      public String getFull() { return first + " " + last; }
+      public static $Src sample() { final var b = new $Src(); b.first = "c"; b.last = "d"; return b; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first, String last) {
+      public static $Tgt sample() { return new $Tgt("a", "b"); }
+    }
+
+a source bean's derived getter whose namesake a rename of another property fills
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public class $Src {
+      private String first;
+      private String last;
+      public $Src() {}
+      public String getFirst() { return first; }
+      public void setFirst(final String v) { first = v; }
+      public String getLast() { return last; }
+      public void setLast(final String v) { last = v; }
+      public String getFull() { return first + " " + last; }
+      public static $Src sample() { final var b = new $Src(); b.first = "c"; b.last = "d"; return b; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::full).from($Src::getLast);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first, String full) {
+      public static $Tgt sample() { return new $Tgt("a", "b"); }
+    }
+
+a target bean's derived getter
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first, String last) {
+      public static $Src sample() { return new $Src("a", "b"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private String first;
+      private String last;
+      public $Tgt() {}
+      public String getFirst() { return first; }
+      public void setFirst(final String v) { first = v; }
+      public String getLast() { return last; }
+      public void setLast(final String v) { last = v; }
+      public String getFull() { return first + " " + last; }
+      public static $Tgt sample() { final var b = new $Tgt(); b.first = "c"; b.last = "d"; return b; }
+    }
+
+a target bean's derived getter beside a constant row
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first) {
+      public static $Src sample() { return new $Src("a"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::getLast).to("k");
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private String first;
+      private String last;
+      public $Tgt() {}
+      public String getFirst() { return first; }
+      public void setFirst(final String v) { first = v; }
+      public String getLast() { return last; }
+      public void setLast(final String v) { last = v; }
+      public String getFull() { return first + " " + last; }
+      public static $Tgt sample() { final var b = new $Tgt(); b.first = "c"; b.last = "d"; return b; }
+    }
+
+a target bean's derived getter, the bean built by a builder with no member for it
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first, String last) {
+      public static $Src sample() { return new $Src("a", "b"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private final String first;
+      private final String last;
+      private $Tgt(final String first, final String last) { this.first = first; this.last = last; }
+      public String getFirst() { return first; }
+      public String getLast() { return last; }
+      public String getFull() { return first + " " + last; }
+      public static Builder builder() { return new Builder(); }
+      public static final class Builder {
+        private String first;
+        private String last;
+        public Builder first(final String v) { first = v; return this; }
+        public Builder last(final String v) { last = v; return this; }
+        public $Tgt build() { return new $Tgt(first, last); }
+      }
+      public static $Tgt sample() { return builder().first("c").last("d").build(); }
+    }
+

@@ -1,0 +1,13 @@
+# The cells of SETTERS_KEPT in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a writeBean SETTERS hint keyed to a source with a package-private constructor and a setter
+  unsaid OLDER_ONLY: writeBean: a chain has no hint word; it builds each class the one way it can
+a writeBean SETTERS hint keyed to a target with a package-private constructor and a setter
+  unsaid OLDER_ONLY: writeBean: a chain has no hint word; it builds each class the one way it can
+a writeBean SETTERS hint keyed to the source of a forward-only mapper, which builds no source
+  unsaid OLDER_ONLY: writeBean: a chain has no hint word; it builds each class the one way it can
+a writeBean SETTERS hint on a target whose getter-only property nothing writes
+  unsaid OLDER_ONLY: writeBean: a chain has no hint word; it builds each class the one way it can

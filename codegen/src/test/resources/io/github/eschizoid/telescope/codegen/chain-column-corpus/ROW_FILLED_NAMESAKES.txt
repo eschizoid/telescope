@@ -1,0 +1,105 @@
+# The cells of ROW_FILLED_NAMESAKES in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a compute row filling a target property the source also has
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String id, String tenant) {
+      public static $Src sample() { return new $Src("i", "t"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::tenant).from($Help::k);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String id, String tenant) {
+      public static $Tgt sample() { return new $Tgt("j", "u"); }
+    }
+
+a constant row filling a bean target property the bean source also has
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public class $Src {
+      private String id;
+      public String getId() { return id; }
+      public void setId(final String v) { id = v; }
+      private String tenant;
+      public String getTenant() { return tenant; }
+      public void setTenant(final String v) { tenant = v; }
+      public static $Src sample() { final var s = new $Src(); s.setId("i"); s.setTenant("t"); return s; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::getTenant).to("production");
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private String id;
+      public String getId() { return id; }
+      public void setId(final String v) { id = v; }
+      private String tenant;
+      public String getTenant() { return tenant; }
+      public void setTenant(final String v) { tenant = v; }
+      public static $Tgt sample() { final var t = new $Tgt(); t.setId("j"); t.setTenant("u"); return t; }
+    }
+
+a constant row filling a target property the source also has
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String id, String label, int n, String tenant) {
+      public static $Src sample() { return new $Src("i", "l", 1, "t"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::tenant).to("production");
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String id, String label, int n, String tenant) {
+      public static $Tgt sample() { return new $Tgt("j", "m", 2, "u"); }
+    }
+
+a constant row filling a target property the source also has, on a forward-only mapper
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String id, String tenant) {
+      public static $Src sample() { return new $Src("i", "t"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::tenant).to("production");
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String id, String tenant) {}
+

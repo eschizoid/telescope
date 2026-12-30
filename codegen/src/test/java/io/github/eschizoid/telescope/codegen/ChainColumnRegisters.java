@@ -22,7 +22,8 @@ final class ChainColumnRegisters {
   record Difference(String generated, String runtime, String reason) {}
 
   /**
-   * Cells a chain cannot say: the reason {@link ChainForm} or the compiler gives, led by its kind.
+   * Cells a chain cannot say: the reason {@link ChainColumnCorpus} or the compiler gives, led by
+   * its kind.
    */
   static final Map<String, String> UNSAYABLE = Map.ofEntries(
     Map.entry(

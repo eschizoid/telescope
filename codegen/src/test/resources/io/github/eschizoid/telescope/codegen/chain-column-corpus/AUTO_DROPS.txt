@@ -1,0 +1,136 @@
+# The cells of AUTO_DROPS in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+an unhinted source of a two-way mapper with no setter for a property backward writes
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public class $Src {
+      private String id;
+      private String value = "v";
+      public $Src() {}
+      public String getId() { return id; }
+      public void setId(final String v) { id = v; }
+      public String getValue() { return value; }
+      public static $Src sample() { final var s = new $Src(); s.id = "x"; return s; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String id, String value) {}
+
+an unhinted target built through its setters, with no setter for a property paired by name
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String id, String value) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private String id;
+      private String value = "v";
+      public $Tgt() {}
+      public String getId() { return id; }
+      public void setId(final String v) { id = v; }
+      public String getValue() { return value; }
+      public static $Tgt sample() { final var s = new $Tgt(); s.id = "x"; return s; }
+    }
+
+an unhinted target of a forward-only mapper with no setter for a property paired by name
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String id, String value) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private String id;
+      private String value = "v";
+      public $Tgt() {}
+      public String getId() { return id; }
+      public void setId(final String v) { id = v; }
+      public String getValue() { return value; }
+      public static $Tgt sample() { final var s = new $Tgt(); s.id = "x"; return s; }
+    }
+
+an unhinted target of a nested pair with no setter for a property paired by name
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($In in) {}
+
+  file io.github.eschizoid.telescope.codegen.$In
+    package io.github.eschizoid.telescope.codegen;
+    public record $In(String id, String value) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Out in) {}
+
+  file io.github.eschizoid.telescope.codegen.$Out
+    package io.github.eschizoid.telescope.codegen;
+    public class $Out {
+      private String id;
+      private String value = "v";
+      public $Out() {}
+      public String getId() { return id; }
+      public void setId(final String v) { id = v; }
+      public String getValue() { return value; }
+      public static $Out sample() { final var s = new $Out(); s.id = "x"; return s; }
+    }
+
+an unhinted target with no setter for a property a constant row fills
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String id) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::getValue).to("k");
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private String id;
+      private String value = "v";
+      public $Tgt() {}
+      public String getId() { return id; }
+      public void setId(final String v) { id = v; }
+      public String getValue() { return value; }
+      public static $Tgt sample() { final var s = new $Tgt(); s.id = "x"; return s; }
+    }
+

@@ -1,0 +1,25 @@
+# The cells of SETTERS_DROPS in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a compute row filling a target property its writeBeans SETTERS default has no setter for
+  unsaid OLDER_ONLY: writeBeans: a chain has no hint word; it builds each class the one way it can
+a constant row filling a target property its writeBean SETTERS hint has no setter for
+  unsaid OLDER_ONLY: writeBean: a chain has no hint word; it builds each class the one way it can
+a source path of a two-way mapper starting at a property a writeBean SETTERS hint has no setter for
+  unsaid OLDER_ONLY: writeBean: a chain has no hint word; it builds each class the one way it can
+a source path of a two-way mapper starting at a property a writeBeans SETTERS default has no setter for
+  unsaid OLDER_ONLY: writeBeans: a chain has no hint word; it builds each class the one way it can
+a writeBean SETTERS hint keyed to the source of a two-way mapper, which backward writes
+  unsaid OLDER_ONLY: writeBean: a chain has no hint word; it builds each class the one way it can
+a writeBean SETTERS hint keyed to the target of a nested pair
+  unsaid OLDER_ONLY: writeBean: a chain has no hint word; it builds each class the one way it can
+a writeBean SETTERS hint keyed to the target, whose constructor is private
+  unsaid OLDER_ONLY: writeBean: a chain has no hint word; it builds each class the one way it can
+a writeBean SETTERS hint keyed to the target, whose constructor is public
+  unsaid OLDER_ONLY: writeBean: a chain has no hint word; it builds each class the one way it can
+a writeBean SETTERS hint on a target whose setter takes another type than the property's
+  unsaid OLDER_ONLY: writeBean: a chain has no hint word; it builds each class the one way it can
+a writeBeans SETTERS default on a pair whose target has no setter for a property
+  unsaid OLDER_ONLY: writeBeans: a chain has no hint word; it builds each class the one way it can

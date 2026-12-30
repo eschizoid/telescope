@@ -1,0 +1,109 @@
+# The cells of STRATEGIES_KEPT in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a writeBeans SETTERS default on a target with a setter for every property
+  unsaid OLDER_ONLY: writeBeans: a chain has no hint word; it builds each class the one way it can
+an unhinted source of a forward-only mapper with no setter for a property
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public class $Src {
+      private String id;
+      private String value = "v";
+      public $Src() {}
+      public String getId() { return id; }
+      public void setId(final String v) { id = v; }
+      public String getValue() { return value; }
+      public static $Src sample() { final var s = new $Src(); s.id = "x"; return s; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String id, String value) {}
+
+an unhinted target whose getter-only property nothing writes
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String id) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private String id;
+      private String value = "v";
+      public $Tgt() {}
+      public String getId() { return id; }
+      public void setId(final String v) { id = v; }
+      public String getValue() { return value; }
+      public static $Tgt sample() { final var s = new $Tgt(); s.id = "x"; return s; }
+    }
+
+an unhinted target with no setter, built by a builder that writes the property
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String value) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private final String value;
+      private $Tgt(final String value) { this.value = value; }
+      public String getValue() { return value; }
+      public static Builder builder() { return new Builder(); }
+      public static final class Builder {
+        private String value;
+        public Builder value(final String v) { value = v; return this; }
+        public $Tgt build() { return new $Tgt(value); }
+      }
+      public static $Tgt sample() { return builder().value("y").build(); }
+    }
+
+an unhinted target with no setter, built by a constructor that takes the property
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String value) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private final String value;
+      public $Tgt(final String value) { this.value = value; }
+      public String getValue() { return value; }
+      public static $Tgt sample() { return new $Tgt("y"); }
+    }
+

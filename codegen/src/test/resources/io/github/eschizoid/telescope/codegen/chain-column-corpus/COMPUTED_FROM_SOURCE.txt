@@ -1,0 +1,544 @@
+# The cells of COMPUTED_FROM_SOURCE in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a constructor taking the source
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Named
+    package io.github.eschizoid.telescope.codegen;
+    public interface $Named {
+      String first();
+      default String shout() { return first().toUpperCase(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first, String last, int age) implements $Named {
+      public static $Src sample() { return new $Src("ada", "lovelace", 36); }
+      public String display() { return first + " " + last; }
+      public int letters() { return first.length() + last.length(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Names
+    package io.github.eschizoid.telescope.codegen;
+    public class $Names {
+      public static final $Names INSTANCE = new $Names();
+      public static final io.github.eschizoid.telescope.MapChain.FromSource<$Src, String> HELD = s -> "held " + s.first();
+      public static final java.util.function.Function<$Src, String> PLAIN = s -> "plain " + s.first();
+      public static String full(final $Src s) { return s.first() + " " + s.last(); }
+      public static int doubled(final $Src s) { return s.age() * 2; }
+      public static String none(final $Src s) { return null; }
+      public static Integer nothing(final $Src s) { return null; }
+      public String tag(final $Src s) { return "#" + s.age(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Wrap
+    package io.github.eschizoid.telescope.codegen;
+    public record $Wrap(String v) {
+      public $Wrap(final $Src s) { this(s.first()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first, String last, int age, $Wrap c) {
+      public static $Tgt sample() { return new $Tgt("tim", "lee", 9, new $Wrap("x")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Wrap::new);
+    }
+
+a method of a static final field
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Named
+    package io.github.eschizoid.telescope.codegen;
+    public interface $Named {
+      String first();
+      default String shout() { return first().toUpperCase(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first, String last, int age) implements $Named {
+      public static $Src sample() { return new $Src("ada", "lovelace", 36); }
+      public String display() { return first + " " + last; }
+      public int letters() { return first.length() + last.length(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Names
+    package io.github.eschizoid.telescope.codegen;
+    public class $Names {
+      public static final $Names INSTANCE = new $Names();
+      public static final io.github.eschizoid.telescope.MapChain.FromSource<$Src, String> HELD = s -> "held " + s.first();
+      public static final java.util.function.Function<$Src, String> PLAIN = s -> "plain " + s.first();
+      public static String full(final $Src s) { return s.first() + " " + s.last(); }
+      public static int doubled(final $Src s) { return s.age() * 2; }
+      public static String none(final $Src s) { return null; }
+      public static Integer nothing(final $Src s) { return null; }
+      public String tag(final $Src s) { return "#" + s.age(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Wrap
+    package io.github.eschizoid.telescope.codegen;
+    public record $Wrap(String v) {
+      public $Wrap(final $Src s) { this(s.first()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first, String last, int age, String c) {
+      public static $Tgt sample() { return new $Tgt("tim", "lee", 9, "x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Names.INSTANCE::tag);
+    }
+
+a null result
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Named
+    package io.github.eschizoid.telescope.codegen;
+    public interface $Named {
+      String first();
+      default String shout() { return first().toUpperCase(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first, String last, int age) implements $Named {
+      public static $Src sample() { return new $Src("ada", "lovelace", 36); }
+      public String display() { return first + " " + last; }
+      public int letters() { return first.length() + last.length(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Names
+    package io.github.eschizoid.telescope.codegen;
+    public class $Names {
+      public static final $Names INSTANCE = new $Names();
+      public static final io.github.eschizoid.telescope.MapChain.FromSource<$Src, String> HELD = s -> "held " + s.first();
+      public static final java.util.function.Function<$Src, String> PLAIN = s -> "plain " + s.first();
+      public static String full(final $Src s) { return s.first() + " " + s.last(); }
+      public static int doubled(final $Src s) { return s.age() * 2; }
+      public static String none(final $Src s) { return null; }
+      public static Integer nothing(final $Src s) { return null; }
+      public String tag(final $Src s) { return "#" + s.age(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Wrap
+    package io.github.eschizoid.telescope.codegen;
+    public record $Wrap(String v) {
+      public $Wrap(final $Src s) { this(s.first()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first, String last, int age, String c) {
+      public static $Tgt sample() { return new $Tgt("tim", "lee", 9, "x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Names::none);
+    }
+
+a null wrapper result into a primitive property
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Named
+    package io.github.eschizoid.telescope.codegen;
+    public interface $Named {
+      String first();
+      default String shout() { return first().toUpperCase(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first, String last, int age) implements $Named {
+      public static $Src sample() { return new $Src("ada", "lovelace", 36); }
+      public String display() { return first + " " + last; }
+      public int letters() { return first.length() + last.length(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Names
+    package io.github.eschizoid.telescope.codegen;
+    public class $Names {
+      public static final $Names INSTANCE = new $Names();
+      public static final io.github.eschizoid.telescope.MapChain.FromSource<$Src, String> HELD = s -> "held " + s.first();
+      public static final java.util.function.Function<$Src, String> PLAIN = s -> "plain " + s.first();
+      public static String full(final $Src s) { return s.first() + " " + s.last(); }
+      public static int doubled(final $Src s) { return s.age() * 2; }
+      public static String none(final $Src s) { return null; }
+      public static Integer nothing(final $Src s) { return null; }
+      public String tag(final $Src s) { return "#" + s.age(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Wrap
+    package io.github.eschizoid.telescope.codegen;
+    public record $Wrap(String v) {
+      public $Wrap(final $Src s) { this(s.first()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first, String last, int age, int c) {
+      public static $Tgt sample() { return new $Tgt("tim", "lee", 9, 0); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Names::nothing);
+    }
+
+a plain Function's apply on a static final field
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Named
+    package io.github.eschizoid.telescope.codegen;
+    public interface $Named {
+      String first();
+      default String shout() { return first().toUpperCase(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first, String last, int age) implements $Named {
+      public static $Src sample() { return new $Src("ada", "lovelace", 36); }
+      public String display() { return first + " " + last; }
+      public int letters() { return first.length() + last.length(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Names
+    package io.github.eschizoid.telescope.codegen;
+    public class $Names {
+      public static final $Names INSTANCE = new $Names();
+      public static final io.github.eschizoid.telescope.MapChain.FromSource<$Src, String> HELD = s -> "held " + s.first();
+      public static final java.util.function.Function<$Src, String> PLAIN = s -> "plain " + s.first();
+      public static String full(final $Src s) { return s.first() + " " + s.last(); }
+      public static int doubled(final $Src s) { return s.age() * 2; }
+      public static String none(final $Src s) { return null; }
+      public static Integer nothing(final $Src s) { return null; }
+      public String tag(final $Src s) { return "#" + s.age(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Wrap
+    package io.github.eschizoid.telescope.codegen;
+    public record $Wrap(String v) {
+      public $Wrap(final $Src s) { this(s.first()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first, String last, int age, String c) {
+      public static $Tgt sample() { return new $Tgt("tim", "lee", 9, "x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Names.PLAIN::apply);
+    }
+
+a primitive result boxed into its wrapper
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Named
+    package io.github.eschizoid.telescope.codegen;
+    public interface $Named {
+      String first();
+      default String shout() { return first().toUpperCase(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first, String last, int age) implements $Named {
+      public static $Src sample() { return new $Src("ada", "lovelace", 36); }
+      public String display() { return first + " " + last; }
+      public int letters() { return first.length() + last.length(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Names
+    package io.github.eschizoid.telescope.codegen;
+    public class $Names {
+      public static final $Names INSTANCE = new $Names();
+      public static final io.github.eschizoid.telescope.MapChain.FromSource<$Src, String> HELD = s -> "held " + s.first();
+      public static final java.util.function.Function<$Src, String> PLAIN = s -> "plain " + s.first();
+      public static String full(final $Src s) { return s.first() + " " + s.last(); }
+      public static int doubled(final $Src s) { return s.age() * 2; }
+      public static String none(final $Src s) { return null; }
+      public static Integer nothing(final $Src s) { return null; }
+      public String tag(final $Src s) { return "#" + s.age(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Wrap
+    package io.github.eschizoid.telescope.codegen;
+    public record $Wrap(String v) {
+      public $Wrap(final $Src s) { this(s.first()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first, String last, int age, Integer c) {
+      public static $Tgt sample() { return new $Tgt("tim", "lee", 9, 0); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Names::doubled);
+    }
+
+a primitive result into a primitive property
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Named
+    package io.github.eschizoid.telescope.codegen;
+    public interface $Named {
+      String first();
+      default String shout() { return first().toUpperCase(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first, String last, int age) implements $Named {
+      public static $Src sample() { return new $Src("ada", "lovelace", 36); }
+      public String display() { return first + " " + last; }
+      public int letters() { return first.length() + last.length(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Names
+    package io.github.eschizoid.telescope.codegen;
+    public class $Names {
+      public static final $Names INSTANCE = new $Names();
+      public static final io.github.eschizoid.telescope.MapChain.FromSource<$Src, String> HELD = s -> "held " + s.first();
+      public static final java.util.function.Function<$Src, String> PLAIN = s -> "plain " + s.first();
+      public static String full(final $Src s) { return s.first() + " " + s.last(); }
+      public static int doubled(final $Src s) { return s.age() * 2; }
+      public static String none(final $Src s) { return null; }
+      public static Integer nothing(final $Src s) { return null; }
+      public String tag(final $Src s) { return "#" + s.age(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Wrap
+    package io.github.eschizoid.telescope.codegen;
+    public record $Wrap(String v) {
+      public $Wrap(final $Src s) { this(s.first()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first, String last, int age, int c) {
+      public static $Tgt sample() { return new $Tgt("tim", "lee", 9, 0); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Src::letters);
+    }
+
+a static final field holding the function
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Named
+    package io.github.eschizoid.telescope.codegen;
+    public interface $Named {
+      String first();
+      default String shout() { return first().toUpperCase(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first, String last, int age) implements $Named {
+      public static $Src sample() { return new $Src("ada", "lovelace", 36); }
+      public String display() { return first + " " + last; }
+      public int letters() { return first.length() + last.length(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Names
+    package io.github.eschizoid.telescope.codegen;
+    public class $Names {
+      public static final $Names INSTANCE = new $Names();
+      public static final io.github.eschizoid.telescope.MapChain.FromSource<$Src, String> HELD = s -> "held " + s.first();
+      public static final java.util.function.Function<$Src, String> PLAIN = s -> "plain " + s.first();
+      public static String full(final $Src s) { return s.first() + " " + s.last(); }
+      public static int doubled(final $Src s) { return s.age() * 2; }
+      public static String none(final $Src s) { return null; }
+      public static Integer nothing(final $Src s) { return null; }
+      public String tag(final $Src s) { return "#" + s.age(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Wrap
+    package io.github.eschizoid.telescope.codegen;
+    public record $Wrap(String v) {
+      public $Wrap(final $Src s) { this(s.first()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first, String last, int age, String c) {
+      public static $Tgt sample() { return new $Tgt("tim", "lee", 9, "x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Names.HELD::apply);
+    }
+
+a static method taking the source
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Named
+    package io.github.eschizoid.telescope.codegen;
+    public interface $Named {
+      String first();
+      default String shout() { return first().toUpperCase(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first, String last, int age) implements $Named {
+      public static $Src sample() { return new $Src("ada", "lovelace", 36); }
+      public String display() { return first + " " + last; }
+      public int letters() { return first.length() + last.length(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Names
+    package io.github.eschizoid.telescope.codegen;
+    public class $Names {
+      public static final $Names INSTANCE = new $Names();
+      public static final io.github.eschizoid.telescope.MapChain.FromSource<$Src, String> HELD = s -> "held " + s.first();
+      public static final java.util.function.Function<$Src, String> PLAIN = s -> "plain " + s.first();
+      public static String full(final $Src s) { return s.first() + " " + s.last(); }
+      public static int doubled(final $Src s) { return s.age() * 2; }
+      public static String none(final $Src s) { return null; }
+      public static Integer nothing(final $Src s) { return null; }
+      public String tag(final $Src s) { return "#" + s.age(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Wrap
+    package io.github.eschizoid.telescope.codegen;
+    public record $Wrap(String v) {
+      public $Wrap(final $Src s) { this(s.first()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first, String last, int age, String c) {
+      public static $Tgt sample() { return new $Tgt("tim", "lee", 9, "x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Names::full);
+    }
+
+an instance method of the source
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Named
+    package io.github.eschizoid.telescope.codegen;
+    public interface $Named {
+      String first();
+      default String shout() { return first().toUpperCase(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first, String last, int age) implements $Named {
+      public static $Src sample() { return new $Src("ada", "lovelace", 36); }
+      public String display() { return first + " " + last; }
+      public int letters() { return first.length() + last.length(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Names
+    package io.github.eschizoid.telescope.codegen;
+    public class $Names {
+      public static final $Names INSTANCE = new $Names();
+      public static final io.github.eschizoid.telescope.MapChain.FromSource<$Src, String> HELD = s -> "held " + s.first();
+      public static final java.util.function.Function<$Src, String> PLAIN = s -> "plain " + s.first();
+      public static String full(final $Src s) { return s.first() + " " + s.last(); }
+      public static int doubled(final $Src s) { return s.age() * 2; }
+      public static String none(final $Src s) { return null; }
+      public static Integer nothing(final $Src s) { return null; }
+      public String tag(final $Src s) { return "#" + s.age(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Wrap
+    package io.github.eschizoid.telescope.codegen;
+    public record $Wrap(String v) {
+      public $Wrap(final $Src s) { this(s.first()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first, String last, int age, String c) {
+      public static $Tgt sample() { return new $Tgt("tim", "lee", 9, "x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Src::display);
+    }
+
+an unbound method of an interface the source implements
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Named
+    package io.github.eschizoid.telescope.codegen;
+    public interface $Named {
+      String first();
+      default String shout() { return first().toUpperCase(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first, String last, int age) implements $Named {
+      public static $Src sample() { return new $Src("ada", "lovelace", 36); }
+      public String display() { return first + " " + last; }
+      public int letters() { return first.length() + last.length(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Names
+    package io.github.eschizoid.telescope.codegen;
+    public class $Names {
+      public static final $Names INSTANCE = new $Names();
+      public static final io.github.eschizoid.telescope.MapChain.FromSource<$Src, String> HELD = s -> "held " + s.first();
+      public static final java.util.function.Function<$Src, String> PLAIN = s -> "plain " + s.first();
+      public static String full(final $Src s) { return s.first() + " " + s.last(); }
+      public static int doubled(final $Src s) { return s.age() * 2; }
+      public static String none(final $Src s) { return null; }
+      public static Integer nothing(final $Src s) { return null; }
+      public String tag(final $Src s) { return "#" + s.age(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Wrap
+    package io.github.eschizoid.telescope.codegen;
+    public record $Wrap(String v) {
+      public $Wrap(final $Src s) { this(s.first()); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first, String last, int age, String c) {
+      public static $Tgt sample() { return new $Tgt("tim", "lee", 9, "x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Named::shout);
+    }
+

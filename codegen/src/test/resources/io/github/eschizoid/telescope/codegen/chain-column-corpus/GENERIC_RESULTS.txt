@@ -1,0 +1,1891 @@
+# The cells of GENERIC_RESULTS in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+<T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? super Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); }
+      public static String backward(final java.util.List<? super Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<? super Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? super String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); }
+      public static String backward(final java.util.List<? super String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<? super String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T extends Comparable<T>> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from java.sql.Timestamp into java.util.List<java.sql.Timestamp>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T extends Comparable<T>> java.util.List<T> forward(final T a) { return java.util.List.of(a); }
+      public static java.sql.Timestamp backward(final java.util.List<java.sql.Timestamp> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.sql.Timestamp child) {
+      public static $Src sample() { return new $Src(new java.sql.Timestamp(0L)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<java.sql.Timestamp> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T extends Number> T forward(final String a) { return null; } from String into String
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T extends Number> T forward(final String a) { return null; }
+      public static String backward(final String b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T extends Number> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<Integer> into Comparable<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T extends Number> T forward(final java.util.List<T> a) { return a.get(0); }
+      public static java.util.List<Integer> backward(final Comparable<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<Integer> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(7)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(Comparable<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); }
+      public static String backward(final java.util.List<? extends Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<? extends Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); } from String into java.util.List<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); }
+      public static String backward(final java.util.List<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); } from String into java.util.Map<String, ? extends Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); }
+      public static String backward(final java.util.Map<String, ? extends Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<String, ? extends Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); } from String into java.util.Map<String, Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); }
+      public static String backward(final java.util.Map<String, Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<String, Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> %1$sChMap.RawSub<T> forward(final T a) { return new %1$sChMap.RawSub<T>(a); }   @SuppressWarnings({"rawtypes", "unchecked"}) public static final class RawSub<E> extends java.util.ArrayList { public RawSub(final Object e) { add(e); } } from String into java.util.List<String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> $ChMap.RawSub<T> forward(final T a) { return new $ChMap.RawSub<T>(a); }
+      @SuppressWarnings({"rawtypes", "unchecked"}) public static final class RawSub<E> extends java.util.ArrayList { public RawSub(final Object e) { add(e); } }
+      public static String backward(final java.util.List<String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> T forward(final T a) { return a; } from java.util.List into java.util.List<String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> T forward(final T a) { return a; }
+      public static java.util.List backward(final java.util.List<String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List child) {
+      public static $Src sample() { return new $Src(java.util.List.of("x")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List into String
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> T forward(final java.util.List<T> a) { return a.get(0); }
+      public static java.util.List backward(final String b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List child) {
+      public static $Src sample() { return new $Src(java.util.List.of("x")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<? extends String> into Comparable<String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> T forward(final java.util.List<T> a) { return a.get(0); }
+      public static java.util.List<? extends String> backward(final Comparable<String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends String> child) {
+      public static $Src sample() { return new $Src(java.util.List.of("x")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(Comparable<String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<Integer> into Long
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> T forward(final java.util.List<T> a) { return a.get(0); }
+      public static java.util.List<Integer> backward(final Long b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<Integer> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(7)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(Long child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<Integer> into long
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> T forward(final java.util.List<T> a) { return a.get(0); }
+      public static java.util.List<Integer> backward(final long b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<Integer> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(7)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(long child) {
+      public static $Tgt sample() { return new $Tgt(0L); }
+    }
+
+<T> java.util.ArrayList<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); } from String into java.util.List<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.ArrayList<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); }
+      public static String backward(final java.util.List<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.Collection<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.Collection<T> forward(final T a) { return java.util.List.of(a); }
+      public static String backward(final java.util.List<String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? extends CharSequence>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); }
+      public static String backward(final java.util.List<? extends CharSequence> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<? extends CharSequence> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); }
+      public static String backward(final java.util.List<String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into Comparable<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); }
+      public static String backward(final Comparable<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(Comparable<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.ArrayList<String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); }
+      public static String backward(final java.util.ArrayList<String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.ArrayList<String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<CharSequence>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); }
+      public static String backward(final java.util.List<CharSequence> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<CharSequence> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); }
+      public static String backward(final java.util.List<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); } from String into java.util.List<? super Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); }
+      public static String backward(final java.util.List<? super Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<? super Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<Comparable<?>>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }
+      public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } }
+      public static $ChMap.EnumList<?> backward(final java.util.List<Comparable<?>> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($ChMap.EnumList<?> child) {
+      public static $Src sample() { return new $Src(new $ChMap.EnumList<>(java.util.List.of(java.util.concurrent.TimeUnit.SECONDS))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Comparable<?>> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<Enum<?>>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }
+      public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } }
+      public static $ChMap.EnumList<?> backward(final java.util.List<Enum<?>> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($ChMap.EnumList<?> child) {
+      public static $Src sample() { return new $Src(new $ChMap.EnumList<>(java.util.List.of(java.util.concurrent.TimeUnit.SECONDS))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Enum<?>> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }
+      public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } }
+      public static $ChMap.EnumList<?> backward(final java.util.List<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($ChMap.EnumList<?> child) {
+      public static $Src sample() { return new $Src(new $ChMap.EnumList<>(java.util.List.of(java.util.concurrent.TimeUnit.SECONDS))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<java.io.Serializable>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }
+      public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } }
+      public static $ChMap.EnumList<?> backward(final java.util.List<java.io.Serializable> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($ChMap.EnumList<?> child) {
+      public static $Src sample() { return new $Src(new $ChMap.EnumList<>(java.util.List.of(java.util.concurrent.TimeUnit.SECONDS))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<java.io.Serializable> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<java.lang.constant.Constable>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }
+      public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } }
+      public static $ChMap.EnumList<?> backward(final java.util.List<java.lang.constant.Constable> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($ChMap.EnumList<?> child) {
+      public static $Src sample() { return new $Src(new $ChMap.EnumList<>(java.util.List.of(java.util.concurrent.TimeUnit.SECONDS))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<java.lang.constant.Constable> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class KvList<K, V extends K> extends java.util.ArrayList<V> { public KvList(final java.util.List<V> v) { super(v); } } from %1$sChMap.KvList<String, ?> into java.util.List<CharSequence>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }
+      public static final class KvList<K, V extends K> extends java.util.ArrayList<V> { public KvList(final java.util.List<V> v) { super(v); } }
+      public static $ChMap.KvList<String, ?> backward(final java.util.List<CharSequence> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($ChMap.KvList<String, ?> child) {
+      public static $Src sample() { return new $Src(new $ChMap.KvList<String, String>(java.util.List.of("x"))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<CharSequence> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class KvList<K, V extends K> extends java.util.ArrayList<V> { public KvList(final java.util.List<V> v) { super(v); } } from %1$sChMap.KvList<String, ?> into java.util.List<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }
+      public static final class KvList<K, V extends K> extends java.util.ArrayList<V> { public KvList(final java.util.List<V> v) { super(v); } }
+      public static $ChMap.KvList<String, ?> backward(final java.util.List<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($ChMap.KvList<String, ?> child) {
+      public static $Src sample() { return new $Src(new $ChMap.KvList<String, String>(java.util.List.of("x"))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class KvList<K, V extends K> extends java.util.ArrayList<V> { public KvList(final java.util.List<V> v) { super(v); } } from %1$sChMap.KvList<String, ?> into java.util.List<String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }
+      public static final class KvList<K, V extends K> extends java.util.ArrayList<V> { public KvList(final java.util.List<V> v) { super(v); } }
+      public static $ChMap.KvList<String, ?> backward(final java.util.List<String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($ChMap.KvList<String, ?> child) {
+      public static $Src sample() { return new $Src(new $ChMap.KvList<String, String>(java.util.List.of("x"))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class NodeList<N extends Comparable<N>> extends java.util.ArrayList<N> { public NodeList(final java.util.List<N> n) { super(n); } } from %1$sChMap.NodeList<?> into java.util.List<Comparable<?>>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }
+      public static final class NodeList<N extends Comparable<N>> extends java.util.ArrayList<N> { public NodeList(final java.util.List<N> n) { super(n); } }
+      public static $ChMap.NodeList<?> backward(final java.util.List<Comparable<?>> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($ChMap.NodeList<?> child) {
+      public static $Src sample() { return new $Src(new $ChMap.NodeList<>(java.util.List.of("x"))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Comparable<?>> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); } from java.util.List<? extends Integer> into java.util.List<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }
+      public static java.util.List<? extends Integer> backward(final java.util.List<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends Integer> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(7)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); } from java.util.List<? extends Number> into java.util.List<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }
+      public static java.util.List<? extends Number> backward(final java.util.List<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends Number> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(7)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); } from java.util.List<?> into java.util.List<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }
+      public static java.util.List<?> backward(final java.util.List<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<?> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(7)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends java.util.List<T>> a) { return a.get(0); } from java.util.List<? extends java.util.List<String>> into java.util.List<CharSequence>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends java.util.List<T>> a) { return a.get(0); }
+      public static java.util.List<? extends java.util.List<String>> backward(final java.util.List<CharSequence> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends java.util.List<String>> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(java.util.List.of("x"))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<CharSequence> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends java.util.List<T>> a) { return a.get(0); } from java.util.List<? extends java.util.List<String>> into java.util.List<String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends java.util.List<T>> a) { return a.get(0); }
+      public static java.util.List<? extends java.util.List<String>> backward(final java.util.List<String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends java.util.List<String>> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(java.util.List.of("x"))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends java.util.Optional<T>> a) { return java.util.List.of(); } from java.util.List<? extends java.util.Optional<String>> into java.util.List<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends java.util.Optional<T>> a) { return java.util.List.of(); }
+      public static java.util.List<? extends java.util.Optional<String>> backward(final java.util.List<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends java.util.Optional<String>> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(java.util.Optional.of("x"))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? extends java.util.Optional<T>> a) { return java.util.List.of(); } from java.util.List<? extends java.util.Optional<String>> into java.util.List<String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? extends java.util.Optional<T>> a) { return java.util.List.of(); }
+      public static java.util.List<? extends java.util.Optional<String>> backward(final java.util.List<String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends java.util.Optional<String>> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(java.util.Optional.of("x"))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<Integer> into java.util.List<? extends Number>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); }
+      public static java.util.List<Integer> backward(final java.util.List<? extends Number> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<Integer> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(7)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<? extends Number> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<Integer> into java.util.List<? extends String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); }
+      public static java.util.List<Integer> backward(final java.util.List<? extends String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<Integer> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(7)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<? extends String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<Integer> into java.util.List<String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); }
+      public static java.util.List<Integer> backward(final java.util.List<String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<Integer> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(7)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<String> into java.util.List<CharSequence>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); }
+      public static java.util.List<String> backward(final java.util.List<CharSequence> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<String> child) {
+      public static $Src sample() { return new $Src(java.util.List.of("x")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<CharSequence> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<T> a) { return a; } from java.util.List into java.util.List<String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<T> a) { return a; }
+      public static java.util.List backward(final java.util.List<String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List child) {
+      public static $Src sample() { return new $Src(java.util.List.of("x")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<T> a) { return a; } from java.util.List<? extends Integer> into java.util.List<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<T> a) { return a; }
+      public static java.util.List<? extends Integer> backward(final java.util.List<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends Integer> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(7)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<T> a) { return a; } from java.util.List<String> into java.util.List<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<T> a) { return a; }
+      public static java.util.List<String> backward(final java.util.List<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<String> child) {
+      public static $Src sample() { return new $Src(java.util.List.of("x")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.List<java.util.List<T>> a) { return a.get(0); } from java.util.List<? extends java.util.List<String>> into java.util.List<String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.List<java.util.List<T>> a) { return a.get(0); }
+      public static java.util.List<? extends java.util.List<String>> backward(final java.util.List<String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<? extends java.util.List<String>> child) {
+      public static $Src sample() { return new $Src(java.util.List.of(java.util.List.of("x"))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T> forward(final java.util.Map<String, T> a) { return new java.util.ArrayList<>(a.values()); } from java.util.Map<String, String> into java.util.List<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T> forward(final java.util.Map<String, T> a) { return new java.util.ArrayList<>(a.values()); }
+      public static java.util.Map<String, String> backward(final java.util.List<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.Map<String, String> child) {
+      public static $Src sample() { return new $Src(java.util.Map.of("k", "x")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends CharSequence[]>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }
+      public static String backward(final java.util.List<? extends CharSequence[]> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<? extends CharSequence[]> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends Integer[]>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }
+      public static String backward(final java.util.List<? extends Integer[]> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<? extends Integer[]> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? super Integer[]>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }
+      public static String backward(final java.util.List<? super Integer[]> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<? super Integer[]> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<Integer[]>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }
+      public static String backward(final java.util.List<Integer[]> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<Integer[]> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<String[]>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }
+      public static String backward(final java.util.List<String[]> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<String[]> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); } from Integer into java.util.List<java.util.List<? extends CharSequence>>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); }
+      public static Integer backward(final java.util.List<java.util.List<? extends CharSequence>> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(Integer child) {
+      public static $Src sample() { return new $Src(7); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<java.util.List<? extends CharSequence>> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); } from String into java.util.List<java.util.List<? extends CharSequence>>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); }
+      public static String backward(final java.util.List<java.util.List<? extends CharSequence>> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<java.util.List<? extends CharSequence>> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(); } from String into java.util.List<java.util.List<? extends CharSequence>>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(); }
+      public static String backward(final java.util.List<java.util.List<? extends CharSequence>> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<java.util.List<? extends CharSequence>> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(java.util.List.of(a)); } from String into java.util.List<java.util.Set<String>>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(java.util.List.of(a)); }
+      public static String backward(final java.util.List<java.util.Set<String>> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<java.util.Set<String>> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, ? extends CharSequence>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); }
+      public static String backward(final java.util.Map<String, ? extends CharSequence> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<String, ? extends CharSequence> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, ? extends Number>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); }
+      public static String backward(final java.util.Map<String, ? extends Number> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<String, ? extends Number> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, CharSequence>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); }
+      public static String backward(final java.util.Map<String, CharSequence> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Map<String, CharSequence> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); } from int into java.util.Optional<? extends Long>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); }
+      public static int backward(final java.util.Optional<? extends Long> b) { return 0; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(int child) {
+      public static $Src sample() { return new $Src(7); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Optional<? extends Long> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); } from int into java.util.Optional<? extends Number>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); }
+      public static int backward(final java.util.Optional<? extends Number> b) { return 0; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(int child) {
+      public static $Src sample() { return new $Src(7); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Optional<? extends Number> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); } from int into java.util.Optional<Long>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); }
+      public static int backward(final java.util.Optional<Long> b) { return 0; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(int child) {
+      public static $Src sample() { return new $Src(7); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Optional<Long> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+<T> java.util.Optional<T> forward(final java.util.function.Supplier<T> a) { return java.util.Optional.ofNullable(a.get()); } from java.util.function.Supplier<String> into java.util.Optional<Integer>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static <T> java.util.Optional<T> forward(final java.util.function.Supplier<T> a) { return java.util.Optional.ofNullable(a.get()); }
+      public static java.util.function.Supplier<String> backward(final java.util.Optional<Integer> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.function.Supplier<String> child) {
+      public static $Src sample() { return new $Src(() -> "x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.Optional<Integer> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+Integer forward(final String a) { return a.length(); } from String into String
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static Integer forward(final String a) { return a.length(); }
+      public static String backward(final String b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String child) {
+      public static $Src sample() { return new $Src("x"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+
+java.util.List forward(final java.util.List<String> a) { return a; } from java.util.List<String> into java.util.List<String>
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$ChMap
+    package io.github.eschizoid.telescope.codegen;
+    public class $ChMap {
+      public static java.util.List forward(final java.util.List<String> a) { return a; }
+      public static java.util.List<String> backward(final java.util.List<String> b) { return null; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<String> child) {
+      public static $Src sample() { return new $Src(java.util.List.of("x")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::child).from($Src::child, $ChMap::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<String> child) {
+      public static $Tgt sample() { return new $Tgt(null); }
+    }
+

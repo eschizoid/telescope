@@ -10,19 +10,17 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
-import javax.tools.JavaFileObject;
 
 /**
- * The families of {@link CrossPathCorpusTest} that convert forward, each cell said again as a
- * {@code map(...).to(...)} chain and held to what it owes.
+ * The families of the chain column, each cell a {@code map(...).to(...)} chain written in {@link
+ * ChainColumnCorpus} and held to what it owes.
  *
- * <p>The chain runs on the engine of the older form, so a cell is never held to what the older form
- * gives: a defect in the engine would agree with itself. Each cell is held to the value its
- * description owes, on the runtime path and as generated code, from the description the corpus's
- * own column reads. {@link ChainForm} writes the declarations as chains and {@link ChainColumn}
- * runs them. A cell the chain says otherwise, or cannot say, is in {@link ChainColumnRegisters}
- * with its reason, and an entry no cell reaches fails its family. The families are run by four test
- * classes, by area, so they take the parallel test JVMs apart from the corpus.
+ * <p>Each cell is held to the value its description in {@link CrossPathCorpusTest} owes, on the
+ * runtime path and as generated code, which {@link ChainColumn} runs. A cell the chain answers
+ * otherwise, or cannot say, is in {@link ChainColumnRegisters} with its reason, and an entry no
+ * cell reaches fails its family, as does a chain written for a cell the family does not run. The
+ * families are run by four test classes, by area, so they take the parallel test JVMs apart from
+ * the corpus.
  */
 final class ChainColumnFamilies {
 
@@ -73,20 +71,20 @@ final class ChainColumnFamilies {
 
   static Column[] sealedAndGeneric() {
     return new Column[] {
-      family("SEALED_CELLS", "Sd", SEALED_CELLS, c -> plain(c.name(), c.declarations(), c.forward())),
-      family("GENERIC_RECORD_CELLS", "Gr", GENERIC_RECORD_CELLS, c -> plain(c.name(), c.declarations(), c.forward())),
+      family("SEALED_CELLS", "Sd", SEALED_CELLS, c -> plain(c.name(), c.forward())),
+      family("GENERIC_RECORD_CELLS", "Gr", GENERIC_RECORD_CELLS, c -> plain(c.name(), c.forward())),
     };
   }
 
   static Column[] enumsAndBuiltIns() {
     return new Column[] {
-      family("ENUM_CELLS", "En", ENUM_CELLS, c -> plain(c.name(), c.declarations(), c.forward())),
-      family("BUILT_IN_CELLS", "Bi", BUILT_IN_CELLS, c -> plain(c.name(), c.declarations(), c.forward())),
+      family("ENUM_CELLS", "En", ENUM_CELLS, c -> plain(c.name(), c.forward())),
+      family("BUILT_IN_CELLS", "Bi", BUILT_IN_CELLS, c -> plain(c.name(), c.forward())),
     };
   }
 
   static Column cycles() {
-    return family("CYCLES", "Cy", CYCLES, c -> plain(c.name(), c.declarations(), c.forward()));
+    return family("CYCLES", "Cy", CYCLES, c -> plain(c.name(), c.forward()));
   }
 
   static Column[] viaRows() {
@@ -101,37 +99,14 @@ final class ChainColumnFamilies {
       family("RESULT_ROWS", "Tr", RESULT_ROWS, row ->
         described(
           row.name(),
-          row.declarations(),
           prefix ->
             row.forward().replace("%2$s", PACKAGE + "." + prefix + "Tgt").replace("%3$s", PACKAGE + "." + prefix),
           (value, prefix) -> outcomeOf(() -> value)
         )
       ),
-      family("RAW_WRITES", "Pw", RAW_WRITES, row -> plain(row.name(), row.declarations(), row.forward())),
+      family("RAW_WRITES", "Pw", RAW_WRITES, row -> plain(row.name(), row.forward())),
       family("GENERIC_RESULTS", "Xg", GENERIC_RESULTS, row ->
-        plain(
-          row.forward() + " from " + row.source() + " into " + row.target(),
-          List.of(
-            "public class %1$sChMap {\n" +
-              "  public static " +
-              row.forward() +
-              "\n  public static " +
-              row.source() +
-              " backward(final " +
-              row.target() +
-              " b) { return " +
-              (row.source().equals("int") ? "0" : "null") +
-              "; }\n}\n",
-            sampled("%1$sSrc", row.source() + " child", "new %1$sSrc(" + row.sample() + ")"),
-            forwardFieldBridge("%1$sSrc", "%1$sTgt", "via(%1$sSrc::child, %1$sTgt::child, %1$sChMap.class)"),
-            sampled(
-              "%1$sTgt",
-              row.target() + " child",
-              "new %1$sTgt(" + (row.target().equals("long") ? "0L" : "null") + ")"
-            )
-          ),
-          row.owed()
-        )
+        plain(row.forward() + " from " + row.source() + " into " + row.target(), row.owed())
       ),
     };
   }
@@ -144,7 +119,6 @@ final class ChainColumnFamilies {
         cells.add(
           custom(
             name,
-            prefix -> List.of(sources(prefix, family, element)),
             (classes, prefix) ->
               classes
                 .get(PACKAGE + "." + prefix + "Src")
@@ -168,7 +142,6 @@ final class ChainColumnFamilies {
     return family("FIXED_PAIRINGS", "Fx", FIXED_PAIRINGS, pairing ->
       custom(
         pairing.name(),
-        prefix -> List.of(fixedSources(prefix, pairing.src().formatted(prefix), pairing.tgt().formatted(prefix))),
         (classes, prefix) ->
           classes
             .get(PACKAGE + "." + prefix + "Src")
@@ -192,25 +165,6 @@ final class ChainColumnFamilies {
     return family("SAME_TYPED_INPUTS", "St", SAME_TYPED_INPUTS, row ->
       custom(
         row.name(),
-        prefix ->
-          List.of(
-            source(
-              prefix + "Src",
-              "package " +
-                PACKAGE +
-                ";\n@io.github.eschizoid.telescope.annotations.Bridge(" +
-                prefix +
-                "Tgt.class)\npublic record " +
-                prefix +
-                "Src(" +
-                row.srcField() +
-                " items) {}\n"
-            ),
-            source(
-              prefix + "Tgt",
-              "package " + PACKAGE + ";\npublic record " + prefix + "Tgt(" + row.tgtField() + " items) {}\n"
-            )
-          ),
         (classes, prefix) -> {
           input.set(row.input().get());
           return newRecord(classes.get(PACKAGE + "." + prefix + "Src"), input.get());
@@ -225,45 +179,22 @@ final class ChainColumnFamilies {
   static Column[] viaContainersAndFormats() {
     return new Column[] {
       family("VIA_CONTAINERS", "Vc", viaContainers(), row ->
-        described(
-          row.name(),
-          concat(
-            row.mapper() == null ? CHILD_PAIR : List.of(CHILD_PAIR.get(0), CHILD_PAIR.get(1), row.mapper()),
-            row.source(),
-            viaChild("children"),
-            row.target()
-          ),
-          prefix -> row.forward(),
-          (value, prefix) -> childrenHeld(prefix, () -> value)
-        )
+        described(row.name(), prefix -> row.forward(), (value, prefix) -> childrenHeld(prefix, () -> value))
       ),
-      family("FORMAT_CELLS", "Fm", FORMAT_CELLS, c -> plain(c.name(), c.declarations(), c.forward())),
+      family("FORMAT_CELLS", "Fm", FORMAT_CELLS, c -> plain(c.name(), c.forward())),
     };
   }
 
   static Column[] refusals() {
     return new Column[] {
-      family("SOURCES_CLAIMED_TWICE", "Sct", SOURCES_CLAIMED_TWICE, r -> refused(r.name(), r.declarations())),
-      family("SETTERS_DROPS", "Hd", SETTERS_DROPS, r -> refused(r.name(), r.declarations())),
-      family("DEFAULT_UNBUILT", "Du", DEFAULT_UNBUILT, r -> refused(r.name(), r.declarations())),
-      family("AUTO_DROPS", "Ad", AUTO_DROPS, r -> refused(r.name(), r.declarations())),
-      family("WRITABLE_UNPAIRED", "Wg", WRITABLE_UNPAIRED, r -> refused(r.name(), r.declarations())),
-      family("UNPAIRED_BESIDE", "Ub", UNPAIRED_BESIDE, r -> refused(r.name(), r.declarations())),
-      family("VIA_NEVER_FITS", "Vn", VIA_NEVER_FITS, r ->
-        refused(
-          r.name(),
-          concat(
-            r
-              .declarations()
-              .stream()
-              .anyMatch(d -> d.contains("class %1$sChMap "))
-              ? CHILD_PAIR.subList(0, 2)
-              : CHILD_PAIR,
-            r.declarations().toArray(String[]::new)
-          )
-        )
-      ),
-      family("GENERIC_SEALED_REFUSALS", "Gs", GENERIC_SEALED_REFUSALS, r -> refused(r.name(), r.declarations())),
+      family("SOURCES_CLAIMED_TWICE", "Sct", SOURCES_CLAIMED_TWICE, r -> refused(r.name())),
+      family("SETTERS_DROPS", "Hd", SETTERS_DROPS, r -> refused(r.name())),
+      family("DEFAULT_UNBUILT", "Du", DEFAULT_UNBUILT, r -> refused(r.name())),
+      family("AUTO_DROPS", "Ad", AUTO_DROPS, r -> refused(r.name())),
+      family("WRITABLE_UNPAIRED", "Wg", WRITABLE_UNPAIRED, r -> refused(r.name())),
+      family("UNPAIRED_BESIDE", "Ub", UNPAIRED_BESIDE, r -> refused(r.name())),
+      family("VIA_NEVER_FITS", "Vn", VIA_NEVER_FITS, r -> refused(r.name())),
+      family("GENERIC_SEALED_REFUSALS", "Gs", GENERIC_SEALED_REFUSALS, r -> refused(r.name())),
     };
   }
 
@@ -271,19 +202,15 @@ final class ChainColumnFamilies {
    * A cell the older form refuses: held when the chain refuses on both paths, in its own words. Its
    * input is {@code Src.sample()}, or the source built from nulls and zeros where it gives none.
    */
-  private static ChainColumn.Cell refused(final String name, final List<String> declarations) {
+  private static ChainColumn.Cell refused(final String name) {
     final var cell = described(
       name,
-      declarations,
       prefix -> REFUSED + "the older form refuses",
       (value, prefix) -> shapeOf(() -> value)
     );
     return new ChainColumn.Cell(
       cell.family(),
       cell.name(),
-      cell.sources(),
-      cell.rootSource(),
-      cell.rootTarget(),
       (classes, prefix) -> anyInstance(classes.get(PACKAGE + "." + prefix + "Src")),
       cell.render(),
       cell.owed(),
@@ -315,46 +242,24 @@ final class ChainColumnFamilies {
 
   private static ChainColumn.Cell custom(
     final String name,
-    final Function<String, List<JavaFileObject>> sources,
     final ChainColumn.Input input,
     final ChainColumn.Render render,
     final Function<String, String> owed,
     final boolean owesRefusal
   ) {
-    return new ChainColumn.Cell(
-      "",
-      name,
-      sources,
-      prefix -> prefix + "Src",
-      prefix -> prefix + "Tgt",
-      input,
-      render,
-      owed,
-      owesRefusal,
-      List::of,
-      List.of("-parameters")
-    );
+    return new ChainColumn.Cell("", name, input, render, owed, owesRefusal, List::of, List.of("-parameters"));
   }
 
   private static ChainColumn.Cell viaCell(final ViaVariable row) {
-    final var ownMapper = row
-      .declarations()
-      .stream()
-      .anyMatch(d -> d.contains("class %1$sChMap "));
-    return described(
-      row.name(),
-      concat(ownMapper ? CHILD_PAIR.subList(0, 2) : CHILD_PAIR, row.declarations().toArray(String[]::new)),
-      prefix -> row.forward(),
-      (value, prefix) -> childHeld(prefix, () -> value)
-    );
+    return described(row.name(), prefix -> row.forward(), (value, prefix) -> childHeld(prefix, () -> value));
   }
 
   private static Column transforms(final String family, final String head, final List<VariableTransform> rows) {
-    return family(family, head, rows, row -> plain(row.name(), row.declarations(), row.forward()));
+    return family(family, head, rows, row -> plain(row.name(), row.forward()));
   }
 
   private static Column paths(final String family, final String head, final List<NestedPath> rows) {
-    return family(family, head, rows, row -> plain(row.name(), row.declarations(), row.forward()));
+    return family(family, head, rows, row -> plain(row.name(), row.forward()));
   }
 
   private static <R> Column family(
@@ -367,35 +272,19 @@ final class ChainColumnFamilies {
   }
 
   /** A cell whose answer is its shape and whose owed value names no class. */
-  private static ChainColumn.Cell plain(final String name, final List<String> declarations, final String forward) {
-    return described(name, declarations, forward::formatted, (value, prefix) -> shapeOf(() -> value));
+  private static ChainColumn.Cell plain(final String name, final String forward) {
+    return described(name, forward::formatted, (value, prefix) -> shapeOf(() -> value));
   }
 
-  /**
-   * A cell whose declarations take {@code %1$s} as its prefix and whose input is {@code
-   * Src.sample()}. The older form's runtime row is left out, and a navigator a row names is the
-   * older form's, which a chain does not name.
-   */
+  /** A cell whose input is {@code Src.sample()}. */
   private static ChainColumn.Cell described(
     final String name,
-    final List<String> declarations,
     final Function<String, String> forward,
     final ChainColumn.Render render
   ) {
     return new ChainColumn.Cell(
       "",
       name,
-      prefix -> {
-        final var head = "package " + PACKAGE + ";\n";
-        return declarations
-          .stream()
-          .map(declaration -> declaration.formatted(prefix))
-          .filter(code -> !sealedOrDeclaredName(code).equals(prefix + "Runtime"))
-          .map(code -> source(sealedOrDeclaredName(code), head + code))
-          .toList();
-      },
-      prefix -> prefix + "Src",
-      prefix -> prefix + "Tgt",
       (classes, prefix) -> classes.get(PACKAGE + "." + prefix + "Src").getMethod("sample").invoke(null),
       render,
       forward,
@@ -403,14 +292,6 @@ final class ChainColumnFamilies {
       List::of,
       List.of("-parameters")
     );
-  }
-
-  private static String sealedOrDeclaredName(final String code) {
-    try {
-      return declaredName(code);
-    } catch (final IllegalArgumentException e) {
-      return sealedName(code);
-    }
   }
 
   /**
@@ -441,9 +322,6 @@ final class ChainColumnFamilies {
       final var cell = new ChainColumn.Cell(
         family.name(),
         name,
-        described.sources(),
-        described.rootSource(),
-        described.rootTarget(),
         described.input(),
         described.render(),
         described.owed(),
@@ -465,6 +343,11 @@ final class ChainColumnFamilies {
       for (final var older : ChainRefusalWords.in(outcome.spoken())) {
         failures.add(cell.key() + ": a refusal of the chain names what a chain does not write: " + older);
       }
+    }
+    for (final var written : ChainColumnCorpus.names(family.name())) {
+      if (!seen.contains(family.name() + ": " + written)) failures.add(
+        family.name() + ": " + written + ": a chain is written for the cell, and no cell runs it"
+      );
     }
     failures.addAll(ChainColumnRegisters.unreached(family.name(), seen));
     failures.addAll(ChainColumnRefusals.unreached(family.name()));

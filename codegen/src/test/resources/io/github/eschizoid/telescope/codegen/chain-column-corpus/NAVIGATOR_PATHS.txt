@@ -1,0 +1,15 @@
+# The cells of NAVIGATOR_PATHS in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a bean navigator through getters into flat target properties
+  unsaid OLDER_ONLY: a generated navigator as a source path: from takes method references
+a navigator ended by get() at a navigable property
+  unsaid OLDER_ONLY: a generated navigator as a source path: from takes method references
+a navigator on each side of a row
+  unsaid OLDER_ONLY: a generated navigator as a target path
+a source navigator of three steps into flat target properties
+  unsaid OLDER_ONLY: a generated navigator as a source path: from takes method references
+a target navigator of three steps written from flat source properties, a null object on the way
+  unsaid OLDER_ONLY: a generated navigator as a target path

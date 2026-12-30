@@ -1,0 +1,449 @@
+# The cells of UNPAIRED_BESIDE in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a source property a path row reads, and a target property it writes
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String x) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Src::x);
+    }
+
+a source property beside a compute row
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String y) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Help::k);
+    }
+
+a source property beside a constant row
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String y) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).to("k");
+    }
+
+a source property beside a constant row under when
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a source property beside a row given a path on both sides
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String x, String y) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Src::x);
+    }
+
+a source property beside a row reading through a source path
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String x, String y) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Src::x);
+    }
+
+a source property beside a row writing through a target path
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String x, String y) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Src::x);
+    }
+
+a source property beside a toOrElse row
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String x, String y) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Src::x).orElse("d");
+    }
+
+a target and a source property left unpaired beside a constant row, by a mapper converting forward only
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String y) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String b, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).to("k");
+    }
+
+a target property a path row writes, and a source property it reads
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String x) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Src::x);
+    }
+
+a target property beside a compute row
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String b, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Help::k);
+    }
+
+a target property beside a compute row given a path
+  unsaid GAP: compute into a nested target path has no word
+a target property beside a constant row
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String b, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).to("k");
+    }
+
+a target property beside a constant row given a path
+  unsaid GAP: constant into a nested target path has no word
+a target property beside a constant row under when
+  unsaid OLDER_ONLY: when: a chain has no condition word; a method giving null and orElse say it, a different sentence
+a target property beside a row given a path on both sides
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String x) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String b, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Src::x);
+    }
+
+a target property beside a row reading through a source path
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String x) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String b, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Src::x);
+    }
+
+a target property beside a row writing through a target path
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String x) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String b, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Src::x);
+    }
+
+a target property beside a toOrElse row
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String x) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String b, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Src::x).orElse("d");
+    }
+
+a target property beside a toOrElseGet row
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a, String x) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String b, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::c).from($Src::x).orElse($Help::k);
+    }
+
+a target property beside a zip row
+  unsaid OLDER_ONLY: zip has no word
+a target property whose namesake a rename reads, beside a constant row
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String n) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String label, String n, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::label).from($Src::n)
+        .set($Tgt::c).to("k");
+    }
+
+every target property filled by a constant or compute row
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String a) {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String a, String b, String c) {}
+
+  file io.github.eschizoid.telescope.codegen.$Help
+    package io.github.eschizoid.telescope.codegen;
+    public class $Help {
+      public static String k() { return "k"; }
+      public static boolean open(final Object o) { return true; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::b).to("k")
+        .set($Tgt::c).from($Help::k);
+    }
+

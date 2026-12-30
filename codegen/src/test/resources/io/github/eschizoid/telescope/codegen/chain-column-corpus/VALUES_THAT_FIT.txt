@@ -1,0 +1,155 @@
+# The cells of VALUES_THAT_FIT in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+Faf public class FafSrc extends FafBase<java.util.List<String>> {} into public class FafTgt extends FafBase<java.util.List<String>> {}
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Base
+    package io.github.eschizoid.telescope.codegen;
+    public class $Base<V> {
+      private V[] v;
+      public V[] getV() { return v; }
+      public void setV(final V[] v) { this.v = v; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Box
+    package io.github.eschizoid.telescope.codegen;
+    public record $Box<B>(B b) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public class $Src extends $Base<java.util.List<String>> {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt extends $Base<java.util.List<String>> {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Fas public class FasSrc<T extends java.util.List<String>> extends FasBase<T> {} into public class FasTgt extends FasBase<java.util.List<String>> {}
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Base
+    package io.github.eschizoid.telescope.codegen;
+    public class $Base<V> {
+      private V[] v;
+      public V[] getV() { return v; }
+      public void setV(final V[] v) { this.v = v; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Box
+    package io.github.eschizoid.telescope.codegen;
+    public record $Box<B>(B b) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public class $Src<T extends java.util.List<String>> extends $Base<T> {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt extends $Base<java.util.List<String>> {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Fgb public class FgbSrc<T extends FgbBox<String>> extends FgbBase<T> {} into public class FgbTgt extends FgbBase<FgbBox<String>> {}
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Base
+    package io.github.eschizoid.telescope.codegen;
+    public class $Base<V> {
+      private V v;
+      public V getV() { return v; }
+      public void setV(final V v) { this.v = v; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Box
+    package io.github.eschizoid.telescope.codegen;
+    public record $Box<B>(B b) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public class $Src<T extends $Box<String>> extends $Base<T> {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt extends $Base<$Box<String>> {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Fgu public class FguSrc<X> extends FguBase<X> {} into public class FguTgt<Y> extends FguBase<Y> {}
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Base
+    package io.github.eschizoid.telescope.codegen;
+    public class $Base<V> {
+      private V v;
+      public V getV() { return v; }
+      public void setV(final V v) { this.v = v; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Box
+    package io.github.eschizoid.telescope.codegen;
+    public record $Box<B>(B b) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public class $Src<X> extends $Base<X> {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt<Y> extends $Base<Y> {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+Fwk public class FwkSrc<T extends Integer> extends FwkBase<T> {} into public class FwkTgt extends FwkBase<Integer> {}
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Base
+    package io.github.eschizoid.telescope.codegen;
+    public class $Base<V> {
+      private java.util.List<? extends V> v;
+      public java.util.List<? extends V> getV() { return v; }
+      public void setV(final java.util.List<? extends V> v) { this.v = v; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Box
+    package io.github.eschizoid.telescope.codegen;
+    public record $Box<B>(B b) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public class $Src<T extends Integer> extends $Base<T> {}
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt extends $Base<Integer> {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+

@@ -1,0 +1,391 @@
+# The cells of ORDER_ROWS in the chain column, each written as a chain: the cell's name, then the
+# field holding its own chain, as chain Class#FIELD, and each file it compiles, as file Name, with
+# the file's lines indented under it; or, for a cell no chain can say, why, as unsaid. The cell's
+# prefix is written as $, the prefix in upper case as $^, and a $ of the source as $$.
+# ChainColumnCorpus reads it.
+a transform on a type-variable component ahead of a nested pair, in a generic record
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$C
+    package io.github.eschizoid.telescope.codegen;
+    public record $C(String n) {}
+
+  file io.github.eschizoid.telescope.codegen.$CCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $CCarrier {
+      public static final $CFn STEP0 = new $CFn();
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$C, $CDto> MAPPER = io.github.eschizoid.telescope.Telescope.map($C.class).to($CDto.class)
+        .set($CDto::n).from($C::n, STEP0::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$CDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $CDto(String n) {}
+
+  file io.github.eschizoid.telescope.codegen.$CFn
+    package io.github.eschizoid.telescope.codegen;
+    public class $CFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {
+      public String forward(final String a) { $Log.LOG.append("c;"); return a; }
+      public String backward(final String b) { $Log.LOG.append("c;"); return b; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Log
+    package io.github.eschizoid.telescope.codegen;
+    public class $Log { public static final StringBuilder LOG = new StringBuilder(); }
+
+  file io.github.eschizoid.telescope.codegen.$VFn
+    package io.github.eschizoid.telescope.codegen;
+    public class $VFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, Object> {
+      public Object forward(final String a) { $Log.LOG.append("v;"); return a; }
+      public String backward(final Object b) { $Log.LOG.append("v;"); return String.valueOf(b); }
+      public static Object ahead(final String a) { return new $VFn().forward(a); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String v, $C c) {
+      public static $Src sample() { return new $Src("x", new $C("a")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final $VFn STEP0 = new $VFn();
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::v).from($Src::v, STEP0::forward)
+        .set($Tgt::c).from($Src::c, $CCarrier.MAPPER);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt<Y>(Y v, $CDto c) {
+      public static $Tgt<Object> sample() { return new $Tgt<>("q", new $CDto("b")); }
+    }
+
+a transform on a type-variable component ahead of a nested pair, in a generic record with a second constructor
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$C
+    package io.github.eschizoid.telescope.codegen;
+    public record $C(String n) {}
+
+  file io.github.eschizoid.telescope.codegen.$CCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $CCarrier {
+      public static final $CFn STEP0 = new $CFn();
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$C, $CDto> MAPPER = io.github.eschizoid.telescope.Telescope.map($C.class).to($CDto.class)
+        .set($CDto::n).from($C::n, STEP0::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$CDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $CDto(String n) {}
+
+  file io.github.eschizoid.telescope.codegen.$CFn
+    package io.github.eschizoid.telescope.codegen;
+    public class $CFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {
+      public String forward(final String a) { $Log.LOG.append("c;"); return a; }
+      public String backward(final String b) { $Log.LOG.append("c;"); return b; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Log
+    package io.github.eschizoid.telescope.codegen;
+    public class $Log { public static final StringBuilder LOG = new StringBuilder(); }
+
+  file io.github.eschizoid.telescope.codegen.$VFn
+    package io.github.eschizoid.telescope.codegen;
+    public class $VFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, CharSequence> {
+      public CharSequence forward(final String a) { $Log.LOG.append("v;"); return a; }
+      public String backward(final CharSequence b) { $Log.LOG.append("v;"); return String.valueOf(b); }
+      public static CharSequence ahead(final String a) { return new $VFn().forward(a); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String v, $C c) {
+      public static $Src sample() { return new $Src("x", new $C("a")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::v).from($Src::v, $VFn::ahead)
+        .set($Tgt::c).from($Src::c, $CCarrier.MAPPER);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings("unchecked")
+    public record $Tgt<Y>(Y v, $CDto c) {
+      public $Tgt(final CharSequence v, final $CDto c) { this((Y) ("CharSequence:" + v), c); }
+      public static $Tgt<Object> sample() { return new $Tgt<Object>((Object) "q", new $CDto("b")); }
+    }
+
+two transformed components either side of a nested pair, through patch
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$C
+    package io.github.eschizoid.telescope.codegen;
+    public record $C(String n) {}
+
+  file io.github.eschizoid.telescope.codegen.$CCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $CCarrier {
+      public static final $CFn STEP0 = new $CFn();
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$C, $CDto> MAPPER = io.github.eschizoid.telescope.Telescope.map($C.class).to($CDto.class)
+        .set($CDto::n).from($C::n, STEP0::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$CDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $CDto(String n) {}
+
+  file io.github.eschizoid.telescope.codegen.$CFn
+    package io.github.eschizoid.telescope.codegen;
+    public class $CFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {
+      public String forward(final String a) { $Log.LOG.append("c;"); return a; }
+      public String backward(final String b) { $Log.LOG.append("c;"); return b; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Log
+    package io.github.eschizoid.telescope.codegen;
+    public class $Log { public static final StringBuilder LOG = new StringBuilder(); }
+
+  file io.github.eschizoid.telescope.codegen.$LFn
+    package io.github.eschizoid.telescope.codegen;
+    public class $LFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {
+      public static final $LFn INSTANCE = new $LFn();
+      public String forward(final String a) { $Log.LOG.append(a + ";"); return a; }
+      public String backward(final String b) { $Log.LOG.append(b + ";"); return b; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first$, $C c, String second$) {
+      public static $Src sample() { return new $Src("1", new $C("a"), "2"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final $LFn STEP0 = new $LFn();
+      public static final $LFn STEP1 = new $LFn();
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::first$).from($Src::first$, STEP0::forward)
+        .set($Tgt::second$).from($Src::second$, STEP1::forward)
+        .set($Tgt::c).from($Src::c, $CCarrier.MAPPER);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first$, $CDto c, String second$) {
+      public static $Tgt sample() { return new $Tgt("3", new $CDto("b"), "4"); }
+    }
+
+two transformed properties of a bean built through a builder, its method names seen the other way round
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Intern
+    package io.github.eschizoid.telescope.codegen;
+    public class $Intern {
+      public String getSecond$() { return null; }
+      public void setSecond$(final String v) {}
+      public String getFirst$() { return null; }
+      public void setFirst$(final String v) {}
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Log
+    package io.github.eschizoid.telescope.codegen;
+    public class $Log { public static final StringBuilder LOG = new StringBuilder(); }
+
+  file io.github.eschizoid.telescope.codegen.$LFn
+    package io.github.eschizoid.telescope.codegen;
+    public class $LFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {
+      public static final $LFn INSTANCE = new $LFn();
+      public String forward(final String a) { $Log.LOG.append(a + ";"); return a; }
+      public String backward(final String b) { $Log.LOG.append(b + ";"); return b; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first$, String second$) {
+      public static $Src sample() { return new $Src("1", "2"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::getFirst$).from($Src::first$, $LFn.INSTANCE::forward)
+        .set($Tgt::getSecond$).from($Src::second$, $LFn.INSTANCE::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private final String first$;
+      private final String second$;
+      private $Tgt(final Builder b) { this.first$ = b.first; this.second$ = b.second; }
+      public String getSecond$() { return second$; }
+      public String getFirst$() { return first$; }
+      public static Builder builder() { return new Builder(); }
+      public static $Tgt sample() { return builder().first$("3").second$("4").build(); }
+      public static final class Builder {
+        private String first;
+        private String second;
+        public Builder first$(final String v) { this.first = v; return this; }
+        public Builder second$(final String v) { this.second = v; return this; }
+        public $Tgt build() { return new $Tgt(this); }
+      }
+    }
+
+two transformed properties of a bean built through its constructor, its method names seen the other way round
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Intern
+    package io.github.eschizoid.telescope.codegen;
+    public class $Intern {
+      public String getSecond$() { return null; }
+      public void setSecond$(final String v) {}
+      public String getFirst$() { return null; }
+      public void setFirst$(final String v) {}
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Log
+    package io.github.eschizoid.telescope.codegen;
+    public class $Log { public static final StringBuilder LOG = new StringBuilder(); }
+
+  file io.github.eschizoid.telescope.codegen.$LFn
+    package io.github.eschizoid.telescope.codegen;
+    public class $LFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {
+      public static final $LFn INSTANCE = new $LFn();
+      public String forward(final String a) { $Log.LOG.append(a + ";"); return a; }
+      public String backward(final String b) { $Log.LOG.append(b + ";"); return b; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first$, String second$) {
+      public static $Src sample() { return new $Src("1", "2"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::getFirst$).from($Src::first$, $LFn.INSTANCE::forward)
+        .set($Tgt::getSecond$).from($Src::second$, $LFn.INSTANCE::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private final String first$;
+      private final String second$;
+      public $Tgt(final String first$, final String second$) {
+        this.first$ = first$;
+        this.second$ = second$;
+      }
+      public String getFirst$() { return first$; }
+      public String getSecond$() { return second$; }
+      public static $Tgt sample() { return new $Tgt("3", "4"); }
+    }
+
+two transformed properties of a bean written through setters, its method names seen the other way round
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Intern
+    package io.github.eschizoid.telescope.codegen;
+    public class $Intern {
+      public String getSecond$() { return null; }
+      public void setSecond$(final String v) {}
+      public String getFirst$() { return null; }
+      public void setFirst$(final String v) {}
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Log
+    package io.github.eschizoid.telescope.codegen;
+    public class $Log { public static final StringBuilder LOG = new StringBuilder(); }
+
+  file io.github.eschizoid.telescope.codegen.$LFn
+    package io.github.eschizoid.telescope.codegen;
+    public class $LFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {
+      public static final $LFn INSTANCE = new $LFn();
+      public String forward(final String a) { $Log.LOG.append(a + ";"); return a; }
+      public String backward(final String b) { $Log.LOG.append(b + ";"); return b; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(String first$, String second$) {
+      public static $Src sample() { return new $Src("1", "2"); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final $LFn STEP0 = new $LFn();
+      public static final $LFn STEP1 = new $LFn();
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::getFirst$).from($Src::first$, STEP0::forward)
+        .set($Tgt::getSecond$).from($Src::second$, STEP1::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public class $Tgt {
+      private String first$;
+      private String second$;
+      public String getFirst$() { return first$; }
+      public void setFirst$(final String v) { this.first$ = v; }
+      public String getSecond$() { return second$; }
+      public void setSecond$(final String v) { this.second$ = v; }
+      public static $Tgt sample() { final var b = new $Tgt(); b.first$ = "3"; b.second$ = "4"; return b; }
+    }
+
+two transformed properties written backward and through patch into a bean, its method names seen the other way round
+  chain io.github.eschizoid.telescope.codegen.$SrcCarrier#MAPPER
+  file io.github.eschizoid.telescope.codegen.$Intern
+    package io.github.eschizoid.telescope.codegen;
+    public class $Intern {
+      public String getSecond$() { return null; }
+      public void setSecond$(final String v) {}
+      public String getFirst$() { return null; }
+      public void setFirst$(final String v) {}
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Log
+    package io.github.eschizoid.telescope.codegen;
+    public class $Log { public static final StringBuilder LOG = new StringBuilder(); }
+
+  file io.github.eschizoid.telescope.codegen.$LFn
+    package io.github.eschizoid.telescope.codegen;
+    public class $LFn implements io.github.eschizoid.telescope.conversion.MapperCode<String, String> {
+      public static final $LFn INSTANCE = new $LFn();
+      public String forward(final String a) { $Log.LOG.append(a + ";"); return a; }
+      public String backward(final String b) { $Log.LOG.append(b + ";"); return b; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public class $Src {
+      private String first$;
+      private String second$;
+      public String getFirst$() { return first$; }
+      public void setFirst$(final String v) { this.first$ = v; }
+      public String getSecond$() { return second$; }
+      public void setSecond$(final String v) { this.second$ = v; }
+      public static $Src sample() { final var b = new $Src(); b.first$ = "3"; b.second$ = "4"; return b; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$SrcCarrier
+    package io.github.eschizoid.telescope.codegen;
+    public class $SrcCarrier {
+      public static final $LFn STEP0 = new $LFn();
+      public static final $LFn STEP1 = new $LFn();
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> MAPPER = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class)
+        .set($Tgt::first$).from($Src::getFirst$, STEP0::forward)
+        .set($Tgt::second$).from($Src::getSecond$, STEP1::forward);
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(String first$, String second$) {
+      public static $Tgt sample() { return new $Tgt("5", "6"); }
+    }
+
