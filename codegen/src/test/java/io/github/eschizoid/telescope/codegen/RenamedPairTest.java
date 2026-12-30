@@ -148,7 +148,7 @@ class RenamedPairTest {
     assertEquals(
       "P[u=5, s=7] | Mappers.DEFAULTED could not make a P: s is missing\n" +
         "\n" +
-        "    check(value), in place of map(value), gives every problem at once, each with its place",
+        "  check(value), in place of map(value), gives every problem at once, each with its place",
       both("defaulted")
     );
   }

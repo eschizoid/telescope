@@ -201,7 +201,8 @@ class MapReferenceRefusalTest {
         """
         Mappers.M: Sent.id is not written into Order.id, which the persistence mapping fills
 
-            Write  .set(Order::getId).from(Sent::id)  writes it"""
+          WRITE  .set(Order::getId).from(Sent::id)
+                 writes it"""
       ),
       notes(
         "Mapper<Sent, Order> M = map(Sent.class).to(Order.class);",

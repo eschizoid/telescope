@@ -386,11 +386,13 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot make a new Order: nothing sets its giftNote
 
-          OrderChanges    has no giftNote
-          Order.giftNote  String
+        FIELD     TYPE    CHANGED BY
+        giftNote  String  nothing: OrderChanges has no giftNote
 
-          Write  .setOnce(Order::getGiftNote).fromService(…)  a method of a service of yours
-          or     .setOnce(Order::getGiftNote).to(…)           a fixed value""",
+        WRITE  .setOnce(Order::getGiftNote).fromService(…)
+               a method of a service of yours
+        OR     .setOnce(Order::getGiftNote).to(…)
+               a fixed value""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
         ORDER.replace("private Long id;", "private Long id; public Order(Long id) { this.id = id; }"),
@@ -507,7 +509,8 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot ignore Point.x: OrderChanges does not reach Point
 
-          Write  .ignoring(OrderChanges::…)  a property of OrderChanges or of a class it holds""",
+        WRITE  .ignoring(OrderChanges::…)
+               a property of OrderChanges or of a class it holds""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
           ".protect(Order::getId, Order::getGiftNote).ignoring(Point::x);",

@@ -809,12 +809,9 @@ class ApplyNestedTest {
     );
     assertEquals(
       """
-      Mappers.M cannot use Mappers.PET for pets: PET has matching(...), which finds one element of a list, and \
-      Keeper.pets finds each Pet by its key
+      Mappers.M cannot use Mappers.PET for pets: PET has matching(...), which finds one element of a list, and Keeper.pets finds each Pet by its key
 
-          .each(Keeper::getPets, Mappers.PET)
-
-          Write  take .matching(...) out of Mappers.PET""",
+        WRITE  take .matching(...) out of Mappers.PET""",
       refused(
         """
         Updater<PetChanges, Pet> PET = apply(PetChanges.class).to(Pet.class)
@@ -1235,9 +1232,10 @@ class ApplyNestedTest {
           """
           Mappers.M: setOnce(Settings::getSince) never runs here: setOnce is for a new Settings, and M makes none
 
-              It makes one with matching(...), or where another chain names M.
+            WRITE  .set(Settings::getSince).to("today")
+                   to write the since on every change
 
-              Write  .set(Settings::getSince).to("today")  to write the since on every change"""
+            It makes one with matching(...), or where another chain names M."""
         )
       ),
       alone
@@ -1265,15 +1263,18 @@ class ApplyNestedTest {
         """
         Mappers.M cannot use the updater in set(Node::getChild).from(NodeChanges::child, …): that field is still null
 
-            Write  that updater above M                if Mappers declares it below M
-            or     that updater in a class of its own  if its class and Mappers use each other
-            or     take child out of NodeChanges       if it is M itself""",
+          WRITE  that updater above M
+                 if Mappers declares it below M
+          OR     that updater in a class of its own
+                 if its class and Mappers use each other
+          OR     take child out of NodeChanges
+                 if it is M itself""",
         List.of(
           """
-          Mappers.M cannot use itself in set(Node::getChild).from(NodeChanges::child, …): M is still null while it is \
-          made
+          Mappers.M cannot use itself in set(Node::getChild).from(NodeChanges::child, …): M is still null while it is made
 
-              Write  take child out of NodeChanges  and change that object in your service"""
+            WRITE  take child out of NodeChanges
+                   and change that object in your service"""
         ),
         List.of()
       ),

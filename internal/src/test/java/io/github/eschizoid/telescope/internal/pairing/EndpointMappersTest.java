@@ -34,11 +34,12 @@ class EndpointMappersTest {
     );
     assertEquals(
       """
-      The bean OrderMappers.ORDER cannot be made: set(Order::getMargin).fromService(Pricing::margin) of the mapper \
-      shop.OrderMappers.ORDER calls a Pricing, and the container holds no bean of shop.Pricing
+      The bean OrderMappers.ORDER cannot be made: set(Order::getMargin).fromService(Pricing::margin) of the mapper shop.OrderMappers.ORDER calls a Pricing, and the container holds no bean of shop.Pricing
 
-          Write  a bean of shop.Pricing   in the application: a class the container finds, or a method that makes one
-          or     @Unremovable on Pricing  where it is declared: Quarkus removed it as unused""",
+        WRITE  a bean of shop.Pricing
+               in the application: a class the container finds, or a method that makes one
+        OR     @Unremovable on Pricing
+               where it is declared: Quarkus removed it as unused""",
       EndpointMappers.serviceBeanMissing(
         "OrderMappers.ORDER",
         "shop.OrderMappers.ORDER",

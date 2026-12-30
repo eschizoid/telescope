@@ -160,7 +160,7 @@ class MapLawFindsTest {
     assertEquals(
       "Mappers.MAP could not make a T: x is not a number\n" +
         "\n" +
-        "    check(value), in place of map(value), gives every problem at once, each with its place",
+        "  check(value), in place of map(value), gives every problem at once, each with its place",
       both(columns, "c.Mappers")
     );
   }
@@ -266,13 +266,13 @@ class MapLawFindsTest {
     assertEquals(
       "Mappers.RECORD could not make a T: b is not a number\n" +
         "\n" +
-        "    check(value), in place of map(value), gives every problem at once, each with its place | Mappers.RECORD could not make a T: x is not a number\n" +
+        "  check(value), in place of map(value), gives every problem at once, each with its place | Mappers.RECORD could not make a T: x is not a number\n" +
         "\n" +
-        "    check(value), in place of map(value), gives every problem at once, each with its place | Mappers.BEAN could not make a V: b is not a number\n" +
+        "  check(value), in place of map(value), gives every problem at once, each with its place | Mappers.BEAN could not make a V: b is not a number\n" +
         "\n" +
-        "    check(value), in place of map(value), gives every problem at once, each with its place | Mappers.BEAN could not make a V: x is not a number\n" +
+        "  check(value), in place of map(value), gives every problem at once, each with its place | Mappers.BEAN could not make a V: x is not a number\n" +
         "\n" +
-        "    check(value), in place of map(value), gives every problem at once, each with its place",
+        "  check(value), in place of map(value), gives every problem at once, each with its place",
       both(columns, "o.Mappers")
     );
   }

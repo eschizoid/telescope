@@ -210,11 +210,12 @@ class EachUpdateTest {
       assertEquals(
         List.of(
           """
-          M.X: update will refuse Order.items whenever an element is sent: M.ITEM_U has no matching(...), so nothing \
-          says which held Item a sent ItemChange means
+          M.X: update will refuse Order.items whenever an element is sent: M.ITEM_U has no matching(...), so nothing says which held Item a sent ItemChange means
 
-              Write  .matching(…)                in M.ITEM_U, the property that tells two of them apart
-              or     replace in place of update  it writes every element anew"""
+            WRITE  .matching(…)
+                   in M.ITEM_U, the property that tells two of them apart
+            OR     replace in place of update
+                   it writes every element anew"""
         ),
         notes
       );

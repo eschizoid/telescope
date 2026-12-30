@@ -118,9 +118,10 @@ class ComputedGetterTest {
     final var protect =
       "M.R cannot use OrderDto.total: protect(Order::getTotal) says no change writes it\n" +
       "\n" +
-      "    Write  .ignoring(OrderDto::total)  nothing reads it\n" +
-      "    or     take total out of OrderDto\n" +
-      "    or     take it out of protect";
+      "  WRITE  .ignoring(OrderDto::total)\n" +
+      "         nothing reads it\n" +
+      "  OR     take total out of OrderDto\n" +
+      "  OR     take it out of protect";
     assertEquals(
       List.of(protect, protect),
       both(
@@ -369,7 +370,7 @@ class ComputedGetterTest {
     final var refused =
       "M.R cannot ignore P.x: a property of its name is filled from it\n" +
       "\n" +
-      "    Write  take P::x out of ignoring(...)";
+      "  WRITE  take P::x out of ignoring(...)";
     assertEquals(
       List.of(refused, refused),
       both(models, "Mapper<S, T> R = mapStrict(S.class).to(T.class).ignoring(P::x);", run)

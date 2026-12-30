@@ -69,75 +69,67 @@ class StepErrorsTest {
         ".set(ExportRow::zip).from(Customer::contact, Address::zip)",
         "M.EXPORT cannot read zip: Address::zip takes an Address, and is handed a Contact\n" +
           "\n" +
-          "    .set(ExportRow::zip).from(Customer::contact, Address::zip)\n" +
-          "\n" +
-          "    Write  .set(ExportRow::zip).from(Customer::contact, Contact::address, Address::zip)"
+          "  WRITE  .set(ExportRow::zip).from(Customer::contact, Contact::address, Address::zip)"
       ),
       Arguments.of(
         "a forgotten step, two properties leading to it",
         ".set(ExportRow::zip).from(Customer::route, Address::zip)",
         "M.EXPORT cannot read zip: Address::zip takes an Address, and is handed a Route\n" +
           "\n" +
-          "    .set(ExportRow::zip).from(Customer::route, Address::zip)\n" +
-          "\n" +
-          "    Write  .set(ExportRow::zip).from(Customer::route, Route::…, Address::zip)  the property of Route that" +
-          " holds an Address: billing or shipping"
+          "  WRITE  .set(ExportRow::zip).from(Customer::route, Route::…, Address::zip)\n" +
+          "         the property of Route that holds an Address: billing or shipping"
       ),
       Arguments.of(
         "a step of the wrong type",
         ".set(ExportRow::zip).from(Customer::contact, Contact::email, Address::zip)",
         "M.EXPORT cannot read zip: Address::zip takes an Address, and is handed a String\n" +
           "\n" +
-          "    .set(ExportRow::zip).from(Customer::contact, Contact::email, Address::zip)\n" +
-          "\n" +
-          "    Write  .set(ExportRow::zip).from(Customer::contact, Contact::email, …, Address::zip)  a step that turns" +
-          " a String into an Address"
+          "  WRITE  .set(ExportRow::zip).from(Customer::contact, Contact::email, …, Address::zip)\n" +
+          "         a step that turns a String into an Address"
       ),
       Arguments.of(
         "a first step of the target",
         ".set(ExportRow::zip).from(ExportRow::number)",
         "M.EXPORT cannot read zip: ExportRow::number reads an ExportRow, the class the mapper fills\n" +
           "\n" +
-          "    .set(ExportRow::zip).from(ExportRow::number)\n" +
-          "\n" +
-          "    Write  .set(ExportRow::zip).from(Customer::number)"
+          "  WRITE  .set(ExportRow::zip).from(Customer::number)"
       ),
       Arguments.of(
         "a first step that does not take the source",
         ".set(ExportRow::zip).from(Contact::email)",
         "M.EXPORT cannot read zip: Contact::email takes a Contact, and is handed a Customer\n" +
           "\n" +
-          "    .set(ExportRow::zip).from(Contact::email)\n" +
-          "\n" +
-          "    Write  .set(ExportRow::zip).from(Customer::contact, Contact::email)"
+          "  WRITE  .set(ExportRow::zip).from(Customer::contact, Contact::email)"
       ),
       Arguments.of(
         "a method its class does not have, a property near the name",
         ".set(ExportRow::zip).from(Customer::contakt, Contact::address, Address::zip)",
         "M.EXPORT cannot read Customer::contakt: Customer has no method contakt\n" +
           "\n" +
-          "    Customer  number, contact, route, visits\n" +
+          "  Customer  number, contact, route, visits\n" +
           "\n" +
-          "    Write  .from(Customer::contact, Contact::address, Address::zip)"
+          "  WRITE  .from(Customer::contact, Contact::address, Address::zip)"
       ),
       Arguments.of(
         "a method its class does not have, no property near the name",
         ".set(ExportRow::zip).from(Customer::postcode)",
         "M.EXPORT cannot read Customer::postcode: Customer has no method postcode\n" +
           "\n" +
-          "    Customer  number, contact, route, visits\n" +
+          "  Customer  number, contact, route, visits\n" +
           "\n" +
-          "    Write  Customer::…  one of those"
+          "  WRITE  Customer::…\n" +
+          "         one of those"
       ),
       Arguments.of(
         "an orElse the property cannot hold",
         ".set(ExportRow::zip).from(Customer::contact, Contact::address, Address::zip).orElse(5)",
         "M.EXPORT cannot use orElse(5) for zip: it is a String\n" +
           "\n" +
-          "    ExportRow.zip  String\n" +
-          "    orElse(5)      int\n" +
+          "  FIELD  TYPE    COMES FROM\n" +
+          "  zip    String  orElse(5), an int\n" +
           "\n" +
-          "    Write  .orElse(…)  a String"
+          "  WRITE  .orElse(…)\n" +
+          "         a String"
       )
     );
   }

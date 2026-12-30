@@ -67,7 +67,8 @@ class IgnoringRulesTest {
     assertEquals(
       "M.VISIT cannot ignore Elsewhere.code: Visit does not reach Elsewhere\n" +
         "\n" +
-        "    Write  .ignoring(Visit::…)  a property of Visit or of a class it holds",
+        "  WRITE  .ignoring(Visit::…)\n" +
+        "         a property of Visit or of a class it holds",
       RULES.refusal("M.VISIT", Visit.class, List.of(named(Elsewhere.class, "code")), List.of())
     );
     assertEquals(

@@ -138,11 +138,12 @@ class ChainUnbuiltTargetTest {
   private static final String FINAL_REFUSED_STRICT =
     "M.R cannot build Tgt: its builder has no method for z\n" +
     "\n" +
-    "    B  has no z\n" +
-    "\n" +
-    "    Write  public B z(… z)    in B\n" +
-    "    or     .ignoring(Src::z)  leaves Tgt.z alone\n" +
-    "    or     …                  a constructor of every property of Tgt, or setters";
+    "  WRITE  public B z(… z)\n" +
+    "         in B\n" +
+    "  OR     .ignoring(Src::z)\n" +
+    "         leaves Tgt.z alone\n" +
+    "  OR     …\n" +
+    "         a constructor of every property of Tgt, or setters";
 
   @Test
   @DisplayName(

@@ -1004,8 +1004,9 @@ class MapChainProcessorTest {
       List.of(
         "OrderMappers.RECEIPT cannot read to(new java.math.BigDecimal(\"1.00\")) for total: RECEIPT is private\n" +
           "\n" +
-          "    Write  RECEIPT without private\n" +
-          "    or     .to(…)                   a static final field holding the value"
+          "  WRITE  RECEIPT without private\n" +
+          "  OR     .to(…)\n" +
+          "         a static final field holding the value"
       ),
       errors(hidden)
         .stream()
@@ -1062,13 +1063,12 @@ class MapChainProcessorTest {
     final var refused = compile(withoutEach);
     assertEquals(
       List.of(
-        "OrderMappers.ORDER cannot choose how to fill items: OrderMappers.ITEM also maps CartItem to Item, and ORDER" +
-          " does not name it\n" +
+        "OrderMappers.ORDER cannot choose how to fill items: OrderMappers.ITEM also maps CartItem to Item, and ORDER does not name it\n" +
           "\n" +
-          "    Checkout.items  List<CartItem>\n" +
-          "    Order.items     List<Item>\n" +
+          "  FIELD  TYPE        COMES FROM\n" +
+          "  items  List<Item>  Checkout.items, a List<CartItem>\n" +
           "\n" +
-          "    Write  .each(Order::getItems, ITEM)"
+          "  WRITE  .each(Order::getItems, ITEM)"
       ),
       errors(refused)
         .stream()
@@ -1088,13 +1088,13 @@ class MapChainProcessorTest {
       List.of(
         "M.PLAIN cannot choose how to fill single: M.INNER also maps Inner to InnerDto, and PLAIN does not name it\n" +
           "\n" +
-          "    Src.single  Inner\n" +
-          "    T.single    InnerDto\n" +
+          "  FIELD   TYPE      COMES FROM\n" +
+          "  single  InnerDto  Src.single, an Inner\n" +
           "\n" +
-          "    Write  .set(T::single).from(Src::single, INNER)\n" +
-          "    or     .set(T::single).from(Src::single, INNER_DTO)                             a second mapper that only" +
-          " matches names\n" +
-          "    with   Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)"
+          "  WRITE  .set(T::single).from(Src::single, INNER)\n" +
+          "  OR     .set(T::single).from(Src::single, INNER_DTO)\n" +
+          "         a second mapper that only matches names\n" +
+          "  WITH   Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)"
       ),
       errors(compiled)
         .stream()
@@ -1174,20 +1174,18 @@ class MapChainProcessorTest {
     );
     assertEquals(
       List.of(
-        "M.PAIR cannot choose how to fill inner: LibMappers.INNER also maps Inner to InnerDto, and PAIR does not" +
-          " name it\n" +
+        "M.PAIR cannot choose how to fill inner: LibMappers.INNER also maps Inner to InnerDto, and PAIR does not name it\n" +
           "\n" +
-          "    Pair.inner     Inner\n" +
-          "    PairDto.inner  InnerDto\n" +
+          "  FIELD  TYPE      COMES FROM\n" +
+          "  inner  InnerDto  Pair.inner, an Inner\n" +
           "\n" +
-          "    Write  .set(PairDto::inner).from(Pair::inner, LibMappers.INNER)",
-        "M.PAIR cannot choose how to fill other: LibMappers.OTHER also maps Other to OtherDto, and PAIR does not" +
-          " name it\n" +
+          "  WRITE  .set(PairDto::inner).from(Pair::inner, LibMappers.INNER)",
+        "M.PAIR cannot choose how to fill other: LibMappers.OTHER also maps Other to OtherDto, and PAIR does not name it\n" +
           "\n" +
-          "    Pair.other     Other\n" +
-          "    PairDto.other  OtherDto\n" +
+          "  FIELD  TYPE      COMES FROM\n" +
+          "  other  OtherDto  Pair.other, an Other\n" +
           "\n" +
-          "    Write  .set(PairDto::other).from(Pair::other, LibMappers.OTHER)"
+          "  WRITE  .set(PairDto::other).from(Pair::other, LibMappers.OTHER)"
       ),
       errors(compiled)
         .stream()
@@ -1454,11 +1452,12 @@ class MapChainProcessorTest {
     final var owed = word.equals("set")
       ? "OrderMappers.STATUS cannot switch on set(CLOSING): it names no constant of StatusView as written\n" +
         "\n" +
-        "    Write  .set(StatusView.NEW)  the constant itself"
-      : "OrderMappers.STATUS cannot switch on from(Status.valueOf(\"DELETED\")): it names no constant of Status as" +
-        " written\n" +
+        "  WRITE  .set(StatusView.NEW)\n" +
+        "         the constant itself"
+      : "OrderMappers.STATUS cannot switch on from(Status.valueOf(\"DELETED\")): it names no constant of Status as written\n" +
         "\n" +
-        "    Write  .from(Status.NEW)  the constant itself";
+        "  WRITE  .from(Status.NEW)\n" +
+        "         the constant itself";
     assertEquals(
       List.of(owed),
       errors(enums(mappers))
@@ -1488,13 +1487,12 @@ class MapChainProcessorTest {
     final var compiled = enums(STATUS + "Mapper<Order, OrderView> VIEW = map(Order.class).to(OrderView.class);\n");
     assertEquals(
       List.of(
-        "OrderMappers.VIEW cannot choose how to fill status: OrderMappers.STATUS also maps Status to StatusView, and" +
-          " VIEW does not name it\n" +
+        "OrderMappers.VIEW cannot choose how to fill status: OrderMappers.STATUS also maps Status to StatusView, and VIEW does not name it\n" +
           "\n" +
-          "    Order.status      Status\n" +
-          "    OrderView.status  StatusView\n" +
+          "  FIELD   TYPE        COMES FROM\n" +
+          "  status  StatusView  Order.status, a Status\n" +
           "\n" +
-          "    Write  .set(OrderView::status).from(Order::status, STATUS)"
+          "  WRITE  .set(OrderView::status).from(Order::status, STATUS)"
       ),
       errors(compiled)
         .stream()

@@ -92,15 +92,19 @@ class SameClassUnnamedTest {
     assertEquals(
       "M.R cannot choose how to fill S.v: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  .set(T::v).from(s -> s.v() == null ? null : s.v().map(ANON))  through ANON\n" +
-        "    or     .set(T::v).from(S::v)                                         the same XR, as it is",
+        "  WRITE  .set(T::v).from(s -> s.v() == null ? null : s.v().map(ANON))\n" +
+        "         through ANON\n" +
+        "  OR     .set(T::v).from(S::v)\n" +
+        "         the same XR, as it is",
       refusal(PACKAGE + ".scu3", "java.util.Optional<XR>", "")
     );
     assertEquals(
       "M.R cannot choose how to fill S.v: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  …                      a lambda that converts its elements through ANON\n" +
-        "    or     .set(T::v).from(S::v)  the same XR, as it is",
+        "  WRITE  …\n" +
+        "         a lambda that converts its elements through ANON\n" +
+        "  OR     .set(T::v).from(S::v)\n" +
+        "         the same XR, as it is",
       refusal(PACKAGE + ".scu4", "java.util.List<java.util.List<XR>>", "")
     );
   }
@@ -150,8 +154,10 @@ class SameClassUnnamedTest {
     assertEquals(
       "M.R cannot choose how to fill S.v: both sides hold XR, and ANON maps XR to XR\n" +
         "\n" +
-        "    Write  …                      a lambda that converts its elements through ANON\n" +
-        "    or     .set(T::v).from(S::v)  the same XR, as it is",
+        "  WRITE  …\n" +
+        "         a lambda that converts its elements through ANON\n" +
+        "  OR     .set(T::v).from(S::v)\n" +
+        "         the same XR, as it is",
       refusal(PACKAGE + ".scu11", "XR[]", "")
     );
   }

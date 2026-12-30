@@ -177,9 +177,8 @@ class FromRefusalsTest {
         """
         M.A cannot use M.LATER: LATER is declared below A, so it is null when A is built
 
-            .set(Ti::v).from(LATER)
-
-            Write  LATER above A  in M"""
+          WRITE  LATER above A
+                 in M"""
       ),
       errors
     );

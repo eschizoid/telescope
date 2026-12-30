@@ -226,10 +226,11 @@ class ChainRulesTest {
     assertEquals(
       "Mappers.X fills number twice\n" +
         "\n" +
-        "    .set(Summary::getNumber).from(…)\n" +
-        "    .each(Summary::getNumber, …)\n" +
+        "  FIELD   COMES FROM\n" +
+        "  number  .set(Summary::getNumber).from(…)\n" +
+        "  number  .each(Summary::getNumber, …)\n" +
         "\n" +
-        "    Write  one of the two",
+        "  WRITE  one of the two",
       RULES.filledTwice("Mappers.X", Summary.class, List.of("number", "number"), List.of("from", "each"))
     );
   }
@@ -253,9 +254,8 @@ class ChainRulesTest {
     assertEquals(
       "Mappers.X cannot convert lines: the mapper each names takes PickLine, and Order.lines is a List<Line>\n" +
         "\n" +
-        "    Order.lines  List<Line>\n" +
-        "\n" +
-        "    Write  .each(…, …)  a mapper that takes what Order.lines holds",
+        "  WRITE  .each(…, …)\n" +
+        "         a mapper that takes what Order.lines holds",
       RULES.eachRefusal("Mappers.X", Order.class, PickList.class, "lines", PickLine.class, PickLine.class)
     );
     assertEquals(
@@ -308,9 +308,8 @@ class ChainRulesTest {
     assertEquals(
       "M.X cannot check PickList.lines: a mapper of Object to List cannot say that it gives a List<PickLine>\n" +
         "\n" +
-        "    PickList.lines  List<PickLine>\n" +
-        "\n" +
-        "    Write  .set(PickList::lines).from(s -> MAPPER.map(s.lines()))  a lambda, which Java checks against the List<PickLine>",
+        "  WRITE  .set(PickList::lines).from(s -> MAPPER.map(s.lines()))\n" +
+        "         a lambda, which Java checks against the List<PickLine>",
       RULES.wholeRefusal("M.X", Order.class, PickList.class, "lines", "lines", Object.class, List.class, "MAPPER")
     );
   }

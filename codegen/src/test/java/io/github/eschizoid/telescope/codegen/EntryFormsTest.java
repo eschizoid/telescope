@@ -117,9 +117,10 @@ class EntryFormsTest {
       List.of(
         "M.R does not use secret: mapStrict(...) uses everything of S\n" +
           "\n" +
-          "    S.secret  not used\n" +
+          "  NOT USED  S.secret\n" +
           "\n" +
-          "    Write  .ignoring(S::secret)  not used, on purpose"
+          "  WRITE  .ignoring(S::secret)\n" +
+          "         not used, on purpose"
       ),
       errors
     );

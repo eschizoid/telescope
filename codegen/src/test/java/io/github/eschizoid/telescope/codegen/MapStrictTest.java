@@ -128,9 +128,10 @@ class MapStrictTest {
       said(BANK_MODEL, BANK, "ENTRY", BANK_LINE, "String purposeCode"),
       "Job.ENTRY does not use purposeCode: mapStrict(...) uses everything of StatementLine\n" +
         "\n" +
-        "    StatementLine.purposeCode  not used\n" +
+        "  NOT USED  StatementLine.purposeCode\n" +
         "\n" +
-        "    Write  .ignoring(StatementLine::purposeCode)  not used, on purpose"
+        "  WRITE  .ignoring(StatementLine::purposeCode)\n" +
+        "         not used, on purpose"
     );
     ranAlike(
       said(
@@ -183,9 +184,10 @@ class MapStrictTest {
       said(CLINIC_MODEL, CLINIC, "EVENT", CLINIC_VISIT, "String notes"),
       "Job.EVENT does not use notes: mapStrict(...) uses everything of Appointment\n" +
         "\n" +
-        "    Appointment.notes  not used\n" +
+        "  NOT USED  Appointment.notes\n" +
         "\n" +
-        "    Write  .ignoring(Appointment::notes)  not used, on purpose"
+        "  WRITE  .ignoring(Appointment::notes)\n" +
+        "         not used, on purpose"
     );
     refusedAlike(
       said(
@@ -283,9 +285,10 @@ class MapStrictTest {
       said(EXPORT_MODEL, EXPORT, "EXPORT", CUSTOMER, "String phone"),
       "Job.EXPORT does not use phone: mapStrict(...) uses everything of Customer\n" +
         "\n" +
-        "    Customer.phone  not used\n" +
+        "  NOT USED  Customer.phone\n" +
         "\n" +
-        "    Write  .ignoring(Customer::phone)  not used, on purpose"
+        "  WRITE  .ignoring(Customer::phone)\n" +
+        "         not used, on purpose"
     );
     refusedAlike(
       said(
@@ -337,9 +340,10 @@ class MapStrictTest {
       said(IMPORT_MODEL, IMPORT, "IMPORT", ROW, "String phone"),
       "Job.IMPORT does not use phone: mapStrict(...) uses everything of CustomerRow\n" +
         "\n" +
-        "    CustomerRow.phone  not used\n" +
+        "  NOT USED  CustomerRow.phone\n" +
         "\n" +
-        "    Write  .ignoring(CustomerRow::phone)  not used, on purpose"
+        "  WRITE  .ignoring(CustomerRow::phone)\n" +
+        "         not used, on purpose"
     );
   }
 
@@ -366,9 +370,10 @@ class MapStrictTest {
       said(EVENTS_MODEL, EVENTS, "FAILED", FAILURE, "String gateway"),
       "Job.FAILED does not use gateway: mapStrict(...) uses everything of PaymentFailed\n" +
         "\n" +
-        "    PaymentFailed.gateway  not used\n" +
+        "  NOT USED  PaymentFailed.gateway\n" +
         "\n" +
-        "    Write  .ignoring(PaymentFailed::gateway)  not used, on purpose"
+        "  WRITE  .ignoring(PaymentFailed::gateway)\n" +
+        "         not used, on purpose"
     );
   }
 
@@ -390,11 +395,12 @@ class MapStrictTest {
       ),
       "Job.FAILED does not use attempt: mapStrict(...) uses everything of PaymentFailed\n" +
         "\n" +
-        "    PaymentFailed.attempt  not used\n" +
+        "  NOT USED  PaymentFailed.attempt\n" +
         "\n" +
-        "    Write  .ignoring(PaymentFailed::attempt)  not used, on purpose\n" +
+        "  WRITE  .ignoring(PaymentFailed::attempt)\n" +
+        "         not used, on purpose\n" +
         "\n" +
-        "    Whole.retry is handed the whole PaymentFailed, so telescope cannot see what it reads: read those properties, or name them in ignoring(...)"
+        "  Whole.retry is handed the whole PaymentFailed, so telescope cannot see what it reads: read those properties, or name them in ignoring(...)"
     );
   }
 
@@ -412,9 +418,10 @@ class MapStrictTest {
     final var refusal =
       "Job.ENTRY does not use mrn: mapStrict(...) uses everything of Visit\n" +
       "\n" +
-      "    Visit.patient.mrn  not used\n" +
+      "  NOT USED  Visit.patient.mrn\n" +
       "\n" +
-      "    Write  .ignoring(Patient::mrn)  not used, on purpose";
+      "  WRITE  .ignoring(Patient::mrn)\n" +
+      "         not used, on purpose";
     final var visit = "new Visit(\"V1\", new Patient(\"Ada\", \"MRN9\"))";
     refusedAlike(
       said(model, "  Mapper<Visit, Entry> ENTRY = mapStrict(Visit.class).to(Entry.class);\n", "ENTRY", visit, null),
@@ -473,8 +480,8 @@ class MapStrictTest {
         BANK.replace("mapStrict(", "map("),
         "Job.ENTRY cannot write ignoring(...): only mapStrict(...) knows it, a map(...) never asks about fields not used\n" +
           "\n" +
-          "    Write  mapStrict(...) in place of map(...)\n" +
-          "    or     the chain without ignoring(...)"
+          "  WRITE  mapStrict(...) in place of map(...)\n" +
+          "  OR     the chain without ignoring(...)"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, StatementLine::bankRef"),

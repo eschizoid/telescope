@@ -476,13 +476,17 @@ class ApplyGuaranteesTest {
         """
         Mappers.M cannot use the updater in each(Owner::getKids, …): that field is still null
 
-            Write  that updater above M                if Mappers declares it below M
-            or     that updater in a class of its own  if its class and Mappers use each other
-            or     take kids out of OwnerSent          if it is M itself""",
+          WRITE  that updater above M
+                 if Mappers declares it below M
+          OR     that updater in a class of its own
+                 if its class and Mappers use each other
+          OR     take kids out of OwnerSent
+                 if it is M itself""",
         """
         Mappers.M cannot use Mappers.LATER: LATER is declared below M, and is still null when M is made
 
-            Write  LATER above M  in Mappers"""
+          WRITE  LATER above M
+                 in Mappers"""
       ),
       onEachPath(
         "Updater<OwnerSent, Owner> M = apply(OwnerSent.class).to(Owner.class).each(Owner::getKids, Mappers.LATER);\n" +
@@ -665,7 +669,8 @@ class ApplyGuaranteesTest {
       """
       Mappers.M cannot change an Animal: it is sealed, and an updater changes one class
 
-          Write  …  an updater for each class Animal permits, picked in your service by the class held""",
+        WRITE  …
+               an updater for each class Animal permits, picked in your service by the class held""",
       refused(
         "Updater<PetSent, Animal> M = apply(PetSent.class).to(Animal.class);",
         "public sealed abstract class Animal permits Cow { private String name; public String getName() {" +
@@ -802,7 +807,8 @@ class ApplyGuaranteesTest {
       """
       Mappers.M cannot write Cup.version: the persistence provider writes the version
 
-          Write  take .set(Cup::getVersion) out  the provider gives a new object its first version""",
+        WRITE  take .set(Cup::getVersion) out
+               the provider gives a new object its first version""",
       refused(
         "Mapper<CupSent, Cup> M = map(CupSent.class).to(Cup.class).set(Cup::getVersion).to(1L);",
         CUP,

@@ -179,11 +179,13 @@ class EntityFactsTest {
     assertEquals(
       "Mappers.SHOP cannot fill shop: NewItem has no shop\n" +
         "\n" +
-        "    NewItem    has no shop\n" +
-        "    Item.shop  Shop\n" +
+        "  FIELD  TYPE  COMES FROM\n" +
+        "  shop   Shop  nothing: NewItem has no shop\n" +
         "\n" +
-        "    Write  .set(Item::getShop).from(…)   the property of NewItem that holds it\n" +
-        "    or     .set(Item::getShop).to(null)  left empty on purpose",
+        "  WRITE  .set(Item::getShop).from(…)\n" +
+        "         the property of NewItem that holds it\n" +
+        "  OR     .set(Item::getShop).to(null)\n" +
+        "         left empty on purpose",
       check(new ChainRules<>(PROPS).withEntities(new OnlyGenerated()), NewItem.class, Item.class).refusal()
     );
   }
