@@ -865,7 +865,9 @@ public final class ChainWording {
    * so a word of it can fill the property; {@code element} where the refused types are what the two
    * containers hold. {@code variables}, where either side declares the property as a type variable
    * of its class, says how the two variables differ, as {@code it is the first type of Pair and the
-   * second of PairView}; else it is null.
+   * second of PairView}; else it is null. {@code place} is where the class {@code target} sits
+   * below the chain's own target, as {@code checkout}, empty at the top; {@code outer}, below it,
+   * the line of the chain's own pair naming a mapper for what holds it, or null.
    */
   public record TypesAt(
     String source,
@@ -878,36 +880,55 @@ public final class ChainWording {
     String writer,
     boolean top,
     boolean element,
-    String variables
+    String variables,
+    String place,
+    Outer outer
   ) {}
+
+  /**
+   * A line of a chain's own pair naming a mapper for one of its properties, {@code line}, as
+   * {@code .set(BatchOrder::checkout).from(Batch::checkout, …)} or {@code .each(Order::getItems,
+   * …)}, and the classes that mapper converts, {@code source} into {@code target}.
+   */
+  public record Outer(String line, String source, String target) {}
 
   /**
    * The refusal of the types of a property, {@code head} its first line, laid out with the sides
    * {@code at} names where it is known, and the line to write: at the chain's own pair a step in
    * {@code from}, {@code step}, or a method {@code note} describes where {@code step} is null;
-   * below it, one type on both sides.
+   * below it, the same line in a mapper of the pair holding the property, named on the line of the
+   * chain's own pair where that is known.
    */
-  private static String typesRefused(final String head, final TypesAt at, final String step, final String note) {
+  private static RefusalLayout typesLayout(final String head, final TypesAt at, final String step, final String note) {
     final var unknown = RefusalLayout.UNKNOWN;
     final var layout = RefusalLayout.of(head);
-    if (at == null) return layout.write(".set(" + unknown + ").from(" + unknown + ", " + unknown + ")", note).text();
+    if (at == null) return layout.write(".set(" + unknown + ").from(" + unknown + ", " + unknown + ")", note);
     layout.side(at.source() + "." + at.read(), at.sourceType()).side(at.target() + "." + at.written(), at.targetType());
-    if (!at.top()) return layout.write(at.sourceType() + " " + at.written(), "in " + at.target()).text();
     final var written = step == null || at.element() ? unknown : step;
+    final var line =
+      "." + setWord(at.target(), at.writer()) + ".from(" + at.source() + "::" + at.reader() + ", " + written + ")";
+    final var what = at.element() ? "a method of yours that makes the " + at.targetType() : note;
+    if (at.top()) return layout.write(line, what);
+    final var outer = at.outer();
+    if (outer == null) return layout.write(line, "in a mapper of " + at.source() + " to " + at.target() + ": " + what);
+    final var same = outer.source().equals(at.source()) && outer.target().equals(at.target());
     return layout
-      .write(
-        "." + setWord(at.target(), at.writer()) + ".from(" + at.source() + "::" + at.reader() + ", " + written + ")",
-        at.element() ? "a method of yours that makes the " + at.targetType() : note
-      )
-      .text();
+      .write(outer.line(), "a mapper of " + outer.source() + " to " + outer.target())
+      .with(line, (same ? "in that mapper: " : "in a mapper of " + at.source() + " to " + at.target() + ": ") + what);
+  }
+
+  private static String typesRefused(final String head, final TypesAt at, final String step, final String note) {
+    return typesLayout(head, at, step, note).text();
   }
 
   /**
-   * The property a refusal of its types names in its first line: the one written, where {@code at}
-   * is known, else {@code property}, the one read, without the {@code [*]} of its elements.
+   * The property a refusal of its types names in its first line: the one written, below the chain's
+   * own target by its place, where {@code at} is known, else {@code property}, the one read,
+   * without the {@code [*]} of its elements.
    */
   private static String filledAt(final String property, final TypesAt at) {
-    return at != null ? at.written() : property.replace("[*]", "");
+    if (at == null) return property.replace("[*]", "");
+    return at.place().isEmpty() ? at.written() : at.place() + "." + at.written();
   }
 
   /**

@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.codegen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
@@ -189,6 +190,33 @@ class ChainWordsTest {
       X,
       "sealed interface S permits S1 {}\nrecord S1(String x) implements S {}\nclass T {}\nrecord A(S s) {}\nrecord B(T s) {}"
     );
+  }
+
+  /** A date written as text below the mapper's own classes, in {@code C} and {@code D}. */
+  private static final String DATE_BELOW = "record C(String d) {}\nrecord D(LocalDate d) {}\nrecord A(C c) {}\nrecord B(D c) {}";
+
+  @Test
+  @DisplayName(
+    "two types refused below the mapper's classes offer a mapper of the class holding them, not another type for it"
+  )
+  void typesRefusedBelow() throws IOException {
+    assertEquals(
+      "M.X cannot fill c.d: a String needs a format to become a LocalDate\n" +
+        "\n" +
+        "    C.d  String\n" +
+        "    D.d  LocalDate\n" +
+        "\n" +
+        "    Write  .set(B::c).from(A::c, …)  a mapper of C to D\n" +
+        "    with   .set(D::d).from(C::d, …)  in that mapper: a method that reads your format, as LocalDate::parse",
+      refusal(X, DATE_BELOW)
+    );
+    final var fixed = said(
+      "Mapper<C, D> Y = map(C.class).to(D.class).set(D::d).from(C::d, LocalDate::parse);\n" +
+        "Mapper<A, B> X = map(A.class).to(B.class).set(B::c).from(A::c, Y);",
+      DATE_BELOW
+    );
+    assertEquals(List.of(), fixed.compiled());
+    assertNull(fixed.thrown());
   }
 
   @Test
