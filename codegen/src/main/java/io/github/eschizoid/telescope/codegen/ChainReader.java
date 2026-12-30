@@ -767,6 +767,9 @@ final class ChainReader {
 
   // ---------------------------------------------------------------- chains
 
+  /** The class of every mapper a step may name. */
+  private static final String MAPPER_CLASS = "io.github.eschizoid.telescope.conversion.Mapper";
+
   /** The classes a field declared as a mapper is declared as. */
   private static final Set<String> MAPPER_TYPES = Set.of(
     "io.github.eschizoid.telescope.conversion.Mapper",
@@ -2523,6 +2526,8 @@ final class ChainReader {
     Refused chainFrom(final MethodInvocationTree word, final ExpressionTree tgtArg, final MethodInvocationTree orElse) {
       order++;
       final List<? extends ExpressionTree> args = word.getArguments().stream().map(Rows::unwrapped).toList();
+      final var fieldStep = fieldStep(args, tgtArg);
+      if (fieldStep != null) return fieldStep;
       final var mistake = stepMistake(args, orElse, tgtArg);
       if (mistake != null) return mistake;
       final var tgtMethod = methodName(tgtArg);
@@ -2640,6 +2645,84 @@ final class ChainReader {
       recordChainWord("From", named);
       chain.add(new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.KEEP, null, tgtMethod));
       return null;
+    }
+
+    /**
+     * The refusal of a step of {@code args} after the first that is a field holding no mapper, as a
+     * {@code Function}, which javac refuses with a page of overloads: a step is a method reference,
+     * and the method of a field whose class has one to call is offered; null where none is.
+     */
+    private Refused fieldStep(final List<? extends ExpressionTree> args, final ExpressionTree tgtArg) {
+      final var types = env.getTypeUtils();
+      final var mapperClass = env.getElementUtils().getTypeElement(MAPPER_CLASS);
+      for (var i = 1; i < args.size(); i++) {
+        final var arg = args.get(i);
+        if (!(arg instanceof IdentifierTree || arg instanceof MemberSelectTree)) continue;
+        if (!(elementAt(unit, arg) instanceof VariableElement held) || held.getKind() != ElementKind.FIELD) continue;
+        if (!(held.asType() instanceof DeclaredType declared) || mapperTyped(held)) continue;
+        if (
+          mapperClass != null && types.isAssignable(types.erasure(declared), types.erasure(mapperClass.asType()))
+        ) continue;
+        final var written = args.stream().map(Object::toString).toList();
+        final var head = "." + ChainWording.setWord(simple(target), methodOf(tgtArg)) + ".from(";
+        final var method = onlyMethod((TypeElement) declared.asElement());
+        final var unknown = new ArrayList<>(written);
+        unknown.set(i, ChainWording.UNKNOWN);
+        return new Refused(
+          arg,
+          ChainWording.stepIsAField(
+            fieldName,
+            filledName(tgtArg),
+            "from(" + String.join(", ", written) + ")",
+            arg.toString(),
+            declared.asElement().getSimpleName().toString(),
+            simple(source),
+            head + String.join(", ", written) + ")",
+            method == null || i != args.size() - 1 ? null : lambdaThrough(args, arg + "." + method, head),
+            head + String.join(", ", unknown) + ")"
+          )
+        );
+      }
+      return null;
+    }
+
+    /**
+     * The word {@code head} closed by one lambda from the source that reads what the steps of
+     * {@code args} before the last read, each a method of what the step before gives that takes
+     * nothing, and hands it to {@code call}, as {@code o -> UP.apply(o.getNumber())}; null where a
+     * step is another kind of method reference.
+     */
+    private String lambdaThrough(final List<? extends ExpressionTree> args, final String call, final String head) {
+      final var parameter = Character.toLowerCase(simple(source).charAt(0)) + "";
+      final var read = new StringBuilder(parameter);
+      for (final var step : args.subList(0, args.size() - 1)) {
+        if (!(step instanceof MemberReferenceTree reference)) return null;
+        if (reference.getMode() != MemberReferenceTree.ReferenceMode.INVOKE) return null;
+        if (!(elementAt(unit, reference.getQualifierExpression()) instanceof TypeElement)) return null;
+        if (
+          !(elementAt(unit, reference) instanceof ExecutableElement method) ||
+          method.getModifiers().contains(Modifier.STATIC) ||
+          !method.getParameters().isEmpty()
+        ) return null;
+        read.append('.').append(reference.getName()).append("()");
+      }
+      return head + parameter + " -> " + call + "(" + read + "))";
+    }
+
+    /**
+     * The one abstract method of {@code type}, a functional interface, by name, as {@code apply};
+     * null where {@code type} is no interface or has another number of them.
+     */
+    private String onlyMethod(final TypeElement type) {
+      if (type.getKind() != ElementKind.INTERFACE) return null;
+      String only = null;
+      for (final var method : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(type))) {
+        if (!method.getModifiers().contains(Modifier.ABSTRACT)) continue;
+        if (((TypeElement) method.getEnclosingElement()).getQualifiedName().contentEquals("java.lang.Object")) continue;
+        if (only != null) return null;
+        only = method.getSimpleName().toString();
+      }
+      return only;
     }
 
     /**

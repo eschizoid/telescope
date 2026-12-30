@@ -2547,6 +2547,41 @@ public final class ChainWording {
   }
 
   /**
+   * A step of a {@code from} of the mapper {@code field}, filling {@code property}, that is the
+   * field {@code name}, {@code withArticle(type)} and no mapper, where a step is a method
+   * reference. {@code from} is the {@code from} as written, as {@code from(Order::getNumber, UP)},
+   * and {@code word} the whole word; {@code lambda} the word as one lambda from {@code source}
+   * calling the field, or null where it cannot be written; {@code reference} the word with {@code
+   * …} in place of the field.
+   */
+  public static String stepIsAField(
+    final String field,
+    final String property,
+    final String from,
+    final String name,
+    final String type,
+    final String source,
+    final String word,
+    final String lambda,
+    final String reference
+  ) {
+    final var layout = RefusalLayout.of(
+      field +
+        " cannot read " +
+        from +
+        " for " +
+        property +
+        ": " +
+        name +
+        " is " +
+        withArticle(type) +
+        ", and a step is a method reference"
+    ).side(word);
+    if (lambda != null) layout.write(lambda, "one lambda that takes " + withArticle(source));
+    return layout.write(reference, "a method reference in place of " + name).text();
+  }
+
+  /**
    * What goes where the word to write for a step that takes {@code taken} holds {@code …}, where
    * the class of the value given, {@code given}, holds one as several properties, {@code
    * properties}.

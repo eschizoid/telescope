@@ -200,6 +200,61 @@ class StepErrorsTest {
     assertTrue(fixed.success(), fixed::errorMessages);
   }
 
+  /**
+   * The order and its day, a date this time, with {@code UP} reading one, and {@code words} on the
+   * chain.
+   */
+  private static JavaFileObject[] dated(final String words) {
+    return new JavaFileObject[] {
+      ProcessorHarness.source(
+        "s.Order",
+        HEAD +
+          "public class Order {\n  private String number;\n  public String getNumber() { return number; }\n" +
+          "  public void setNumber(String number) { this.number = number; }\n}\n"
+      ),
+      ProcessorHarness.source(
+        "s.ReceiptDay",
+        HEAD + "public record ReceiptDay(String number, java.time.LocalDate deliverOn) {}\n"
+      ),
+      ProcessorHarness.source(
+        "s.M",
+        HEAD +
+          "public interface M {\n  java.util.function.Function<String, java.time.LocalDate> UP =" +
+          " java.time.LocalDate::parse;\n  Mapper<Order, ReceiptDay> DAY = map(Order.class).to(ReceiptDay.class)\n    " +
+          words +
+          ";\n}\n"
+      ),
+    };
+  }
+
+  @Test
+  @DisplayName("a Function given as a step is refused as that, and the lambda offered compiles")
+  void aFunctionGivenAsAStep() {
+    final var refused = ProcessorHarness.compileFully(
+      List.of(new MapperProcessor()),
+      List.of(),
+      dated(".set(ReceiptDay::deliverOn).from(Order::getNumber, UP)")
+    );
+    assertEquals(1, refused.errors().size(), refused::errorMessages);
+    final var error = refused.errors().getFirst().getMessage(Locale.ROOT);
+    assertEquals(
+      "M.DAY cannot read from(Order::getNumber, UP) for deliverOn: UP is a Function, and a step is a method" +
+        " reference\n" +
+        "\n" +
+        "    .set(ReceiptDay::deliverOn).from(Order::getNumber, UP)\n" +
+        "\n" +
+        "    Write  .set(ReceiptDay::deliverOn).from(o -> UP.apply(o.getNumber()))  one lambda that takes an Order\n" +
+        "    or     .set(ReceiptDay::deliverOn).from(Order::getNumber, …)           a method reference in place of UP",
+      error.replace("\n  ", "\n")
+    );
+    final var fixed = ProcessorHarness.compileFully(
+      List.of(new MapperProcessor()),
+      List.of(),
+      dated(".set(ReceiptDay::deliverOn).from(o -> UP.apply(o.getNumber()))")
+    );
+    assertTrue(fixed.success(), fixed::errorMessages);
+  }
+
   @Test
   @DisplayName("steps that fit, a static method among them, compile as they did")
   void stepsThatFit() {

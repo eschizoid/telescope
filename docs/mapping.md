@@ -520,8 +520,9 @@ OrderMappers.RECEIPT cannot read customerName: Customer::getName takes a Custome
     Write  .set(Receipt::customerName).from(Order::getCustomer, Customer::getName)
 ```
 
-A step of the wrong type, a first step of the class the mapper fills, a method its class does not have and an `orElse`
-the field cannot hold are each one error of this kind, in place of javac's page of overloads.
+A step of the wrong type, a first step of the class the mapper fills, a method its class does not have, a `Function`
+field given as a step and an `orElse` the field cannot hold are each one error of this kind, in place of javac's page of
+overloads.
 
 **An enum constant with nowhere to go.** Someone adds `REFUNDED` to `Status`:
 
