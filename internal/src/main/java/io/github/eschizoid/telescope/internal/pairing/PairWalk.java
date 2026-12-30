@@ -517,7 +517,9 @@ public final class PairWalk<T> {
     /** The property the walk is deciding the types of, or null between properties. */
     private Site<T> site;
 
-    /** The property of the mapper's own pair the walk went down, or null while it walks that pair. */
+    /**
+     * The property of the mapper's own pair the walk went down, or null while it walks that pair.
+     */
     private Site<T> entry;
 
     // By each pair visited below the mapper's own, the entry it was first reached through.

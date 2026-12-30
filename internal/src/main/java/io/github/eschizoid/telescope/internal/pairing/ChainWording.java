@@ -875,9 +875,9 @@ public final class ChainWording {
    * of its class, says how the two variables differ, as {@code it is the first type of Pair and the
    * second of PairView}; else it is null. {@code place} is where the class {@code target} sits
    * below the chain's own target, as {@code checkout}, empty at the top; {@code outer}, below it,
-   * the line of the chain's own pair naming a mapper for what holds it, or null; and {@code
-   * cases}, where the property read holds a sealed interface and the one written a class, the
-   * cases of the interface, else null.
+   * the line of the chain's own pair naming a mapper for what holds it, or null; and {@code cases},
+   * where the property read holds a sealed interface and the one written a class, the cases of the
+   * interface, else null.
    */
   public record TypesAt(
     String source,
@@ -897,9 +897,9 @@ public final class ChainWording {
   ) {}
 
   /**
-   * A line of a chain's own pair naming a mapper for one of its properties, {@code line}, as
-   * {@code .set(BatchOrder::checkout).from(Batch::checkout, …)} or {@code .each(Order::getItems,
-   * …)}, and the classes that mapper converts, {@code source} into {@code target}.
+   * A line of a chain's own pair naming a mapper for one of its properties, {@code line}, as {@code
+   * .set(BatchOrder::checkout).from(Batch::checkout, …)} or {@code .each(Order::getItems, …)}, and
+   * the classes that mapper converts, {@code source} into {@code target}.
    */
   public record Outer(String line, String source, String target) {}
 
@@ -957,7 +957,14 @@ public final class ChainWording {
       final var sealed = simple(from).replaceAll("<.*", "");
       final var into = simple(to).replaceAll("<.*", "");
       return typesLayout(
-        field + " cannot fill " + filledAt(property, at) + ": " + sealed + " is a sealed interface, and " + into + " is one class",
+        field +
+          " cannot fill " +
+          filledAt(property, at) +
+          ": " +
+          sealed +
+          " is a sealed interface, and " +
+          into +
+          " is one class",
         at,
         null,
         "a method of yours that switches on " + sealed + " and gives " + withArticle(into)
@@ -1001,7 +1008,9 @@ public final class ChainWording {
   ) {
     final var parameter = Character.toLowerCase(sealed.charAt(0)) + sealed.substring(1);
     final var method = Character.toLowerCase(target.charAt(0)) + target.substring(1);
-    return RefusalLayout.of(field + " cannot map " + sealed + ": it is a sealed interface, and " + target + " is one class")
+    return RefusalLayout.of(
+      field + " cannot map " + sealed + ": it is a sealed interface, and " + target + " is one class"
+    )
       .side(sealed, String.join(", ", cases))
       .side(target, String.join(", ", properties))
       .write(
@@ -2584,8 +2593,8 @@ public final class ChainWording {
   /**
    * A {@code fromService} of the mapper {@code field}, filling {@code property}, naming {@code
    * reference}, a method of {@code service} whose every form takes one of {@code takes} and none
-   * the class the mapper maps, {@code source}. {@code word} is the word as written and {@code
-   * head} the word up to its {@code fromService}, as {@code .set(Item::getPrice)}.
+   * the class the mapper maps, {@code source}. {@code word} is the word as written and {@code head}
+   * the word up to its {@code fromService}, as {@code .set(Item::getPrice)}.
    */
   public static String serviceNotTaking(
     final String field,

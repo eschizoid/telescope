@@ -2540,7 +2540,9 @@ public final class ChainRules<T> {
     );
   }
 
-  /** What {@code type} holds where it is a list, a set, a map or an {@code Optional}; else itself. */
+  /**
+   * What {@code type} holds where it is a list, a set, a map or an {@code Optional}; else itself.
+   */
   private T elementOf(final T type) {
     final var view = rules.containerViewOf(type);
     return view != null && view.elementType() != null ? view.elementType() : type;

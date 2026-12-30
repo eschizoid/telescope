@@ -255,7 +255,9 @@ class StepErrorsTest {
     assertTrue(fixed.success(), fixed::errorMessages);
   }
 
-  /** A mapper of the cart's items whose price a service of {@code pricing} fills, by {@code words}. */
+  /**
+   * A mapper of the cart's items whose price a service of {@code pricing} fills, by {@code words}.
+   */
   private static JavaFileObject[] priced(final String pricing, final String words) {
     return new JavaFileObject[] {
       ProcessorHarness.source("s.Checkout", HEAD + "public record Checkout(String number) {}\n"),
@@ -264,7 +266,10 @@ class StepErrorsTest {
       ProcessorHarness.source("s.Pricing", HEAD + "public class Pricing {\n" + pricing + "}\n"),
       ProcessorHarness.source(
         "s.M",
-        HEAD + "public interface M {\n  Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class)\n    " + words + ";\n}\n"
+        HEAD +
+          "public interface M {\n  Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class)\n    " +
+          words +
+          ";\n}\n"
       ),
     };
   }

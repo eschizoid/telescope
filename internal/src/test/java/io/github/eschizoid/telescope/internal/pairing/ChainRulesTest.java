@@ -130,7 +130,9 @@ class ChainRulesTest {
   }
 
   @Test
-  @DisplayName("a target property nothing fills below the chain's own pair is refused, offering a mapper named on the list")
+  @DisplayName(
+    "a target property nothing fills below the chain's own pair is refused, offering a mapper named on the list"
+  )
   void unfilledBelow() {
     assertEquals(
       "Mappers.X cannot fill lines.bin: Line has no bin\n" +

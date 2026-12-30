@@ -193,7 +193,8 @@ class ChainWordsTest {
   }
 
   /** A date written as text below the mapper's own classes, in {@code C} and {@code D}. */
-  private static final String DATE_BELOW = "record C(String d) {}\nrecord D(LocalDate d) {}\nrecord A(C c) {}\nrecord B(D c) {}";
+  private static final String DATE_BELOW =
+    "record C(String d) {}\nrecord D(LocalDate d) {}\nrecord A(C c) {}\nrecord B(D c) {}";
 
   @Test
   @DisplayName(
