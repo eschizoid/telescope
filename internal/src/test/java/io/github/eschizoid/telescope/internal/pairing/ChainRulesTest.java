@@ -130,15 +130,16 @@ class ChainRulesTest {
   }
 
   @Test
-  @DisplayName("a target property nothing fills below the chain's own pair is refused, offering no set")
+  @DisplayName("a target property nothing fills below the chain's own pair is refused, offering a mapper named on the list")
   void unfilledBelow() {
     assertEquals(
-      "Mappers.X cannot fill lines[*].bin: Line has no bin\n" +
+      "Mappers.X cannot fill lines.bin: Line has no bin\n" +
         "\n" +
         "    Line       has no bin\n" +
         "    Boxed.bin  String\n" +
         "\n" +
-        "    Write  String bin             in Line\n" +
+        "    Write  .each(BoxList::lines, …)  a mapper of Line to Boxed that sets bin\n" +
+        "    or     String bin                in Line\n" +
         "    or     take bin out of Boxed",
       check(Order.class, BoxList.class, List.of()).refusal()
     );

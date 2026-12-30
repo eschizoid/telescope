@@ -219,6 +219,35 @@ class ChainWordsTest {
     assertNull(fixed.thrown());
   }
 
+  /** A list whose elements' class lacks a property the target's elements have. */
+  private static final String ITEMS =
+    "record F(String s) {}\nrecord H(String s, int q) {}\nrecord E(List<F> items) {}\nrecord G(List<H> items) {}";
+
+  @Test
+  @DisplayName(
+    "a property of a list's elements nothing fills offers a mapper of the elements first, named by each on the list"
+  )
+  void unfilledInAList() throws IOException {
+    assertEquals(
+      "M.X cannot fill items.q: F has no q\n" +
+        "\n" +
+        "    F    has no q\n" +
+        "    H.q  int\n" +
+        "\n" +
+        "    Write  .each(G::items, …)  a mapper of F to H that sets q\n" +
+        "    or     int q               in F\n" +
+        "    or     take q out of H",
+      refusal("Mapper<E, G> X = map(E.class).to(G.class);", ITEMS)
+    );
+    final var fixed = said(
+      "Mapper<F, H> FH = map(F.class).to(H.class).set(H::q).to(0);\n" +
+        "Mapper<E, G> X = map(E.class).to(G.class).each(G::items, FH);",
+      ITEMS
+    );
+    assertEquals(List.of(), fixed.compiled());
+    assertNull(fixed.thrown());
+  }
+
   @Test
   @DisplayName(
     "an interface source whose getters read the missing properties is refused with the line to write for each"

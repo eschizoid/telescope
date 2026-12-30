@@ -680,6 +680,8 @@ public final class ChainRules<T> {
         final var record = props.isRecordType(pair.target());
         final var primitiveBoolean =
           props.isPrimitive(property.declared()) && props.simpleName(property.declared()).equals("boolean");
+        final var entry = walk.entry(pair);
+        final var holds = entry == null ? null : props.rawType(elementOf(entry.written().member()));
         return new Checked<>(
           ChainWording.unfilled(
             field,
@@ -689,7 +691,15 @@ public final class ChainRules<T> {
             ChainWording.accessor(name, record, primitiveBoolean),
             shown(property.declared()),
             top,
-            top ? "" : placeOf(props.rawType(target), props.rawType(pair.target()))
+            top
+              ? ""
+              : entry == null
+                ? placeOf(props.rawType(target), props.rawType(pair.target()))
+                : placeBelow(entry, props.rawType(pair.target())),
+            outer(entry),
+            holds == null || props.sameType(holds, props.rawType(pair.target()))
+              ? name
+              : placeOf(holds, props.rawType(pair.target())) + "." + name
           ),
           List.copyOf(cases)
         );
@@ -2721,8 +2731,8 @@ public final class ChainRules<T> {
 
   /**
    * Where the class {@code held} sits below {@code root}, as the shortest path of property names
-   * reaching it, an element of a container written {@code [*]}, as {@code lines[*]}; empty where
-   * none reaches it.
+   * reaching it, a container's elements named by the container, as {@code shipTo.lines}; empty
+   * where none reaches it.
    */
   private String placeOf(final T root, final T held) {
     final var queue = new ArrayDeque<Map.Entry<T, String>>();
@@ -2743,8 +2753,7 @@ public final class ChainRules<T> {
         final var view = rules.containerViewOf(property.member());
         final var element = view != null && view.elementType() != null;
         final var type = props.rawType(element ? view.elementType() : property.member());
-        final var path =
-          (at.getValue().isEmpty() ? "" : at.getValue() + ".") + property.name() + (element ? "[*]" : "");
+        final var path = (at.getValue().isEmpty() ? "" : at.getValue() + ".") + property.name();
         if (props.sameType(type, held)) return path;
         if (seen.add(props.typeName(type))) queue.add(Map.entry(type, path));
       }

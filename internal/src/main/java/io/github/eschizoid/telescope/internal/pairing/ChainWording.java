@@ -39,9 +39,11 @@ public final class ChainWording {
 
   /**
    * A target property of {@code target} nothing fills from {@code source}, declared as {@code
-   * declared}, which sits at {@code place} below the chain's own target, as {@code lines[*]}, or at
-   * the top where it is empty. At the chain's own pair ({@code top}) a {@code set} can fill it;
-   * below it only the classes can change.
+   * declared}, which sits at {@code place} below the chain's own target, as {@code shipTo}, or at
+   * the top where it is empty. At the chain's own pair ({@code top}) a {@code set} can fill it.
+   * Below it, a mapper named on the line of the chain's own pair {@code outer} holds can, which
+   * sets the property at {@code relative} from what it converts, as {@code zip}; or the classes
+   * change. {@code outer} is null where that line is not known.
    */
   public static String unfilled(
     final String field,
@@ -51,7 +53,9 @@ public final class ChainWording {
     final String accessor,
     final String declared,
     final boolean top,
-    final String place
+    final String place,
+    final Outer outer,
+    final String relative
   ) {
     final var layout = RefusalLayout.of(
       field + " cannot fill " + (place.isEmpty() ? "" : place + ".") + property + ": " + source + " has no " + property
@@ -65,6 +69,10 @@ public final class ChainWording {
       )
       .write("." + setWord(target, accessor) + ".to(null)", "left empty on purpose")
       .text();
+    if (outer != null) layout.write(
+      outer.line(),
+      "a mapper of " + outer.source() + " to " + outer.target() + " that sets " + relative
+    );
     return layout
       .write(declared + " " + property, "in " + source)
       .write("take " + property + " out of " + target, "")

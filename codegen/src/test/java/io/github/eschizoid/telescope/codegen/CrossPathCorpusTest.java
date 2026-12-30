@@ -5464,7 +5464,7 @@ class CrossPathCorpusTest {
   /** The first line each chain mistake below is refused with, its classes led by {@code $}. */
   private static final Map<String, String> CHAIN_REFUSALS = Map.ofEntries(
     Map.entry("GIFT", "$Mappers.GIFT cannot fill giftNote: $Order has no giftNote"),
-    Map.entry("BOXED", "$Mappers.BOXED cannot fill items[*].bin: $Item has no bin"),
+    Map.entry("BOXED", "$Mappers.BOXED cannot fill items.bin: $Item has no bin"),
     Map.entry("AMBIGUOUS", "$Mappers.AMBIGUOUS cannot choose a case for $Card: it fits both $Masked and $Plain"),
     Map.entry("UNPAIRED", "$Mappers.UNPAIRED cannot map $Card: no case of $Elsewhere takes it"),
     Map.entry("TWICE", "$Mappers.TWICE fills label twice"),
