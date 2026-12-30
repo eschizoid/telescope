@@ -221,7 +221,7 @@ class HeroResourceTest {
       .then()
       .statusCode(422)
       .contentType("application/problem+json")
-      .body("detail", equalTo("customer: no Customer has this id"))
+      .body("detail", equalTo("customer is not an id that exists"))
       .body("field", equalTo("customer"));
     assertThat(orders()).isEqualTo(1);
   }
@@ -236,7 +236,7 @@ class HeroResourceTest {
       .then()
       .statusCode(422)
       .contentType("application/problem+json")
-      .body("detail", equalTo("lines[1].sku: no product with SKU BAG-99"))
+      .body("detail", equalTo("lines[1].sku was refused, no product with SKU BAG-99"))
       .body("field", equalTo("lines[1].sku"));
     assertThat(orders()).isEqualTo(1);
   }
@@ -251,7 +251,7 @@ class HeroResourceTest {
       .then()
       .statusCode(409)
       .contentType("application/problem+json")
-      .body("detail", equalTo("number: another order has this number"))
+      .body("detail", equalTo("number is already taken"))
       .body("field", equalTo("number"));
     assertThat(orders()).isEqualTo(1);
   }

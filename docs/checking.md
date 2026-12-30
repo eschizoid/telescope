@@ -55,7 +55,7 @@ Order place(Checkout checkout) { // the same line on Spring and on Quarkus; toOr
 ```text
 POST /orders   {"deliverOn": "next friday", "items": [{"sku": "BAG-04", "quantity": 1},
                 {"sku": "BAG-99", "quantity": 2}, {"sku": "CUP-00", "quantity": 1}]}
-422            {"detail": "3 values were refused: items[1].sku, items[2].sku, deliverOn",
+422            {"detail": "3 values are wrong: items[1].sku, items[2].sku, deliverOn",
                 "errors": [{"field": "items[1].sku", "reason": "no product with SKU BAG-99"},
                            {"field": "items[2].sku", "reason": "no product with SKU CUP-00"},
                            {"field": "deliverOn", "reason": "not a date"}]}
@@ -64,7 +64,13 @@ POST /orders   {"deliverOn": "next friday", "items": [{"sku": "BAG-04", "quantit
 Both starters write that answer for a `RefusedValueException`, and keep `field` beside `errors` where one value was
 refused. To write your own, take the problems from the `switch`:
 `case Refused(var problems) -> ResponseEntity.unprocessableEntity().body(problems)`, or `Response.status(422)`. A line
-sent with no `quantity` is refused too, since an `int` cannot hold nothing, with the reason `a value is needed here`.
+sent with no `quantity` is refused too, since an `int` cannot hold nothing, with the reason `missing`.
+
+A problem reads as one sentence, its place and then its reason: telescope's own after `is`, as
+`deliverOn is not a date`, and one your code wrote after `was refused,`, as
+`items[1].sku was refused, no product with SKU BAG-99`. A refusal of one value is that sentence in `detail`; of several,
+how many are wrong and where. A `RefusedValueException`'s `getMessage()` leads it with the mapper's name, for your log;
+`getDetail()` names none, for the client.
 
 ## Many at once, and lists inside
 
@@ -80,8 +86,9 @@ List<Customer> customers = CUSTOMER.checkEach(rows).orElseThrow();
 
 - A step or a lambda that throws `IllegalArgumentException` or `DateTimeException` has refused a value; anything else it
   throws is a bug, and is thrown. A refused value is named by the property the step or the lambda reads, or the one it
-  fills where a lambda reads several, and worded by what was wanted: `not a date`, `not a UUID`, and `not a valid value`
-  where it wanted a class of the application, whose name means nothing to a client.
+  fills where a lambda reads several, which the client never sent, since telescope cannot know which of them was wrong;
+  it is worded by what was wanted: `not a date`, `not a UUID`, and `not a valid value` where it wanted a class of the
+  application, whose name means nothing to a client.
 - Also collected: text that fits no number, enum or `boolean` of the same name, a missing value for a primitive, and a
   `RefusedValueException`, thrown by a step, by a method a lambda calls, or by an object `fromService` asks, which is
   the only thing collected from such an object. A mapper a lambda calls refuses only its first value.

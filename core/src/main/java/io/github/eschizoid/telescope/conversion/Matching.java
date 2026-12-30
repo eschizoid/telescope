@@ -229,8 +229,31 @@ public final class Matching<H, S> {
     private RefusedValueException nullAt(final int index, final boolean listed) {
       return new RefusedValueException(
         listed ? collection() + "[" + index + "]" : collection(),
-        ApplyWording.nullElement(sentElement)
+        ApplyWording.nullElement()
       );
+    }
+
+    /**
+     * Where the key {@code value}, sent again, was sent first among {@code sent}, as a refused
+     * value's field names it. Its keys are read again only here, for a refusal.
+     */
+    private String firstSent(
+      final Collection<? extends S> sent,
+      final Object value,
+      final boolean listed,
+      final ApplyCode<? super S, ?> code
+    ) {
+      var index = -1;
+      for (final var element : sent) {
+        index++;
+        if (element == null || (code != null && nothing(element, code))) continue;
+        try {
+          if (value.equals(named(sentKey.apply(element)))) return at(index, listed);
+        } catch (final RefusedValueException __) {
+          // A key that does not convert is refused at its own place, and is no first sending.
+        }
+      }
+      return at(index, listed);
     }
 
     /** The sent collection as a refused value's field names it: the path less the sent class. */
@@ -303,14 +326,17 @@ public final class Matching<H, S> {
         }
         final var match = byKey.put(value, TAKEN);
         if (match == TAKEN) {
-          keys = with(keys, new RefusedValueException(at(index, listed), ApplyWording.keySentTwice(sentName)));
+          keys = with(
+            keys,
+            new RefusedValueException(
+              at(index, listed),
+              ApplyWording.keySentTwice(firstSent(sent, value, listed, code))
+            )
+          );
           continue;
         }
         if (match == null) {
-          keys = with(
-            keys,
-            new RefusedValueException(at(index, listed), ApplyWording.keyUnknown(path, this.element, key))
-          );
+          keys = with(keys, new RefusedValueException(at(index, listed), ApplyWording.keyUnknown()));
           continue;
         }
         pairs[2 * count] = match;

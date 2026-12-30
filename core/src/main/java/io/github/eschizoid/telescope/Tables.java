@@ -6,6 +6,7 @@ import io.github.eschizoid.telescope.Explaining.Field;
 import io.github.eschizoid.telescope.Explaining.Kind;
 import io.github.eschizoid.telescope.Explaining.Line;
 import io.github.eschizoid.telescope.conversion.Problem;
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.Columns;
 import java.util.ArrayList;
 import java.util.List;
@@ -252,10 +253,9 @@ final class Tables {
     for (final var field : fields) if (failed == null && field.mark() == Columns.Mark.FAILED) failed = field;
     final var made = target.getSimpleName();
     final String first;
-    if (problems.size() == 1) first =
-      label + " could not make " + article(made) + ": " + problemText(problems.getFirst());
+    if (problems.size() == 1) first = label + " could not make " + article(made) + ": " + problems.getFirst();
     else if (problems.size() > 1) first =
-      label + " could not make " + article(made) + ": " + problems.size() + " values refused";
+      label + " could not make " + article(made) + ": " + CheckWording.wrongCount(problems.size());
     else if (failed != null) first =
       label +
       " could not make " +
@@ -285,11 +285,6 @@ final class Tables {
     return first + "\n\n" + String.join("\n", Columns.lay(rows, 2, colour));
   }
 
-  /** A value refused, as the first line of a trace names it: {@code placedOn (not a date)}. */
-  private static String problemText(final Problem problem) {
-    return problem.field() == null ? problem.reason() : problem.field() + " (" + problem.reason() + ")";
-  }
-
   /** The row of {@code field}: its path, the value it holds, and where it came from. */
   private static Columns.Row row(final Field field) {
     final var comes = field.comes();
@@ -297,9 +292,13 @@ final class Tables {
     final String from = switch (field.mark()) {
       case FAILED -> place == null
         ? field.reason()
-        : field.input() != null
-          ? place + " is " + (field.input().equals("null") ? "missing" : field.input()) + ", " + field.reason()
-          : place + ": " + field.reason();
+        : field.input() == null
+          ? CheckWording.said(place, field.reason())
+          : field.input().equals("null")
+            ? place +
+              " is " +
+              (field.reason().equals(CheckWording.missing()) ? "missing" : "missing, " + field.reason())
+            : place + " is " + field.input() + ", " + field.reason();
       case EMPTY -> field.reason() != null
         ? (comes == null ? "" : traced(comes, place) + ", ") + "not made: " + field.reason() + " was refused"
         : comes != null && comes.kind() == Kind.LEFT_EMPTY

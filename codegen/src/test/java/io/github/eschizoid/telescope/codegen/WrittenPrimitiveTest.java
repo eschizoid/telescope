@@ -169,7 +169,7 @@ class WrittenPrimitiveTest {
         final var name = build + shape;
         final var primitive = shape.charAt(1) == 'P';
         final var upper = name.toUpperCase(Locale.ROOT);
-        final var refusal = "refused: Mappers.%s could not make a " + name + ": %s (a value is needed here)";
+        final var refusal = "refused: Mappers.%s could not make a " + name + ": %s is missing";
         expected.add(
           name +
             " " +

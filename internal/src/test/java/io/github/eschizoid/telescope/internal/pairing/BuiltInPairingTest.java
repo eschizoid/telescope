@@ -210,24 +210,15 @@ class BuiltInPairingTest {
   class ValueFailures {
 
     @Test
-    @DisplayName("name the property, the value, and what the value had to be")
+    @DisplayName("name the property and what the value had to be, never the value")
     void nameThePropertyAndValue() {
-      assertEquals("'total' got \"12x\", not a BigDecimal", PairingMessages.notAValue("total", "12x", "a BigDecimal"));
+      assertEquals("'total' is not a number", PairingMessages.notAValue("total", "a BigDecimal"));
     }
 
     @Test
     @DisplayName("name an element by the property that holds it")
     void nameAnElementByItsProperty() {
-      assertEquals("'tags' got \"x\", not a Long", PairingMessages.notAValue("tags[*][*]", "x", "a Long"));
-    }
-
-    @Test
-    @DisplayName("are the head, the value and the tail, which generated code writes around the value")
-    void areHeadValueTail() {
-      assertEquals(
-        PairingMessages.notAValue("n", "v", "an int"),
-        PairingMessages.notAValueHead("n") + "v" + PairingMessages.notAValueTail("an int")
-      );
+      assertEquals("'tags' is not a number", PairingMessages.notAValue("tags[*][*]", "a Long"));
     }
 
     @Test

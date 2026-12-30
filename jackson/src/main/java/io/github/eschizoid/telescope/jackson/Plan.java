@@ -477,8 +477,7 @@ final class Plan {
 
   /** A record or bean, built by its own frame from a JSON object. */
   private static Read nested(final Frame<?> frame) {
-    final var name = frame.type().getSimpleName();
-    return parser -> JsonReads.readObject(parser, name, frame::read);
+    return parser -> JsonReads.readObject(parser, frame::read);
   }
 
   /** A {@code List}, from a JSON array; a {@code null} element takes its type's absent value. */

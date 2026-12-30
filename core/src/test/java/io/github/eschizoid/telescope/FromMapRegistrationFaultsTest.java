@@ -166,14 +166,13 @@ class FromMapRegistrationFaultsTest {
       };
 
       for (final var missing : List.<Map.Entry<Map<String, Object>, String>>of(
-        Map.entry(Map.of("name", "Ada"), "keys \"length\" (property 'length'), \"origin\" (property 'origin')"),
-        Map.entry(Map.of("name", "Ada", "length", "x"), "key \"origin\" (property 'origin')")
+        Map.entry(Map.of("name", "Ada"), "2 values are wrong: length, origin"),
+        Map.entry(Map.of("name", "Ada", "length", "x"), "origin is missing")
       )) {
-        final var suffix = "the map carries no value for required " + missing.getValue() + " of Reader";
         final var runtime = assertThrows(IllegalArgumentException.class, () -> mapper.map(missing.getKey()));
-        assertEquals("Telescope.fromMap: " + suffix, runtime.getMessage());
+        assertEquals(missing.getValue(), runtime.getMessage());
         final var bound = assertThrows(IllegalArgumentException.class, () -> generated.apply(missing.getKey()));
-        assertEquals("ReaderFromMap.fromMap: " + suffix, bound.getMessage());
+        assertEquals(missing.getValue(), bound.getMessage());
       }
       // Neither "x" nor "y" converts to the property's type, so a path that read either value
       // would throw rather than build.

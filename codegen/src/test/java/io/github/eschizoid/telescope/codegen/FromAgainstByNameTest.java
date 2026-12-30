@@ -218,7 +218,7 @@ class FromAgainstByNameTest {
               // A null refused for a primitive names the source property it was read from, w under
               // the other name and v by name, so the words after it are what is compared.
               var message = String.valueOf(e.getMessage());
-              if (message.startsWith("w: a value is needed here")) message = "v" + message.substring(1);
+              if (message.startsWith("w is missing")) message = "v" + message.substring(1);
               return e.getClass().getSimpleName() + "!" + (e instanceof ClassCastException ? "cast" : message);
             }
           }

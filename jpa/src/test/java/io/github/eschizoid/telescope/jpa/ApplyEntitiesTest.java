@@ -463,11 +463,11 @@ class ApplyEntitiesTest {
         return thrown;
       });
       assertEquals(
-        List.of(new Problem("buyer", "no Customer has this id"), new Problem("seller", "no Customer has this id")),
+        List.of(new Problem("buyer", "not an id that exists"), new Problem("seller", "not an id that exists")),
         refused.problems(),
         path.getKey()
       );
-      assertEquals("2 values were refused: buyer, seller", refused.getMessage(), path.getKey());
+      assertEquals("2 values are wrong: buyer, seller", refused.getDetail(), path.getKey());
       assertEquals("first", store.inSession(session -> session.find(Ticket.class, id).getNote()), path.getKey());
     }
   }
@@ -491,7 +491,7 @@ class ApplyEntitiesTest {
         final var refused = assertThrows(RefusedValueException.class, () ->
           path.getValue().with(new Relay(session, ids[0])).update(account, new AccountChanges("bo", null))
         );
-        assertEquals("buyer: no Customer has this id", refused.getMessage(), path.getKey());
+        assertEquals("buyer is not an id that exists", refused.getDetail(), path.getKey());
         assertEquals("first", session.find(Ticket.class, ids[0]).getNote(), path.getKey() + ": the ticket kept");
         assertEquals("ada", account.getName(), path.getKey());
         return null;
@@ -559,8 +559,8 @@ class ApplyEntitiesTest {
       });
       assertEquals(
         List.of(
-          new Problem("items[0].product", "no Product has this id"),
-          new Problem("items[2].product", "no Product has this id")
+          new Problem("items[0].product", "not an id that exists"),
+          new Problem("items[2].product", "not an id that exists")
         ),
         refused.problems(),
         path.getKey()
@@ -642,7 +642,7 @@ class ApplyEntitiesTest {
               path.getValue().with(CATALOG, session).update(order, new OrderChanges(999L, "2 Side St", List.of()))
             )
       );
-      assertEquals("customer: no Customer has this id", refused.getMessage(), path.getKey());
+      assertEquals("customer is not an id that exists", refused.getDetail(), path.getKey());
       assertEquals("1 Main St", store.stored(ids[0]).getAddress(), path.getKey());
     }
   }

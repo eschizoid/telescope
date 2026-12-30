@@ -320,7 +320,7 @@ stay in the exception's message, which is what a log shows:
   "type": "about:blank",
   "title": "Conflict",
   "status": 409,
-  "detail": "The order line has changed since you read it: it is at version 4, and the edit sends version 3. Read it again and resend the edit.",
+  "detail": "this has changed since you read it: read it again and send the change again",
   "heldVersion": 4,
   "sentVersion": 3
 }
@@ -361,7 +361,7 @@ public BigDecimal price(LineDto line) {
   "type": "about:blank",
   "title": "Unprocessable Content",
   "status": 422,
-  "detail": "lines[0].sku: no product with SKU BAG-99",
+  "detail": "lines[0].sku was refused, no product with SKU BAG-99",
   "field": "lines[0].sku",
   "errors": [{ "field": "lines[0].sku", "reason": "no product with SKU BAG-99" }]
 }
@@ -388,7 +388,7 @@ database's catalog of unique indexes the first time a refusal names a constraint
   "type": "about:blank",
   "title": "Conflict",
   "status": 409,
-  "detail": "number: another order has this number",
+  "detail": "number is already taken",
   "field": "number"
 }
 ```

@@ -56,14 +56,11 @@ public class TelescopeStaleEdits extends ExceptionHandlerExceptionResolver {
    * The answer to a stale edit.
    *
    * @param stale the refusal
-   * @return {@code 409 Conflict} with a detail naming the kind of entity and both versions, and the
-   *     versions as the properties {@code heldVersion} and {@code sentVersion}
+   * @return {@code 409 Conflict} with a detail saying to read it again and send the change again,
+   *     and the versions as the properties {@code heldVersion} and {@code sentVersion}
    */
   public ResponseEntity<ProblemDetail> conflict(final StaleEditException stale) {
-    final var problem = ProblemDetail.forStatusAndDetail(
-      HttpStatus.CONFLICT,
-      EndpointMappers.staleVersionDetail(stale.getEntity(), stale.getHeldVersion(), stale.getSentVersion())
-    );
+    final var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, EndpointMappers.staleVersionDetail());
     problem.setProperty("heldVersion", stale.getHeldVersion());
     problem.setProperty("sentVersion", stale.getSentVersion());
     return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);

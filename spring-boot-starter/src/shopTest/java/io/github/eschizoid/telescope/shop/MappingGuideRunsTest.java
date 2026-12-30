@@ -159,7 +159,7 @@ class MappingGuideRunsTest {
       .isInstanceOf(IllegalArgumentException.class)
       .isNotInstanceOf(RefusedValueException.class)
       .hasMessage(
-        "map(Counted.class).to(Picking.class) could not make a Picking: quantity (a value is needed here)\n" +
+        "map(Counted.class).to(Picking.class) could not make a Picking: quantity is missing\n" +
           "\n" +
           "    check(value), in place of map(value), gives every problem at once, each with its place"
       );
@@ -171,7 +171,7 @@ class MappingGuideRunsTest {
     assertThat(defaulted.map(new Counted("BAG-04", null)).quantity()).isZero();
     assertThat(map(Typed.class).to(Picking.class).map(new Typed("BAG-04", "3")).quantity()).isEqualTo(3);
     assertThatThrownBy(() -> map(Typed.class).to(Picking.class).map(new Typed("BAG-04", "three"))).hasMessage(
-      "map(Typed.class).to(Picking.class) could not make a Picking: quantity (not a number)\n" +
+      "map(Typed.class).to(Picking.class) could not make a Picking: quantity is not a number\n" +
         "\n" +
         "    check(value), in place of map(value), gives every problem at once, each with its place"
     );

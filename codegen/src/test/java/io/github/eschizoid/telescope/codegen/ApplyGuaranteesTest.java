@@ -429,11 +429,10 @@ class ApplyGuaranteesTest {
   void refusalsNameWhereTheValueWasSent() {
     assertEquals(
       """
-      RefusedValueException: lines[1].quantity: unlucky
-      RefusedValueException: lines[1].quantity: unlucky
-      RefusedValueException: tags.quantity: unlucky
-      RefusedValueException: byKey[k].quantity: a value is needed here (Line.quantity is an int); nothing was \
-      written""",
+      RefusedValueException: Mappers.PRICED could not change the Held: lines[1].quantity was refused, unlucky
+      RefusedValueException: Mappers.PRICED could not change the Held: lines[1].quantity was refused, unlucky
+      RefusedValueException: Mappers.PRICED could not change the Held: tags.quantity was refused, unlucky
+      RefusedValueException: Mappers.PRICED could not change the Held: byKey[k].quantity is missing""",
       both("positions")
     );
   }
@@ -764,7 +763,7 @@ class ApplyGuaranteesTest {
   )
   void anAssignedKeyIsSentUnderAnotherName() {
     assertEquals(
-      "a:5 b:2 RefusedValueException: spots[0].code: Bay.spots holds no Spot of this code; nothing was written",
+      "a:5 b:2 RefusedValueException: Mappers.BAY could not change the Bay: spots[0].code is unknown",
       both("assignedKeys")
     );
   }

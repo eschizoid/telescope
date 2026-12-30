@@ -25,11 +25,7 @@ public class TelescopeStaleEditMapper implements ExceptionMapper<StaleEditExcept
 
   @Override
   public Response toResponse(final StaleEditException stale) {
-    final var detail = EndpointMappers.staleVersionDetail(
-      stale.getEntity(),
-      stale.getHeldVersion(),
-      stale.getSentVersion()
-    );
+    final var detail = EndpointMappers.staleVersionDetail();
     return Response.status(Response.Status.CONFLICT)
       .type(PROBLEM_JSON)
       .entity(

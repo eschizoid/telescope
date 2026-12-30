@@ -317,7 +317,7 @@ abstract class OrderResourceContract {
     assertThat(anotherSku.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
     assertThat(anotherSku.getBody())
       .containsEntry("field", "lines[0].sku")
-      .containsEntry("detail", "lines[0].sku: only a new element takes a sku");
+      .containsEntry("detail", "lines[0].sku is not for a held element: only a new one takes a sku");
     assertThat(stored("SO-1001")).isEqualTo("STANDARD v0 customer ok [PEN-01 x2 at 1.50 of SO-1001]");
     final var noQuantity = patch(
       "{\"version\":0,\"lines\":[{\"id\":" + pen + ",\"quantity\":9},{\"sku\":\"BAG-04\"}]}"

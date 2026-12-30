@@ -154,9 +154,9 @@ final class Frame<T> {
     for (var i = 0; i < seen.length; i++) {
       if (!required[i] || seen[i]) continue;
       if (missing == null) missing = new ArrayList<>();
-      missing.add("\"" + keys[i] + "\" (" + kind + " '" + names[i] + "')");
+      missing.add(keys[i]);
     }
     if (missing == null) return;
-    throw Refused.missing(parser, List.copyOf(missing), type.getSimpleName());
+    throw Refused.missing(parser, List.copyOf(missing));
   }
 }

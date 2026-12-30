@@ -95,7 +95,7 @@ class CheckTest {
   @DisplayName("the first problem is the value map refuses, and no problem holds what was sent")
   void theFirstIsMaps() {
     final var refused = assertThrows(IllegalArgumentException.class, () -> ROW.map(BAD));
-    assertTrue(refused.getMessage().contains(" could not make a RowOut: count (not a number)"), refused.getMessage());
+    assertTrue(refused.getMessage().contains(" could not make a RowOut: count is not a number"), refused.getMessage());
     assertTrue(
       refused
         .getMessage()
@@ -114,14 +114,14 @@ class CheckTest {
   void orElseThrowHoldsEvery() {
     final var refused = assertThrows(RefusedValueException.class, () -> ROW.check(BAD).orElseThrow());
     assertEquals(problems(ROW.check(BAD)), refused.problems());
-    assertEquals("6 values were refused: count, kind, flag, amount, day, id", refused.getMessage());
+    assertEquals("6 values are wrong: count, kind, flag, amount, day, id", refused.getMessage());
     assertEquals(null, refused.getField());
     assertEquals(Validated.invalid(problems(ROW.check(BAD))), ROW.check(BAD).toValidated());
     final var one = assertThrows(RefusedValueException.class, () ->
       ROW.check(new RowIn("3", "nope", "A", "true", GOOD.id(), "1")).orElseThrow()
     );
     assertEquals("day", one.getField());
-    assertEquals("day: not a date", one.getMessage());
+    assertEquals("day is not a date", one.getMessage());
   }
 
   record InnerIn(String count) {}
@@ -206,7 +206,7 @@ class CheckTest {
     // map stops at the first of them
     final var refused = assertThrows(IllegalArgumentException.class, () -> cart.map(in));
     assertTrue(
-      refused.getMessage().contains(" could not make a Cart: lines[0].quantity (not a number)"),
+      refused.getMessage().contains(" could not make a Cart: lines[0].quantity is not a number"),
       refused.getMessage()
     );
     assertEquals(

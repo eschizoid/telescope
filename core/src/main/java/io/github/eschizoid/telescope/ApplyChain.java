@@ -3,13 +3,16 @@ package io.github.eschizoid.telescope;
 import io.github.eschizoid.telescope.Telescope.Accessor;
 import io.github.eschizoid.telescope.Telescope.MapAccessor;
 import io.github.eschizoid.telescope.conversion.ApplyCode;
+import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.MapperRegistry;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.lang.System.Logger.Level;
@@ -584,7 +587,11 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     if (held == null) throw heldNull("update");
     requireBound();
     if (sent == null) return held;
-    code().change(held, sent, true, values());
+    try {
+      code().change(held, sent, true, values());
+    } catch (final RefusedValueException refused) {
+      throw ContainerCopy.led(refused, CheckWording.couldNotChange(built().name(), this.held.getSimpleName()));
+    }
     return held;
   }
 
@@ -595,7 +602,11 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
       call("replace") + ": there is nothing to replace " + heldName() + " with, " + sentName() + " is null"
     );
     requireBound();
-    code().change(held, sent, false, values());
+    try {
+      code().change(held, sent, false, values());
+    } catch (final RefusedValueException refused) {
+      throw ContainerCopy.led(refused, CheckWording.couldNotChange(built().name(), this.held.getSimpleName()));
+    }
     return held;
   }
 

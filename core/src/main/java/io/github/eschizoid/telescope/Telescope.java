@@ -1791,9 +1791,9 @@ public sealed class Telescope<
    * generated binder is built by that binder from a nested map, and {@code List}, {@code Set},
    * {@code Map} and {@code Optional} take a container of the matching shape and convert each
    * element the same way. A value that cannot be converted is refused with an {@link
-   * IllegalArgumentException} naming where it is, what it holds and what it is not, {@code
-   * 'lines[1].quantity' got 1.5, not an int}, worded as the generated binder words it. When {@code
-   * T} has a registered generated binder (its {@code FromMapProvider} found through {@code
+   * IllegalArgumentException} naming where it is and what it is not, never what it holds, {@code
+   * lines[1].quantity is not a number}, worded as the generated binder words it. When {@code T} has
+   * a registered generated binder (its {@code FromMapProvider} found through {@code
    * ServiceLoader}), a component its {@code @FromMap(required = ...)} lists is required whenever
    * its slot reads that component's own key: with no row, or with a row reading the same key.
    * Without the registration, such as a named module with no {@code provides} directive or a fat

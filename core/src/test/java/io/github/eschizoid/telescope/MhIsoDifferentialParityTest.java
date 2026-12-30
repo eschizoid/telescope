@@ -593,7 +593,7 @@ final class MhIsoDifferentialParityTest {
     comparisons++;
     compareOutcome(shape + " forward", sample, mhFwd, arrFwd);
     // A chain refuses a null a primitive would have to take; it owes no other refusal here.
-    if (!mhFwd.ok() && !mhFwd.message().contains("a value is needed here")) {
+    if (!mhFwd.ok() && !mhFwd.message().contains("missing")) {
       divergences.add(shape + ": the chain refused, " + mhFwd.exType() + ": " + mhFwd.message());
     }
   }

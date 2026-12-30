@@ -62,7 +62,7 @@ class OrderController {
 
   @ExceptionHandler(RefusedValueException.class)
   ProblemDetail refused(final RefusedValueException refused) {
-    final var problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, refused.getMessage());
+    final var problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, refused.getDetail());
     problem.setProperty("field", refused.getField());
     return problem;
   }

@@ -409,7 +409,7 @@ public final class Changes {
       if (held != null) next.putAll((Map) held);
       next.putAll(given);
     } catch (final RuntimeException refused) {
-      throw new RefusedValueException(sentField, ApplyWording.cannotHold(path, kind(held, next)));
+      throw new RefusedValueException(sentField, ApplyWording.cannotHold(path));
     }
     if (inPlace(owner, getter, held)) {
       final var into = (Map<Object, Object>) held;
@@ -503,7 +503,7 @@ public final class Changes {
       try {
         next.putAll(written);
       } catch (final RuntimeException refused) {
-        throw new RefusedValueException(sentField, ApplyWording.cannotHold(path, kind(held, next)));
+        throw new RefusedValueException(sentField, ApplyWording.cannotHold(path));
       }
     }
     if (inPlace(owner, getter, held)) {
@@ -894,17 +894,14 @@ public final class Changes {
         next.add(element);
         kept++;
       }
-      if (next.size() < kept) throw new RefusedValueException(field(path), ApplyWording.merged(path, kind(held, next)));
+      if (next.size() < kept) throw new RefusedValueException(field(path), ApplyWording.merged(path));
       final var before = next.size();
       next.addAll(made);
-      if (next.size() < before + made.size()) throw new RefusedValueException(
-        field(path),
-        ApplyWording.dropped(path, kind(held, next))
-      );
+      if (next.size() < before + made.size()) throw new RefusedValueException(field(path), ApplyWording.dropped(path));
     } catch (final RefusedValueException refused) {
       throw refused;
     } catch (final RuntimeException refused) {
-      throw new RefusedValueException(field(path), ApplyWording.cannotHold(path, kind(held, next)));
+      throw new RefusedValueException(field(path), ApplyWording.cannotHold(path));
     }
     return next;
   }
@@ -959,7 +956,7 @@ public final class Changes {
         ((Collection) next).addAll((Collection) sent);
       }
     } catch (final RuntimeException refused) {
-      throw new RefusedValueException(sentField, ApplyWording.cannotHold(path, kind(held, next)));
+      throw new RefusedValueException(sentField, ApplyWording.cannotHold(path));
     }
     return next;
   }
@@ -971,11 +968,6 @@ public final class Changes {
   private static Object kindOf(final Object held, final Object sent, final Class<?> declared) {
     if (held != null || !declared.isInstance(sent)) return held;
     return sent instanceof SortedSet<?> || sent instanceof SortedMap<?, ?> ? sent : null;
-  }
-
-  /** The kind a refusal names: the held container's class, else the new one's. */
-  private static String kind(final Object held, final Object next) {
-    return (held != null ? held : next).getClass().getSimpleName();
   }
 
   @SuppressWarnings({ "unchecked", "rawtypes" })

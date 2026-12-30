@@ -10,8 +10,8 @@ import java.util.function.Function;
  * target requires, on its way out of the nested conversions. Each level it passes through adds
  * where it is, a property or an element position, so the innermost conversion needs no path and a
  * value that converts pays nothing for one. The message is rendered from the complete path when it
- * is read, in the words {@link PairingMessages#mapValueRefused} and {@link
- * PairingMessages#mapMissingRequired} give.
+ * is read, in the words {@link CheckWording#said} and {@link PairingMessages#mapMissingRequired}
+ * give.
  *
  * <p>It is the {@link IllegalArgumentException} a caller of {@code Telescope.fromMap} or of a
  * generated {@code @FromMap} binder sees, and the one a {@code map(...).to(...)} mapper throws for
@@ -45,7 +45,7 @@ public final class ValueRefused extends IllegalArgumentException {
   }
 
   /** Why the value is refused, in words that never hold it, as {@code check} names it. */
-  private String reason = CheckWording.valueNeeded();
+  private String reason = CheckWording.missing();
 
   /** Why the value is refused, in words that never hold the value that was sent. */
   public String reason() {
@@ -58,41 +58,54 @@ public final class ValueRefused extends IllegalArgumentException {
   }
 
   /**
-   * The refusal of {@code value}, which is not {@code what}: a value of a kind the declared type
-   * does not take, or one it takes but cannot hold, such as an integer past its range.
+   * The refusal of a value that is not {@code what}: a value of a kind the declared type does not
+   * take, or one it takes but cannot hold, such as an integer past its range. It reads as {@code
+   * check} words it, {@code lines[1].quantity is not a number}, and never shows the value.
    *
    * @param what the declared type with its article, as {@link PairingMessages#scalarPhrase} writes
    *     a scalar
    */
-  public static ValueRefused value(final Object value, final String what, final Throwable cause) {
-    final var got = PairingMessages.mapValueShown(value);
-    final var refused = new ValueRefused(path -> PairingMessages.mapValueRefused(path, got, what), cause);
-    refused.reason = CheckWording.whatNot(what);
+  public static ValueRefused value(final String what, final Throwable cause) {
+    return because(CheckWording.whatNot(what), cause);
+  }
+
+  /**
+   * The refusal of a value that is no {@code wanted}, in the words {@link CheckWording#reason}
+   * gives the class: {@code not one of NEW, PAID} for an enum, {@code not a date} for a {@code
+   * LocalDate}.
+   */
+  public static ValueRefused wanted(final Class<?> wanted, final Throwable cause) {
+    return because(CheckWording.reason(wanted), cause);
+  }
+
+  /** The refusal of a value for {@code reason}, after its place. */
+  private static ValueRefused because(final String reason, final Throwable cause) {
+    final var refused = new ValueRefused(path -> CheckWording.said(path, reason), cause);
+    refused.reason = reason;
     return refused;
   }
 
   /**
-   * The refusal of a map that carries no value for the required keys {@code missing}, each named
-   * beside the property it fills, {@code "sku" (component 'sku')}.
+   * The refusal of a map that carries no value for the required keys {@code missing}.
    *
-   * @param prefix what refuses, {@code Telescope.fromMap} or the generated binder's method
+   * @param missing the keys the map carries no value for
    */
-  public static ValueRefused missing(final String prefix, final List<String> missing, final String target) {
+  public static ValueRefused missing(final List<String> missing) {
     final var named = List.copyOf(missing);
-    return new ValueRefused(path -> PairingMessages.mapMissingRequired(prefix, path, named, target), null);
+    return new ValueRefused(path -> PairingMessages.mapMissingRequired(path, named), null);
   }
 
   /**
    * The refusal of a null that would have to be written into {@code property}, a primitive of type
-   * {@code type}, in the words {@link PairingMessages#valueNeeded} gives, after the path where
-   * there is one: {@code items[1].quantity: a value is needed here (Item.quantity is an int)}.
+   * {@code type}, in the words {@link PairingMessages#missing} gives, after the path where there is
+   * one: {@code items[1].quantity is missing (Item.quantity is an int)}.
    *
    * @param property the primitive property, as {@code Item.quantity}
    * @param type the primitive, as {@code int}
    */
   public static ValueRefused needed(final String property, final String type) {
-    final var reason = PairingMessages.valueNeeded(property, type);
-    return new ValueRefused(path -> path.isEmpty() ? reason : path + ": " + reason, null, true);
+    final var reason = PairingMessages.missing(property, type);
+    return new ValueRefused(path -> CheckWording.said(path, reason), null, true);
   }
 
   /**
@@ -108,7 +121,7 @@ public final class ValueRefused extends IllegalArgumentException {
     if (message == null || !message.contains(CheckWording.clientSent())) return null;
     final var text = CheckWording.textRefused(message);
     if (text == null) return null;
-    final var rest = message.substring(message.indexOf("' got "));
+    final var rest = message.substring(message.indexOf("' is not "));
     final var refused = new ValueRefused(path -> "'" + path + rest, failure.getCause());
     refused.segments.add(text.field());
     refused.reason = text.reason();

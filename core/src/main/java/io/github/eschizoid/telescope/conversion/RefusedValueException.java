@@ -22,9 +22,9 @@ import java.util.Objects;
  * the property of the edit's source holding the value, and the position of an element in a list or
  * the key of a value in a map. A line refused as above, the first of a request's {@code lines},
  * reaches the caller with {@link #getField()} {@code lines[0].sku}. Telescope refuses a reference
- * sent by identifier that names no entity with it too, as {@code customer: no Customer has this
- * id}. A path names each property by its Java name, as the source class names it, which is not the
- * name Jackson writes where the two differ. A set and an {@code Optional} add no position.
+ * sent by identifier that names no entity with it too, as {@code customer is not the id of any
+ * Customer}. A path names each property by its Java name, as the source class names it, which is
+ * not the name Jackson writes where the two differ. A set and an {@code Optional} add no position.
  *
  * <p>One refusal may hold several values, as {@code Checked.orElseThrow()} throws it for every
  * value {@code Mapper.check} refused: {@link #problems()} lists each, and a refusal of one value is
@@ -35,8 +35,8 @@ import java.util.Objects;
  * was made with.
  *
  * <p>Both telescope starters answer it with {@code 422 Unprocessable Content} and a problem detail
- * whose {@code detail} is {@link #getMessage()}, whose property {@code errors} lists each problem
- * as its {@code field} and {@code reason}, and, for a refusal of one value, whose property {@code
+ * whose {@code detail} is {@link #getDetail()}, whose property {@code errors} lists each problem as
+ * its {@code field} and {@code reason}, and, for a refusal of one value, whose property {@code
  * field} is {@link #getField()}, unless the application handles it itself.
  */
 public class RefusedValueException extends RuntimeException {
@@ -46,6 +46,12 @@ public class RefusedValueException extends RuntimeException {
 
   // An array, which serializes, where a List field's declared type does not say it does.
   private final Problem[] problems;
+
+  /**
+   * What could not be done, as {@code OrderMappers.ORDER could not make an Order}, where the mapper
+   * or updater the refusal travelled out of named it; null otherwise.
+   */
+  private final String lead;
 
   /**
    * The refusal of the value a row is handed as a whole, which the levels around it name.
@@ -79,9 +85,22 @@ public class RefusedValueException extends RuntimeException {
   }
 
   private RefusedValueException(final List<Problem> problems, final RefusedValueException within) {
+    this(problems, within, null);
+  }
+
+  private RefusedValueException(final List<Problem> problems, final RefusedValueException within, final String lead) {
     super(null, within);
     this.problems = List.copyOf(problems).toArray(Problem[]::new);
+    this.lead = lead;
     if (this.problems.length == 0) throw new IllegalArgumentException("a refusal holds at least one problem");
+  }
+
+  /**
+   * A refusal of the same values, led by {@code lead}, what the mapper or updater it travelled out
+   * of could not do, in place of any lead an inner one gave it.
+   */
+  RefusedValueException led(final String lead) {
+    return carried(new RefusedValueException(List.of(problems), this, lead));
   }
 
   /** A refusal of the same values, inside the property {@code property} of the source. */
@@ -142,32 +161,51 @@ public class RefusedValueException extends RuntimeException {
 
   /**
    * Why the value is refused, as the thrower gave it; for a refusal of several values, how many
-   * there are, as {@code 3 values were refused}.
+   * there are, as {@code 3 values are wrong}.
    *
    * @return the reason
    */
   public String getReason() {
-    return problems.length == 1 ? problems[0].reason() : CheckWording.refusedCount(problems.length);
+    return problems.length == 1 ? problems[0].reason() : CheckWording.wrongCount(problems.length);
   }
 
   /**
-   * {@link #getReason()}, after {@link #getField()} and a colon where there is one: {@code
-   * lines[0].sku: no product with SKU BAG-99}; for a refusal of several values, how many, and the
-   * places of the first {@value #NAMED}, as {@code 3 values were refused: address.floor,
-   * lines[1].id, quantity}, so a log line says where without repeating what was sent.
+   * The refusal in a sentence that names no mapper, as a 422's {@code detail} says it: {@code
+   * lines[1].quantity is not a number} after a reason of telescope's own, {@code lines[1].sku was
+   * refused, no product with SKU BAG-99} after one the thrower wrote; for a refusal of several
+   * values, how many and the places of the first {@value #NAMED}, as {@code 3 values are wrong:
+   * lines[1].quantity, lines[3].quantity, deliverOn}, so a log line says where without repeating
+   * what was sent.
+   *
+   * @return the sentence
+   */
+  public String getDetail() {
+    return CheckWording.detail(fields(), reasons(), NAMED);
+  }
+
+  /**
+   * {@link #getDetail()}; where the refusal travelled out of a mapper or an updater, led by what it
+   * could not do, as {@code OrderMappers.ORDER could not make an Order: lines[1].sku was refused,
+   * no product with SKU BAG-99}, and for several values how many, then a row for each, its place
+   * and its reason.
    */
   @Override
   public String getMessage() {
-    if (problems.length > 1) {
-      final var places = new ArrayList<String>();
-      for (final var problem : problems)
-        if (problem.field() != null && places.size() <= NAMED) places.add(problem.field());
-      if (places.isEmpty()) return getReason();
-      final var more = places.size() > NAMED;
-      return (getReason() + ": " + String.join(", ", more ? places.subList(0, NAMED) : places) + (more ? ", …" : ""));
-    }
-    final var field = getField();
-    return field == null ? getReason() : field + ": " + getReason();
+    return lead == null ? getDetail() : CheckWording.led(lead, fields(), reasons());
+  }
+
+  /** Where each value was sent, in order; null for one whose place no one named. */
+  private List<String> fields() {
+    final var fields = new ArrayList<String>(problems.length);
+    for (final var problem : problems) fields.add(problem.field());
+    return fields;
+  }
+
+  /** Why each value was refused, in order. */
+  private List<String> reasons() {
+    final var reasons = new ArrayList<String>(problems.length);
+    for (final var problem : problems) reasons.add(problem.reason());
+    return reasons;
   }
 
   /** How many places the message of a refusal of several values names. */

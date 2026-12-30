@@ -21,12 +21,13 @@ import org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHan
  * Answers the refusals of what a request sent that telescope names the field of. A value refused
  * with a {@link RefusedValueException}, by a row's function, as a reference naming no entity, or as
  * every value a change refused, answers {@code 422 Unprocessable Content} with a problem detail
- * whose {@code detail} is the refusal's message and whose property {@code errors} lists each value
- * as its {@code field} and {@code reason}; a refusal of one value also has the property {@code
- * field}, where the request sent it. A write the persistence provider refuses for breaking a unique
- * constraint answers {@code 409 Conflict}, naming the property in {@code detail} and {@code field},
- * where the provider names the constraint and its mapping places it on one property of one entity,
- * as telescope-jpa reads it; any other failure of a write is answered as it was before.
+ * whose {@code detail} is the refusal's sentence, naming no mapper, and whose property {@code
+ * errors} lists each value as its {@code field} and {@code reason}; a refusal of one value also has
+ * the property {@code field}, where the request sent it. A write the persistence provider refuses
+ * for breaking a unique constraint answers {@code 409 Conflict}, naming the property in {@code
+ * detail} and {@code field}, where the provider names the constraint and its mapping places it on
+ * one property of one entity, as telescope-jpa reads it; any other failure of a write is answered
+ * as it was before.
  *
  * <p>A resolver of its own, ordered after the one Spring MVC resolves every {@code
  * ExceptionHandler} with, so a handler the application declares for the exception, or for any class
@@ -59,11 +60,11 @@ public class TelescopeRefusals extends ExceptionHandlerExceptionResolver {
    * The answer to a refused value.
    *
    * @param refused the refusal
-   * @return {@code 422} with the refusal's message as the detail, each value refused in {@code
+   * @return {@code 422} with the refusal's sentence as the detail, each value refused in {@code
    *     errors}, and where a value was sent as {@code field} where only one was refused
    */
   public ResponseEntity<ProblemDetail> unprocessable(final RefusedValueException refused) {
-    final var problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, refused.getMessage());
+    final var problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, refused.getDetail());
     if (refused.getField() != null) problem.setProperty("field", refused.getField());
     final List<Map<String, String>> errors = new ArrayList<>();
     for (final var each : refused.problems()) {
@@ -87,7 +88,7 @@ public class TelescopeRefusals extends ExceptionHandlerExceptionResolver {
     final var unique = ContainerCopy.unique(failure);
     final var problem = ProblemDetail.forStatusAndDetail(
       HttpStatus.CONFLICT,
-      EndpointMappers.duplicateDetail(unique.entity(), unique.property())
+      EndpointMappers.duplicateDetail(unique.property())
     );
     problem.setProperty("field", unique.property());
     return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);

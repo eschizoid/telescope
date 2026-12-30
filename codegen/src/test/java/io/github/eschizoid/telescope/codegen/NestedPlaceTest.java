@@ -122,20 +122,20 @@ class NestedPlaceTest {
     assertEquals(
       String.join(
         "\n",
-        lead + "count (not a number)",
-        lead + "lines[1].quantity (not a number)",
-        lead + "first.quantity (not a number)",
-        lead + "byKey[k].quantity (not a number)",
-        lead + "tags.quantity (not a number)",
-        lead + "maybe.quantity (not a number)",
-        lead + "counts[1] (not a number)",
-        lead + "sizes[k] (not a number)",
-        lead + "codes (not a number)",
-        lead + "box.box (not a number)",
-        lead + "wraps[1].inner.quantity (not a number)",
-        lead + "wraps[0].state (not one of OPEN, SHIPPED)",
-        lead + "grid[1][1].quantity (not a number)",
-        lead + "bag.quantity (not a number)"
+        lead + "count is not a number",
+        lead + "lines[1].quantity is not a number",
+        lead + "first.quantity is not a number",
+        lead + "byKey[k].quantity is not a number",
+        lead + "tags.quantity is not a number",
+        lead + "maybe.quantity is not a number",
+        lead + "counts[1] is not a number",
+        lead + "sizes[k] is not a number",
+        lead + "codes is not a number",
+        lead + "box.box is not a number",
+        lead + "wraps[1].inner.quantity is not a number",
+        lead + "wraps[0].state is not one of OPEN, SHIPPED",
+        lead + "grid[1][1].quantity is not a number",
+        lead + "bag.quantity is not a number"
       ),
       bothPaths(LINES + BY_NAME)
     );
@@ -148,10 +148,10 @@ class NestedPlaceTest {
     assertEquals(
       String.join(
         "\n",
-        lead + "lines[1].quantity (not a number)",
-        lead + "first.quantity (not a number)",
-        lead + "byKey[k].quantity (not a number)",
-        lead + "tags.quantity (not a number)"
+        lead + "lines[1].quantity is not a number",
+        lead + "first.quantity is not a number",
+        lead + "byKey[k].quantity is not a number",
+        lead + "tags.quantity is not a number"
       ),
       bothPaths(LINES + THROUGH)
     );

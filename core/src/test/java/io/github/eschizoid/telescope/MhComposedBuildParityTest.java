@@ -492,7 +492,7 @@ final class MhComposedBuildParityTest {
   }
 
   /** The words of a chain's refusal of a null a primitive would have to take. */
-  private static final String NEEDED = "a value is needed here";
+  private static final String NEEDED = "missing";
 
   /** A value, or the class and message of what was thrown. */
   private record Outcome(Object value, String failure) {}

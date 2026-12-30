@@ -86,13 +86,10 @@ public class OrderService {
               .stream()
               .filter(l -> l.getId().equals(sent.id()))
               .findFirst();
-            if (held.isEmpty()) throw new RefusedValueException(
-              "lines[" + i + "].id",
-              "Order.lines holds no OrderLine whose id is " + sent.id() + "; nothing was written"
-            );
+            if (held.isEmpty()) throw new RefusedValueException("lines[" + i + "].id", "unknown");
             if (sent.sku() != null && !sent.sku().equals(held.get().getSku())) throw new RefusedValueException(
               "lines[" + i + "].sku",
-              "only a new element takes a sku"
+              "not for a held element: only a new one takes a sku"
             );
           }
           for (final var sent : changes.lines()) {

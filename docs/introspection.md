@@ -58,7 +58,7 @@ Mappers.RECEIPT makes a Receipt from an Order
 `Mappers.RECEIPT.trace(order).print()`, for an order with no customer, placed `soon`:
 
 ```text
-Mappers.RECEIPT could not make a Receipt: placedOn (not a date)
+Mappers.RECEIPT could not make a Receipt: placedOn is not a date
 
   FIELD              VALUE        COMES FROM
 ✓ number             "SO-1001"    Order.number

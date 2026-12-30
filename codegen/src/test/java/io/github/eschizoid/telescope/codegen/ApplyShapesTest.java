@@ -146,7 +146,7 @@ class ApplyShapesTest {
   void recursive() {
     assertEquals("a>b>C2 A>B A>B>C>D", both("Node", "threeDeep"));
     assertEquals(
-      "RefusedValueException: next.next: what was sent contains itself; nothing was written | a>b",
+      "RefusedValueException: NodeMappers.LOOP could not change the Node: next.next is not allowed to contain itself | a>b",
       both("Node", "containsItself")
     );
   }
@@ -543,8 +543,8 @@ class ApplyShapesTest {
     assertEquals("null TreeSet[a, b] LinkedHashMap{k=v} ArrayList[n]", both("Kinds", "noneHeld"));
     assertEquals("Set12[L1] TreeSet[b, a] LinkedHashMap{k=w} ArrayList[n]", both("Kinds", "fixedHeld"));
     assertEquals(
-      "null TreeSet[a] ConcurrentHashMap{k=v} null / RefusedValueException: attrs: Order.attrs is a ConcurrentHashMap," +
-        " which cannot hold what was sent; nothing was written | null TreeSet[a] ConcurrentHashMap{k=v} null",
+      "null TreeSet[a] ConcurrentHashMap{k=v} null / RefusedValueException: KindsMappers.ORDER could not change the" +
+        " Order: attrs is not what attrs can hold | null TreeSet[a] ConcurrentHashMap{k=v} null",
       both("Kinds", "refusing")
     );
   }

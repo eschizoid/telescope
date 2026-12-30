@@ -12,10 +12,10 @@ class NotAValueAtTest {
   @Test
   @DisplayName("an element at an index of a list is named by the property and the index")
   void anElementOfAListIsNamedByItsIndex() {
-    final var refusal = PairingMessages.notAValue("a[*]", "x", "an Integer");
+    final var refusal = PairingMessages.notAValue("a[*]", "an Integer");
 
     assertEquals(
-      "'a[1]' got \"x\", not an Integer",
+      "'a[1]' is not a number",
       PairingMessages.notAValueAt(refusal, "a", PairingMessages.elementPosition(1))
     );
   }
@@ -24,13 +24,13 @@ class NotAValueAtTest {
   @DisplayName("the position of an element within an element follows the position of the outer one")
   void anElementOfAnElementFollowsItsContainersPosition() {
     final var inner = PairingMessages.notAValueAt(
-      PairingMessages.notAValue("a[*][*]", "x", "an Integer"),
+      PairingMessages.notAValue("a[*][*]", "an Integer"),
       "a[*]",
       PairingMessages.elementPosition(0)
     );
 
     assertEquals(
-      "'a[k][0]' got \"x\", not an Integer",
+      "'a[k][0]' is not a number",
       PairingMessages.notAValueAt(inner, "a", PairingMessages.elementPosition("k"))
     );
   }
@@ -38,7 +38,7 @@ class NotAValueAtTest {
   @Test
   @DisplayName("a message that is no refusal of the property's value is left alone")
   void anotherMessageIsNotLocated() {
-    assertNull(PairingMessages.notAValueAt("'ab' got \"x\", not an Integer", "a", "[1]"));
+    assertNull(PairingMessages.notAValueAt("'ab' is not a number", "a", "[1]"));
     assertNull(PairingMessages.notAValueAt("something else", "a", "[1]"));
     assertNull(PairingMessages.notAValueAt(null, "a", "[1]"));
   }
