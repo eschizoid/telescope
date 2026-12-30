@@ -4418,10 +4418,14 @@ final class ChainReader {
         ) break;
         final var called = methodName(arg);
         final var owner = types.asElement(receiver);
-        final var name = owner != null && owner.getKind() == ElementKind.RECORD
-          ? called
-          : PropertyNames.property(called);
-        if (props.properties(receiver).stream().noneMatch(p -> p.name().equals(name))) break;
+        final var name =
+          owner != null && owner.getKind() == ElementKind.RECORD ? called : PropertyNames.property(called);
+        if (
+          props
+            .properties(receiver)
+            .stream()
+            .noneMatch(p -> p.name().equals(name))
+        ) break;
         names.add(name);
         receiver = referenceGives(reference, method, receiver);
       }

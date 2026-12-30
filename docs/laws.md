@@ -70,6 +70,18 @@ property by property into an object of another class; renamed it is refused sayi
 `set(T::x).from(S::y, MAPPER)`. `FromAgainstByNameTest` holds every pair of scalar types, containers and `Optional`s of
 them.
 
+**A refused value is named where it was sent.** `map`'s refusal, each of `check`'s problems and `trace` name it by the
+source properties and positions read for it: `set(T::x).from(S::y)` by `y`, a path `from(S::a, A::b)` by `a.b`, and a
+mapper over the whole source by the properties of that source, never by the target property a word fills. A word that
+reads no property of its own, as a lambda over the whole source, is named by the property it fills.
+
+```java
+assertEquals("y", ((Checked.Refused<T>) RENAMED.check(new G("x"))).problems().getFirst().field());
+```
+
+The law machine renames sent properties and holds each place to the interpreter's, and `SentPlaceTest` holds every word
+that reads one, on both paths.
+
 **A renamed `each` is the same `each` after renaming the property.** A mapper named after a step giving several converts
 each element, so `set(T::xs).from(S::ys, M)` gives what `each(T::xs, M)` gives once `ys` is called `xs`, refusals
 included, each naming the place sent.

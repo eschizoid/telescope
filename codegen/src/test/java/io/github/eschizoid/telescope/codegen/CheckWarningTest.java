@@ -15,13 +15,12 @@ import org.junit.jupiter.api.Test;
 /**
  * {@code check} of a {@code mapStrict} chain with a lambda warns that what the lambda reads is not
  * checked only where no generated code checked it: once for a chain on the runtime path, never for
- * one whose code the processor generated, though {@code check} builds its conversion on the
- * runtime engine.
+ * one whose code the processor generated, though {@code check} builds its conversion on the runtime
+ * engine.
  */
 class CheckWarningTest {
 
-  private static final String MAPPERS =
-    """
+  private static final String MAPPERS = """
     package cw;
     import static io.github.eschizoid.telescope.Telescope.mapStrict;
     import io.github.eschizoid.telescope.conversion.Mapper;
@@ -31,8 +30,7 @@ class CheckWarningTest {
     }
     """;
 
-  private static final String RUN =
-    """
+  private static final String RUN = """
     package cw;
     public final class Run {
       public static String run() {
@@ -55,7 +53,10 @@ class CheckWarningTest {
     );
     final var unseen = "Mappers.PERSON: without telescope-codegen, what a lambda reads is not known";
     assertEquals(List.of(), warnings(columns.generated), "generated code");
-    final var runtime = warnings(columns.runtime).stream().filter(w -> w.contains("what a lambda reads")).toList();
+    final var runtime = warnings(columns.runtime)
+      .stream()
+      .filter(w -> w.contains("what a lambda reads"))
+      .toList();
     assertEquals(1, runtime.size(), runtime::toString);
     assertTrue(runtime.getFirst().startsWith(unseen), runtime::toString);
   }

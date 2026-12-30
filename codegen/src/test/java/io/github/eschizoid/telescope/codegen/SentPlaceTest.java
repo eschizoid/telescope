@@ -14,8 +14,7 @@ import org.junit.jupiter.api.Test;
  */
 class SentPlaceTest {
 
-  private static final String MODEL =
-    """
+  private static final String MODEL = """
     sp.Country
     public enum Country { DE, ES }
     sp.AddrIn

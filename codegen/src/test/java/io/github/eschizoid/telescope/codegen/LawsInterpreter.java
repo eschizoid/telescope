@@ -23,6 +23,7 @@ import io.github.eschizoid.telescope.codegen.LawsModel.Word;
 import io.github.eschizoid.telescope.codegen.LawsValues.EnumV;
 import io.github.eschizoid.telescope.codegen.LawsValues.ObjV;
 import io.github.eschizoid.telescope.codegen.LawsValues.SetV;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -43,13 +44,40 @@ final class LawsInterpreter {
 
   private LawsInterpreter() {}
 
-  /** A value the rules refuse: what was sent, or what a step gave. */
+  /**
+   * A value the rules refuse: what was sent, or what a step gave, and where it was sent, the source
+   * properties and positions it was read through, each level adding its own on the way out.
+   */
   static final class Refused extends Exception {
 
     private static final long serialVersionUID = 1L;
 
+    private final transient ArrayDeque<String> segments = new ArrayDeque<>();
+
     Refused(final String why) {
       super(why, null, false, false);
+    }
+
+    /** The refusal, now inside source property {@code name}. */
+    Refused under(final String name) {
+      segments.addFirst(name);
+      return this;
+    }
+
+    /** The refusal, now inside the element at {@code position} of a list or a map. */
+    Refused at(final Object position) {
+      segments.addFirst("[" + position + "]");
+      return this;
+    }
+
+    /** Where the refused value was sent: {@code lines[1].quantity}. */
+    String place() {
+      final var place = new StringBuilder();
+      for (final var segment : segments) {
+        if (!segment.startsWith("[") && !place.isEmpty()) place.append('.');
+        place.append(segment);
+      }
+      return place.toString();
     }
   }
 
@@ -78,15 +106,38 @@ final class LawsInterpreter {
         .filter(w -> w.target().equals(tp.name()))
         .findFirst()
         .orElse(null);
-      out.put(
-        tp.name(),
-        word == null
-          ? convert(m, src.get(tp.name()), s.prop(tp.name()).ty(), tp.ty(), converting)
-          : word(m, word, src, s, tp.ty(), converting)
-      );
+      try {
+        out.put(
+          tp.name(),
+          word == null
+            ? convert(m, src.get(tp.name()), s.prop(tp.name()).ty(), tp.ty(), converting)
+            : word(m, word, src, s, tp.ty(), converting)
+        );
+      } catch (final Refused refused) {
+        throw refused.under(sent(word, tp));
+      }
     }
     converting.remove(src);
     return out;
+  }
+
+  /**
+   * Where the value filling target property {@code tp} was sent: the source property {@code word}
+   * reads, its path joined by a dot, or the property of the same name where no word fills it; the
+   * target property for a word that reads no property of its own.
+   */
+  private static String sent(final Word word, final Prop tp) {
+    return switch (word) {
+      case null -> tp.name();
+      case Rename r -> r.source();
+      case Step st -> st.source();
+      case Path p -> p.source() + "." + p.inner();
+      case Named n -> n.source();
+      case Each e -> e.source();
+      case Fixed __ -> tp.name();
+      case Using __ -> tp.name();
+      case Lambda __ -> tp.name();
+    };
   }
 
   private static Object word(
@@ -197,8 +248,13 @@ final class LawsInterpreter {
     }
     if (from instanceof MapOf f && to instanceof MapOf t) {
       final var out = new LinkedHashMap<String, Object>();
-      for (final var e : ((Map<?, ?>) v).entrySet())
-        out.put((String) e.getKey(), convert(m, e.getValue(), f.value(), t.value(), converting));
+      for (final var e : ((Map<?, ?>) v).entrySet()) {
+        try {
+          out.put((String) e.getKey(), convert(m, e.getValue(), f.value(), t.value(), converting));
+        } catch (final Refused refused) {
+          throw refused.at(e.getKey());
+        }
+      }
       return out;
     }
     final var elements = v instanceof SetV s ? s.elements() : (List<?>) v;
@@ -206,8 +262,16 @@ final class LawsInterpreter {
     final var toElement = to instanceof ListOf l ? l.element() : ((SetOf) to).element();
     final var out = new ArrayList<>();
     final var shown = new HashSet<String>();
+    var index = 0;
     for (final var e : elements) {
-      final var c = convert(m, e, fromElement, toElement, converting);
+      final Object c;
+      try {
+        c = convert(m, e, fromElement, toElement, converting);
+      } catch (final Refused refused) {
+        // An element of a list is named by its index; one of a set has none.
+        throw from instanceof ListOf ? refused.at(index) : refused;
+      }
+      index++;
       // A list fills a set, which keeps one of equal elements.
       if (to instanceof ListOf || shown.add(LawsValues.show(c))) out.add(c);
     }
