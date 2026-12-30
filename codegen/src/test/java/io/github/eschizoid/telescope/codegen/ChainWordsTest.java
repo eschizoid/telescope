@@ -43,6 +43,7 @@ class ChainWordsTest {
       "package " +
       pkg +
       ";\nimport static io.github.eschizoid.telescope.Telescope.map;\n" +
+      "import static io.github.eschizoid.telescope.Telescope.mapStrict;\n" +
       "import io.github.eschizoid.telescope.conversion.Mapper;\nimport java.util.*;\nimport java.time.*;\n" +
       "public interface M {\n" +
       mappers +
@@ -347,6 +348,35 @@ class ChainWordsTest {
     "record CardView2(String last4) implements View2 {}\nrecord PayPalView2(String email) implements View2 {}\n" +
     "record CashView2(String currency) implements View2 {}\nrecord Pay2Holder(Pay2 payment) {}\n" +
     "record View2Holder(View2 payment) {}";
+
+  /** A sealed interface whose own method gives the order's id, and a message the mapper fills. */
+  private static final String EVENTS =
+    "sealed interface OrderEvent permits Placed, Shipped { String orderId(); }\n" +
+    "record Placed(String orderId) implements OrderEvent {}\nrecord Shipped(String orderId) implements OrderEvent {}\n";
+
+  /** The mapper of the events, whose words fill every property of the message but one it gains. */
+  private static final String EVENT_MAPPER =
+    "Mapper<OrderEvent, Message> X = mapStrict(OrderEvent.class).to(Message.class)\n" +
+    "  .set(Message::orderId).from(OrderEvent::orderId)\n" +
+    "  .set(Message::text).to(\"x\");";
+
+  @Test
+  @DisplayName("a sealed interface of properties of its own, mapped with words, is refused for the one field it lacks")
+  void sealedWithWordsNamesTheField() throws IOException {
+    final var works = said(EVENT_MAPPER, EVENTS + "record Message(String orderId, String text) {}");
+    assertEquals(List.of(), works.compiled());
+    assertNull(works.thrown());
+    assertEquals(
+      "M.X cannot fill region: OrderEvent has no region\n" +
+        "\n" +
+        "    OrderEvent      has no region\n" +
+        "    Message.region  String\n" +
+        "\n" +
+        "    Write  .set(Message::region).from(…)   the property of OrderEvent that holds it\n" +
+        "    or     .set(Message::region).to(null)  left empty on purpose",
+      refusal(EVENT_MAPPER, EVENTS + "record Message(String orderId, String text, String region) {}")
+    );
+  }
 
   @Test
   @DisplayName("a case that fits two cases, or none, offers a method that switches on the cases, and it compiles")

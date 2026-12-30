@@ -798,7 +798,13 @@ public final class ChainRules<T> {
         final var record = props.isRecordType(pair.target());
         final var primitiveBoolean =
           props.isPrimitive(property.declared()) && props.simpleName(property.declared()).equals("boolean");
-        if (props.isSealedInterfaceType(pair.source()) && !props.isInterfaceType(pair.target())) {
+        if (
+          props.isSealedInterfaceType(pair.source()) &&
+          !props.isInterfaceType(pair.target()) &&
+          written.isEmpty() &&
+          (!top || claimedAtTop.isEmpty()) &&
+          sharesNothing(pair.source(), pair.target())
+        ) {
           final var caseNames = new ArrayList<String>();
           for (final var each : props.permittedSubclasses(pair.source())) caseNames.add(props.simpleName(each));
           final var targetNames = new ArrayList<String>();
@@ -2684,7 +2690,11 @@ public final class ChainRules<T> {
     final var readClass = props.rawType(elementOf(read.member()));
     final var writtenClass = props.rawType(elementOf(written.member()));
     List<String> cases = null;
-    if (props.isSealedInterfaceType(readClass) && !props.isInterfaceType(writtenClass)) {
+    if (
+      props.isSealedInterfaceType(readClass) &&
+      !props.isInterfaceType(writtenClass) &&
+      sharesNothing(readClass, writtenClass)
+    ) {
       cases = new ArrayList<>();
       for (final var each : props.permittedSubclasses(readClass)) cases.add(props.simpleName(each));
     }
@@ -2707,6 +2717,18 @@ public final class ChainRules<T> {
         !props.isSealedInterfaceType(writtenClass) &&
         !props.packageName(writtenClass).startsWith("java.")
     );
+  }
+
+  /**
+   * Whether no property of the class {@code target} finds a method of its name in the sealed
+   * interface {@code sealed}: the interface then holds nothing the class is made of, and only a
+   * method switching on its cases, or cases of the class, convert it.
+   */
+  private boolean sharesNothing(final T sealed, final T target) {
+    for (final var property : props.properties(target)) {
+      if (props.interfaceGetter(sealed, property.name()) != null) return false;
+    }
+    return true;
   }
 
   /**
