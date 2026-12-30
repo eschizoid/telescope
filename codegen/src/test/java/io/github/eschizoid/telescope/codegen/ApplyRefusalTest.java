@@ -162,9 +162,10 @@ class ApplyRefusalTest {
   void writtenAndProtectedRefused() {
     assertEquals(
       """
-      Mappers.M cannot write Order::getNote: protect(Order::getNote) says no change writes it
+      Mappers.M cannot both set and protect note
 
-          .set  writes it
+          .set(Order::getNote).to(…)
+          .protect(Order::getNote)
 
           Write  one of the two""",
       refused(
@@ -172,6 +173,26 @@ class ApplyRefusalTest {
           ".to(\"x\").protect(Order::getNote, Order::getId, Order::getGiftNote);",
         ORDER,
         "public record OrderChanges() {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a property set from what is sent under its name and protected is one refusal, not two")
+  void writtenProtectedAndSentRefusedOnce() {
+    assertEquals(
+      """
+      Mappers.M cannot both set and protect note
+
+          .set(Order::getNote).from(OrderChanges::note, …)
+          .protect(Order::getNote)
+
+          Write  one of the two""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).set(Order::getNote)" +
+          ".from(OrderChanges::note, String::trim).protect(Order::getNote, Order::getId, Order::getGiftNote);",
+        ORDER,
+        "public record OrderChanges(String note) {}"
       )
     );
   }

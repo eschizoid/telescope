@@ -304,12 +304,20 @@ public final class ApplyWording {
       .text();
   }
 
-  /** A held property a word writes that {@code protect} also names. */
-  public static String protectedAndWritten(final String field, final String word, final String accessor) {
-    return RefusalLayout.of(
-      field + " cannot write " + accessor + ": protect(" + accessor + ") says no change writes it"
-    )
-      .side("." + word, "writes it")
+  /**
+   * A held property, {@code property}, that a word, quoted as {@code word}, writes with {@code
+   * verb} and that {@code protect}, quoted as {@code protect}, says no change writes.
+   */
+  public static String protectedAndWritten(
+    final String field,
+    final String verb,
+    final String property,
+    final String word,
+    final String protect
+  ) {
+    return RefusalLayout.of(field + " cannot both " + verb + " and protect " + property)
+      .side(word)
+      .side(protect)
       .write("one of the two", "")
       .text();
   }

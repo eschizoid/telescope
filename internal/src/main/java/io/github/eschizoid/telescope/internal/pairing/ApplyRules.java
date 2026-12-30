@@ -404,8 +404,12 @@ public final class ApplyRules<T> {
       if (same) protectedSent.add(protect.property());
     }
     final var written = new LinkedHashMap<String, Integer>();
-    // What a word refused for writing the version reads, which is not refused again as unread.
+    // What a word refused for writing the version or a protected property reads, which is not
+    // refused again as unread.
     final var versionReads = new HashSet<String>();
+    // The protected properties a word also writes: one refusal says so, for the word and for what
+    // is sent under its name.
+    final var protectedWritten = new HashSet<String>();
     final var words = declared.words();
     for (var i = 0; i < words.size(); i++) {
       final var word = words.get(i);
@@ -415,8 +419,16 @@ public final class ApplyRules<T> {
       }
       if (protectedHeld.containsKey(word.property())) {
         refusals.add(
-          ApplyWording.protectedAndWritten(field, word.kind() == Kind.EACH ? "each" : "set", word.written())
+          ApplyWording.protectedAndWritten(
+            field,
+            word.kind() == Kind.EACH && word.reads() == null ? "change" : word.once() ? "setOnce" : "set",
+            word.property(),
+            shown(word, sent),
+            ".protect(" + protectedHeld.get(word.property()) + ")"
+          )
         );
+        protectedWritten.add(word.property());
+        if (word.reads() != null) versionReads.add(word.reads());
         continue;
       }
       if (facts.version(held, word.property())) {
@@ -641,6 +653,7 @@ public final class ApplyRules<T> {
     for (final var entry : protectedHeld.entrySet()) {
       if (same || !sentProps.containsKey(entry.getKey())) continue;
       guarded.add(entry.getKey());
+      if (protectedWritten.contains(entry.getKey())) continue;
       refusals.add(ApplyWording.protectedSent(field, sentName + "." + entry.getKey(), entry.getValue(), sentName));
     }
     for (final var property : sentProps.values()) {
@@ -1155,6 +1168,28 @@ public final class ApplyRules<T> {
       return;
     }
     steps.add(new Each<>(name, sentAs, at, writable ? mappedBy : null));
+  }
+
+  /**
+   * {@code word} as a refusal quotes it among the lines of the chain, led by its dot: what it reads
+   * from {@code sent} by name, and {@code …} for a step or a value no word records.
+   */
+  private String shown(final Word<T> word, final T sent) {
+    final var head = "." + (word.once() ? "setOnce" : "set") + "(" + word.written() + ")";
+    final var read = word.reads() == null ? null : props.simpleName(sent) + "::" + name(sent, word.reads());
+    return switch (word.kind()) {
+      case EACH -> read == null
+        ? ".each(" + word.written() + ", " + word.mapper() + ")"
+        : head + ".from(" + read + ", " + word.mapper() + ")";
+      case UPDATER -> head + ".from(" + (read == null ? RefusalLayout.UNKNOWN : read) + ", " + word.mapper() + ")";
+      case FROM -> head +
+      ".from(" +
+      (read == null ? RefusalLayout.UNKNOWN : word.alone() || word.aloneOrElse() ? read : read + ", " + RefusalLayout.UNKNOWN) +
+      ")" +
+      (word.aloneOrElse() ? ".orElse(" + RefusalLayout.UNKNOWN + ")" : "");
+      case USING -> head + ".fromService(" + word.mapper() + ")";
+      case TO -> head + ".to(" + RefusalLayout.UNKNOWN + ")";
+    };
   }
 
   /**
