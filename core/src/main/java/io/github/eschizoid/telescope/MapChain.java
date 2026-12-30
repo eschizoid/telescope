@@ -1490,7 +1490,9 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       generated ? null : classMappers(name)
     );
     if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
-    refuseUnread(name, checked.byName());
+    // The processor has checked what generated code reads, the reads of its lambdas included, so
+    // the conversion check runs for it, built here, has nothing of its reads to say.
+    if (!generated) refuseUnread(name, checked.byName());
     final var all = inDeclaredOrder(rows, filled);
     for (final var pair : checked.casePairs()) all.add(Cases.cases((Class<?>) pair.source(), (Class<?>) pair.target()));
     return all.toArray(MapStep[]::new);
