@@ -192,20 +192,27 @@ public final class CheckWording {
 
   /**
    * A refusal of the values at {@code places}, led by {@code lead}, the mapper and what it could
-   * not do: {@link #said} after it for one value, and for several how many, then a row for each,
-   * its place and its reason: {@code 3 values are wrong} and {@code lines[1].quantity not a
-   * number}.
+   * not do: {@link #said} after it for one value, in one line, and for several how many, then a
+   * table of a row for each, its {@code FIELD} and its {@code REASON}: {@code 3 values are wrong}
+   * and {@code lines[1].quantity not a number}.
    */
   public static String led(final String lead, final List<String> places, final List<String> reasons) {
-    if (places.size() == 1) return lead + ": " + said(places.getFirst(), reasons.getFirst());
-    var width = 0;
-    for (final var place : places) width = Math.max(width, shown(place).length());
-    final var text = new StringBuilder(lead).append(": ").append(wrongCount(places.size())).append('\n');
+    return lead + ": " + unled(places, reasons);
+  }
+
+  /**
+   * The values at {@code places} refused for {@code reasons}, as {@code check} prints them where no
+   * mapper is named: {@link #said} for one value, and for several how many, then the table {@link
+   * #led} gives them.
+   */
+  public static String unled(final List<String> places, final List<String> reasons) {
+    if (places.size() == 1) return said(places.getFirst(), reasons.getFirst());
+    final var rows = new ArrayList<Columns.Row>(places.size() + 1);
+    rows.add(Columns.Row.of(Columns.Mark.NONE, "FIELD", "REASON"));
     for (var i = 0; i < places.size(); i++) {
-      final var place = shown(places.get(i));
-      text.append("\n    ").append(place).append(" ".repeat(width - place.length() + 2)).append(reasons.get(i));
+      rows.add(Columns.Row.of(Columns.Mark.NONE, shown(places.get(i)), reasons.get(i)));
     }
-    return text.toString();
+    return wrongCount(places.size()) + "\n\n" + String.join("\n", Columns.lay(rows, 2, false));
   }
 
   /** {@code place} as a row of several refused values shows it: {@code the value} for none. */

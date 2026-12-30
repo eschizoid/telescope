@@ -1,6 +1,8 @@
 package io.github.eschizoid.telescope.conversion;
 
 import io.github.eschizoid.telescope.effects.Validated;
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -40,6 +42,22 @@ public sealed interface Checked<B> {
     public Refused {
       if (!(problems instanceof CheckedProblems)) problems = List.copyOf(problems);
       if (problems.isEmpty()) throw new IllegalArgumentException("a refusal holds at least one problem");
+    }
+
+    /**
+     * The values refused, as {@code check} prints them: one in a sentence, as {@code
+     * lines[1].quantity is not a number}; several as how many, then a row for each, its {@code
+     * FIELD} and its {@code REASON}.
+     */
+    @Override
+    public String toString() {
+      final var places = new ArrayList<String>(problems.size());
+      final var reasons = new ArrayList<String>(problems.size());
+      for (final var problem : problems) {
+        places.add(problem.field());
+        reasons.add(problem.reason());
+      }
+      return CheckWording.unled(places, reasons);
     }
   }
 
