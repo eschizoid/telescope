@@ -1615,14 +1615,22 @@ public final class ChainWording {
    * no property: the overload taking a lambda it checks is chosen only for one whose parameter is
    * not typed.
    */
-  public static String lambdaTyped(final String field, final String word) {
-    return RefusalLayout.of(field + " cannot check the lambda in " + word + ": its parameter is typed")
+  public static String lambdaTyped(final String field, final String word, final String source) {
+    return RefusalLayout.of(field + " cannot read the lambda for " + filledBy(word) + ": its parameter has a type")
       .side("." + word)
-      .write(
-        "." + word.replace(".from(...)", ".from(a -> " + UNKNOWN + ")"),
-        "the parameter without its type, or a method"
-      )
+      .write("." + word.replace(".from(...)", ".from(" + parameterOf(source) + " -> " + UNKNOWN + ")"), "the parameter without its type")
       .text();
+  }
+
+  /** The property a word written as {@code set(Receipt::getTotal).from(...)} fills, as {@code total}. */
+  private static String filledBy(final String word) {
+    final var head = word.substring(word.indexOf('(') + 1, word.indexOf(')'));
+    return head.contains("::") ? propertyOf(head) : head;
+  }
+
+  /** The name of a lambda's parameter that holds a {@code source}, as {@code o} for an Order. */
+  private static String parameterOf(final String source) {
+    return source.isEmpty() ? "s" : String.valueOf(Character.toLowerCase(source.charAt(0)));
   }
 
   /**
@@ -1631,9 +1639,13 @@ public final class ChainWording {
    */
   public static String lambdaUnreachable(final String field, final String word) {
     return RefusalLayout.of(
-      field + " cannot call the lambda in " + word + ": it takes or gives a type the generated mapper cannot name"
+      field +
+        " cannot use the lambda for " +
+        filledBy(word) +
+        ": it takes or gives a class the generated mapper cannot name, as a private one"
     )
-      .write("." + word.replace("(...)", "(" + UNKNOWN + ")"), "a method of a type it can reach, or the type public")
+      .write("." + word.replace("(...)", "(" + UNKNOWN + ")"), "a public method of yours in place of the lambda")
+      .write("public", "on that class, where it is private")
       .text();
   }
 
@@ -1642,13 +1654,28 @@ public final class ChainWording {
    * method references. {@code steps} is the developer's line written as method references where the
    * processor can derive it from the lambda's body, or null.
    */
-  public static String lambdaAmongSteps(final String field, final String word, final String steps) {
-    final var layout = RefusalLayout.of(field + " cannot read " + word + ": a lambda is among other steps");
+  public static String lambdaAmongSteps(
+    final String field,
+    final String word,
+    final String steps,
+    final String source
+  ) {
+    final var layout = RefusalLayout.of(
+      field +
+        " cannot read from(...) for " +
+        filledBy(word) +
+        ": a lambda stands alone in from(...), and here other steps stand beside it"
+    );
     if (steps != null) layout.write(
       steps.startsWith(".") ? steps : "." + steps,
       "method references, which skip a null"
     );
-    return layout.write("." + word.replace("(...)", "(a -> " + UNKNOWN + ")"), "one lambda from the source").text();
+    return layout
+      .write(
+        "." + word.replace("(...)", "(" + parameterOf(source) + " -> " + UNKNOWN + ")"),
+        "one lambda that takes " + withArticle(source)
+      )
+      .text();
   }
 
   /**
@@ -2601,8 +2628,7 @@ public final class ChainWording {
    */
   public static String namelessParameter(final String label, final String parameter, final String type) {
     return RefusalLayout.of(
-      label +
-        " is not checked at compile time, and runs slower: Java gives " +
+      notGenerated(label, "Java gives ") +
         parameter +
         " no type in " +
         parameter +
@@ -2844,6 +2870,88 @@ public final class ChainWording {
           ? "the static final field that holds the mapper"
           : "the field that holds the mapper of " + taken + " to " + made
       )
+      .text();
+  }
+
+  /**
+   * The warning that the mapper {@code label} gets no generated code, so the build checks nothing
+   * of it and it runs slower, for {@code reason}.
+   */
+  public static String notGenerated(final String label, final String reason) {
+    return label + " is not checked at compile time, and runs slower: " + reason;
+  }
+
+  /**
+   * The private field {@code label}, declared as {@code type}, holding a mapper that calls a
+   * service: both starters read the field to make its bean.
+   */
+  public static String privateServiceField(final String label, final String type) {
+    final var name = label.substring(label.lastIndexOf('.') + 1);
+    return RefusalLayout.of(
+      label + " cannot be private: it calls a service, and Spring or Quarkus read the field to make its bean"
+    )
+      .write("static final " + simple(type) + " " + name, "without private")
+      .text();
+  }
+
+  /**
+   * The mapper {@code label}, whose words name a mapper that, through {@code cycle}, the mappers as
+   * {@code Class.FIELD} from {@code label} on, names it back: neither class can be generated before
+   * the other.
+   */
+  public static String mappersUseEachOther(final String label, final List<String> cycle) {
+    final var others = new ArrayList<String>(cycle);
+    others.remove(label);
+    if (others.isEmpty()) others.add(label);
+    return RefusalLayout.of(
+      label +
+        " cannot use " +
+        others.getFirst() +
+        ": " +
+        (others.size() == 1 ? others.getFirst() + " uses " + label : listed(others) + " lead back to " + label) +
+        ", and each would have to be generated before the other"
+    )
+      .write("one of the lines that name them", "with a method of yours in place of the mapper")
+      .text();
+  }
+
+  /**
+   * The mapper {@code label}, whose generated class would be {@code generated}, a name the class
+   * {@code existing} already holds in this compilation.
+   */
+  public static String generatedNameTaken(final String label, final String generated, final String existing) {
+    return RefusalLayout.of(
+      label +
+        " cannot have its code generated: its class would be " +
+        generated.substring(generated.lastIndexOf('.') + 1) +
+        ", and " +
+        existing +
+        " exists"
+    )
+      .write("rename one of the two", "")
+      .text();
+  }
+
+  /**
+   * The mappers {@code first} and {@code second}, whose generated classes would both be {@code
+   * generated}, in the package {@code pkg}.
+   */
+  public static String generatedNameTwice(
+    final String first,
+    final String second,
+    final String pkg,
+    final String generated
+  ) {
+    return RefusalLayout.of(
+      first +
+        " and " +
+        second +
+        " cannot both have code generated in package " +
+        pkg +
+        ": both would be " +
+        generated.substring(generated.lastIndexOf('.') + 1)
+    )
+      .write("one of the two fields in a class of another package", "")
       .text();
   }
 

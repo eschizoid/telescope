@@ -1024,25 +1024,17 @@ final class ChainReader {
 
   /**
    * Why the initializer of {@code field}, declared as a mapper, starts a chain at {@code map(...)}
-   * this reader cannot compile, or null where it starts none or is one it compiles.
+   * this reader cannot compile, or null where it starts none, is one it compiles, or holds a word no
+   * chain has.
    */
   static String unreadableChain(final Trees trees, final VariableElement field) {
     if (!mapperTyped(field) || !(trees.getTree(field) instanceof VariableTree variable)) return null;
     final var calls = mapRooted(variable.getInitializer());
     if (calls == null || chainOf(variable.getInitializer()) != null) return null;
-    if (calls.size() < 2 || !selectedName(calls.get(1)).equals("to")) {
-      return "it starts at map(...) with no to(...) after it";
-    }
-    for (final var word : calls.subList(2, calls.size())) {
-      final var name = selectedName(word);
-      if (!CHAIN_WORDS.contains(name)) {
-        return (
-          name +
-          "(...) is not a word of a map(...).to(...) mapper, which takes set, from, fromService, to, orElse and each"
-        );
-      }
-    }
-    return "it is not a map(...).to(...) written in place";
+    if (calls.size() < 2 || !selectedName(calls.get(1)).equals("to")) return "map(...) has no to(...) after it";
+    // A word no chain has is a method javac cannot find, which javac reports itself.
+    for (final var word : calls.subList(2, calls.size())) if (!CHAIN_WORDS.contains(selectedName(word))) return null;
+    return "its value is not written here as map(...).to(...)";
   }
 
   /**
@@ -2578,14 +2570,14 @@ final class ChainReader {
         if (args.size() > 1) {
           return new Refused(
             args.stream().filter(LambdaExpressionTree.class::isInstance).findFirst().orElseThrow(),
-            ChainWording.lambdaAmongSteps(fieldName, shown, stepsOf(args, tgtArg))
+            ChainWording.lambdaAmongSteps(fieldName, shown, stepsOf(args, tgtArg), simple(source))
           );
         }
         // A lambda Java checked against the property came through an overload whose last
         // parameter is a Computed; one with a typed parameter binds the overload that checks
         // nothing.
         if (lambdaLast && !boundToComputed(word)) {
-          return new Refused(args.getLast(), ChainWording.lambdaTyped(fieldName, shown));
+          return new Refused(args.getLast(), ChainWording.lambdaTyped(fieldName, shown, simple(source)));
         }
         // Java checked what a lambda gives against the property; the generated mapper calls the
         // function the chain holds, which the chain hands it when it is built.

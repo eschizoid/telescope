@@ -422,6 +422,12 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   private final Map<String, List<String>> waitingOn = new HashMap<>();
 
   /**
+   * The mapper each waiting chain's generated class is written for, as {@code Carrier.FIELD}, by
+   * the class's simple name.
+   */
+  private final Map<String, String> chainLabels = new HashMap<>();
+
+  /**
    * The chain of generated classes, by simple name, from {@code own} back to itself through the
    * generated classes waiting fields call, or null when there is none.
    */
@@ -876,11 +882,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
             type,
             field,
             Diagnostic.Kind.WARNING,
-            label +
-              ": the processor cannot read this mapper, since " +
-              why +
-              ", so no code is generated for it" +
-              " and it works out each conversion as it runs, which is slower",
+            ChainWording.notGenerated(label, why),
             "the processor cannot read it, since " + why
           );
           continue;
@@ -1529,11 +1531,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
           trees,
           field,
           call,
-          carrier.getSimpleName() +
-            "." +
-            fieldName +
-            " calls a service, and a telescope starter registers its mapper as a bean read from the field;" +
-            " declare the field package-private or wider"
+          ChainWording.privateServiceField(carrier.getSimpleName() + "." + fieldName, field.asType().toString())
         );
         return;
       }
@@ -1574,17 +1572,19 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       final var carrierPkg = processingEnv.getElementUtils().getPackageOf(carrier).getQualifiedName().toString();
       final var own = (carrierPkg.isEmpty() ? "" : carrierPkg + ".") + ChainReader.chainSimpleName(field);
       waitingOn.put(own, List.copyOf(parsed.awaits()));
+      chainLabels.put(ChainReader.chainSimpleName(field), carrier.getSimpleName() + "." + fieldName);
       final var cycle = roundEnv.processingOver() ? cycleThrough(own) : null;
       if (cycle != null) {
         error(
           field,
-          carrier.getSimpleName() +
-            "." +
-            fieldName +
-            " converts through a mapper that converts back through it, " +
-            String.join(" -> ", cycle) +
-            ": each generated class is written only once the one it calls exists, so neither is; take the" +
-            " mapper out of one of the two chains"
+          ChainWording.mappersUseEachOther(
+            carrier.getSimpleName() + "." + fieldName,
+            cycle
+              .stream()
+              .map(name -> chainLabels.getOrDefault(name, name))
+              .distinct()
+              .toList()
+          )
         );
         return;
       }
@@ -7438,24 +7438,40 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var previous = fieldOrigin;
     fieldOrigin = fieldKey;
     try {
+      final var owner = fieldKeyOf(nameOwner);
+      final var qualified = name.qualified();
+      final var dot = qualified.lastIndexOf('.');
       error(
         source,
-        "the generated class name " +
-          name.qualified() +
-          " is claimed by two different type pairs — " +
-          nameOwner.sourceFq() +
-          " -> " +
-          nameOwner.targetFq() +
-          " and " +
-          thisPair.sourceFq() +
-          " -> " +
-          thisPair.targetFq() +
-          ". Rename a type, or move one of the two chains into a class of another package."
+        thisField != null && owner != null
+          ? ChainWording.generatedNameTwice(
+              fieldLabel(owner),
+              fieldLabel(thisField),
+              dot < 0 ? "" : qualified.substring(0, dot),
+              qualified
+            )
+          : "the generated class name " +
+            qualified +
+            " is claimed by two different type pairs — " +
+            nameOwner.sourceFq() +
+            " -> " +
+            nameOwner.targetFq() +
+            " and " +
+            thisPair.sourceFq() +
+            " -> " +
+            thisPair.targetFq() +
+            ". Rename a type, or move one of the two chains into a class of another package."
       );
     } finally {
       fieldOrigin = previous;
     }
     return false;
+  }
+
+  /** A chain field written {@code Carrier#FIELD}, its carrier qualified, as {@code Carrier.FIELD}. */
+  private static String fieldLabel(final String key) {
+    final var carrier = key.substring(0, key.indexOf('#'));
+    return carrier.substring(carrier.lastIndexOf('.') + 1) + "." + key.substring(key.indexOf('#') + 1);
   }
 
   /** The chain field declaring {@code pair}, as {@code Carrier#FIELD}, or null. */
@@ -7796,14 +7812,20 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       } catch (final IOException e) {
         error(
           write.origin(),
-          e instanceof FilerException
-            ? "Cannot generate " +
-              write.qualifiedName() +
-              " — that name is already taken in this compilation. Rename the existing type, or rename the source" +
-              " or target so the derived name differs. (" +
-              e.getMessage() +
-              ")"
-            : "Failed to write " + write.qualifiedName() + ": " + e.getMessage()
+          e instanceof FilerException && write.origin() instanceof VariableElement origin
+            ? ChainWording.generatedNameTaken(
+                origin.getEnclosingElement().getSimpleName() + "." + origin.getSimpleName(),
+                write.qualifiedName(),
+                write.qualifiedName()
+              )
+            : e instanceof FilerException
+              ? "Cannot generate " +
+                write.qualifiedName() +
+                " — that name is already taken in this compilation. Rename the existing type, or rename the source" +
+                " or target so the derived name differs. (" +
+                e.getMessage() +
+                ")"
+              : "Failed to write " + write.qualifiedName() + ": " + e.getMessage()
         );
       }
     }
