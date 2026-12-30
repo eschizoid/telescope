@@ -2178,8 +2178,27 @@ public final class ChainRules<T> {
     final String mapper
   ) {
     final var sent = propertyOf(source, read);
-    if (sent == null) return ChainWording.eachUnread(field, props.simpleName(source), props.simpleName(target), read);
+    if (sent == null) {
+      final var held = propertyOf(target, written);
+      return ChainWording.eachUnread(
+        field,
+        props.simpleName(source),
+        props.simpleName(target),
+        read,
+        held == null ? null : shown(held.declared()),
+        props.simpleName(mapperSource)
+      );
+    }
     final var sourceView = rules.containerViewOf(sent.member());
+    if (sourceView == null && word.equals("each")) return ChainWording.eachOfOne(
+      field,
+      props.simpleName(source),
+      read,
+      shown(sent.member()),
+      eachOffer(source, target, mapperSource),
+      props.simpleName(target),
+      props.simpleName(mapperTarget)
+    );
     if (sourceView == null || !fits(bounded(sourceView.elementType()), mapperSource)) return ChainWording.eachMisfit(
       field,
       word,
@@ -2510,6 +2529,34 @@ public final class ChainRules<T> {
       "makes",
       props.simpleName(mapperTarget)
     );
+  }
+
+  /**
+   * The {@code each} of the first property of {@code target} whose namesake in {@code source} holds
+   * {@code taken}, the class the mapper takes, with what that property holds; null where none does.
+   */
+  private ChainWording.Offer eachOffer(final T source, final T target, final T taken) {
+    for (final var property : props.properties(target)) {
+      final var read = propertyOf(source, property.name());
+      final var view = read == null ? null : rules.containerViewOf(read.member());
+      if (view == null || view.elementType() == null || !fits(bounded(view.elementType()), taken)) continue;
+      return new ChainWording.Offer(
+        ".each(" +
+          props.simpleName(target) +
+          "::" +
+          ChainWording.accessor(property.name(), props.isRecordType(target), false) +
+          ", " +
+          ChainWording.UNKNOWN +
+          ")",
+        props.simpleName(source) +
+          "." +
+          property.name() +
+          " holds " +
+          props.simpleName(taken) +
+          ", which the mapper takes"
+      );
+    }
+    return null;
   }
 
   /**

@@ -1313,14 +1313,62 @@ public final class ChainWording {
   }
 
   /**
-   * An {@code each} filling {@code target}'s collection from a source collection of its name that
-   * {@code source} lacks.
+   * An {@code each} filling {@code target}'s collection, declared as {@code declared} or null, from
+   * a source collection of its name that {@code source} lacks; {@code taken} is the class the
+   * mapper {@code each} names takes.
    */
-  public static String eachUnread(final String field, final String source, final String target, final String property) {
+  public static String eachUnread(
+    final String field,
+    final String source,
+    final String target,
+    final String property,
+    final String declared,
+    final String taken
+  ) {
+    final var open = declared == null ? -1 : declared.indexOf('<');
+    final var single = open > 0 && !declared.substring(open).contains(",");
     return RefusalLayout.of(field + " cannot fill " + property + ": " + source + " has no " + property)
       .side(source, "has no " + property)
-      .side(target + "." + property, "filled by each")
-      .write(UNKNOWN + " " + property, "in " + source)
+      .side(
+        target + "." + property,
+        (declared == null ? "" : declared + ", ") + "filled by each(" + UNKNOWN + ", " + UNKNOWN + ")"
+      )
+      .write((single ? declared.substring(0, open) + "<" + taken + ">" : UNKNOWN) + " " + property, "in " + source)
+      .text();
+  }
+
+  /**
+   * An {@code each} naming the property {@code property} of {@code owner}, of type {@code type},
+   * which holds no list, set or map; {@code offer} is the {@code each} of a property that holds
+   * what the mapper takes, with what it holds, or null where none does.
+   */
+  public static String eachOfOne(
+    final String field,
+    final String owner,
+    final String property,
+    final String type,
+    final Offer offer,
+    final String target,
+    final String made
+  ) {
+    final var layout = RefusalLayout.of(
+      field +
+        " cannot use each for " +
+        property +
+        ": " +
+        owner +
+        "." +
+        property +
+        " is " +
+        withArticle(type) +
+        ", and each takes a list, a set or a map"
+    );
+    if (offer != null) return layout.write(offer.line(), offer.note()).text();
+    return layout
+      .write(
+        ".each(" + target + "::" + UNKNOWN + ", " + UNKNOWN + ")",
+        "a property of " + target + " that holds " + made
+      )
       .text();
   }
 
@@ -1618,11 +1666,17 @@ public final class ChainWording {
   public static String lambdaTyped(final String field, final String word, final String source) {
     return RefusalLayout.of(field + " cannot read the lambda for " + filledBy(word) + ": its parameter has a type")
       .side("." + word)
-      .write("." + word.replace(".from(...)", ".from(" + parameterOf(source) + " -> " + UNKNOWN + ")"), "the parameter without its type")
+      .write(
+        "." + word.replace(".from(...)", ".from(" + parameterOf(source) + " -> " + UNKNOWN + ")"),
+        "the parameter without its type"
+      )
       .text();
   }
 
-  /** The property a word written as {@code set(Receipt::getTotal).from(...)} fills, as {@code total}. */
+  /**
+   * The property a word written as {@code set(Receipt::getTotal).from(...)} fills, as {@code
+   * total}.
+   */
   private static String filledBy(final String word) {
     final var head = word.substring(word.indexOf('(') + 1, word.indexOf(')'));
     return head.contains("::") ? propertyOf(head) : head;
@@ -2628,12 +2682,7 @@ public final class ChainWording {
    */
   public static String namelessParameter(final String label, final String parameter, final String type) {
     return RefusalLayout.of(
-      notGenerated(label, "Java gives ") +
-        parameter +
-        " no type in " +
-        parameter +
-        " -> " +
-        UNKNOWN
+      notGenerated(label, "Java gives ") + parameter + " no type in " + parameter + " -> " + UNKNOWN
     )
       .write(
         "(" + (type == null ? UNKNOWN : type) + " " + parameter + ") ->",

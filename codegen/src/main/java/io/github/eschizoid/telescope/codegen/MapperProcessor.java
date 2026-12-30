@@ -7468,7 +7468,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     return false;
   }
 
-  /** A chain field written {@code Carrier#FIELD}, its carrier qualified, as {@code Carrier.FIELD}. */
+  /**
+   * A chain field written {@code Carrier#FIELD}, its carrier qualified, as {@code Carrier.FIELD}.
+   */
   private static String fieldLabel(final String key) {
     final var carrier = key.substring(0, key.indexOf('#'));
     return carrier.substring(carrier.lastIndexOf('.') + 1) + "." + key.substring(key.indexOf('#') + 1);

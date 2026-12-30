@@ -403,9 +403,12 @@ class ChainWordsTest {
     "record CardView(String last4) implements PaymentView {}\nrecord CashView(String currency) implements PaymentView {}";
 
   @Test
-  @DisplayName("a case another mapper maps with lines offers the case of a switch that calls it, and the switch compiles")
+  @DisplayName(
+    "a case another mapper maps with lines offers the case of a switch that calls it, and the switch compiles"
+  )
   void caseMappedElsewhere() throws IOException {
-    final var card = "Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class).set(CardView::last4).to(\"****\");\n";
+    final var card =
+      "Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class).set(CardView::last4).to(\"****\");\n";
     assertEquals(
       "M.X cannot map Card: it would match Card to CardView by name and never use M.CARD\n" +
         "\n" +

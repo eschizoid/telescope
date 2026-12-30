@@ -236,7 +236,7 @@ class ChainRulesTest {
       "Mappers.X cannot fill note: Order has no note\n" +
         "\n" +
         "    Order      has no note\n" +
-        "    Gift.note  filled by each\n" +
+        "    Gift.note  String, filled by each(…, …)\n" +
         "\n" +
         "    Write  … note  in Order",
       RULES.eachRefusal("Mappers.X", Order.class, Gift.class, "note", Line.class, PickLine.class)

@@ -160,9 +160,7 @@ class FromRefusalsTest {
   }
 
   @Test
-  @DisplayName(
-    "a mapper named before it is set is refused by name by the processor, and as a null field when it runs"
-  )
+  @DisplayName("a mapper named before it is set is refused by name by the processor, and as a null field when it runs")
   void mapperDeclaredLater() {
     final var sources = model(
       "  Mapper<Row, Ti> A = map(Row.class).to(Ti.class).set(Ti::v).from(M.LATER);\n" +

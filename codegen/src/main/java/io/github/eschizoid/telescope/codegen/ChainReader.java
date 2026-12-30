@@ -1024,8 +1024,8 @@ final class ChainReader {
 
   /**
    * Why the initializer of {@code field}, declared as a mapper, starts a chain at {@code map(...)}
-   * this reader cannot compile, or null where it starts none, is one it compiles, or holds a word no
-   * chain has.
+   * this reader cannot compile, or null where it starts none, is one it compiles, or holds a word
+   * no chain has.
    */
   static String unreadableChain(final Trees trees, final VariableElement field) {
     if (!mapperTyped(field) || !(trees.getTree(field) instanceof VariableTree variable)) return null;
