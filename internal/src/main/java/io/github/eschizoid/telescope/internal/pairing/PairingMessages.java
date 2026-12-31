@@ -646,6 +646,21 @@ public final class PairingMessages {
     final String property,
     final String read
   ) {
+    return beanPropertyUnwritable(source, target, bean, property, read, null);
+  }
+
+  /**
+   * As {@link #beanPropertyUnwritable(String, String, String, String, String)}, where {@code type}
+   * is the property's declared type, as {@code BigDecimal}, or null where it is not known.
+   */
+  public static String beanPropertyUnwritable(
+    final String source,
+    final String target,
+    final String bean,
+    final String property,
+    final String read,
+    final String type
+  ) {
     return (
       source +
       " → " +
@@ -665,6 +680,7 @@ public final class PairingMessages {
       "', or make it in a step, " +
       STEP +
       "." +
+      (type == null ? "" : " It is declared as " + type + ".") +
       (read == null ? "" : " It is read by name from " + read + ".")
     );
   }

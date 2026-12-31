@@ -15,8 +15,9 @@ import java.util.regex.Pattern;
  * cannot do. Nor does it hold {@code mapStrict}, {@code fromService} or {@code ignoring} as a bare
  * noun: in a sentence each is code, with its brackets, as {@code ignoring(...)}. Nor the engine's
  * own words, which say how telescope works rather than what to write: handed or carried across,
- * handed over, is made, still null, the last round. Nor a line to write sharing its row with what
- * it is, a label of the older layout ({@code Write}, {@code or}), or a table row missing a cell.
+ * handed over, is made, still null, the last round, a mapper of each pair. Nor a line to write
+ * sharing its row with what it is, a label of the older layout ({@code Write}, {@code or}), or a
+ * table row missing a cell.
  */
 final class ChainRefusalWords {
 
@@ -29,7 +30,8 @@ final class ChainRefusalWords {
       "zip|cases|writeBean|writeBeans|enumTo|backReference|extract)\\(|\\bmapperForward\\b|Telescope\\.mapper\\b|" +
       "\\brows?\\b|\\bstrateg(?:y|ies)\\b|\\bDeep map\\b|\\bcomponent '|\\bfield '|\\bCannot write\\b|" +
       "(?<![.\\w])(?:mapStrict|fromService|ignoring)\\b(?!\\()|" +
-      "\\b(?:handed across|carried across|handed over|hands? (?:\\S+ )?across|is made|still null|the last round)\\b"
+      "\\b(?:handed across|carried across|handed over|hands? (?:\\S+ )?across|is made|still null|the last round|" +
+      "(?:of|for) each pair)\\b"
   );
 
   private ChainRefusalWords() {}

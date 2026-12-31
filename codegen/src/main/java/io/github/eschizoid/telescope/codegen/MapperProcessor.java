@@ -9249,7 +9249,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
                       pairTarget,
                       to,
                       f.name(),
-                      to == pairTarget && readByName != null ? readByName.get(f.name()) : null
+                      to == pairTarget && readByName != null ? readByName.get(f.name()) : null,
+                      ChainWording.simpleNames(f.type().toString())
                     )
                   : toFq + " has a no-arg constructor but no setter for '" + f.name() + "'"
             );
@@ -10163,14 +10164,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final TypeElement target,
     final TypeElement side,
     final String property,
-    final String read
+    final String read,
+    final String type
   ) {
     return PairingMessages.beanPropertyUnwritable(
       source.getSimpleName().toString(),
       target.getSimpleName().toString(),
       side.getSimpleName().toString(),
       property,
-      read
+      read,
+      type
     );
   }
 
