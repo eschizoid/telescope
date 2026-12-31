@@ -820,6 +820,37 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
             );
             continue;
           }
+          // An updater is generated where its class can name and make everything it writes, asked
+          // over the whole walk first; else it runs as it does without the processor.
+          final var sides = new ApplyWords(processingEnv, trees).sides(field);
+          final var hidden =
+            sides == null
+              ? null
+              : Nameable.hiddenInUpdate(
+                  processingEnv,
+                  sides[0],
+                  sides[1],
+                  processingEnv.getElementUtils().getPackageOf(type).getQualifiedName().toString()
+                );
+          if (hidden != null) {
+            leaveToRuntime(
+              type,
+              field,
+              Diagnostic.Kind.NOTE,
+              RefusalLayout.of(
+                label +
+                  ": no code is generated for this updater, since " +
+                  hidden.type().getQualifiedName() +
+                  " is " +
+                  hidden.why() +
+                  ", which generated code cannot name or make, so it works out each change as it runs, which is slower"
+              )
+                .then(hidden.fix())
+                .text(),
+              hidden.type().getQualifiedName() + " is " + hidden.why()
+            );
+            continue;
+          }
           applyEmitter().collect(trees, field);
           continue;
         }

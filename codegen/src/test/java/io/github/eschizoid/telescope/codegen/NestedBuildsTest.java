@@ -16,11 +16,11 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Programs over nested classes that build and convert without the processor build and convert with
- * it too, alike: a class the generated code cannot name or make, at any depth, leaves its chain to
- * the runtime path, and a name too long or alike by case is still one class. Each case of {@code
- * nested-builds.cases} is files, each led by {@code //FILE path}, whose {@code m.Main.run()} gives
- * the answer.
+ * Programs over nested classes, and updaters over classes another package cannot see, that build
+ * and convert without the processor build and convert with it too, alike: a class the generated
+ * code cannot name or make, at any depth, leaves its chain or updater to the runtime path, and a
+ * name too long or alike by case is still one class. Each case of {@code nested-builds.cases} is
+ * files, each led by {@code //FILE path}, whose {@code m.Main.run()} gives the answer.
  */
 class NestedBuildsTest {
 

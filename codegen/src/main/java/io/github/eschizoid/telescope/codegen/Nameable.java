@@ -54,6 +54,36 @@ final class Nameable {
   }
 
   /**
+   * As {@link #hidden}, for an updater from {@code sent} into {@code held}: the generated class
+   * reads the whole sent class, and names the held class and each held property a sent property of
+   * its name is written into. A held property no sent one names is never written, so what its type
+   * is matters not.
+   */
+  static Hidden hiddenInUpdate(
+    final ProcessingEnvironment env,
+    final TypeElement sent,
+    final TypeElement held,
+    final String pkg
+  ) {
+    final var walk = new Nameable(env, pkg);
+    final var read = walk.visit(sent.asType(), false, true);
+    if (read != null) return read;
+    final var unnamed = walk.unnamed(held);
+    if (unnamed != null) return unnamed;
+    final var shadowed = walk.shadowed(held);
+    if (shadowed != null) return shadowed;
+    final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
+    final var names = new HashSet<String>();
+    for (final var property : props.properties(sent.asType())) names.add(property.name());
+    for (final var property : props.properties(held.asType())) {
+      if (!names.contains(property.name())) continue;
+      final var written = walk.visit(property.member(), false, false);
+      if (written != null) return written;
+    }
+    return null;
+  }
+
+  /**
    * The first class {@code type}, read or, where {@code built}, built, holds that the generated
    * class cannot name or make; {@code root} for a side of the chain itself, which the generated
    * class names raw.
