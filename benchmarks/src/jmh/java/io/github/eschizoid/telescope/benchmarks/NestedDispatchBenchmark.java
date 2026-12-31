@@ -20,6 +20,9 @@ public class NestedDispatchBenchmark {
   @Setup
   public void setup() {
     nested = new McNestedBean(7L, "bob@example.com", new McAddressBean("123 Main St", "Brooklyn", "11201"));
+    LAZY.map(nested);
+    LAZY_GENERATED.map(nested);
+    McChainMappers.NESTED.map(nested);
   }
 
   /** Warms the chain's dispatch with the other tiers' mappers before the nested one is measured. */
@@ -87,6 +90,57 @@ public class NestedDispatchBenchmark {
     }
   }
 
+  static final class GeneratedDn extends Dn<McNestedBean, McNestedRec> {
+
+    @Override
+    McNestedRec map(final McNestedBean a) {
+      return McChainMappers_NESTED.CODE.forward(a);
+    }
+  }
+
+  /** The chain's own shape with its first-use build: null until built, under a lock. */
+  static final class Lazy<A, B> extends Dn<A, B> {
+
+    private final Dn<A, B> made;
+    private volatile Dn<A, B> built;
+
+    Lazy(final Dn<A, B> made) {
+      this.made = made;
+    }
+
+    Dn<A, B> built() {
+      var known = built;
+      if (known == null) {
+        var first = false;
+        synchronized (this) {
+          known = built;
+          if (known == null) {
+            known = made;
+            built = known;
+            first = true;
+          }
+        }
+        final var logger = System.getLogger("diag." + made.getClass().getSimpleName());
+        if (first && logger.isLoggable(System.Logger.Level.DEBUG)) logger.log(System.Logger.Level.DEBUG, "built");
+      }
+      return known;
+    }
+
+    @Override
+    B map(final A a) {
+      final var known = built();
+      try {
+        return known.map(a);
+      } catch (final RuntimeException refused) {
+        throw new IllegalStateException(refused);
+      }
+    }
+  }
+
+  static final Dn<McNestedBean, McNestedRec> VOLATILE_TRY_GENERATED = new VolatileTry<>(new GeneratedDn());
+  static final Dn<McNestedBean, McNestedRec> PLAIN_GENERATED = new Plain<>(new GeneratedDn());
+  static final Dn<McNestedBean, McNestedRec> LAZY = new Lazy<>(new MapStructDn());
+  static final Dn<McNestedBean, McNestedRec> LAZY_GENERATED = new Lazy<>(new GeneratedDn());
   static final Dn<McNestedBean, McNestedRec> VOLATILE_TRY = new VolatileTry<>(new MapStructDn());
   static final Dn<McNestedBean, McNestedRec> PLAIN = new Plain<>(new MapStructDn());
 
@@ -123,5 +177,25 @@ public class NestedDispatchBenchmark {
   @Benchmark
   public McNestedRec mapstructBehindPlain() {
     return PLAIN.map(nested);
+  }
+
+  @Benchmark
+  public McNestedRec generatedBehindVolatileTry() {
+    return VOLATILE_TRY_GENERATED.map(nested);
+  }
+
+  @Benchmark
+  public McNestedRec generatedBehindPlain() {
+    return PLAIN_GENERATED.map(nested);
+  }
+
+  @Benchmark
+  public McNestedRec mapstructBehindLazy() {
+    return LAZY.map(nested);
+  }
+
+  @Benchmark
+  public McNestedRec generatedBehindLazy() {
+    return LAZY_GENERATED.map(nested);
   }
 }
