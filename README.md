@@ -318,8 +318,8 @@ in the email, or in `each` for a list.
 Telescope needs Java 21 or later. On Gradle, add the library and the processor:
 
 ```kotlin
-implementation("io.github.eschizoid:telescope-core:2.5.0")
-annotationProcessor("io.github.eschizoid:telescope-codegen:2.5.0")
+implementation("io.github.eschizoid:telescope-core:2.6.0")
+annotationProcessor("io.github.eschizoid:telescope-codegen:2.6.0")
 ```
 
 On Maven, the processor goes on the compiler plugin's path:
@@ -328,7 +328,7 @@ On Maven, the processor goes on the compiler plugin's path:
 <dependency>
   <groupId>io.github.eschizoid</groupId>
   <artifactId>telescope-core</artifactId>
-  <version>2.5.0</version>
+  <version>2.6.0</version>
 </dependency>
 
 <plugin>
@@ -339,7 +339,7 @@ On Maven, the processor goes on the compiler plugin's path:
       <path>
         <groupId>io.github.eschizoid</groupId>
         <artifactId>telescope-codegen</artifactId>
-        <version>2.5.0</version>
+        <version>2.6.0</version>
       </path>
     </annotationProcessorPaths>
   </configuration>

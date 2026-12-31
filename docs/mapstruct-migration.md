@@ -15,8 +15,8 @@ Add telescope beside MapStruct. Nothing else changes:
 implementation("org.mapstruct:mapstruct:1.6.3")
 annotationProcessor("org.mapstruct:mapstruct-processor:1.6.3")
 
-implementation("io.github.eschizoid:telescope-spring-boot-starter:2.5.0")
-annotationProcessor("io.github.eschizoid:telescope-codegen:2.5.0")
+implementation("io.github.eschizoid:telescope-spring-boot-starter:2.6.0")
+annotationProcessor("io.github.eschizoid:telescope-codegen:2.6.0")
 ```
 
 Then, for each mapper:
