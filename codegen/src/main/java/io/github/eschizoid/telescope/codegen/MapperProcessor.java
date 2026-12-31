@@ -1140,6 +1140,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    * classes. A note rather than a warning: the chain is read, and what it holds is no mistake.
    */
   private void chainLeftToRuntime(final VariableElement field, final TypeElement carrier, final TypeElement nested) {
+    // A chain held by a nested class stays there whatever it maps; one mapping a class generated
+    // code cannot name says why and what helps.
+    final var why = nested == carrier ? "a nested class" : ChainReader.unnamedWhy(nested);
+    final var fix =
+      nested == carrier
+        ? "Declare " + nested.getSimpleName() + " in a file of its own"
+        : ChainReader.unnamedFix(nested);
     leaveToRuntime(
       carrier,
       field,
@@ -1151,12 +1158,12 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
           ": no code is generated for this mapper, since " +
           nested.getQualifiedName() +
           " is " +
-          ChainReader.unnamedWhy(nested) +
+          why +
           ", so it works out each conversion as it runs, which is slower"
       )
-        .then(ChainReader.unnamedFix(nested))
+        .then(fix)
         .text(),
-      nested.getQualifiedName() + " is " + ChainReader.unnamedWhy(nested)
+      nested.getQualifiedName() + " is " + why
     );
   }
 
