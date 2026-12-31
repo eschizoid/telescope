@@ -534,7 +534,8 @@ A mapper of nested classes and records is generated as any other, as `map(Shop.O
 events of a sealed interface whose records are declared inside it: the generated class names each of them in full. Where
 it cannot name or make a class the mapper reads or builds, at any depth, the mapper works as it runs, and the build says
 which class and what helps, `Make Order package-private`: a private class, one that is not public in another package, a
-protected one, an inner class, or one with no constructor it can call.
+protected one, an inner class, or one with no constructor it can call. An updater, `apply(...).to(...)`, is asked the
+same of what it reads and writes, and works as it runs where the answer is no.
 
 A word naming a mapper of a library calls the code generated for that mapper where the library was compiled with the
 processor, its beans included, and only the class written for that very field. Where there is none, nothing is generated

@@ -200,3 +200,25 @@ public class M { record S(String b) {} static class T { private final String b; 
 public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
 //FILE m/Main.java
 public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(new M.S("w")))).append("\n"); return o.toString(); } }
+//CASE updater private lines
+//FILE m/A.java
+public class A { public record S(Integer n,List<LS> ls) {} public record LS(Integer id,String q) {} public static class H { private Integer n; public Integer getN(){return n;} public void setN(Integer v){n=v;} List<LH> ls=new ArrayList<>(); public List<LH> getLs(){return ls;} public void setLs(List<LH> v){ls=v;} public String toString(){ return "H["+n+ls+"]"; } } private static class LH { private Integer id; public Integer getId(){return id;} public void setId(Integer v){id=v;} private String q; public String getQ(){return q;} public void setQ(String v){q=v;} public String toString(){ return "LH["+id+","+q+"]"; } } static final Updater<LS,LH> L = apply(LS.class).to(LH.class).matching(LH::getId); static final Updater<S,H> U = apply(S.class).to(H.class).each(H::getLs, L); static final Mapper<LS,LH> ML = map(LS.class).to(LH.class); static final Mapper<S,H> R = map(S.class).to(H.class).each(H::getLs, ML); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->A.U.update(new A.H(),new A.S(1,List.of(new A.LS(null,"q")))))).append("\n"); o.append(F.t(()->A.R.map(new A.S(1,List.of(new A.LS(3,"q")))))).append("\n"); return o.toString(); } }
+//CASE updater hidden property
+//FILE a/Hid.java
+class Hid { public String toString(){return "h";} }
+//FILE a/Hb.java
+class Hb { private String n="n"; public String getN(){return n;} public void setN(String v){n=v;} }
+//FILE a/S.java
+public record S(String a,Hid h) { public static S s(){return new S("a",new Hid());} }
+//FILE a/T.java
+public class T { private String a; private Hid h; public String getA(){return a;} public void setA(String v){a=v;} public Hid getH(){return h;} public void setH(Hid v){h=v;} public String toString(){return a+h;} }
+//FILE m/M.java
+import a.*; public interface M { Updater<S,T> U = apply(S.class).to(T.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.U.update(new a.T(),a.S.s()))).append("\n"); return o.toString(); } }
