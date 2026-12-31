@@ -402,9 +402,12 @@ does.
 Decision 3 left a chain mapping a nested class, at its own pair or naming such a chain, on the runtime path, since a
 generated class is a top-level class beside its classes. Nested records and classes are the everyday way to write events
 and request bodies, so that cost them the compiler's checks, the speed and a clean log. Such a chain is now generated
-wherever the generated class can name every type it converts: public, protected, or package-private in the generated
-class's package, each written in full. A private class, a local or an anonymous one, or a member of a private one, is
-left to the runtime path with a note saying what helps, as `Make Order package-private`. The class of a pair below a
-chain names a nested side with the classes around it, as `M_VIEW_Order_LineToView_Line`, so two classes of one simple
-name nested in different classes name two pairs; `GeneratedNames.typePart` decides it. A chain declared in a nested
-class still runs on the runtime path, as before.
+where its class can name and make everything it writes, asked once over the whole walk before a line is written: each
+class it reads or builds through properties, containers, type arguments and the cases of sealed types. A class it reads
+must be public, or not private in the generated class's own package; a class it builds must also be no inner class and
+have a constructor or a `builder()` it can call. One no leaves the chain to the runtime path with a note naming the
+class and what helps, as `Make Order package-private`, so nothing that converts without the processor fails to build
+with it. A chain of top-level classes is asked nothing new and generates the same code. The class of a pair below a
+chain names a nested side with the classes around it, as `M_VIEW_Order_LineToView_Line`; a name that two classes would
+share but for case is numbered apart, and one too long for a file is shortened with a hash of it, stable between builds,
+both decided by `GeneratedNames`. A chain declared in a nested class still runs on the runtime path, as before.

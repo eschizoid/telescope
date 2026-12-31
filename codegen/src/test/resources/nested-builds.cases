@@ -1,0 +1,202 @@
+//CASE case only collision
+//FILE m/Shop.java
+public class Shop { public record Line(String s) {} public record LINE(String s) {} public record S(Line a,LINE b) {} public record L2(String s) {} public record T(L2 a,L2 b) {} }
+//FILE m/M.java
+public interface M { Mapper<Shop.S,Shop.T> R = map(Shop.S.class).to(Shop.T.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(new Shop.S(new Shop.Line("a"),new Shop.LINE("b"))))).append("\n"); return o.toString(); } }
+//CASE inner target
+//FILE m/O.java
+public class O { public class In { private String a; public String getA(){return a;} public void setA(String v){a=v;} } }
+//FILE m/S.java
+public class S { public record A(String a) {} }
+//FILE m/M.java
+public interface M { Mapper<S.A,O.In> R = map(S.A.class).to(O.In.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(new S.A("q")).getA())).append("\n"); return o.toString(); } }
+//CASE inner target below
+//FILE m/O.java
+public class O { public class In { private String a; public String getA(){return a;} public void setA(String v){a=v;} } public record T(In in) {} public record S(Is in) {} public record Is(String a) {} }
+//FILE m/M.java
+public interface M { Mapper<O.S,O.T> R = map(O.S.class).to(O.T.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(new O.S(new O.Is("q"))).in().getA())).append("\n"); return o.toString(); } }
+//CASE long names
+//FILE m/VeryLongDescriptiveBusinessNameForOneClass.java
+public class VeryLongDescriptiveBusinessNameForOneClass { public static class VeryLongDescriptiveBusinessNameForOneClassB { public record VeryLongDescriptiveBusinessNameForOneClassS(String a,VeryLongDescriptiveBusinessNameForOneClassI i) {} public record VeryLongDescriptiveBusinessNameForOneClassI(int x) {} public record VeryLongDescriptiveBusinessNameForOneClassT(String a,VeryLongDescriptiveBusinessNameForOneClassJ i) {} public record VeryLongDescriptiveBusinessNameForOneClassJ(int x) {} } }
+//FILE m/M.java
+public interface M { Mapper<VeryLongDescriptiveBusinessNameForOneClass.VeryLongDescriptiveBusinessNameForOneClassB.VeryLongDescriptiveBusinessNameForOneClassS,VeryLongDescriptiveBusinessNameForOneClass.VeryLongDescriptiveBusinessNameForOneClassB.VeryLongDescriptiveBusinessNameForOneClassT> R = map(VeryLongDescriptiveBusinessNameForOneClass.VeryLongDescriptiveBusinessNameForOneClassB.VeryLongDescriptiveBusinessNameForOneClassS.class).to(VeryLongDescriptiveBusinessNameForOneClass.VeryLongDescriptiveBusinessNameForOneClassB.VeryLongDescriptiveBusinessNameForOneClassT.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(new VeryLongDescriptiveBusinessNameForOneClass.VeryLongDescriptiveBusinessNameForOneClassB.VeryLongDescriptiveBusinessNameForOneClassS("a",new VeryLongDescriptiveBusinessNameForOneClass.VeryLongDescriptiveBusinessNameForOneClassB.VeryLongDescriptiveBusinessNameForOneClassI(1))))).append("\n"); return o.toString(); } }
+//CASE hidden outer, public inner below
+//FILE a/Hid.java
+class Hid { public record In(String s) {} public record InV(String s) {} }
+//FILE a/S.java
+public class S { public record A(Hid.In in,List<Hid.In> l,Hid.In same) {} public record B(Hid.InV in,List<Hid.InV> l,Hid.In same) {} public static A a(){ return new A(new Hid.In("x"),List.of(new Hid.In("y")),new Hid.In("z")); } }
+//FILE m/M.java
+import a.S; public interface M { Mapper<S.A,S.B> R = map(S.A.class).to(S.B.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(a.S.a()))).append("\n"); return o.toString(); } }
+//CASE hidden enum
+//FILE a/Hid.java
+class Hid { public enum K { P, Q } public enum L { P, Q } }
+//FILE a/S.java
+public class S { public record A(Hid.K k,List<Hid.K> ks) {} public record B(Hid.L k,List<String> ks) {} public static A a(){ return new A(Hid.K.Q,List.of(Hid.K.P)); } }
+//FILE m/M.java
+import a.S; public interface M { Mapper<S.A,S.B> R = map(S.A.class).to(S.B.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(a.S.a()))).append("\n"); return o.toString(); } }
+//CASE protected nested, mapper a subclass
+//FILE a/Bs.java
+public class Bs { protected static class P { private String s="p"; public P(){} public String getS(){return s;} } protected record Pr(String s) {} public record V(String s) {} public static Object p(){ return new P(); } }
+//FILE m/M.java
+public class M extends a.Bs { static final Mapper<P,V> R = map(P.class).to(V.class); static Object go(){ return R.map((P) p()); } }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.go())).append("\n"); return o.toString(); } }
+//CASE protected below
+//FILE a/Bs.java
+public class Bs { protected record P(String s) {} protected record Q(String s) {} public record S(P p) {} public record V(Q p) {} public static S s(){ return new S(new P("x")); } }
+//FILE m/M.java
+import a.Bs; public interface M { Mapper<Bs.S,Bs.V> R = map(Bs.S.class).to(Bs.V.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(a.Bs.s()))).append("\n"); return o.toString(); } }
+//CASE private below
+//FILE m/A.java
+public class A { private record P(String s) {} private record Q(String s) {} record S(P p,List<P> l) {} record V(Q p,List<Q> l) {} static S s(){ return new S(new P("z"),List.of(new P("y"))); } }
+//FILE m/M.java
+public interface M { Mapper<A.S,A.V> R = map(A.S.class).to(A.V.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(A.s()))).append("\n"); return o.toString(); } }
+//CASE private below handed across
+//FILE m/A.java
+public class A { private record P(String s) {} record S(P p,List<P> l,int k) {} record V(P p,List<P> l,int k) {} static S s(){ return new S(new P("z"),List.of(new P("y")),1); } }
+//FILE m/M.java
+public interface M { Mapper<A.S,A.V> R = map(A.S.class).to(A.V.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(A.s()))).append("\n"); return o.toString(); } }
+//CASE private below top level
+//FILE m/A.java
+public class A { private record P(String s) {} private record Q(String s) {} record S(P p) {} record V(Q p) {} static S s(){ return new S(new P("z")); } static final Mapper<S,V> R = map(S.class).to(V.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->A.R.map(A.s()))).append("\n"); return o.toString(); } }
+//CASE private enum below
+//FILE m/A.java
+public class A { private enum P { X } private enum Q { X } record S(P p,P t) {} record V(Q p,String t) {} static S s(){ return new S(P.X,P.X); } }
+//FILE m/M.java
+public interface M { Mapper<A.S,A.V> R = map(A.S.class).to(A.V.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(A.s()))).append("\n"); return o.toString(); } }
+//CASE package private constructor other package
+//FILE a/A.java
+public class A { public record S(String a) {} public static class T { private String a; T(){} public String getA(){return a;} public void setA(String v){a=v;} public String toString(){return "T"+a;} } }
+//FILE m/M.java
+import a.A; public interface M { Mapper<A.S,A.T> R = map(A.S.class).to(A.T.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(new a.A.S("a")))).append("\n"); return o.toString(); } }
+//CASE package private record other package below
+//FILE a/A.java
+public class A { record P(String a) {} record Q(String a) {} public record S(P p) {} public record T(Q p) {} public static S s(){return new S(new P("a"));} }
+//FILE m/M.java
+import a.A; public interface M { Mapper<A.S,A.T> R = map(A.S.class).to(A.T.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(a.A.s()))).append("\n"); return o.toString(); } }
+//CASE nested public in package private record
+//FILE a/A.java
+public class A { static class H { public record P(String a) {} public record Q(String a) {} } public record S(H.P p) {} public record T(H.Q p) {} public static S s(){return new S(new H.P("a"));} }
+//FILE m/M.java
+import a.A; public interface M { Mapper<A.S,A.T> R = map(A.S.class).to(A.T.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(a.A.s()))).append("\n"); return o.toString(); } }
+//CASE getter of hidden type handed across
+//FILE a/A.java
+public class A { static class H { public String toString(){return "h";} } public record S(H p,List<H> l,Map<String,H> m) {} public record T(H p,List<H> l,Map<String,H> m) {} public static S s(){return new S(new H(),List.of(new H()),Map.of("k",new H()));} }
+//FILE m/M.java
+import a.A; public interface M { Mapper<A.S,A.T> R = map(A.S.class).to(A.T.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(a.A.s()))).append("\n"); return o.toString(); } }
+//CASE package named like class
+//FILE shop/shop.java
+public class shop { public record S(String a,I i) {} public record I(int x) {} public record T(String a,J i) {} public record J(int x) {} }
+//FILE shop/M.java
+public interface M { Mapper<shop.S,shop.T> R = map(shop.S.class).to(shop.T.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->shop.M.R.map(new shop.shop.S("a",new shop.shop.I(1))))).append("\n"); return o.toString(); } }
+//CASE class named like first package
+//FILE q/r/A.java
+public class A { public record S(String a,I i) {} public record I(int x) {} public record T(String a,J i) {} public record J(int x) {} }
+//FILE q/r/q.java
+public class q {}
+//FILE q/r/M.java
+public interface M { Mapper<A.S,A.T> R = map(A.S.class).to(A.T.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->q.r.M.R.map(new q.r.A.S("a",new q.r.A.I(1))))).append("\n"); return o.toString(); } }
+//CASE inner source plain
+//FILE m/O.java
+public class O<T> { public class In { public String getN(){return "n";} public Deep getD(){ return new Deep(); } public class Deep { public int getZ(){return 7;} } } }
+//FILE m/V.java
+public record V(String n,D d) { public record D(int z) {} }
+//FILE m/M.java
+public interface M { @SuppressWarnings("rawtypes") Mapper<O.In,V> R = map(O.In.class).to(V.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(new O<String>().new In()))).append("\n"); return o.toString(); } }
+//CASE sealed distinct cases
+//FILE m/A.java
+public class A { public sealed interface E permits X, Y {} private record X(int i) implements E {} public record Y(String s) implements E {} public sealed interface F permits FX, FY {} private record FX(int i) implements F {} public record FY(String s) implements F {} public record S(E e,List<E> l) {} public record T(F e,List<F> l) {} public static E x(){ return new X(1); } }
+//FILE m/M.java
+public interface M { Mapper<A.S,A.T> R = map(A.S.class).to(A.T.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(new A.S(new A.Y("q"),List.of(A.x()))))).append("\n"); return o.toString(); } }
+//CASE private getter or ctor nested
+//FILE m/M.java
+public class M { static class S { private String a="q"; private String getA(){return a;} public String getB(){return a;} } static class T { private String b; private T(){} public String getB(){return b;} public void setB(String v){b=v;} public String toString(){return "T"+b;} } static final Mapper<S,T> R = map(S.class).to(T.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(new M.S()))).append("\n"); return o.toString(); } }
+//CASE private ctor args nested
+//FILE m/M.java
+public class M { record S(String b) {} static class T { private final String b; private T(String b){this.b=b;} public String getB(){return b;} public String toString(){return "T"+b;} } static final Mapper<S,T> R = map(S.class).to(T.class); }
+//FILE m/F.java
+public class F { public static String t(Supplier<Object> s){ try { return String.valueOf(s.get()); } catch(Throwable e){ Throwable c=e; while(c instanceof ExceptionInInitializerError&&c.getCause()!=null) c=c.getCause(); return c.getClass().getSimpleName()+": "+c.getMessage(); } } }
+//FILE m/Main.java
+public class Main { public static String run(){ var o=new StringBuilder(); o.append(F.t(()->M.R.map(new M.S("w")))).append("\n"); return o.toString(); } }

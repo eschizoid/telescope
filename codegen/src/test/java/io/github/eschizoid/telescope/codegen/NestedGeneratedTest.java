@@ -135,7 +135,7 @@ class NestedGeneratedTest {
           note ->
             note.startsWith(
               "Vault.KEY: no code is generated for this mapper, since all.Vault.Key is private, which generated code" +
-                " cannot name, so it works out each conversion as it runs, which is slower"
+                " cannot name or make, so it works out each conversion as it runs, which is slower"
             ) &&
             note.contains("Make Key package-private")
         ),

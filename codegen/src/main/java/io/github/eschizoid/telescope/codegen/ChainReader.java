@@ -2541,6 +2541,15 @@ final class ChainReader {
           return true;
         }
       }
+      final var hidden = hiddenIn(
+        mapperField,
+        (TypeElement) mapperSource.asElement(),
+        (TypeElement) mapperTarget.asElement()
+      );
+      if (hidden != null) {
+        if (nestedThrough == null) nestedThrough = hidden;
+        return true;
+      }
       // A chain whose own words name such a chain, at any depth, is left to the runtime path too,
       // and has no generated class either.
       final var through = nestedNamed(mapperField, new HashSet<>());
@@ -2577,11 +2586,34 @@ final class ChainReader {
               unnamed(type) != null
             ) return unnamed(type);
           }
+          if (
+            declared.getTypeArguments().get(0) instanceof DeclaredType from &&
+            declared.getTypeArguments().get(1) instanceof DeclaredType to
+          ) {
+            final var hidden = hiddenIn(named, (TypeElement) from.asElement(), (TypeElement) to.asElement());
+            if (hidden != null) return hidden;
+          }
           final var deeper = nestedNamed(named, seen);
           if (deeper != null) return deeper;
         }
       }
       return null;
+    }
+
+    /**
+     * The class the chain {@code chainField}, from {@code source} into {@code target}, cannot name
+     * or make, where a side of it is a nested class, which leaves that chain on the runtime path;
+     * null where it can, or both sides are top-level classes.
+     */
+    private TypeElement hiddenIn(final VariableElement chainField, final TypeElement source, final TypeElement target) {
+      if (
+        !(trees.getTree(chainField) instanceof VariableTree tree) ||
+        chainOf(tree.getInitializer()) == null ||
+        (source.getNestingKind() == NestingKind.TOP_LEVEL && target.getNestingKind() == NestingKind.TOP_LEVEL)
+      ) return null;
+      final var pkg = env.getElementUtils().getPackageOf(chainField).getQualifiedName().toString();
+      final var hidden = Nameable.hidden(env, source, target, pkg);
+      return hidden == null ? null : hidden.type();
     }
 
     /**
