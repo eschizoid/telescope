@@ -2895,7 +2895,8 @@ public final class DeepMap {
             target.getSimpleName(),
             PairingMessages.className(target),
             name,
-            read
+            read,
+            ChainWording.simpleNames(refl.genericType(target, name).getTypeName())
           )
         );
       }
