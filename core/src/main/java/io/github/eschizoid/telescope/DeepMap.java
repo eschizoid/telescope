@@ -2129,7 +2129,7 @@ public final class DeepMap {
           written = c.targetTelescope();
           @SuppressWarnings("unchecked")
           final var function = (Function<Object, Object>) c.function();
-          word = MhIso.word(WordHandles.of(function), function);
+          word = MhIso.locatedWord(MhIso.word(WordHandles.of(function), function), TelescopeFixups::placed);
         }
         default -> {
           return null;

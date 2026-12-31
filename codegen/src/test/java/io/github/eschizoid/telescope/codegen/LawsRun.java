@@ -17,10 +17,11 @@ final class LawsRun {
    * The seeds the build runs, each making three models of map and three of apply. Among the rest,
    * they make an update whose map must keep the entries not sent, a refusal after a write is worked
    * out, a nullable object mapped into an {@code Optional} of another class, a class that contains
-   * itself whose updater gives the next it makes an id, and text refused inside an element of a
-   * class that contains itself, which both paths name by its whole place.
+   * itself whose updater gives the next it makes an id, text refused inside an element of a class
+   * that contains itself, and text a word refuses in an element of a class that contains itself,
+   * one property and one element of a list, which both paths name by its whole place.
    */
-  static final List<Long> BUILD_SEEDS = List.of(1L, 4L, 6L, 7L, 9L, 11L, 21L, 314L);
+  static final List<Long> BUILD_SEEDS = List.of(1L, 4L, 6L, 7L, 9L, 11L, 21L, 314L, 810680089L, 810680309L);
 
   /** How many models of each kind one seed invents. */
   static final int MODELS = 3;

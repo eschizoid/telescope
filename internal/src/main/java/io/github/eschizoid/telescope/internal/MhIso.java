@@ -520,6 +520,33 @@ public final class MhIso {
   }
 
   /**
+   * {@code word}, a word's slot, with a failure it throws handed to {@code relocate} as it travels
+   * out: on the composed handle in a catch around the word's filter, which costs nothing until
+   * something is thrown, and the slot stays a word's, so it still runs after the slots of one name.
+   * Any other slot is wrapped as {@link #located} wraps it.
+   */
+  public static Iso<Object, Object> locatedWord(
+    final Iso<Object, Object> word,
+    final Function<RuntimeException, RuntimeException> relocate
+  ) {
+    if (!(word instanceof Word(final var filter, final var whole))) return located(word, relocate);
+    final MethodHandle handler = MethodHandles.dropArguments(
+      MethodHandles.insertArguments(THROW_RELOCATED, 0, relocate).asType(
+        MethodType.methodType(Object.class, RuntimeException.class)
+      ),
+      1,
+      Object.class
+    );
+    return new Word(MethodHandles.catchException(filter, RuntimeException.class, handler), source -> {
+      try {
+        return whole.apply(source);
+      } catch (final RuntimeException failure) {
+        throw relocate.apply(failure);
+      }
+    });
+  }
+
+  /**
    * A slot a word fills: {@code filter}, {@code (Object) -> Object}, takes the whole source, and
    * {@code to} gives what it gives. Forward only, since a word reads the source and writes nothing
    * back.
