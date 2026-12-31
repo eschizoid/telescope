@@ -20,7 +20,7 @@ than telescope's.
 ```kotlin
 // Gradle
 dependencies {
-    implementation("io.github.eschizoid:telescope-quarkus:2.5.0")
+    implementation("io.github.eschizoid:telescope-quarkus:2.6.0")
 }
 ```
 
@@ -29,7 +29,7 @@ dependencies {
 <dependency>
   <groupId>io.github.eschizoid</groupId>
   <artifactId>telescope-quarkus</artifactId>
-  <version>2.5.0</version>
+  <version>2.6.0</version>
 </dependency>
 ```
 
