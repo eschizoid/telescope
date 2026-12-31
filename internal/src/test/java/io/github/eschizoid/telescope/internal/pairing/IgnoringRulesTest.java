@@ -60,19 +60,19 @@ class IgnoringRulesTest {
     assertEquals(
       "M.VISIT cannot ignore Patient.ssn: it is no property of Patient\n" +
         "\n" +
-        "    Write  .ignoring(Patient::…)  a record component or a getter",
+        "  WRITE  .ignoring(Patient::…)\n" +
+        "         a record component or a getter",
       RULES.refusal("M.VISIT", Visit.class, List.of(named(Patient.class, "ssn")), List.of())
     );
     assertEquals(
       "M.VISIT cannot ignore Elsewhere.code: Visit does not reach Elsewhere\n" +
         "\n" +
-        "    Write  .ignoring(Visit::…)  a property of Visit or of a class it holds",
+        "  WRITE  .ignoring(Visit::…)\n" +
+        "         a property of Visit or of a class it holds",
       RULES.refusal("M.VISIT", Visit.class, List.of(named(Elsewhere.class, "code")), List.of())
     );
     assertEquals(
-      "M.VISIT cannot ignore Patient.mrn: ignoring(...) names Patient::mrn twice\n" +
-        "\n" +
-        "    Write  one of the two",
+      "M.VISIT cannot ignore Patient.mrn: ignoring(...) names Patient::mrn twice\n" + "\n" + "  WRITE  one of the two",
       RULES.refusal(
         "M.VISIT",
         Visit.class,
@@ -83,8 +83,8 @@ class IgnoringRulesTest {
     assertEquals(
       "M.VISIT cannot ignore Visit.id: set(Shown::id).from(Visit::id) reads it\n" +
         "\n" +
-        "    Write  take Visit::id out of ignoring(...)\n" +
-        "    or     take it out of set(Shown::id).from(Visit::id)",
+        "  WRITE  take Visit::id out of ignoring(...)\n" +
+        "  OR     take it out of set(Shown::id).from(Visit::id)",
       RULES.refusal(
         "M.VISIT",
         Visit.class,

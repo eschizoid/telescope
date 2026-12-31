@@ -34,10 +34,11 @@ class ChainRefusedOnceTest {
   private static final String REFUSAL = """
     M.E cannot fill l: a Long may not fit an Integer
 
-        Q.l  Long
-        W.l  Integer
+      FIELD  TYPE     COMES FROM
+      l      Integer  Q.l, a Long
 
-        Write  .set(W::l).from(Q::l, …)  a method that says what happens when it does not fit""";
+      WRITE  .set(W::l).from(Q::l, …)
+             a method that says what happens when it does not fit""";
 
   /**
    * {@code refusal} as javac prints it: every line after the first indented by two more spaces, so
@@ -109,10 +110,10 @@ class ChainRefusedOnceTest {
   private static final String MISSING = """
     M.R cannot map Status.SHUT: Shown has no SHUT
 
-        Status.SHUT  in an Optional
-        Shown        OPEN
+      Status.SHUT  in an Optional
+      Shown        OPEN
 
-        Write  add SHUT to Shown""";
+      WRITE  add SHUT to Shown""";
 
   /**
    * The refusal of {@code M.R} from {@code S} into {@code T}, javac's only error with the processor

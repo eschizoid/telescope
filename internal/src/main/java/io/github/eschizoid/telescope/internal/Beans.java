@@ -1507,8 +1507,17 @@ public final class Beans {
    * properties {@code missing} a mapper writes: building through it would drop their values.
    */
   public static String builderCannotCarry(final Class<?> cls, final List<String> missing) {
+    return builderCannotCarry(cls, missing, null);
+  }
+
+  /**
+   * As {@link #builderCannotCarry(Class, List)}, where {@code read} holds, for each property {@code
+   * missing} names, the source property it is read from by name, as {@code OrderDto::total}, or is
+   * null.
+   */
+  public static String builderCannotCarry(final Class<?> cls, final List<String> missing, final List<String> read) {
     final var builderType = builderTypeOf(cls);
-    return PairingMessages.builderCannotCarry(cls.getName(), builderType.getName(), missing, cls.getSimpleName());
+    return PairingMessages.builderCannotCarry(cls.getName(), builderType.getName(), missing, cls.getSimpleName(), read);
   }
 
   /**

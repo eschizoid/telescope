@@ -422,7 +422,7 @@ class RenamedEachTest {
     final var both = "V[lines=[L[sku=a, quantity=1], L[sku=b, quantity=2]], labels=[Label[sku=a], Label[sku=b]]]";
     final var refused =
       " could not make a V: lines[1].quantity is missing\n\n" +
-      "    check(value), in place of map(value), gives every problem at once, each with its place";
+      "  check(value), in place of map(value), gives every problem at once, each with its place";
     assertEquals(
       String.join(" ", both, both, both, "V[lines=null, labels=null]", "M.FAN" + refused, "M.FAN_EACH_LAST" + refused),
       runtime
@@ -459,9 +459,8 @@ class RenamedEachTest {
     final var owed =
       "W.WRONG cannot check T.lines: a mapper of List to List cannot say that it gives a List<L>\n" +
       "\n" +
-      "    T.lines  List<L>\n" +
-      "\n" +
-      "    Write  .set(T::lines).from(s -> ….map(s.items()))  a lambda, which Java checks against the List<L>";
+      "  WRITE  .set(T::lines).from(s -> ….map(s.items()))\n" +
+      "         a lambda, which Java checks against the List<L>";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -602,9 +601,8 @@ class RenamedEachTest {
     final var owed =
       "W.WRONG cannot convert items: the mapper from names takes Other, and S.items is a List<I>\n" +
       "\n" +
-      "    S.items  List<I>\n" +
-      "\n" +
-      "    Write  .from(…, …)  a mapper that takes what S.items holds";
+      "  WRITE  .from(…, …)\n" +
+      "         a mapper that takes what S.items holds";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -621,9 +619,8 @@ class RenamedEachTest {
     final var owed =
       "W.WRONG cannot use the mapper in from(...) for items: it takes an I, and R.items is a List\n" +
       "\n" +
-      "    R.items  List\n" +
-      "\n" +
-      "    Write  .from(…, …)  a mapper that takes a List";
+      "  WRITE  .from(…, …)\n" +
+      "         a mapper that takes a List";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -641,9 +638,8 @@ class RenamedEachTest {
     final var owed =
       "W.WRONG cannot convert lines: the mapper from names makes Other, and T.lines is a List<L>\n" +
       "\n" +
-      "    T.lines  List<L>\n" +
-      "\n" +
-      "    Write  .from(…, …)  a mapper that makes what T.lines holds";
+      "  WRITE  .from(…, …)\n" +
+      "         a mapper that makes what T.lines holds";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -660,9 +656,8 @@ class RenamedEachTest {
     final var owed =
       "W.WRONG cannot fill lines: S::items gives a List<I>, and lines is a List<L>\n" +
       "\n" +
-      "    .set(T::lines).from(S::items)\n" +
-      "\n" +
-      "    Write  .set(T::lines).from(S::items, …)  a mapper of I to L, for each element";
+      "  WRITE  .set(T::lines).from(S::items, …)\n" +
+      "         a mapper of I to L, for each element";
     assertEquals(
       List.of(owed, owed),
       refusals("ren", "  Mapper<S, T> WRONG = map(S.class).to(T.class).set(T::lines).from(S::items);\n")
@@ -675,11 +670,13 @@ class RenamedEachTest {
     final var owed =
       "W.WRONG cannot fill line: G.gift is an Optional<I>, and line holds one L\n" +
       "\n" +
-      "    G.gift  Optional<I>\n" +
-      "    U.line  L\n" +
+      "  FIELD  TYPE  COMES FROM\n" +
+      "  line   L     G.gift, an Optional<I>\n" +
       "\n" +
-      "    Write  .set(U::line).from(s -> s.gift().map(…::map).orElse(null))  the mapper of the value, null where it is empty\n" +
-      "    or     Optional<L> line                                            in U";
+      "  WRITE  .set(U::line).from(s -> s.gift().map(…::map).orElse(null))\n" +
+      "         the mapper of the value, null where it is empty\n" +
+      "  OR     Optional<L> line\n" +
+      "         in U";
     final var line = "  Mapper<I, L> LINE = map(I.class).to(L.class);\n";
     assertEquals(
       List.of(owed, owed),

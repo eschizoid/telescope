@@ -184,8 +184,10 @@ class UnansweredBackReferenceTest {
       "cannot fill Rack." +
       place +
       ": @OneToMany(mappedBy = \"rack\") says each Slot points back, and nothing here sets Slot.rack\n\n" +
-      "    Write  io.github.eschizoid:telescope-jpa  on the class path\n" +
-      "    or     addSlot(Slot) to Rack              that sets Slot.rack"
+      "  WRITE  io.github.eschizoid:telescope-jpa\n" +
+      "         on the class path\n" +
+      "  OR     addSlot(Slot) to Rack\n" +
+      "         that sets Slot.rack"
     );
   }
 

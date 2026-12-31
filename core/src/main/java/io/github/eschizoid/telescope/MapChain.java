@@ -716,7 +716,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       return refused;
     }
     return new IllegalStateException(
-      ChainWording.inChainWords(label(), message, null, ignoringFrom(), writtenFrom),
+      ChainWording.inChainWords(label(), message, null, ignoringFrom(), writtenFrom, readByName),
       refused
     );
   }
@@ -1384,7 +1384,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     } catch (final IllegalStateException | IllegalArgumentException refused) {
       if (refused.getMessage() == null || ChainWording.ledBy(name, refused.getMessage())) throw refused;
       throw new IllegalStateException(
-        ChainWording.inChainWords(name, refused.getMessage(), null, ignoringFrom(), writtenFrom),
+        ChainWording.inChainWords(name, refused.getMessage(), null, ignoringFrom(), writtenFrom, readByName),
         refused
       );
     }
@@ -1511,6 +1511,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     );
     if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
     writtenFrom = checked.writtenFrom();
+    readByName = checked.readByName();
     // The processor has checked what generated code reads, the reads of its lambdas included, so
     // the conversion check runs for it, built here, has nothing of its reads to say.
     if (!generated) refuseUnread(name, checked.byName());
@@ -1593,6 +1594,12 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * property the target can write, whose {@code ignoring} a refusal therefore does not offer.
    */
   private volatile Set<String> writtenFrom = Set.of();
+
+  /**
+   * Each target property the chain's last check found filled by name, as {@code Order.total}, and
+   * the source property it reads, as {@code OrderDto::total}.
+   */
+  private volatile Map<String, String> readByName = Map.of();
 
   /**
    * What comes before the {@code .ignoring(...)} a refusal offers for a property the target gives

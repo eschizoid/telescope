@@ -48,9 +48,9 @@ class ServiceOfferTest {
           } catch (IllegalStateException e) {
             refusal = e.getMessage();
           }
-          // The line that offers a with(...), led by Write or by or.
+          // The line that offers a with(...), led by WRITE or by OR.
           final var line = refusal.lines().filter(l -> l.contains(".with(")).findFirst().orElseThrow();
-          final var lead = line.strip().startsWith("Write") ? "Write" : "or";
+          final var lead = line.strip().startsWith("WRITE") ? "WRITE" : "OR";
           final var call = line.strip().substring(lead.length()).strip();
           final var with = call.substring(0, call.indexOf(')') + 1);
           final var names = with.substring(with.indexOf('(') + 1, with.length() - 1).split(", ");

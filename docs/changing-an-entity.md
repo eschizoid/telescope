@@ -277,11 +277,13 @@ build stops:
 ```text
 error: OrderMappers.PLACE cannot fill trackingNumber: PlaceOrder has no trackingNumber
 
-    PlaceOrder            has no trackingNumber
-    Order.trackingNumber  String
+  FIELD           TYPE    COMES FROM
+  trackingNumber  String  nothing: PlaceOrder has no trackingNumber
 
-    Write  .set(Order::getTrackingNumber).from(…)   the property of PlaceOrder that holds it
-    or     .set(Order::getTrackingNumber).to(null)  left empty on purpose
+  WRITE  .set(Order::getTrackingNumber).from(…)
+         the property of PlaceOrder that holds it
+  OR     .set(Order::getTrackingNumber).to(null)
+         left empty on purpose
 ```
 
 `PLACE` builds every property of a new order, so a new one needs a decision. If clients may set it, add it to the

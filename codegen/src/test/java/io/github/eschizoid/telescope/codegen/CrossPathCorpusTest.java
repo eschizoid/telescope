@@ -5154,20 +5154,12 @@ class CrossPathCorpusTest {
             "\n",
             Columns.lay(
               List.of(
-                Columns.Row.of(
-                  Columns.Mark.NONE,
-                  "Write",
-                  "inject Mapper<$Ticket, $Slip>",
-                  "with Spring or Quarkus, which give it its services"
-                ),
-                Columns.Row.of(
-                  Columns.Mark.NONE,
-                  "or",
-                  "$Mappers.SLIP.with(#Fees)",
-                  "anywhere else, as in a test: SLIP calls a $Fees"
-                )
+                Columns.Row.of(Columns.Mark.NONE, "WRITE", "inject Mapper<$Ticket, $Slip>"),
+                Columns.Row.of(Columns.Mark.NONE, "", "with Spring or Quarkus, which give it its services"),
+                Columns.Row.of(Columns.Mark.NONE, "OR", "$Mappers.SLIP.with(#Fees)"),
+                Columns.Row.of(Columns.Mark.NONE, "", "anywhere else, as in a test: SLIP calls a $Fees")
               ),
-              4,
+              2,
               false
             )
           )

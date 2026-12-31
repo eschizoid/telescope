@@ -99,7 +99,7 @@ class CheckTest {
     assertTrue(
       refused
         .getMessage()
-        .endsWith("\n\n    check(value), in place of map(value), gives every problem at once, each with its place")
+        .endsWith("\n\n  check(value), in place of map(value), gives every problem at once, each with its place")
     );
     assertEquals("count", problems(ROW.check(BAD)).getFirst().field());
     for (final var problem : problems(ROW.check(BAD))) {

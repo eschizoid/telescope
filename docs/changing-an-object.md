@@ -135,12 +135,15 @@ gives nowhere stops the build:
 ```text
 OrderMappers.ORDER_LINE cannot make a new OrderLine: nothing sets its unitPrice
 
-    LineEdit             has no unitPrice
-    OrderLine.unitPrice  BigDecimal
+  FIELD      TYPE        CHANGED BY
+  unitPrice  BigDecimal  nothing: LineEdit has no unitPrice
 
-    Write  .setOnce(OrderLine::getUnitPrice).fromService(…)  a method of a service of yours
-    or     .setOnce(OrderLine::getUnitPrice).to(…)           a fixed value
-    or     .protect(OrderLine::getUnitPrice)                 leaves it as new OrderLine() makes it
+  WRITE  .setOnce(OrderLine::getUnitPrice).fromService(…)
+         a method of a service of yours
+  OR     .setOnce(OrderLine::getUnitPrice).to(…)
+         a fixed value
+  OR     .protect(OrderLine::getUnitPrice)
+         leaves it as new OrderLine() makes it
 ```
 
 An updater named after a step changes what the step gives, or each element where it gives several. Where the change
@@ -199,12 +202,15 @@ build stops there:
 ```text
 PlayerMappers.PLAYER cannot make a new Settings for settings: nothing sets its since
 
-    SettingsChanges  has no since
-    Settings.since   Instant
+  FIELD  TYPE     CHANGED BY
+  since  Instant  nothing: SettingsChanges has no since
 
-    Write  static final Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class).protect(Settings::getSince)  above PLAYER; protect leaves since as new Settings() makes it
-    and    .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)                                                                       in PLAYER
-    or     .setOnce(Settings::getSince).fromService(…)                                                                                             in SETTINGS, in place of protect: a method of a service of yours
+  WRITE  static final Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class).protect(Settings::getSince)
+         above PLAYER; protect leaves since as new Settings() makes it
+  AND    .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)
+         in PLAYER
+  OR     .setOnce(Settings::getSince).fromService(…)
+         in SETTINGS, in place of protect: a method of a service of yours
 ```
 
 Declare the updater, and name it for the settings:
@@ -233,9 +239,7 @@ object is found by its place:
 ```text
 PlayerMappers.PLAYER cannot use PlayerMappers.SETTINGS for settings: SETTINGS has matching(...), which finds one element of a list, and Player.settings is one Settings
 
-    .set(Player::getSettings).from(PlayerChanges::settings, PlayerMappers.SETTINGS)
-
-    Write  take .matching(...) out of PlayerMappers.SETTINGS
+  WRITE  take .matching(...) out of PlayerMappers.SETTINGS
 ```
 
 The objects of a map are written the same way, the key finding the one held: `each(Player::getPets, PET)` changes the
@@ -258,12 +262,15 @@ A step held keeps its `madeAt`, and a `next` the change makes gets one. Without 
 ```text
 TrailMappers.STEP cannot make a new Step for next: nothing sets its madeAt
 
-    StepChanges  has no madeAt
-    Step.madeAt  Instant
+  FIELD   TYPE     CHANGED BY
+  madeAt  Instant  nothing: StepChanges has no madeAt
 
-    Write  .setOnce(Step::getMadeAt).fromService(…)  a method of a service of yours
-    or     .setOnce(Step::getMadeAt).to(…)           a fixed value
-    or     .protect(Step::getMadeAt)                 leaves it as new Step() makes it
+  WRITE  .setOnce(Step::getMadeAt).fromService(…)
+         a method of a service of yours
+  OR     .setOnce(Step::getMadeAt).to(…)
+         a fixed value
+  OR     .protect(Step::getMadeAt)
+         leaves it as new Step() makes it
 ```
 
 Every word of the updater counts below it, not `setOnce` alone: a `set(Step::getSeenAt).fromService(Clock::instant)`
@@ -391,12 +398,11 @@ on purpose. Without the processor the updater throws the same words the first ti
 ```text
 OrderMappers.ORDER_CHANGES cannot use OrderChanges.giftNote: Order has no giftNote
 
-    OrderChanges.giftNote  String
-    Order                  has no giftNote
-
-    Write  String giftNote                    in Order, with its setter
-    or     .ignoring(OrderChanges::giftNote)  read in your service
-    or     take giftNote out of OrderChanges
+  WRITE  String giftNote
+         in Order, with its setter
+  OR     .ignoring(OrderChanges::giftNote)
+         read in your service
+  OR     take giftNote out of OrderChanges
 ```
 
 The build stops as well, each time with the line to write, for:

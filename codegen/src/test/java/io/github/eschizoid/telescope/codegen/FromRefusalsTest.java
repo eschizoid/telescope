@@ -92,10 +92,10 @@ class FromRefusalsTest {
       """
       M.A cannot check v: List::copyOf is generic, so Java does not say what it gives here, and v is a List<String>
 
-          .set(Tl::v).from(Row::li, List::copyOf)
-
-          Write  .set(Tl::v).from(…)       a static method of yours that takes a Row and gives the List<String>
-          or     .set(Tl::v).from(s -> …)  a lambda, which Java checks against the List<String>""",
+        WRITE  .set(Tl::v).from(…)
+               a static method of yours that takes a Row and gives the List<String>
+        OR     .set(Tl::v).from(s -> …)
+               a lambda, which Java checks against the List<String>""",
       refusal("  Mapper<Row, Tl> A = map(Row.class).to(Tl.class).set(Tl::v).from(Row::li, List::copyOf);")
     );
   }
@@ -121,9 +121,8 @@ class FromRefusalsTest {
       """
       M.A cannot fill v: Row::l gives a Long, and v is a short
 
-          .set(Ts::v).from(Row::l)
-
-          Write  .set(Ts::v).from(Row::l, …)  a method of yours that narrows a Long into a Short as you need""",
+        WRITE  .set(Ts::v).from(Row::l, …)
+               a method of yours that narrows a Long into a Short as you need""",
       refused
     );
   }
@@ -133,7 +132,7 @@ class FromRefusalsTest {
   void exactStepProposed() {
     assertTrue(
       refusal("  Mapper<Row, Tu> A = map(Row.class).to(Tu.class).set(Tu::v).from(Row::s);").endsWith(
-        "\n    Write  .set(Tu::v).from(Row::s, UUID::fromString)  parses it"
+        "\n  WRITE  .set(Tu::v).from(Row::s, UUID::fromString)\n" + "         parses it"
       )
     );
   }
@@ -143,7 +142,7 @@ class FromRefusalsTest {
   void mapperAfterSeveralSteps() {
     assertTrue(
       refusal("  Mapper<Row, Ti> A = map(Row.class).to(Ti.class).set(Ti::v).from(Same::in, In::s);").endsWith(
-        "\n    Write  .set(Ti::v).from(…)  a mapper of Row to Inner that makes it"
+        "\n  WRITE  .set(Ti::v).from(…)\n" + "         a mapper of Row to Inner that makes it"
       )
     );
   }
@@ -155,7 +154,9 @@ class FromRefusalsTest {
       refusal(
         "  Mapper<Row, Tn> A = map(Row.class).to(Tn.class).set(Tn::v)" +
           ".from(Same::in, Same::same, Same::same, Same::same, In::l);"
-      ).endsWith("\n    Write  .set(Tn::v).from(…)  a static method of yours that takes a Row and gives the Integer")
+      ).endsWith(
+        "\n  WRITE  .set(Tn::v).from(…)\n         a static method of yours that takes a Row and gives the Integer"
+      )
     );
   }
 
@@ -178,9 +179,8 @@ class FromRefusalsTest {
         """
         M.A cannot use M.LATER: LATER is declared below A, so it is null when A is built
 
-            .set(Ti::v).from(LATER)
-
-            Write  LATER above A  in M"""
+          WRITE  LATER above A
+                 in M"""
       ),
       errors
     );
@@ -190,8 +190,10 @@ class FromRefusalsTest {
       """
       M.A cannot use the mapper in set(Ti::v).from(…): the field that holds it is null when A is built
 
-          Write  that mapper above A                if M declares it below A
-          or     that mapper in a class of its own  if its class and M use each other""",
+        WRITE  that mapper above A
+               if M declares it below A
+        OR     that mapper in a class of its own
+               if its class and M use each other""",
       ApplyColumns.run(ApplyColumns.loader(plain), "fr.M", "run")
     );
   }
@@ -282,6 +284,6 @@ class FromRefusalsTest {
     );
     final var said = refused.errorMessages().toString();
     assertTrue(said.contains(".each(Receipt::items, LINE_BY_NAME)"), said);
-    assertTrue(said.contains("with   Mapper<Item, Line> LINE_BY_NAME = map(Item.class).to(Line.class)"), said);
+    assertTrue(said.contains("WITH   Mapper<Item, Line> LINE_BY_NAME = map(Item.class).to(Line.class)"), said);
   }
 }

@@ -71,9 +71,9 @@ class MapStrictCasesTest {
    * words of a ran mapper are what it gave.
    */
   static Stream<Arguments> cases() {
-    final var refusedAd = "S.ad.secret  not used";
-    final var refusedAds = "S.ads.secret  not used";
-    final var refusedOwn = "S.secret  not used";
+    final var refusedAd = "NOT USED  S.ad.secret";
+    final var refusedAds = "NOT USED  S.ads.secret";
+    final var refusedOwn = "NOT USED  S.secret";
     final var takenWhole = "mapStrict counts S.ad as read, every property below it included, since F.c takes it whole";
     return Stream.of(
       Arguments.of("a1", "a lambda reads through a property", Said.REFUSED, refusedAd, Said.WARNED, ""),
@@ -120,17 +120,17 @@ class MapStrictCasesTest {
         "c1",
         "a property read at one place, not another",
         Said.REFUSED,
-        "S.shipping.secret  not used",
+        "NOT USED  S.shipping.secret",
         Said.WARNED,
         ""
       ),
       Arguments.of("c2", "a class holding itself", Said.REFUSED, "does not use next and secret:", Said.WARNED, ""),
       Arguments.of("d1", "an interface source, its own names", Said.REFUSED, refusedOwn, Said.REFUSED, refusedOwn),
       Arguments.of("d2", "an interface source, getters", Said.REFUSED, refusedOwn, Said.REFUSED, refusedOwn),
-      Arguments.of("d3", "a property of an interface", Said.REFUSED, "S.q.secret  not used", Said.WARNED, ""),
+      Arguments.of("d3", "a property of an interface", Said.REFUSED, "NOT USED  S.q.secret", Said.WARNED, ""),
       Arguments.of("d4", "an inherited getter", Said.REFUSED, refusedOwn, Said.REFUSED, refusedOwn),
-      Arguments.of("d5", "a generic superclass", Said.REFUSED, "S.p.secret  not used", Said.WARNED, ""),
-      Arguments.of("d6", "a generic box", Said.REFUSED, "S.box.value.secret  not used", Said.WARNED, ""),
+      Arguments.of("d5", "a generic superclass", Said.REFUSED, "NOT USED  S.p.secret", Said.WARNED, ""),
+      Arguments.of("d6", "a generic box", Said.REFUSED, "NOT USED  S.box.value.secret", Said.WARNED, ""),
       Arguments.of(
         "d7",
         "a generic box with its own property",
@@ -168,9 +168,9 @@ class MapStrictCasesTest {
         "e1",
         "the cases of a sealed property",
         Said.REFUSED,
-        "S.p[P1].secret  not used",
+        "NOT USED  S.p[P1].secret",
         Said.REFUSED,
-        "S.p[P1].secret  not used"
+        "NOT USED  S.p[P1].secret"
       ),
       Arguments.of("e2", "a package whose name starts with java", Said.REFUSED, refusedAd, Said.WARNED, ""),
       Arguments.of(
@@ -224,17 +224,17 @@ class MapStrictCasesTest {
         Said.WARNED,
         ""
       ),
-      Arguments.of("s24", "a map's value read in a lambda", Said.REFUSED, "S.m.secret  not used", Said.WARNED, ""),
-      Arguments.of("s26", "an array's elements streamed", Said.REFUSED, "S.ads.secret  not used", Said.WARNED, ""),
+      Arguments.of("s24", "a map's value read in a lambda", Said.REFUSED, "NOT USED  S.m.secret", Said.WARNED, ""),
+      Arguments.of("s26", "an array's elements streamed", Said.REFUSED, "NOT USED  S.ads.secret", Said.WARNED, ""),
       Arguments.of(
         "s31",
         "List::getFirst between steps",
         Said.REFUSED,
-        "S.ads.secret  not used",
+        "NOT USED  S.ads.secret",
         Said.REFUSED,
-        "S.ads.secret  not used"
+        "NOT USED  S.ads.secret"
       ),
-      Arguments.of("v16", "a map entry's value", Said.REFUSED, "S.e.secret  not used", Said.WARNED, ""),
+      Arguments.of("v16", "a map entry's value", Said.REFUSED, "NOT USED  S.e.secret", Said.WARNED, ""),
       Arguments.of(
         "s20",
         "a record's method named as a getter",
@@ -252,12 +252,12 @@ class MapStrictCasesTest {
         ""
       ),
       Arguments.of("v29", "a list of an unbounded wildcard, excepted", Said.READ, "T[v=i]", Said.WARNED, ""),
-      Arguments.of("s22", "a map's values streamed", Said.REFUSED, "S.m.secret  not used", Said.WARNED, ""),
+      Arguments.of("s22", "a map's values streamed", Said.REFUSED, "NOT USED  S.m.secret", Said.WARNED, ""),
       Arguments.of(
         "s23",
         "a map's entries streamed, the key read",
         Said.REFUSED,
-        "S.m.secret  not used",
+        "NOT USED  S.m.secret",
         Said.WARNED,
         ""
       ),
@@ -265,7 +265,7 @@ class MapStrictCasesTest {
         "s10",
         "a wildcard standing for a bounded variable",
         Said.REFUSED,
-        "S.b.value.secret  not used",
+        "NOT USED  S.b.value.secret",
         Said.WARNED,
         ""
       ),
@@ -290,7 +290,7 @@ class MapStrictCasesTest {
         "u3",
         "a list read for its size alone",
         Said.REFUSED,
-        "S.ads beyond its size  not used",
+        "NOT USED  S.ads beyond its size",
         Said.WARNED,
         ""
       ),
@@ -307,9 +307,9 @@ class MapStrictCasesTest {
         "tonullsource",
         "a target that stays empty reads nothing of a source property of its name",
         Said.REFUSED,
-        "S.note  not used",
+        "NOT USED  S.note",
         Said.REFUSED,
-        "S.note  not used"
+        "NOT USED  S.note"
       ),
       Arguments.of(
         "partner",
@@ -323,9 +323,9 @@ class MapStrictCasesTest {
         "partnerphone",
         "the anonymized class gaining a property",
         Said.REFUSED,
-        "Customer.phone  not used",
+        "NOT USED  Customer.phone",
         Said.REFUSED,
-        "Customer.phone  not used"
+        "NOT USED  Customer.phone"
       ),
       Arguments.of(
         "same",

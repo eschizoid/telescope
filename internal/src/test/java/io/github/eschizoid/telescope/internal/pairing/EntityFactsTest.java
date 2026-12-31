@@ -167,21 +167,25 @@ class EntityFactsTest {
     assertEquals(
       "Mappers.SHOP cannot fill id: NewItem has no id\n" +
         "\n" +
-        "    NewItem  has no id\n" +
-        "    Item.id  Long\n" +
+        "  FIELD  TYPE  COMES FROM\n" +
+        "  id     Long  nothing: NewItem has no id\n" +
         "\n" +
-        "    Write  .set(Item::getId).from(…)   the property of NewItem that holds it\n" +
-        "    or     .set(Item::getId).to(null)  left empty on purpose",
+        "  WRITE  .set(Item::getId).from(…)\n" +
+        "         the property of NewItem that holds it\n" +
+        "  OR     .set(Item::getId).to(null)\n" +
+        "         left empty on purpose",
       check(new ChainRules<>(PROPS), NewItem.class, Item.class).refusal()
     );
     assertEquals(
       "Mappers.SHOP cannot fill shop: NewItem has no shop\n" +
         "\n" +
-        "    NewItem    has no shop\n" +
-        "    Item.shop  Shop\n" +
+        "  FIELD  TYPE  COMES FROM\n" +
+        "  shop   Shop  nothing: NewItem has no shop\n" +
         "\n" +
-        "    Write  .set(Item::getShop).from(…)   the property of NewItem that holds it\n" +
-        "    or     .set(Item::getShop).to(null)  left empty on purpose",
+        "  WRITE  .set(Item::getShop).from(…)\n" +
+        "         the property of NewItem that holds it\n" +
+        "  OR     .set(Item::getShop).to(null)\n" +
+        "         left empty on purpose",
       check(new ChainRules<>(PROPS).withEntities(new OnlyGenerated()), NewItem.class, Item.class).refusal()
     );
   }
@@ -322,8 +326,10 @@ class EntityFactsTest {
     assertEquals(
       "Mappers.SHOP cannot find the Customer for Shop.customer: ShopByName.customer is a String, and Customer.id is a Long\n" +
         "\n" +
-        "    Write  Long customer                                          in ShopByName\n" +
-        "    or     .set(Shop::getCustomer).from(ShopByName::customer, …)  a method of yours that gives the Customer",
+        "  WRITE  Long customer\n" +
+        "         in ShopByName\n" +
+        "  OR     .set(Shop::getCustomer).from(ShopByName::customer, …)\n" +
+        "         a method of yours that gives the Customer",
       check(RULES, ShopByName.class).refusal()
     );
   }

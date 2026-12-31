@@ -96,10 +96,10 @@ class MapStrictGainsTest {
 
   static Stream<Arguments> places() {
     return Stream.of(
-      Arguments.of("P1", "S.p[Cash].reference  not used"),
-      Arguments.of("P2", "S.ps[Cash].reference  not used"),
-      Arguments.of("X7", "Pay[Cash].note  not used"),
-      Arguments.of("K1", "S.m.id  not used"),
+      Arguments.of("P1", "NOT USED  S.p[Cash].reference"),
+      Arguments.of("P2", "NOT USED  S.ps[Cash].reference"),
+      Arguments.of("X7", "NOT USED  Pay[Cash].note"),
+      Arguments.of("K1", "NOT USED  S.m.id"),
       Arguments.of("H1", "S.work.hidden")
     );
   }
@@ -135,9 +135,9 @@ class MapStrictGainsTest {
       Arguments.of("C5", "NOTE", "at S.m: a lambda only compares the "),
       Arguments.of("C10", "NOTE", "at S.txs.amount: a lambda only compares the "),
       Arguments.of("C2", "NOTE", "since F.get takes it whole"),
-      Arguments.of("D1", "ERROR", "S.txs.amount.currency  not used"),
-      Arguments.of("D1nosort", "ERROR", "S.txs.amount.currency  not used"),
-      Arguments.of("D4", "ERROR", "S.main.amount  not used")
+      Arguments.of("D1", "ERROR", "NOT USED  S.txs.amount.currency"),
+      Arguments.of("D1nosort", "ERROR", "NOT USED  S.txs.amount.currency"),
+      Arguments.of("D4", "ERROR", "NOT USED  S.main.amount")
     );
   }
 

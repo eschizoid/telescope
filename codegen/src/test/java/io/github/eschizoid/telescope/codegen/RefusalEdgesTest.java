@@ -184,9 +184,13 @@ class RefusalEdgesTest {
     assertEquals(
       String.join(
         "\n",
-        "Refused[problems=[age is not a number]]",
-        "Refused[problems=[[1].age is not a number]]",
-        "Refused[problems=[name is missing, age is missing]]"
+        "age is not a number",
+        "[1].age is not a number",
+        "2 values are wrong",
+        "",
+        "  FIELD  REASON",
+        "  name   missing",
+        "  age    missing"
       ),
       bothPaths("fromMap")
     );

@@ -159,11 +159,13 @@ Telescope checks every mapper while your code compiles. Next month someone adds 
 ```text
 OrderMappers.RECEIPT cannot fill giftNote: Order has no giftNote
 
-    Order             has no giftNote
-    Receipt.giftNote  String
+  FIELD     TYPE    COMES FROM
+  giftNote  String  nothing: Order has no giftNote
 
-    Write  .set(Receipt::giftNote).from(…)   the property of Order that holds it
-    or     .set(Receipt::giftNote).to(null)  left empty on purpose
+  WRITE  .set(Receipt::giftNote).from(…)
+         the property of Order that holds it
+  OR     .set(Receipt::giftNote).to(null)
+         left empty on purpose
 ```
 
 - **A field the checkout gains stops the build too,** since `ORDER` is a `mapStrict`. Someone adds `coupon`:
@@ -171,11 +173,12 @@ OrderMappers.RECEIPT cannot fill giftNote: Order has no giftNote
   ```text
   OrderMappers.ORDER does not use coupon: mapStrict(...) uses everything of Checkout
 
-      Checkout.coupon  not used
+    NOT USED  Checkout.coupon
 
-      Write  .ignoring(Checkout::coupon)  not used, on purpose
+    WRITE  .ignoring(Checkout::coupon)
+           not used, on purpose
 
-      Pricing.margin is handed the whole Checkout, so telescope cannot see what it reads: read those properties, or name them in ignoring(...)
+    Pricing.margin is handed the whole Checkout, so telescope cannot see what it reads: read those properties, or name them in ignoring(...)
   ```
 
   `.ignoring(Checkout::coupon)` says it is unused on purpose.
@@ -288,11 +291,12 @@ nobody maps it, the build stops:
 ```text
 OrderMappers.STATUS cannot map Status.REFUNDED: StatusView has no REFUNDED
 
-    Status.REFUNDED
-    StatusView       NEW, PAID, CLOSED
+  Status.REFUNDED
+  StatusView       NEW, PAID, CLOSED
 
-    Write  .set(StatusView.…).from(Status.REFUNDED)  the constant it becomes
-    or     add REFUNDED to StatusView
+  WRITE  .set(StatusView.…).from(Status.REFUNDED)
+         the constant it becomes
+  OR     add REFUNDED to StatusView
 ```
 
 Like every mapper, `STATUS` is used only where you name it: as the last step of a `from` for one value, as `RECEIPT` is

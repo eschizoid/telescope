@@ -46,10 +46,11 @@ class ChainUnbuiltTargetTest {
   private static final String URL_REFUSED =
     "M.R cannot make a URL for Tgt.link: telescope builds no class of the JDK from the properties of another\n" +
     "\n" +
-    "    Src.link  Ref\n" +
-    "    Tgt.link  URL\n" +
+    "  FIELD  TYPE  COMES FROM\n" +
+    "  link   URL   Src.link, a Ref\n" +
     "\n" +
-    "    Write  .set(Tgt::link).from(Src::link, …)  a step of yours that makes the URL";
+    "  WRITE  .set(Tgt::link).from(Src::link, …)\n" +
+    "         a step of yours that makes the URL";
 
   @Test
   @DisplayName("a JDK class nothing can build is refused alike on both paths, told to make it in a step, which works")
@@ -83,10 +84,12 @@ class ChainUnbuiltTargetTest {
   private static final String BUILDER_REFUSED =
     "M.R cannot build Built: its builder has no method for z\n" +
     "\n" +
-    "    B  has no z\n" +
-    "\n" +
-    "    Write  public B z(… z)  in B\n" +
-    "    or     …                a constructor of every property of Built, or setters";
+    "  WRITE  public B z(… z)\n" +
+    "         in B\n" +
+    "  OR     mapStrict(Src.class) … .ignoring(N::z)\n" +
+    "         leaves Built.z alone\n" +
+    "  OR     …\n" +
+    "         a constructor of every property of Built, or setters";
 
   @Test
   @DisplayName("a builder with no method for a property is refused alike on both paths, told to add the method")
@@ -126,10 +129,22 @@ class ChainUnbuiltTargetTest {
   private static final String FINAL_REFUSED =
     "M.R cannot build Tgt: its builder has no method for z\n" +
     "\n" +
-    "    B  has no z\n" +
+    "  WRITE  public B z(… z)\n" +
+    "         in B\n" +
+    "  OR     mapStrict(Src.class) … .ignoring(Src::z)\n" +
+    "         leaves Tgt.z alone\n" +
+    "  OR     …\n" +
+    "         a constructor of every property of Tgt, or setters";
+
+  private static final String FINAL_REFUSED_STRICT =
+    "M.R cannot build Tgt: its builder has no method for z\n" +
     "\n" +
-    "    Write  public B z(… z)  in B\n" +
-    "    or     …                a constructor of every property of Tgt, or setters";
+    "  WRITE  public B z(… z)\n" +
+    "         in B\n" +
+    "  OR     .ignoring(Src::z)\n" +
+    "         leaves Tgt.z alone\n" +
+    "  OR     …\n" +
+    "         a constructor of every property of Tgt, or setters";
 
   @Test
   @DisplayName(
@@ -142,7 +157,7 @@ class ChainUnbuiltTargetTest {
       refusals(PACKAGE + ".cutf0", join(models, holder("map(Src.class).to(Tgt.class)")))
     );
     assertEquals(
-      List.of(FINAL_REFUSED, FINAL_REFUSED),
+      List.of(FINAL_REFUSED_STRICT, FINAL_REFUSED_STRICT),
       refusals(PACKAGE + ".cutf1", join(models, holder("mapStrict(Src.class).to(Tgt.class)")))
     );
   }
@@ -163,6 +178,31 @@ class ChainUnbuiltTargetTest {
     for (final var compiled : List.of(Map.entry(q, processed), Map.entry(q + "r", plain))) {
       final var classes = loadedApart(compiled.getValue());
       final var input = classes.get(compiled.getKey() + ".Src").getConstructors()[0].newInstance("n");
+      @SuppressWarnings("unchecked")
+      final var mapper = (Mapper<Object, Object>) classes.get(compiled.getKey() + ".M").getField("R").get(null);
+      assertEquals("n,null", String.valueOf(mapper.map(input)), compiled.getKey());
+    }
+  }
+
+  @Test
+  @DisplayName("a final field the builder has no method for is left alone on both paths once ignoring names its source")
+  void ignoringAnswersTheBuilder() throws ReflectiveOperationException {
+    final var files = join(
+      finalModels("public record Src(String name, String z) {}"),
+      holder("mapStrict(Src.class).to(Tgt.class).ignoring(Src::z)")
+    );
+    final var q = PACKAGE + ".cutf3";
+    final var processed = ProcessorHarness.compileFully(
+      List.of(new MapperProcessor()),
+      List.of("-parameters"),
+      sourcesOf(q, files)
+    );
+    assertTrue(processed.success(), processed::errorMessages);
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of("-parameters"), sourcesOf(q + "r", files));
+    assertTrue(plain.success(), plain::errorMessages);
+    for (final var compiled : List.of(Map.entry(q, processed), Map.entry(q + "r", plain))) {
+      final var classes = loadedApart(compiled.getValue());
+      final var input = classes.get(compiled.getKey() + ".Src").getConstructors()[0].newInstance("n", "sent");
       @SuppressWarnings("unchecked")
       final var mapper = (Mapper<Object, Object>) classes.get(compiled.getKey() + ".M").getField("R").get(null);
       assertEquals("n,null", String.valueOf(mapper.map(input)), compiled.getKey());

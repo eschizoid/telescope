@@ -19,10 +19,10 @@ class EndpointMappersTest {
   void missing() {
     assertEquals(
       """
-      The bean OrderMappers.ORDER cannot be made: set(Order::getMargin).fromService(Pricing::margin) of the mapper \
-      shop.OrderMappers.ORDER calls a Pricing, and the container holds no bean of shop.Pricing
+      The bean OrderMappers.ORDER cannot be made: set(Order::getMargin).fromService(Pricing::margin) of the mapper shop.OrderMappers.ORDER calls a Pricing, and the container holds no bean of shop.Pricing
 
-          Write  a bean of shop.Pricing  in the application: a class the container finds, or a method that makes one""",
+        WRITE  a bean of shop.Pricing
+               in the application: a class the container finds, or a method that makes one""",
       EndpointMappers.serviceBeanMissing(
         "OrderMappers.ORDER",
         "shop.OrderMappers.ORDER",
@@ -34,11 +34,12 @@ class EndpointMappersTest {
     );
     assertEquals(
       """
-      The bean OrderMappers.ORDER cannot be made: set(Order::getMargin).fromService(Pricing::margin) of the mapper \
-      shop.OrderMappers.ORDER calls a Pricing, and the container holds no bean of shop.Pricing
+      The bean OrderMappers.ORDER cannot be made: set(Order::getMargin).fromService(Pricing::margin) of the mapper shop.OrderMappers.ORDER calls a Pricing, and the container holds no bean of shop.Pricing
 
-          Write  a bean of shop.Pricing   in the application: a class the container finds, or a method that makes one
-          or     @Unremovable on Pricing  where it is declared: Quarkus removed it as unused""",
+        WRITE  a bean of shop.Pricing
+               in the application: a class the container finds, or a method that makes one
+        OR     @Unremovable on Pricing
+               where it is declared: Quarkus removed it as unused""",
       EndpointMappers.serviceBeanMissing(
         "OrderMappers.ORDER",
         "shop.OrderMappers.ORDER",
@@ -55,10 +56,10 @@ class EndpointMappersTest {
   void missingInANestedMapper() {
     assertEquals(
       """
-      The bean OrderMappers.ORDER cannot be made: set(Item::getPrice).fromService(Catalog::price) of the mapper \
-      OrderMappers.ITEM calls a Catalog, and the container holds no bean of shop.Catalog
+      The bean OrderMappers.ORDER cannot be made: set(Item::getPrice).fromService(Catalog::price) of the mapper OrderMappers.ITEM calls a Catalog, and the container holds no bean of shop.Catalog
 
-          Write  a bean of shop.Catalog  in the application: a class the container finds, or a method that makes one""",
+        WRITE  a bean of shop.Catalog
+               in the application: a class the container finds, or a method that makes one""",
       EndpointMappers.serviceBeanMissing(
         "OrderMappers.ORDER",
         "shop.OrderMappers.ORDER",
@@ -82,8 +83,10 @@ class EndpointMappersTest {
     final var names = List.of("standard", "sale");
     assertEquals(
       head +
-        "    Write  @Primary                  on the one to use\n" +
-        "    or     one bean of shop.Pricing  keep one, and take the others out",
+        "  WRITE  @Primary\n" +
+        "         on the one to use\n" +
+        "  OR     one bean of shop.Pricing\n" +
+        "         keep one, and take the others out",
       EndpointMappers.serviceBeansAmbiguous(
         "OrderMappers.ORDER",
         "shop.OrderMappers.ORDER",
@@ -96,8 +99,10 @@ class EndpointMappersTest {
     );
     assertEquals(
       head +
-        "    Write  @Alternative @Priority(1)  on the one to use\n" +
-        "    or     one bean of shop.Pricing   keep one, and take the others out",
+        "  WRITE  @Alternative @Priority(1)\n" +
+        "         on the one to use\n" +
+        "  OR     one bean of shop.Pricing\n" +
+        "         keep one, and take the others out",
       EndpointMappers.serviceBeansAmbiguous(
         "OrderMappers.ORDER",
         "shop.OrderMappers.ORDER",

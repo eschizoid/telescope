@@ -125,7 +125,7 @@ class ShopTest {
           OrderMappers.class.getName() +
           ".ORDER calls a Pricing, and the container holds no bean of " +
           Pricing.class.getName() +
-          "\n\n    Write  a bean of " +
+          "\n\n  WRITE  a bean of " +
           Pricing.class.getName()
       );
   }

@@ -99,6 +99,9 @@ so on the module path no application compiles against it.
 - **Comments state a property, not the incident that taught it.** "`x <= 0.0` is false for NaN" is a comment. "The
   review caught this" belongs in the PR description.
 - **No issue numbers, no ADR numbers and no external organisations** in source comments or javadoc.
+- **A refusal follows [the conventions of errors](docs/architecture/errors.md)**: a first line that stands alone, a
+  table as `explain()` prints one, then the lines to write, each alone on its row; written once in `internal/pairing`
+  and laid out by `RefusalLayout`.
 - **Markdown is wrapped at 120 columns.** Spotless runs prettier with `proseWrap: always` over every `*.md`. Pull
   request and issue bodies are the opposite: one line per paragraph. Commit messages wrap at about 72 columns.
 - **The squash subject is the release note.** JReleaser's `conventional-commits` preset reads the subject of each commit
@@ -149,6 +152,7 @@ so on the module path no application compiles against it.
 - [The optic lattice and typed paths](docs/architecture/typed-paths.md)
 - [JPA](docs/architecture/jpa.md)
 - [The Spring and Quarkus starters](docs/architecture/starters.md)
+- [Errors: how a refusal reads, and where its text is made](docs/architecture/errors.md)
 - [Native image](docs/architecture/native-image.md)
 - [Design decisions](docs/adr/README.md), one line each. When a design choice may be argued again later, write an ADR
   rather than a long comment.

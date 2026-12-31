@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -58,11 +59,12 @@ public final class ChainWording {
     final Outer outer,
     final String relative
   ) {
-    final var layout = RefusalLayout.of(
-      field + " cannot fill " + (place.isEmpty() ? "" : place + ".") + property + ": " + source + " has no " + property
-    )
-      .side(source, "has no " + property)
-      .side(target + "." + property, declared);
+    final var filled = (place.isEmpty() ? "" : place + ".") + property;
+    final var layout = RefusalLayout.of(field + " cannot fill " + filled + ": " + source + " has no " + property).field(
+      filled,
+      declared,
+      "nothing: " + source + " has no " + property
+    );
     if (top) return layout
       .write(
         "." + setWord(target, accessor) + ".from(" + RefusalLayout.UNKNOWN + ")",
@@ -423,7 +425,16 @@ public final class ChainWording {
         " does not name " +
         them;
     final var layout = RefusalLayout.of(head);
-    for (final var side : sides) layout.side(side.toArray(String[]::new));
+    // The source and the target side of one field are that field's row.
+    if (sides.size() == 2 && sides.get(0).size() == 2 && sides.get(1).size() == 2) {
+      final var read = sides.get(0);
+      final var written = sides.get(1);
+      layout.field(
+        fieldOf(written.get(0)),
+        written.get(1),
+        read.get(1).equals(written.get(1)) ? read.get(0) : read.get(0) + ", " + withArticle(read.get(1))
+      );
+    } else for (final var side : sides) layout.side(side.toArray(String[]::new));
     for (final var name : later)
       layout.side(name, "declared after " + chain + ": move it above, as " + chain + " holds it when declared");
     if (words.isEmpty()) return layout
@@ -500,6 +511,23 @@ public final class ChainWording {
     final String ignoringFrom,
     final Set<String> writtenFrom
   ) {
+    return inChainWords(field, message, at, ignoringFrom, writtenFrom, Map.of());
+  }
+
+  /**
+   * As {@link #inChainWords(String, String, TypesAt, String, Set)}, where {@code readByName} holds,
+   * for each target property the chain fills from the source property of its name, as {@code
+   * Order.total}, that source property, as {@code OrderDto::total}: a builder with no method for
+   * such a property offers the {@code ignoring} of it.
+   */
+  public static String inChainWords(
+    final String field,
+    final String message,
+    final TypesAt at,
+    final String ignoringFrom,
+    final Set<String> writtenFrom,
+    final Map<String, String> readByName
+  ) {
     final var unled = ENGINE_LEAD.matcher(message).replaceFirst("");
     final var unwritable = UNWRITABLE.matcher(unled);
     final var byName = READ_BY_NAME.matcher(unled);
@@ -514,7 +542,7 @@ public final class ChainWording {
       final var bean = simple(unwritable.group(2));
       final var setter = "set" + Character.toUpperCase(property.charAt(0)) + property.substring(1);
       return RefusalLayout.of(field + " cannot write " + property + ": " + bean + " has no " + setter)
-        .write(ignoringFrom + ".ignoring(" + byName.group(1) + ")", bean + " works it out itself")
+        .write(ignoringFrom + ".ignoring(" + byName.group(1) + ")", "leaves " + bean + "." + property + " alone")
         .write("public void " + setter + "(" + UNKNOWN + " " + property + ")", "in " + bean)
         .text();
     }
@@ -539,12 +567,27 @@ public final class ChainWording {
     final var container = containerRefusal(field, unled, at);
     if (container != null) return container;
     final var unbuilt = BUILDER_CANNOT_CARRY.matcher(unled);
-    if (unbuilt.lookingAt()) return builderCannotCarry(
-      field,
-      simple(unbuilt.group(1)),
-      simple(unbuilt.group(2)),
-      List.of(unbuilt.group(3).split(", "))
-    );
+    if (unbuilt.lookingAt()) {
+      final var read = READ_BY_NAME.matcher(unled);
+      final var missing = List.of(unbuilt.group(3).split(", "));
+      var reads = ignoringFrom != null && read.find() ? List.of(read.group(1).split(",")) : null;
+      if (ignoringFrom != null && reads == null) {
+        final var named = new ArrayList<String>(missing.size());
+        for (final var property : missing) {
+          final var from = readByName.get(simple(unbuilt.group(1)) + "." + property);
+          if (from != null) named.add(from);
+        }
+        if (named.size() == missing.size()) reads = named;
+      }
+      return builderCannotCarry(
+        field,
+        simple(unbuilt.group(1)),
+        simple(unbuilt.group(2)),
+        missing,
+        reads != null && ignorable(reads, missing, writtenFrom) ? reads : null,
+        ignoringFrom
+      );
+    }
     final var unnamedParameters = CONSTRUCTOR_PARAMETERS.matcher(unled);
     if (unnamedParameters.lookingAt()) {
       final var bean = simple(unnamedParameters.group(1));
@@ -618,8 +661,7 @@ public final class ChainWording {
         UNKNOWN +
         ">, so nothing says what it holds"
     )
-      .side(at.source() + "." + at.read(), at.sourceType())
-      .side(at.target() + "." + at.written(), at.targetType())
+      .field(filledAt(at), at.targetType(), comesFromAt(at))
       .write(
         bare + arguments + " " + (sourceRaw ? at.read() : at.written()),
         "in " + (sourceRaw ? at.source() : at.target())
@@ -667,8 +709,7 @@ public final class ChainWording {
           held +
           " is not known"
       )
-        .side(at.source() + "." + at.read(), at.sourceType())
-        .side(at.target() + "." + at.written(), at.targetType())
+        .field(filledAt(at), at.targetType(), comesFromAt(at))
         .write(
           bare +
             (arguments < 0
@@ -708,9 +749,7 @@ public final class ChainWording {
           bare +
           " keeps an order, and has no constructor that takes a Comparator"
       );
-      if (at != null) layout
-        .side(at.source() + "." + at.read(), at.sourceType())
-        .side(at.target() + "." + at.written(), at.targetType());
+      if (at != null) layout.field(filledAt(at), at.targetType(), comesFromAt(at));
       return layout
         .write(
           "public " + bare + "(Comparator<? super " + UNKNOWN + "> order)",
@@ -761,9 +800,7 @@ public final class ChainWording {
       final var setter = "set" + Character.toUpperCase(property.charAt(0)) + property.substring(1);
       final var known = at != null && at.written().equals(property);
       final var layout = RefusalLayout.of(field + " cannot write " + property + ": " + bean + " has no " + setter);
-      if (known) layout
-        .side(at.source() + "." + at.read(), at.sourceType())
-        .side(at.target() + "." + at.written(), at.targetType(), "a getter only");
+      if (known) layout.field(filledAt(at), at.targetType(), comesFromAt(at));
       return layout
         .write("public void " + setter + "(" + (known ? at.targetType() : UNKNOWN) + " " + property + ")", "in " + bean)
         .text();
@@ -825,9 +862,8 @@ public final class ChainWording {
           " is " +
           withArticle(raw + gives)
       );
-      if (at != null) layout.side(at.source() + "." + at.read(), at.sourceType());
+      if (at != null) layout.field(filledAt(at), at.targetType(), comesFromAt(at));
       return layout
-        .side(caseName, "implements " + raw + gives)
         .write(
           caseName + "<T> implements " + raw + "<T>",
           "in " + caseName + ", or " + caseName + " out of the permits"
@@ -852,8 +888,7 @@ public final class ChainWording {
         .write(UNKNOWN, "a class that is " + withArticle(declared) + ", in its place")
         .text();
       return layout
-        .side(at.source() + "." + at.read(), at.sourceType())
-        .side(at.target() + "." + at.written(), at.targetType())
+        .field(filledAt(at), at.targetType(), comesFromAt(at))
         .write(UNKNOWN + " " + at.written(), "in " + at.target() + ", a class that is " + withArticle(declared))
         .text();
     }
@@ -895,9 +930,7 @@ public final class ChainWording {
         type +
         " is not Comparable"
     );
-    if (at != null) layout
-      .side(at.source() + "." + at.read(), at.sourceType())
-      .side(at.target() + "." + at.written(), at.targetType());
+    if (at != null) layout.field(filledAt(at), at.targetType(), comesFromAt(at));
     layout.write(type + " implements Comparable<" + type + ">", "in " + type);
     final var arguments = at == null ? -1 : at.targetType().indexOf('<');
     if (arguments < 0) return layout.text();
@@ -972,15 +1005,60 @@ public final class ChainWording {
     final String builder,
     final List<String> missing
   ) {
+    return builderCannotCarry(field, bean, builder, missing, null, null);
+  }
+
+  /**
+   * As {@link #builderCannotCarry(String, String, String, List)}, where every property {@code
+   * missing} names is filled by name from the source property {@code read} names at its place, as
+   * {@code Order::total}, which {@code ignoring} may name so the target's getter is left alone;
+   * {@code ignoringFrom} is what comes before that {@code .ignoring(...)}, as {@link
+   * #inChainWords(String, String, TypesAt, String)} takes it. Either null offers no {@code
+   * ignoring}.
+   */
+  public static String builderCannotCarry(
+    final String field,
+    final String bean,
+    final String builder,
+    final List<String> missing,
+    final List<String> read,
+    final String ignoringFrom
+  ) {
     final var layout = RefusalLayout.of(
       field + " cannot build " + bean + ": its builder has no method for " + String.join(" and ", missing)
-    ).side(builder, "has no " + String.join(", ", missing));
+    );
     for (final var property : missing) {
       final var line = "public " + builder + " " + property + "(" + UNKNOWN + " " + property + ")";
       if (property.equals(missing.getFirst())) layout.write(line, "in " + builder);
       else layout.and(line, "in " + builder);
     }
+    if (read != null && ignoringFrom != null && read.size() == missing.size()) {
+      final var places = new ArrayList<String>(missing.size());
+      for (final var property : missing) places.add(bean + "." + property);
+      layout.write(
+        ignoringFrom + ".ignoring(" + String.join(", ", read) + ")",
+        "leaves " + String.join(" and ", places) + " alone"
+      );
+    }
     return layout.write(UNKNOWN, "a constructor of every property of " + bean + ", or setters").text();
+  }
+
+  /**
+   * Whether an {@code ignoring} of every source property {@code reads} names, as {@code
+   * OrderDto::total}, each filling the property of {@code missing} at its place, is taken: none of
+   * them, as {@code OrderDto.total}, is among {@code writtenFrom}, which fill a property the target
+   * can write elsewhere.
+   */
+  private static boolean ignorable(
+    final List<String> reads,
+    final List<String> missing,
+    final Set<String> writtenFrom
+  ) {
+    for (var i = 0; i < reads.size(); i++) {
+      final var read = reads.get(i);
+      if (writtenFrom.contains(read.substring(0, read.indexOf("::")) + "." + missing.get(i))) return false;
+    }
+    return true;
   }
 
   /** The source property an unwritable property is read from by name, as the engine names it. */
@@ -1046,6 +1124,24 @@ public final class ChainWording {
   }
 
   /**
+   * The field {@code at} fills, as {@code explain()} writes it: below its place, as {@code
+   * checkout.deliverOn}.
+   */
+  static String filledAt(final TypesAt at) {
+    return (at.place() == null || at.place().isEmpty() ? "" : at.place() + ".") + at.written();
+  }
+
+  /**
+   * What the field {@code at} fills comes from, as {@code explain()} says it: the source's place,
+   * and its type after it where the two sides' types differ, as {@code Shipment.shippedOn, a
+   * LocalDate}.
+   */
+  static String comesFromAt(final TypesAt at) {
+    final var place = at.source() + "." + at.read();
+    return at.sourceType().equals(at.targetType()) ? place : place + ", " + withArticle(at.sourceType());
+  }
+
+  /**
    * Where a property's two types met, for a refusal of them: the property {@code read} of the class
    * {@code source}, read by its method {@code reader} and declared as {@code sourceType}, written
    * as the property {@code written} of {@code target}, which the chain names by {@code writer} and
@@ -1097,7 +1193,7 @@ public final class ChainWording {
     final var unknown = RefusalLayout.UNKNOWN;
     final var layout = RefusalLayout.of(head);
     if (at == null) return layout.write(".set(" + unknown + ").from(" + unknown + ", " + unknown + ")", note);
-    layout.side(at.source() + "." + at.read(), at.sourceType()).side(at.target() + "." + at.written(), at.targetType());
+    layout.field(filledAt(at), at.targetType(), comesFromAt(at));
     final var written = step == null || at.element() ? unknown : step;
     final var line =
       "." + setWord(at.target(), at.writer()) + ".from(" + at.source() + "::" + at.reader() + ", " + written + ")";
@@ -1198,6 +1294,25 @@ public final class ChainWording {
   }
 
   /**
+   * {@code names}, each with its article, the last after {@code or}, as {@code a Card or a PayPal}.
+   */
+  private static String orOf(final List<String> names) {
+    final var each = new ArrayList<String>(names.size());
+    for (final var name : names) each.add(withArticle(name));
+    if (each.size() == 1) return each.getFirst();
+    return String.join(", ", each.subList(0, each.size() - 1)) + " or " + each.getLast();
+  }
+
+  /**
+   * The field a place names, as {@code explain()} writes it: {@code items} of {@code Order.items};
+   * a place led by no class is the field already.
+   */
+  private static String fieldOf(final String place) {
+    final var dot = place.indexOf('.');
+    return dot > 0 && Character.isUpperCase(place.charAt(0)) ? place.substring(dot + 1) : place;
+  }
+
+  /**
    * The sealed interface {@code sealed}, whose cases are {@code cases}, converted by the chain
    * {@code field} into the class {@code target}, whose properties are {@code properties}: one class
    * holds no case of its own, so a method of the reader's switches on the cases, or the class
@@ -1215,8 +1330,7 @@ public final class ChainWording {
     return RefusalLayout.of(
       field + " cannot map " + sealed + ": it is a sealed interface, and " + target + " is one class"
     )
-      .side(sealed, String.join(", ", cases))
-      .side(target, String.join(", ", properties))
+      .field("all", target, sealed + ", which is " + orOf(cases))
       .write(
         "static " + target + " " + method + "(" + sealed + " " + parameter + ")",
         "a method of yours that switches on " +
@@ -1279,8 +1393,7 @@ public final class ChainWording {
         written +
         ": telescope builds no class of the JDK from the properties of another"
     )
-      .side(source + "." + read, sourceType)
-      .side(owner + "." + written, type)
+      .field(written, type, source + "." + read + ", " + withArticle(sourceType))
       .write(
         step,
         top
@@ -1415,7 +1528,9 @@ public final class ChainWording {
   ) {
     final var layout = RefusalLayout.of(field + " fills " + property + " twice");
     for (final var kind : kinds) {
-      layout.side(
+      layout.field(
+        property,
+        null,
         kind.equals("each")
           ? ".each(" + target + "::" + accessor + ", " + UNKNOWN + ")"
           : "." + setWord(target, accessor) + "." + kind + "(" + UNKNOWN + ")"
@@ -1440,11 +1555,7 @@ public final class ChainWording {
     final var open = declared == null ? -1 : declared.indexOf('<');
     final var single = open > 0 && !declared.substring(open).contains(",");
     return RefusalLayout.of(field + " cannot fill " + property + ": " + source + " has no " + property)
-      .side(source, "has no " + property)
-      .side(
-        target + "." + property,
-        (declared == null ? "" : declared + ", ") + "filled by each(" + UNKNOWN + ", " + UNKNOWN + ")"
-      )
+      .field(property, declared, "nothing: " + source + " has no " + property)
       .write((single ? declared.substring(0, open) + "<" + taken + ">" : UNKNOWN) + " " + property, "in " + source)
       .text();
   }
@@ -1522,8 +1633,7 @@ public final class ChainWording {
           ? "the two maps have keys of different classes"
           : read + " is " + withArticle(kindOf(gives)) + ", and " + written + " is " + withArticle(kindOf(holds)))
     )
-      .side(read, gives)
-      .side(written, holds)
+      .field(fieldOf(written), holds, read + ", " + withArticle(gives))
       .write(UNKNOWN, kinds ? "one class of keys on both sides" : "a list or a set on both sides, or a map on both")
       .text();
   }
@@ -1554,9 +1664,7 @@ public final class ChainWording {
         " for " +
         read +
         ": its elements are of no class of their own, and a mapper takes a class of yours"
-    )
-      .side(read, gives)
-      .side(written, holds);
+    ).field(fieldOf(written), holds, read + ", " + withArticle(gives));
     if (line == null) return layout.write(UNKNOWN, "a class for the elements of both").text();
     return layout.write(line, "one lambda that makes the whole list").text();
   }
@@ -1589,8 +1697,6 @@ public final class ChainWording {
         " is " +
         ApplyWording.article(holds)
     )
-      .side(place, holds)
-      .side(made, madeAs)
       .write(UNKNOWN, "a mapper that makes " + ApplyWording.article(holds))
       .text();
   }
@@ -1621,7 +1727,7 @@ public final class ChainWording {
         made +
         " cannot say that it gives " +
         withArticle(holds)
-    ).side(place, holds);
+    );
     return (
       step == null
         ? layout.write(UNKNOWN, "the same type arguments on both sides, or a mapper of a class that is not generic")
@@ -1660,8 +1766,7 @@ public final class ChainWording {
         " holds one " +
         holds
     )
-      .side(read, gives)
-      .side(place, holds)
+      .field(fieldOf(place), holds, read + ", " + ApplyWording.article(gives))
       .write(line, optional ? "the mapper of the value, null where it is empty" : "a lambda that picks the one value");
     if (container != null) layout.write(container, "in " + target);
     return layout.text();
@@ -1695,7 +1800,6 @@ public final class ChainWording {
         made +
         " the mapper makes"
     )
-      .side(owner + "." + property, variable)
       .write(made + " " + property, "in " + owner)
       .text();
   }
@@ -1727,7 +1831,6 @@ public final class ChainWording {
         " is " +
         ApplyWording.article(type)
     )
-      .side(owner + "." + property, type)
       .write(".from(" + UNKNOWN + ", " + UNKNOWN + ")", "a mapper that " + verb + " " + ApplyWording.article(type))
       .text();
   }
@@ -1762,7 +1865,6 @@ public final class ChainWording {
         " is " +
         ApplyWording.article(type)
     )
-      .side(owner + "." + property, type)
       .write(
         "." + word + "(" + UNKNOWN + ", " + UNKNOWN + ")",
         "a mapper that " + verb + " what " + owner + "." + property + " holds"
@@ -1777,7 +1879,6 @@ public final class ChainWording {
    */
   public static String lambdaTyped(final String field, final String word, final String source) {
     return RefusalLayout.of(field + " cannot read the lambda for " + filledBy(word) + ": its parameter has a type")
-      .side("." + word)
       .write(
         "." + word.replace(".from(...)", ".from(" + parameterOf(source) + " -> " + UNKNOWN + ")"),
         "the parameter without its type"
@@ -1858,7 +1959,6 @@ public final class ChainWording {
     final String note
   ) {
     return RefusalLayout.of(field + " cannot read the lambda for " + property + ": it has a block body")
-      .side(word)
       .write(write, note)
       .text();
   }
@@ -2013,7 +2113,7 @@ public final class ChainWording {
     final String declaration,
     final String note
   ) {
-    return RefusalLayout.of(field + " cannot call " + method + ": " + why).side(word).write(declaration, note).text();
+    return RefusalLayout.of(field + " cannot call " + method + ": " + why).write(declaration, note).text();
   }
 
   /**
@@ -2266,8 +2366,6 @@ public final class ChainWording {
         " are " +
         from
     )
-      .side(source + "." + property, "keyed by " + from)
-      .side(target + "." + property, "keyed by " + to)
       .write(
         ".set(" + UNKNOWN + ").from(" + UNKNOWN + ", " + UNKNOWN + ")",
         "a static method of yours that takes the map and gives one keyed by " + to
@@ -2515,7 +2613,6 @@ public final class ChainWording {
         self +
         " is built"
     )
-      .side("." + word.replace("...", named))
       .write(named + " above " + self, "in " + owner)
       .text();
   }
@@ -2548,7 +2645,6 @@ public final class ChainWording {
         " is " +
         ApplyWording.article(holds)
     )
-      .side("." + word)
       .write(offer.line(), offer.note())
       .write("." + from + "s -> " + UNKNOWN + ")", "a lambda, which Java checks against the " + holds)
       .text();
@@ -2581,7 +2677,6 @@ public final class ChainWording {
         " is " +
         ApplyWording.article(holds)
     )
-      .side("." + word)
       .write(proposal.line(), proposal.note())
       .text();
   }
@@ -2674,7 +2769,7 @@ public final class ChainWording {
     final var layout = RefusalLayout.of(
       field + " does not use " + listed(names) + ": mapStrict(...) uses everything of " + source
     );
-    for (final var place : unread) layout.side(place, "not used");
+    for (var i = 0; i < unread.size(); i++) layout.side(i == 0 ? "NOT USED" : "", unread.get(i));
     return layout.write("." + excepts(accessors), "not used, on purpose").text();
   }
 
@@ -2935,7 +3030,6 @@ public final class ChainWording {
         ", and is handed " +
         withArticle(given)
     )
-      .side(word)
       .write(write, note)
       .text();
   }
@@ -2970,7 +3064,7 @@ public final class ChainWording {
         " is " +
         withArticle(type) +
         ", and a step is a method reference"
-    ).side(word);
+    );
     if (lambda != null) layout.write(lambda, "one lambda that takes " + withArticle(source));
     return layout.write(reference, "a method reference in place of " + name).text();
   }
@@ -3007,7 +3101,6 @@ public final class ChainWording {
         " maps " +
         withArticle(source)
     )
-      .side(word)
       .write(
         head + ".fromService(" + service + "::" + UNKNOWN + ")",
         "a method of " + service + " that takes " + withArticle(source)
@@ -3164,7 +3257,7 @@ public final class ChainWording {
         " reads " +
         withArticle(target) +
         ", the class the mapper fills"
-    ).side(word);
+    );
     return write != null ? layout.write(write, "").text() : layout.write(writeUnsure, "a method of " + source).text();
   }
 
@@ -3200,8 +3293,7 @@ public final class ChainWording {
     final String type
   ) {
     return RefusalLayout.of(field + " cannot use " + written + " for " + property + ": it is " + withArticle(type))
-      .side(target + "." + property, type)
-      .side(written, given)
+      .field(property, type, written + ", " + withArticle(given))
       .write(".orElse(" + UNKNOWN + ")", withArticle(type))
       .text();
   }

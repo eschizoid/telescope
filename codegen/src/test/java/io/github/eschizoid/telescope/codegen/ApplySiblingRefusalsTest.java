@@ -156,11 +156,12 @@ class ApplySiblingRefusalsTest {
       """
       Mappers.SETTINGS could not change the Settings: 5 values are wrong
 
-          devices[0].id  unknown
-          devices[1].id  unknown
-          zone           not a time zone
-          volume         not a number
-          the value      no such plan
+        FIELD          REASON
+        devices[0].id  unknown
+        devices[1].id  unknown
+        zone           not a time zone
+        volume         not a number
+        (the whole)    no such plan
       devices[0].id = unknown
       devices[1].id = unknown
       zone = not a time zone

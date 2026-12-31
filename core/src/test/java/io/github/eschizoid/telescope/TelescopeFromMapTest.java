@@ -377,7 +377,7 @@ class TelescopeFromMapTest {
       refusal.getMessage().startsWith("Telescope.fromMap(Concrete.class) cannot read tags"),
       refusal::getMessage
     );
-    assertTrue(refusal.getMessage().contains("Write  List<String> tags"), refusal::getMessage);
+    assertTrue(refusal.getMessage().contains("WRITE  List<String> tags"), refusal::getMessage);
   }
 
   public record Plain(String city) {}

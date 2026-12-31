@@ -372,14 +372,15 @@ class ApplyProblemsTest {
       """
       Mappers.ORDER could not change the Order: 8 values are wrong
 
-          note            not a note
-          quantity        missing
-          address.floor   missing
-          lines[1].id     unknown
-          lines[3].id     sent twice, also as lines[2].id
-          lines[0].qty    missing
-          pets[rex].legs  missing
-          pets[tom].legs  missing | field null
+        FIELD           REASON
+        note            not a note
+        quantity        missing
+        address.floor   missing
+        lines[1].id     unknown
+        lines[3].id     sent twice, also as lines[2].id
+        lines[0].qty    missing
+        pets[rex].legs  missing
+        pets[tom].legs  missing | field null
       note = not a note
       quantity = missing
       address.floor = missing
@@ -424,8 +425,9 @@ class ApplyProblemsTest {
       """
       Mappers.ORDER could not change the Order: 2 values are wrong
 
-          note      not a note
-          quantity  missing | field null
+        FIELD     REASON
+        note      not a note
+        quantity  missing | field null
       note = not a note
       quantity = missing
       asked 1, unchanged true""",

@@ -166,8 +166,10 @@ class MapReferenceRefusalTest {
       """
       Mappers.M cannot find the Customer for Order.customer: Sent.customer is a String, and Customer.id is a Long
 
-          Write  Long customer                                     in Sent
-          or     .set(Order::getCustomer).from(Sent::customer, …)  a method of yours that gives the Customer""",
+        WRITE  Long customer
+               in Sent
+        OR     .set(Order::getCustomer).from(Sent::customer, …)
+               a method of yours that gives the Customer""",
       refused(
         "Mapper<Sent, Order> M = map(Sent.class).to(Order.class);",
         "public record Sent(String customer, String note) {}"
@@ -180,10 +182,10 @@ class MapReferenceRefusalTest {
   void wrongTypeThroughFrom() {
     assertEquals(
       """
-      Mappers.M cannot find the Customer for Order.customer: set(Order::getCustomer).from(Sent::name) is a String, and \
-      Customer.id is a Long
+      Mappers.M cannot find the Customer for Order.customer: set(Order::getCustomer).from(Sent::name) is a String, and Customer.id is a Long
 
-          Write  …  a step that gives the Long id of the Customer""",
+        WRITE  …
+               a step that gives the Long id of the Customer""",
       refused(
         "Mapper<Sent, Order> M = map(Sent.class).to(Order.class).set(Order::getCustomer).from(Sent::name);",
         "public record Sent(String name, String note) {}"
@@ -199,7 +201,8 @@ class MapReferenceRefusalTest {
         """
         Mappers.M: Sent.id is not written into Order.id, which the persistence mapping fills
 
-            Write  .set(Order::getId).from(Sent::id)  writes it"""
+          WRITE  .set(Order::getId).from(Sent::id)
+                 writes it"""
       ),
       notes(
         "Mapper<Sent, Order> M = map(Sent.class).to(Order.class);",
@@ -238,10 +241,11 @@ class MapReferenceRefusalTest {
       """
       Mappers.M cannot let Mappers.LINE write Line.ord: each(Ord::getLines, Mappers.LINE) points each Line at its Ord
 
-          SentLine.ord  sent
+        SentLine.ord  sent
 
-          Write  take ord out of SentLine
-          or     .ignoring(SentLine::ord)  in Mappers.LINE""",
+        WRITE  take ord out of SentLine
+        OR     .ignoring(SentLine::ord)
+               in Mappers.LINE""",
       refused(
         "Updater<SentLine, Line> LINE = apply(SentLine.class).to(Line.class).matching(Line::getId);\n" +
           "  Updater<Sent, Ord> M = apply(Sent.class).to(Ord.class).each(Ord::getLines, LINE);",
@@ -266,9 +270,9 @@ class MapReferenceRefusalTest {
       """
       Mappers.M cannot let Mappers.LINE write Line.ord: each(Ord::getLines, Mappers.LINE) points each Line at its Ord
 
-          SentLine.ord  sent
+        SentLine.ord  sent
 
-          Write  take ord out of SentLine""",
+        WRITE  take ord out of SentLine""",
       refused(
         "Mapper<SentLine, Line> LINE = map(SentLine.class).to(Line.class);\n" +
           "  Mapper<Sent, Ord> M = map(Sent.class).to(Ord.class).each(Ord::getLines, LINE);",

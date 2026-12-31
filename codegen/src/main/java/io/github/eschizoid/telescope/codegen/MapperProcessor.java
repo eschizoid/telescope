@@ -9151,13 +9151,23 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
           // writes is refused: building without it would drop the value.
           if (method == null && !written.contains(f.name())) continue;
           if (method == null) {
+            final var ignoring = ignoringNow();
+            final var sentRead = to == pairTarget && readByName != null ? readByName.get(f.name()) : null;
+            final var byName =
+              sentRead == null ||
+              ignoring == null ||
+              ignoring.writtenFrom().contains(sentRead.substring(0, sentRead.indexOf("::")) + "." + f.name())
+                ? null
+                : sentRead;
             error(
               annotationSite,
               ChainWording.builderCannotCarry(
                 chainLabel(),
                 to.getSimpleName().toString(),
                 builderType.getSimpleName().toString(),
-                List.of(f.name())
+                List.of(f.name()),
+                byName == null ? null : List.of(byName),
+                ignoring == null ? null : ignoring.from()
               )
             );
             return null;

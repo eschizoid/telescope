@@ -108,12 +108,11 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot use OrderChanges.version: Order has no version
 
-          OrderChanges.version  Long
-          Order                 has no version
-
-          Write  Long version                      in Order, with its setter
-          or     .ignoring(OrderChanges::version)  read in your service
-          or     take version out of OrderChanges""",
+        WRITE  Long version
+               in Order, with its setter
+        OR     .ignoring(OrderChanges::version)
+               read in your service
+        OR     take version out of OrderChanges""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getId);",
         ORDER,
@@ -129,9 +128,11 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot write total: Order has no setTotal
 
-          Write  .ignoring(OrderChanges::total)      Order works it out itself
-          or     public void setTotal(String total)  in Order
-          or     take total out of OrderChanges""",
+        WRITE  .ignoring(OrderChanges::total)
+               leaves Order.total alone
+        OR     public void setTotal(String total)
+               in Order
+        OR     take total out of OrderChanges""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
           ".protect(Order::getId, Order::getGiftNote);",
@@ -148,8 +149,10 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot change a Point: it is a record
 
-          Write  …                                        a class with a setter for each property it changes, in place of Point
-          or     map(PointChanges.class).to(Point.class)  a new one""",
+        WRITE  …
+               a class with a setter for each property it changes, in place of Point
+        OR     map(PointChanges.class).to(Point.class)
+               a new one""",
       refused(
         "Updater<PointChanges, Point> M = apply(PointChanges.class).to(Point.class);",
         "public record Point(int x) {}",
@@ -165,10 +168,10 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot both set and protect note
 
-          .set(Order::getNote).to(…)
-          .protect(Order::getNote)
-
-          Write  one of the two""",
+        WRITE  take .protect(Order::getNote) out
+               a change may then write the note
+        OR     take .set(Order::getNote).to(…) out
+               no change writes it""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).set(Order::getNote)" +
           ".to(\"x\").protect(Order::getNote, Order::getId, Order::getGiftNote);",
@@ -185,10 +188,10 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot both set and protect note
 
-          .set(Order::getNote).from(OrderChanges::note, …)
-          .protect(Order::getNote)
-
-          Write  one of the two""",
+        WRITE  take .protect(Order::getNote) out
+               a change may then write the note
+        OR     take .set(Order::getNote).from(OrderChanges::note, …) out
+               no change writes it""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).set(Order::getNote)" +
           ".from(OrderChanges::note, String::trim).protect(Order::getNote, Order::getId, Order::getGiftNote);",
@@ -223,9 +226,12 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot make a new Order: nothing sets its giftNote or total
 
-          Write  take .matching(Order::getId) out               the updater then only changes an Order you hold
-          or     .protect(Order::getGiftNote, Order::getTotal)  leaves each as new Order() makes it
-          or     .setOnce(Order::…).fromService(…)              for each one a new Order needs""",
+        WRITE  take .matching(Order::getId) out
+               the updater then only changes an Order you hold
+        OR     .protect(Order::getGiftNote, Order::getTotal)
+               leaves each as new Order() makes it
+        OR     .setOnce(Order::…).fromService(…)
+               for each one a new Order needs""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
         order,
@@ -258,10 +264,8 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot match by Order::getId: it compares a Long with OrderChanges.id, a Boolean
 
-          Order::getId     Long
-          OrderChanges.id  Boolean
-
-          Write  .matching(Order::getId).from(…)  a sent key of one type with it""",
+        WRITE  .matching(Order::getId).from(…)
+               a sent key of one type with it""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId)" +
           ".protect(Order::getNote, Order::getGiftNote);",
@@ -306,11 +310,12 @@ class ApplyRefusalTest {
       ".setOnce(Order::getSpot).from(OrderChanges::spot);";
     assertEquals(
       """
-      Mappers.M cannot tell whether a spot sent for a held Order is the one it has: setOnce(Order::getSpot) refuses \
-      another value, and Point has no equals
+      Mappers.M cannot tell whether a spot sent for a held Order is the one it has: setOnce(Order::getSpot) refuses another value, and Point has no equals
 
-          Write  public boolean equals(Object other)      and hashCode(), in Point; or make Point a record
-          or     .setOnce(Order::getSpot).fromService(…)  a method of a service of yours""",
+        WRITE  public boolean equals(Object other)
+               and hashCode(), in Point; or make Point a record
+        OR     .setOnce(Order::getSpot).fromService(…)
+               a method of a service of yours""",
       refused(
         mapper,
         order,
@@ -344,12 +349,15 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot make a new Order: nothing sets its giftNote
 
-          OrderChanges    has no giftNote
-          Order.giftNote  String
+        FIELD     TYPE    CHANGED BY
+        giftNote  String  nothing: OrderChanges has no giftNote
 
-          Write  .setOnce(Order::getGiftNote).fromService(…)  a method of a service of yours
-          or     .setOnce(Order::getGiftNote).to(…)           a fixed value
-          or     .protect(Order::getGiftNote)                 leaves it as new Order() makes it""",
+        WRITE  .setOnce(Order::getGiftNote).fromService(…)
+               a method of a service of yours
+        OR     .setOnce(Order::getGiftNote).to(…)
+               a fixed value
+        OR     .protect(Order::getGiftNote)
+               leaves it as new Order() makes it""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
         ORDER,
@@ -378,11 +386,13 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot make a new Order: nothing sets its giftNote
 
-          OrderChanges    has no giftNote
-          Order.giftNote  String
+        FIELD     TYPE    CHANGED BY
+        giftNote  String  nothing: OrderChanges has no giftNote
 
-          Write  .setOnce(Order::getGiftNote).fromService(…)  a method of a service of yours
-          or     .setOnce(Order::getGiftNote).to(…)           a fixed value""",
+        WRITE  .setOnce(Order::getGiftNote).fromService(…)
+               a method of a service of yours
+        OR     .setOnce(Order::getGiftNote).to(…)
+               a fixed value""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
         ORDER.replace("private Long id;", "private Long id; public Order(Long id) { this.id = id; }"),
@@ -406,9 +416,10 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot use OrderChanges.note: protect(Order::getNote) says no change writes it
 
-          Write  .ignoring(OrderChanges::note)  nothing reads it
-          or     take note out of OrderChanges
-          or     take it out of protect""",
+        WRITE  .ignoring(OrderChanges::note)
+               nothing reads it
+        OR     take note out of OrderChanges
+        OR     take it out of protect""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getNote);",
         ORDER,
@@ -424,9 +435,10 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot write .set(Order::getGiftNote).to(null): it would clear the property on every change
 
-          Write  take .set(Order::getGiftNote).to(null) out  a property no line names is left as it is
+        WRITE  take .set(Order::getGiftNote).to(null) out
+               a property no line names is left as it is
 
-          To clear it in one change, call order.setGiftNote(null) in your service.""",
+        To clear it in one change, call order.setGiftNote(null) in your service.""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).set(Order::getGiftNote)" +
           ".to(null);",
@@ -443,16 +455,16 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot tell whether OrderChanges.count was sent: an int left out arrives as 0
 
-          Write  Integer count  in place of int count
+        WRITE  Integer count
+               in place of int count
 
       Mappers.M cannot use OrderChanges.count: Order has no count
 
-          OrderChanges.count  int
-          Order               has no count
-
-          Write  int count                       in Order, with its setter
-          or     .ignoring(OrderChanges::count)  read in your service
-          or     take count out of OrderChanges""",
+        WRITE  int count
+               in Order, with its setter
+        OR     .ignoring(OrderChanges::count)
+               read in your service
+        OR     take count out of OrderChanges""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getId);",
         ORDER,
@@ -484,8 +496,8 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot ignore OrderChanges.note: it is read by name into Order.note
 
-          Write  take OrderChanges::note out of ignoring(...)
-          or     take it out of what is sent""",
+        WRITE  take OrderChanges::note out of ignoring(...)
+        OR     take it out of what is sent""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
           ".protect(Order::getId, Order::getGiftNote).ignoring(OrderChanges::note);",
@@ -497,7 +509,8 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot ignore Point.x: OrderChanges does not reach Point
 
-          Write  .ignoring(OrderChanges::…)  a property of OrderChanges or of a class it holds""",
+        WRITE  .ignoring(OrderChanges::…)
+               a property of OrderChanges or of a class it holds""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
           ".protect(Order::getId, Order::getGiftNote).ignoring(Point::x);",

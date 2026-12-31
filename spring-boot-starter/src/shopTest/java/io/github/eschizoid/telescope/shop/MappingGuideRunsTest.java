@@ -161,7 +161,7 @@ class MappingGuideRunsTest {
       .hasMessage(
         "map(Counted.class).to(Picking.class) could not make a Picking: quantity is missing\n" +
           "\n" +
-          "    check(value), in place of map(value), gives every problem at once, each with its place"
+          "  check(value), in place of map(value), gives every problem at once, each with its place"
       );
     final Mapper<Counted, Picking> defaulted = map(Counted.class)
       .to(Picking.class)
@@ -173,7 +173,7 @@ class MappingGuideRunsTest {
     assertThatThrownBy(() -> map(Typed.class).to(Picking.class).map(new Typed("BAG-04", "three"))).hasMessage(
       "map(Typed.class).to(Picking.class) could not make a Picking: quantity is not a number\n" +
         "\n" +
-        "    check(value), in place of map(value), gives every problem at once, each with its place"
+        "  check(value), in place of map(value), gives every problem at once, each with its place"
     );
   }
 }

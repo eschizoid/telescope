@@ -128,10 +128,10 @@ class ChainFieldBeansTest {
         assertNotNull(failure);
         assertEquals(
           """
-          The bean ShopMappers.PRICED cannot be made: set(Priced::price).fromService(Catalog::price) of the mapper \
-          cf.ShopMappers.PRICED calls a Catalog, and the container holds no bean of cf.Catalog
+          The bean ShopMappers.PRICED cannot be made: set(Priced::price).fromService(Catalog::price) of the mapper cf.ShopMappers.PRICED calls a Catalog, and the container holds no bean of cf.Catalog
 
-              Write  a bean of cf.Catalog  in the application: a class the container finds, or a method that makes one""",
+            WRITE  a bean of cf.Catalog
+                   in the application: a class the container finds, or a method that makes one""",
           rootMessage(failure)
         );
       });
@@ -147,12 +147,12 @@ class ChainFieldBeansTest {
         assertNotNull(failure);
         assertEquals(
           """
-          The bean ShopMappers.PRICED cannot be made: set(Priced::price).fromService(Catalog::price) of the mapper \
-          cf.ShopMappers.PRICED calls one Catalog, and the container holds 2 beans of cf.Catalog, catalog and spare, and \
-          marks none as the one to use
+          The bean ShopMappers.PRICED cannot be made: set(Priced::price).fromService(Catalog::price) of the mapper cf.ShopMappers.PRICED calls one Catalog, and the container holds 2 beans of cf.Catalog, catalog and spare, and marks none as the one to use
 
-              Write  @Primary                on the one to use
-              or     one bean of cf.Catalog  keep one, and take the others out""",
+            WRITE  @Primary
+                   on the one to use
+            OR     one bean of cf.Catalog
+                   keep one, and take the others out""",
           rootMessage(failure)
         );
       });

@@ -68,10 +68,10 @@ class WriteLinesCompileTest {
       if (cells.length < 2) continue;
       final var code = cells[1];
       switch (cells[0]) {
-        case "Write", "or" -> {
+        case "WRITE", "OR" -> {
           if (code.startsWith(".") && !code.contains("…")) lines.add(new Line(code, null));
         }
-        case "with" -> {
+        case "WITH" -> {
           if (!lines.isEmpty() && lines.getLast().with() == null && !code.contains("…")) {
             lines.set(lines.size() - 1, new Line(lines.getLast().code(), code));
           }

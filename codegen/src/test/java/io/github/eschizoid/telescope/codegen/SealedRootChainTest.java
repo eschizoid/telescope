@@ -197,19 +197,15 @@ class SealedRootChainTest {
    * own.
    */
   private static String caseMappedElsewhere(final String card) {
-    final var write = "case Card card -> " + card + ".map(card);";
-    final var take = "take the set(...) lines out of " + card;
-    final var width = Math.max(write.length(), take.length());
     return (
       "Mappers.VIEW cannot map Card: it would match Card to CardView by name and never use " +
       card +
-      "\n\n    Write  " +
-      write +
-      " ".repeat(width - write.length() + 2) +
-      "in a method of yours that switches on Payment, used in place of VIEW\n    or     " +
-      take +
-      " ".repeat(width - take.length() + 2) +
-      "VIEW then maps Card by name"
+      "\n\n  WRITE  case Card card -> " +
+      card +
+      ".map(card);\n         in a method of yours that switches on Payment, used in place of VIEW\n  OR     " +
+      "take the set(...) lines out of " +
+      card +
+      "\n         VIEW then maps Card by name"
     );
   }
 
@@ -221,12 +217,13 @@ class SealedRootChainTest {
     assertEquals(
       "REFUSED Mappers.VIEW cannot choose a case for Card: it has every property of CardView and of VoucherView\n" +
         "\n" +
-        "    Card         number, holder\n" +
-        "    CardView     number, holder\n" +
-        "    VoucherView  no properties\n" +
+        "  Card         number, holder\n" +
+        "  CardView     number, holder\n" +
+        "  VoucherView  no properties\n" +
         "\n" +
-        "    Write  static PaymentView paymentView(Payment payment)  a method of yours that switches on Payment, named in from(…)\n" +
-        "    or     a property in VoucherView that Card lacks",
+        "  WRITE  static PaymentView paymentView(Payment payment)\n" +
+        "         a method of yours that switches on Payment, named in from(…)\n" +
+        "  OR     a property in VoucherView that Card lacks",
       both(
         model(
           MAPPER,
@@ -261,12 +258,13 @@ class SealedRootChainTest {
     assertEquals(
       "REFUSED Mappers.VIEW cannot choose a case for Card: it has every property of CardView and of NoneView\n" +
         "\n" +
-        "    Card      number, holder\n" +
-        "    CardView  number, holder\n" +
-        "    NoneView  no properties\n" +
+        "  Card      number, holder\n" +
+        "  CardView  number, holder\n" +
+        "  NoneView  no properties\n" +
         "\n" +
-        "    Write  static PaymentView paymentView(Payment payment)  a method of yours that switches on Payment, named in from(…)\n" +
-        "    or     a property in NoneView that Card lacks",
+        "  WRITE  static PaymentView paymentView(Payment payment)\n" +
+        "         a method of yours that switches on Payment, named in from(…)\n" +
+        "  OR     a property in NoneView that Card lacks",
       both(
         model(
           MAPPER,
@@ -334,7 +332,9 @@ class SealedRootChainTest {
   @DisplayName("a word on a sealed root naming a method no getter reads is refused, on both paths alike")
   void wordOnASharedProperty() {
     assertEquals(
-      "REFUSED Mappers.VIEW cannot set ref: it is no property of PaymentView\n\n    PaymentView  has no properties",
+      "REFUSED Mappers.VIEW cannot set ref: it is no property of PaymentView\n" +
+        "\n" +
+        "  PaymentView  has no properties",
       both(
         model(
           "  static final Mapper<Payment, PaymentView> VIEW = map(Payment.class).to(PaymentView.class)\n" +
@@ -362,11 +362,12 @@ class SealedRootChainTest {
   )
   void caseMappedWithWords() {
     assertEquals(
-      "REFUSED " +
-        "Mappers.VIEW cannot map Card: it would match Card to CardView by name and never use Mappers.CARD\n" +
+      "REFUSED Mappers.VIEW cannot map Card: it would match Card to CardView by name and never use Mappers.CARD\n" +
         "\n" +
-        "    Write  case Card card -> Mappers.CARD.map(card);    in a method of yours that switches on Payment, used in place of VIEW\n" +
-        "    or     take the set(...) lines out of Mappers.CARD  VIEW then maps Card by name",
+        "  WRITE  case Card card -> Mappers.CARD.map(card);\n" +
+        "         in a method of yours that switches on Payment, used in place of VIEW\n" +
+        "  OR     take the set(...) lines out of Mappers.CARD\n" +
+        "         VIEW then maps Card by name",
       both(
         model(
           "  static final Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class)\n" +
@@ -410,11 +411,12 @@ class SealedRootChainTest {
   @DisplayName("a case a mapper of the chain's superclass maps with words is refused on both paths")
   void caseMappedInASuperclass() {
     assertEquals(
-      "REFUSED " +
-        "Mappers.VIEW cannot map Card: it would match Card to CardView by name and never use CardMappers.CARD\n" +
+      "REFUSED Mappers.VIEW cannot map Card: it would match Card to CardView by name and never use CardMappers.CARD\n" +
         "\n" +
-        "    Write  case Card card -> CardMappers.CARD.map(card);    in a method of yours that switches on Payment, used in place of VIEW\n" +
-        "    or     take the set(...) lines out of CardMappers.CARD  VIEW then maps Card by name",
+        "  WRITE  case Card card -> CardMappers.CARD.map(card);\n" +
+        "         in a method of yours that switches on Payment, used in place of VIEW\n" +
+        "  OR     take the set(...) lines out of CardMappers.CARD\n" +
+        "         VIEW then maps Card by name",
       both(
         model(
           "public final class Mappers extends CardMappers {\n  private Mappers() {}\n\n" + MAPPER + "\n}\n",

@@ -214,9 +214,8 @@ class MappingHowToTest {
     final var birthDate =
       "Birthdays.PERSON cannot fill birthDate: Row::born gives a String, and birthDate is a LocalDate\n" +
       "\n" +
-      "    .set(Person::birthDate).from(Row::born)\n" +
-      "\n" +
-      "    Write  .set(Person::birthDate).from(Row::born, LocalDate::parse)  parses it";
+      "  WRITE  .set(Person::birthDate).from(Row::born, LocalDate::parse)\n" +
+      "         parses it";
     assertEquals(List.of(birthDate), errors);
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), birthday());
     assertTrue(plain.success(), () -> "compiles without the processor: " + plain.errorMessages());
@@ -311,8 +310,8 @@ class MappingHowToTest {
     final var refusal = """
       Messages.MESSAGE cannot fill id and count: Event is an interface, whose properties are not matched by name
 
-          Write  .set(Message::id).from(Event::id)
-          and    .set(Message::count).from(Event::count)""";
+        WRITE  .set(Message::id).from(Event::id)
+        AND    .set(Message::count).from(Event::count)""";
     final var bare = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), events(""));
     assertFalse(bare.success());
     assertTrue(
@@ -368,16 +367,18 @@ class MappingHowToTest {
     assertEquals(
       List.of(
         """
-        Shop.RECEIPT cannot choose how to fill items: Warehouse.LINE and Returns.LINE also map Item to Line, and \
-        RECEIPT does not name them
+        Shop.RECEIPT cannot choose how to fill items: Warehouse.LINE and Returns.LINE also map Item to Line, and RECEIPT does not name them
 
-            Order.items    List<Item>
-            Receipt.items  List<Line>
+          FIELD  TYPE        COMES FROM
+          items  List<Line>  Order.items, a List<Item>
 
-            Write  .each(Receipt::items, Warehouse.LINE)                     through Warehouse.LINE
-            or     .each(Receipt::items, Returns.LINE)                       through Returns.LINE
-            or     .each(Receipt::items, LINE)                               a second mapper that only matches names
-            with   Mapper<Item, Line> LINE = map(Item.class).to(Line.class)"""
+          WRITE  .each(Receipt::items, Warehouse.LINE)
+                 through Warehouse.LINE
+          OR     .each(Receipt::items, Returns.LINE)
+                 through Returns.LINE
+          OR     .each(Receipt::items, LINE)
+                 a second mapper that only matches names
+          WITH   Mapper<Item, Line> LINE = map(Item.class).to(Line.class)"""
       ),
       refused
         .diagnostics()

@@ -104,7 +104,7 @@ final class FromMap {
     final var accessor = target.isRecord() ? name : Applying.FACTS.accessor(target, name);
     final var layout = RefusalLayout.of(
       "Telescope.fromMap(" + owner + ".class) cannot read " + name + ": " + reason
-    ).side(owner + "." + name, typeText(declared));
+    ).field(name, typeText(declared), "the value of \"" + name + "\"");
     if (refusal.kind() == MapValueTypes.Kind.NO_BINDER) layout.write(
       "@FromMap",
       "on " + atName + ", compiled with telescope-codegen"
