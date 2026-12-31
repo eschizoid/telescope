@@ -290,22 +290,33 @@ final class ApplyEmitter {
 
   private void analyse(final ApplyWords words, final VariableElement field, final Set<String> applyFields) {
     final var read = words.read(field, applyFields);
-    if (read.error() != null) {
-      error(field, read.error());
-      return;
+    // Each refused word is reported on its own; the checks of the whole updater then run over the
+    // other words where what the refused ones write and read is known.
+    final var mistaken = !read.errors().isEmpty();
+    for (final var mistake : read.errors()) {
+      if (mistake.at() == null) error(field, mistake.message());
+      else trees.printMessage(
+        Diagnostic.Kind.ERROR,
+        mistake.message(),
+        mistake.at(),
+        trees.getPath(field).getCompilationUnit()
+      );
     }
-    final var readFrom = new HashMap<String, String>();
-    for (final var word : read.words()) {
-      if (word.reads() != null && !word.reads().equals(word.property())) readFrom.put(word.property(), word.reads());
-      if (word.elementSent() != null && word.elementHeld() != null) {
-        metadata.pair(word.elementSent().asType(), word.elementHeld().asType(), Map.of());
+    if (mistaken && !read.checkable()) return;
+    if (!mistaken) {
+      final var readFrom = new HashMap<String, String>();
+      for (final var word : read.words()) {
+        if (word.reads() != null && !word.reads().equals(word.property())) readFrom.put(word.property(), word.reads());
+        if (word.elementSent() != null && word.elementHeld() != null) {
+          metadata.pair(word.elementSent().asType(), word.elementHeld().asType(), Map.of());
+        }
       }
-    }
-    metadata.chain(field, read.sent().asType(), read.held().asType(), readFrom);
-    metadata.held(read.held().asType());
-    if (read.runtime() != null) {
-      warn(field, read.label() + " is not checked at compile time, and runs slower: " + read.runtime());
-      return;
+      metadata.chain(field, read.sent().asType(), read.held().asType(), readFrom);
+      metadata.held(read.held().asType());
+      if (read.runtime() != null) {
+        warn(field, read.label() + " is not checked at compile time, and runs slower: " + read.runtime());
+        return;
+      }
     }
     if (field.getEnclosingElement().getEnclosingElement().getKind() != ElementKind.PACKAGE) return;
     final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
@@ -351,9 +362,10 @@ final class ApplyEmitter {
       )
     );
     if (checked.refusal() != null) {
-      error(field, checked.refusal());
+      for (final var refusal : checked.refusals()) error(field, refusal);
       return;
     }
+    if (mistaken) return;
     for (final var note : checked.notes()) env.getMessager().printMessage(Diagnostic.Kind.NOTE, note, field);
     // A class that contains itself makes an object of the own pair below it, which a setOnce
     // writes.

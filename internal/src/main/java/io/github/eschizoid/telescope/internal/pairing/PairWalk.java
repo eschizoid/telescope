@@ -226,6 +226,11 @@ public final class PairWalk<T> {
    *     interfaces whose cases this world cannot pair or construction refuses to pair, so that
    *     construction refuses for its own reason or what lies below is unknown, and no word is
    *     refused
+   * @param visitedWhole whether every pair of {@code visited} was walked through all of its
+   *     properties, so what fills each of them is known: true where the walk is open only at
+   *     properties whose types the shared decision refuses, below which it visits nothing; false
+   *     where a pair of sealed interfaces, or a word a pair inherits, leaves what lies below
+   *     unknown
    * @param neverVisited the words keyed to a pair the walk never visits, {@link RowKind#DROP}s
    *     aside, in the order they were given; empty when {@code open}
    * @param refusal the refusal those words earn, or null when there are none
@@ -239,6 +244,7 @@ public final class PairWalk<T> {
     List<Pair<T>> visited,
     List<Pair<T>> dispatched,
     boolean open,
+    boolean visitedWhole,
     List<KeyedRow<T>> neverVisited,
     String refusal,
     List<RowOffCase<T>> offCase,
@@ -277,6 +283,7 @@ public final class PairWalk<T> {
       List.copyOf(run.visited.values()),
       List.copyOf(run.dispatched),
       true,
+      !run.casesOpen,
       List.of(),
       null,
       List.copyOf(run.offCase),
@@ -309,6 +316,7 @@ public final class PairWalk<T> {
       List.copyOf(run.visited.values()),
       List.copyOf(run.dispatched),
       false,
+      true,
       neverVisited == null ? List.of() : List.copyOf(neverVisited),
       refusal,
       List.of(),
@@ -551,6 +559,9 @@ public final class PairWalk<T> {
     private final List<Pair<T>> inward = around.reversed();
     private boolean open;
 
+    // Whether the walk is open where what lies below a visited pair is unknown.
+    private boolean casesOpen;
+
     Run(final List<KeyedRow<T>> rows, final Decisions<T> decisions) {
       this.decisions = decisions;
       this.rowsByPair = HashMap.newHashMap(rows.size());
@@ -632,6 +643,7 @@ public final class PairWalk<T> {
         final var cases = decisions.casePairs(source, target);
         if (cases == null) {
           open = true;
+          casesOpen = true;
           return;
         }
         for (final var each : cases) types(each.source(), each.target(), "");
@@ -715,6 +727,7 @@ public final class PairWalk<T> {
       if (!inherited.refused().isEmpty()) {
         offCase.addAll(inherited.refused());
         open = true;
+        casesOpen = true;
       }
       if (inherited.applied().isEmpty()) return own;
       final var all = own == null ? new ArrayList<KeyedRow<T>>() : new ArrayList<>(own);

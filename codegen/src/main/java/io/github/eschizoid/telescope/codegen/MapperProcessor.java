@@ -649,9 +649,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         (VariableElement) element,
         owner.getSimpleName() + "." + element.getSimpleName()
       );
-      if (refused == null) continue;
+      if (refused.isEmpty()) continue;
       refusedSteps.add(key);
-      errorAt(stepTrees, (VariableElement) element, refused.at(), refused.message());
+      for (final var step : refused) errorAt(stepTrees, (VariableElement) element, step.at(), step.message());
     }
     for (final var element : elements) {
       if (
@@ -1458,14 +1458,36 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       else errorAt(trees, field, refused.at(), refused.message());
       return;
     }
-    final var parsed = (ChainReader.Parsed) read;
-    if (parsed.mapAll() != null && parsed.source() != null) chainIgnoring.put(
+    // Words refused each on their own are reported together, each on its word, once every word
+    // can be typed; the checks of the whole chain then run over the other words where what the
+    // refused ones write is known.
+    final var mistaken = read instanceof ChainReader.Mistakes;
+    var readsKnown = true;
+    if (read instanceof ChainReader.Mistakes mistakes) {
+      final var untyped = mistakes
+        .refused()
+        .stream()
+        .anyMatch(refused -> refused.message() == null);
+      if (untyped && !roundEnv.processingOver()) {
+        fieldRetries.add(key);
+        return;
+      }
+      for (final var refused : mistakes.refused()) {
+        if (refused.message() == null) continue;
+        if (refused.at() == null) error(field, refused.message());
+        else errorAt(trees, field, refused.at(), refused.message());
+      }
+      if (mistakes.checked() == null) return;
+      readsKnown = mistakes.readsKnown();
+    }
+    final var parsed = read instanceof ChainReader.Mistakes mistakes ? mistakes.checked() : (ChainReader.Parsed) read;
+    if (!mistaken && parsed.mapAll() != null && parsed.source() != null) chainIgnoring.put(
       key,
       parsed.mapAll().all()
         ? new ChainIgnoring(parsed.mapAll().excepted(), "", new HashSet<>())
         : new ChainIgnoring(List.of(), "mapStrict(" + parsed.source().getSimpleName() + ".class) … ", new HashSet<>())
     );
-    if (parsed.source() != null && parsed.target() != null) {
+    if (!mistaken && parsed.source() != null && parsed.target() != null) {
       final var readFrom = new HashMap<String, String>();
       parsed.renames().forEach((sourceName, targetName) -> readFrom.put(targetName, sourceName));
       imageMetadata.chain(field, parsed.source().asType(), parsed.target().asType(), readFrom);
@@ -1492,8 +1514,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
           (type, property) -> types.asElement(type) instanceof TypeElement owner && noWriteMember(owner, property),
           (from, to) -> namedFrom(field, reachableFrom(carrier, otherMapperOf(types, from, to)))
         );
-      if (checked.unnamed().size() > 1) {
-        for (final var unnamed : checked.unnamed()) error(field, unnamed);
+      if (checked.refusals().size() > 1) {
+        for (final var refusal : checked.refusals()) error(field, refusal);
         refusedChainPairs.add(
           new TypePair(parsed.source().getQualifiedName().toString(), parsed.target().getQualifiedName().toString())
         );
@@ -1504,6 +1526,15 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         refusedChainPairs.add(
           new TypePair(parsed.source().getQualifiedName().toString(), parsed.target().getQualifiedName().toString())
         );
+        return;
+      }
+      if (mistaken) {
+        // What a mapStrict leaves unread waits for every refused word's reads to be known.
+        final var verdict =
+          readsKnown || parsed.mapAll() == null || !parsed.mapAll().all()
+            ? mapAllVerdict(label, parsed, checked.byName(), rows)
+            : null;
+        if (verdict != null && verdict.refusal() != null) error(field, verdict.refusal());
         return;
       }
       for (final var note : checked.notes())
@@ -1541,6 +1572,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         if (!known.contains(targetCase)) known.add(targetCase);
       }
     }
+    if (mistaken) return;
     if (parsed.chain() != null) {
       // A generated mapper is a top-level class beside its classes, so a chain mapping a nested
       // class is checked and left to the runtime path, and so is one naming such a chain, which

@@ -358,16 +358,29 @@ public final class ApplyRules<T> {
   /**
    * The plan, or every refusal, joined by line breaks; and the notes on what the plan does that the
    * build prints: an {@code each} over a collection whose updater has no {@code matching}, which
-   * {@code update} refuses whenever an element is sent and {@code replace} writes anew.
+   * {@code update} refuses whenever an element is sent and {@code replace} writes anew. {@code
+   * refusals} holds each refusal on its own, a mistake each, in the order {@code refusal} joins
+   * them.
    */
-  public record Checked<T>(Plan<T> plan, String refusal, List<String> notes) {
+  public record Checked<T>(Plan<T> plan, String refusal, List<String> notes, List<String> refusals) {
     public Checked {
       notes = List.copyOf(notes);
+      refusals = List.copyOf(refusals);
+    }
+
+    /** A plan with notes, or a refusal. */
+    public Checked(final Plan<T> plan, final String refusal, final List<String> notes) {
+      this(plan, refusal, notes, refusal == null ? List.of() : List.of(refusal));
     }
 
     /** A plan with no notes, or a refusal. */
     public Checked(final Plan<T> plan, final String refusal) {
       this(plan, refusal, List.of());
+    }
+
+    /** Every refusal of {@code refusals}, each a mistake of its own. */
+    static <T> Checked<T> refusing(final List<String> refusals) {
+      return new Checked<>(null, String.join("\n\n", refusals), List.of(), refusals);
     }
   }
 
@@ -417,8 +430,8 @@ public final class ApplyRules<T> {
       if (same) protectedSent.add(protect.property());
     }
     final var written = new LinkedHashMap<String, Integer>();
-    // What a word refused for writing the version or a protected property reads, which is not
-    // refused again as unread.
+    // What a word refused for writing the version, a protected property or a property another word
+    // writes reads, which is not refused again as unread.
     final var versionReads = new HashSet<String>();
     // The protected properties a word also writes: one refusal says so, for the word and for what
     // is sent under its name.
@@ -428,6 +441,7 @@ public final class ApplyRules<T> {
       final var word = words.get(i);
       if (written.containsKey(word.property())) {
         refusals.add(ApplyWording.writtenTwice(field, word.written()));
+        if (word.reads() != null) versionReads.add(word.reads());
         continue;
       }
       if (protectedHeld.containsKey(word.property())) {
@@ -741,7 +755,7 @@ public final class ApplyRules<T> {
     if (!refusals.isEmpty()) {
       final var named = new IgnoringRules<>(props).refusal(field, sent, declared.excepts(), List.of());
       if (named != null) refusals.add(named);
-      return new Checked<>(null, String.join("\n\n", offered(refusals, sent, steps, pairs)));
+      return Checked.refusing(offered(refusals, sent, steps, pairs));
     }
     var zeroIsNone = false;
     T keyConverts = null;

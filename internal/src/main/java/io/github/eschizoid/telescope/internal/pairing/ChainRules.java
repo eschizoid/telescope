@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -45,6 +46,8 @@ public final class ChainRules<T> {
    * What a chain's check found.
    *
    * @param refusal the first refusal, or null
+   * @param refusals every refusal the check found, each a mistake of its own, in the order found,
+   *     the first being {@code refusal}; empty where it found at most one
    * @param casePairs each case of a sealed source and the case of the sealed target it becomes, for
    *     every pair of sealed interfaces the chain reaches, in the order met
    * @param notes what the chain leaves to the persistence mapping that a reader may not expect, as
@@ -64,7 +67,7 @@ public final class ChainRules<T> {
   public record Checked<T>(
     String refusal,
     List<PairWalk.Pair<T>> casePairs,
-    List<String> unnamed,
+    List<String> refusals,
     List<String> notes,
     List<String> elementNotes,
     ReadsAll.Reads<T> byName,
@@ -76,9 +79,9 @@ public final class ChainRules<T> {
       this(refusal, casePairs, List.of(), List.of(), List.of(), ReadsAll.Reads.none(), Set.of(), Map.of());
     }
 
-    /** What a check found where another mapper's pairs are refused, with no notes. */
-    public Checked(final String refusal, final List<PairWalk.Pair<T>> casePairs, final List<String> unnamed) {
-      this(refusal, casePairs, unnamed, List.of(), List.of(), ReadsAll.Reads.none(), Set.of(), Map.of());
+    /** What a check found where it refuses several mistakes, with no notes. */
+    public Checked(final String refusal, final List<PairWalk.Pair<T>> casePairs, final List<String> refusals) {
+      this(refusal, casePairs, refusals, List.of(), List.of(), ReadsAll.Reads.none(), Set.of(), Map.of());
     }
   }
 
@@ -510,7 +513,7 @@ public final class ChainRules<T> {
     final BiFunction<T, T, List<Declared>> declaredBy
   ) {
     final var checked = check(field, s, t, List.of(), unwritable, declaredBy, false);
-    return checked.refusal() == null && checked.unnamed().isEmpty();
+    return checked.refusal() == null && checked.refusals().isEmpty();
   }
 
   /**
@@ -539,8 +542,8 @@ public final class ChainRules<T> {
     final var rootTarget = props.rawType(target);
     final var cases = new ArrayList<PairWalk.Pair<T>>();
     final String[] caseRefusal = { null };
-    final String[] typesRefusal = { null };
-    final List<ChainWording.TypesAt> typesAt = new ArrayList<>(1);
+    // Each property whose two types nothing converts, worded with where it is.
+    final var typesRefusals = new LinkedHashSet<String>();
     final String[] referenceRefusal = { null };
     final String[] unmadeRefusal = { null };
     final var walk = new PairWalk<>(props).walk(
@@ -619,9 +622,13 @@ public final class ChainRules<T> {
           final Property<T> written,
           final PairWalk.Site<T> entry
         ) {
-          if (typesRefusal[0] != null) return;
-          typesRefusal[0] = refusal;
-          if (read != null) typesAt.add(typesAt(refusal, s, read, t, written, rootSource, rootTarget, entry));
+          typesRefusals.add(
+            ChainWording.inChainWords(
+              field,
+              refusal,
+              read == null ? null : typesAt(refusal, s, read, t, written, rootSource, rootTarget, entry)
+            )
+          );
         }
 
         @Override
@@ -729,17 +736,19 @@ public final class ChainRules<T> {
     final var copiedRefusal = copiedRefusal(field, walk, byName, rootKey, claimedBy(rows, target), declaredBy);
     if (copiedRefusal != null) return new Checked<>(copiedRefusal, List.copyOf(cases));
     // A property of one name whose two types nothing converts is refused here, in the chain's
-    // words,
-    // before either path builds anything.
-    if (typesRefusal[0] != null) {
-      return new Checked<>(
-        ChainWording.inChainWords(field, typesRefusal[0], typesAt.isEmpty() ? null : typesAt.getFirst()),
-        List.copyOf(cases)
-      );
+    // words, before either path builds anything. It counts as filled, and the walk visits nothing
+    // below it, so where every pair it visited is whole, the properties of those pairs that nothing
+    // fills are refused beside it.
+    final var unconverted = List.copyOf(typesRefusals);
+    if (!unconverted.isEmpty()) {
+      if (!walk.visitedWhole() || referenceRefusal[0] != null || unmadeRefusal[0] != null) {
+        return several(unconverted, cases);
+      }
+    } else {
+      if (referenceRefusal[0] != null) return new Checked<>(referenceRefusal[0], List.copyOf(cases));
+      if (unmadeRefusal[0] != null) return new Checked<>(unmadeRefusal[0], List.copyOf(cases));
+      if (walk.open()) return new Checked<>(null, List.copyOf(cases));
     }
-    if (referenceRefusal[0] != null) return new Checked<>(referenceRefusal[0], List.copyOf(cases));
-    if (unmadeRefusal[0] != null) return new Checked<>(unmadeRefusal[0], List.copyOf(cases));
-    if (walk.open()) return new Checked<>(null, List.copyOf(cases));
     final var claimedAtTop = new HashSet<String>();
     for (final var row : rows) {
       if (row.kind() == PairWalk.RowKind.KEEP) claimedAtTop.add(propertyName(row.targetAccessor(), target));
@@ -748,6 +757,8 @@ public final class ChainRules<T> {
     for (final var pair : walk.dispatched()) sealed.add(key(pair.source(), pair.target()));
     final var notes = new ArrayList<String>();
     final var elementNotes = new ArrayList<String>();
+    // Each target property nothing fills is a mistake of its own.
+    final var unfilled = new ArrayList<String>();
     for (final var pair : walk.visited()) {
       final var key = key(pair.source(), pair.target());
       if (sealed.contains(key)) continue;
@@ -799,16 +810,18 @@ public final class ChainRules<T> {
             )
           );
         }
-        if (anyGetter) return new Checked<>(
-          ChainWording.interfaceUnread(
-            field,
-            props.simpleName(pair.source()),
-            props.simpleName(pair.target()),
-            unread,
-            top
-          ),
-          List.copyOf(cases)
-        );
+        if (anyGetter) {
+          unfilled.add(
+            ChainWording.interfaceUnread(
+              field,
+              props.simpleName(pair.source()),
+              props.simpleName(pair.target()),
+              unread,
+              top
+            )
+          );
+          continue;
+        }
       }
       for (final var property : props.properties(pair.target())) {
         final var name = property.name();
@@ -830,7 +843,8 @@ public final class ChainRules<T> {
             caseNames.add(props.simpleName(each));
             if (lacking == null && propertyOf(props.rawType(each), name) == null) lacking = props.simpleName(each);
           }
-          return new Checked<>(
+          // One refusal names the whole pair, whichever of its properties it is met at.
+          unfilled.add(
             ChainWording.sealedIntoClass(
               field,
               props.simpleName(pair.source()),
@@ -840,13 +854,13 @@ public final class ChainRules<T> {
               ChainWording.accessor(name, record, primitiveBoolean),
               shown(property.declared()),
               lacking == null ? props.simpleName(pair.source()) : lacking
-            ),
-            List.copyOf(cases)
+            )
           );
+          break;
         }
         final var entry = walk.entry(pair);
         final var holds = entry == null ? null : props.rawType(elementOf(entry.written().member()));
-        return new Checked<>(
+        unfilled.add(
           ChainWording.unfilled(
             field,
             props.simpleName(pair.source()),
@@ -864,10 +878,14 @@ public final class ChainRules<T> {
             holds == null || props.sameType(holds, props.rawType(pair.target()))
               ? name
               : placeOf(holds, props.rawType(pair.target())) + "." + name
-          ),
-          List.copyOf(cases)
+          )
         );
       }
+    }
+    if (!unconverted.isEmpty() || !unfilled.isEmpty()) {
+      final var refused = new ArrayList<>(unconverted);
+      refused.addAll(unfilled);
+      return several(refused, cases);
     }
     return new Checked<>(
       null,
@@ -878,6 +896,15 @@ public final class ChainRules<T> {
       readByName(walk, byName),
       Set.copyOf(writtenFrom),
       Map.copyOf(readByName)
+    );
+  }
+
+  /** What a check found where it refuses each of {@code refusals}, the first leading. */
+  private Checked<T> several(final List<String> refusals, final List<PairWalk.Pair<T>> cases) {
+    return new Checked<>(
+      refusals.getFirst(),
+      List.copyOf(cases),
+      refusals.size() > 1 ? List.copyOf(refusals) : List.of()
     );
   }
 
@@ -2199,21 +2226,40 @@ public final class ChainRules<T> {
     final List<String> filledTargets,
     final List<String> kinds
   ) {
+    final var twice = everyFilledTwice(field, target, filledTargets, kinds);
+    return twice.isEmpty() ? null : twice.values().iterator().next();
+  }
+
+  /**
+   * As {@link #filledTwice}, the refusal of each target property more than one word fills, by the
+   * property, in the order its second word is written; one refusal a property, however many words
+   * fill it.
+   */
+  public Map<String, String> everyFilledTwice(
+    final String field,
+    final T target,
+    final List<String> filledTargets,
+    final List<String> kinds
+  ) {
+    final var twice = new LinkedHashMap<String, String>();
     for (var i = 0; i < filledTargets.size(); i++) {
       final var name = filledTargets.get(i);
       final var first = filledTargets.indexOf(name);
-      if (first == i) continue;
+      if (first == i || twice.containsKey(name)) continue;
       final var property = propertyOf(target, name);
       final var accessor = property == null ? name : property.reader();
-      return ChainWording.filledTwice(
-        field,
-        props.simpleName(target),
+      twice.put(
         name,
-        accessor,
-        List.of(kinds.get(first), kinds.get(i))
+        ChainWording.filledTwice(
+          field,
+          props.simpleName(target),
+          name,
+          accessor,
+          List.of(kinds.get(first), kinds.get(i))
+        )
       );
     }
-    return null;
+    return twice;
   }
 
   /**
