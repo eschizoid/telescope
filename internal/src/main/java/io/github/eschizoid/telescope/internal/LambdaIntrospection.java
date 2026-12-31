@@ -453,6 +453,22 @@ public final class LambdaIntrospection {
   }
 
   /**
+   * Whether {@code function} is a reference to a static method, as {@code OrderMappers::last4};
+   * false for a lambda, or where it cannot be read.
+   */
+  public static boolean isStaticReference(final Serializable function) {
+    try {
+      final var serialized = serializedOf(function);
+      return (
+        serialized.getImplMethodKind() == MethodHandleInfo.REF_invokeStatic &&
+        !serialized.getImplMethodName().startsWith("lambda$")
+      );
+    } catch (final ReflectiveOperationException e) {
+      return false;
+    }
+  }
+
+  /**
    * The name of the type the method a Serializable method reference names returns, without loading
    * it: a primitive's name ({@code int}), or a class's binary name ({@code java.time.LocalDate}).
    * Where the method returns {@code Object}, as one returning a type variable erases, this is the

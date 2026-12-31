@@ -2815,6 +2815,25 @@ final class ChainReader {
       if (owner == null) return null;
       final var types = env.getTypeUtils();
       final var name = reference.getName().toString();
+      final var head = "." + ChainWording.setWord(simple(target), methodOf(tgtArg));
+      // A static method taking what the mapper maps is a step of from(...), not a service's method.
+      var statics = 0;
+      var named = 0;
+      var takesSource = false;
+      for (final var method : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(owner))) {
+        if (!method.getSimpleName().contentEquals(name)) continue;
+        named++;
+        if (!method.getModifiers().contains(Modifier.STATIC)) continue;
+        statics++;
+        if (
+          method.getParameters().size() == 1 &&
+          types.isAssignable(types.erasure(source.asType()), types.erasure(method.getParameters().getFirst().asType()))
+        ) takesSource = true;
+      }
+      if (named > 0 && statics == named && takesSource) return new Refused(
+        function,
+        ChainWording.serviceStatic(fieldName, filledName(tgtArg), function.toString(), simple(source), head)
+      );
       final var takes = new ArrayList<String>();
       for (final var method : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(owner))) {
         if (!method.getSimpleName().contentEquals(name)) continue;
@@ -2832,7 +2851,6 @@ final class ChainReader {
         if (!takes.contains(shown)) takes.add(shown);
       }
       if (takes.isEmpty()) return null;
-      final var head = "." + ChainWording.setWord(simple(target), methodOf(tgtArg));
       return new Refused(
         function,
         ChainWording.serviceNotTaking(

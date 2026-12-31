@@ -7,7 +7,9 @@ import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.NullDefaults;
 import io.github.eschizoid.telescope.internal.Records;
 import io.github.eschizoid.telescope.internal.pairing.MapValueTypes;
+import io.github.eschizoid.telescope.internal.pairing.Property;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
+import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.RefusalLayout;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import io.github.eschizoid.telescope.introspection.OpticNode;
@@ -187,27 +189,45 @@ final class FromMap {
     };
   }
 
+  private static final ReflectionProps INTERFACE_PROPS = new ReflectionProps();
+
   @SuppressWarnings("unchecked")
   static <T> Mapper<Map<String, Object>, T> build(final Class<T> target, final MapExtractStep... rows) {
     Objects.requireNonNull(target, "target");
     Objects.requireNonNull(rows, "rows");
     // A class nothing can make is refused by its cause, before anything asks how it is built.
     if (!target.isRecord() && (target.isInterface() || Modifier.isAbstract(target.getModifiers()))) {
-      throw new IllegalArgumentException(
-        RefusalLayout.of(
-          "Telescope.fromMap(" +
-            target.getSimpleName() +
-            ".class) cannot make " +
-            Tables.article(target.getSimpleName()) +
-            ": it is " +
-            (target.isInterface() ? "an interface" : "abstract")
-        )
-          .write(
-            "Telescope.fromMap(" + RefusalLayout.UNKNOWN + ".class)",
-            "a record, or a class with setters, a builder or a constructor of its properties"
-          )
-          .text()
+      final var refusal = RefusalLayout.of(
+        "Telescope.fromMap(" +
+          target.getSimpleName() +
+          ".class) cannot make " +
+          Tables.article(target.getSimpleName()) +
+          ": it is " +
+          (target.isInterface() ? "an interface" : "abstract")
       );
+      // An interface's readers are the components of a record that implements it.
+      final var readers = target.isInterface() ? INTERFACE_PROPS.interfaceReaders(target) : List.<Property<Type>>of();
+      if (readers.isEmpty()) refusal.write(
+        "Telescope.fromMap(" + RefusalLayout.UNKNOWN + ".class)",
+        "a record, or a class with setters, a builder or a constructor of its properties"
+      );
+      else {
+        final var components = new ArrayList<String>(readers.size());
+        for (final var reader : readers) components.add(typeText(reader.declared()) + " " + reader.name());
+        refusal
+          .write(
+            "record " +
+              RefusalLayout.UNKNOWN +
+              "(" +
+              String.join(", ", components) +
+              ") implements " +
+              target.getSimpleName() +
+              " {}",
+            "a record of yours that implements " + target.getSimpleName()
+          )
+          .with("Telescope.fromMap(" + RefusalLayout.UNKNOWN + ".class)", "that record");
+      }
+      throw new IllegalArgumentException(refusal.text());
     }
     final var byField = new LinkedHashMap<String, MapExtractStep>();
     for (final var row : rows) {

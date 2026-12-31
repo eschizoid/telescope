@@ -270,11 +270,11 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot map P: it is a sealed interface, and Q is one class\n" +
         "\n" +
-        "  FIELD  TYPE  COMES FROM\n" +
-        "  all    Q     P, which is a P1 or a P2\n" +
+        "  FIELD  TYPE    COMES FROM\n" +
+        "  l      String  nothing: a P is a P1 or a P2, and P2 has no l\n" +
         "\n" +
-        "  WRITE  static Q q(P p)\n" +
-        "         a method of yours that switches on P; name it in from(…) where a P becomes a Q\n" +
+        "  WRITE  .set(Q::l).from(M::…)\n" +
+        "         a static method of yours that takes the P, switches on it and gives the String\n" +
         "  OR     sealed interface Q permits …\n" +
         "         a case of Q for P1 and for P2",
       refusal("Mapper<P, Q> X = map(P.class).to(Q.class);", SEALED)
