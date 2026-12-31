@@ -178,13 +178,13 @@ class ByKindApartTest {
     final var head = "IllegalStateException: Job.OUT cannot fill v for a C: none of AM and BM takes one\n\n";
     assertEquals(
       List.of(
-        head + "    Compile Job again; the build names the line to write",
+        head + "  Compile Job again; the build names the line to write",
         head +
-          "    Ev  A, B, C\n" +
-          "    C   no mapper takes it\n" +
+          "  Ev  A, B, C\n" +
           "\n" +
-          "    Write  .set(Out::v).from(AM, BM, C)\n" +
-          "    with   Mapper<C, …> C = map(C.class).to(….class);  … a class that is an Object"
+          "  WRITE  .set(Out::v).from(AM, BM, C)\n" +
+          "  WITH   Mapper<C, …> C = map(C.class).to(….class);\n" +
+          "         … a class that is an Object"
       ),
       answers
     );

@@ -209,11 +209,11 @@ class ByKindTest {
       ),
       "Job.MESSAGE cannot fill payload for a Refunded: none of PLACED, SHIPPED and FAILED takes one\n" +
         "\n" +
-        "    OrderEvent  OrderPlaced, OrderShipped, PaymentFailed, Refunded\n" +
-        "    Refunded    no mapper takes it\n" +
+        "  OrderEvent  OrderPlaced, OrderShipped, PaymentFailed, Refunded\n" +
         "\n" +
-        "    Write  .set(Message::payload).from(PLACED, SHIPPED, FAILED, REFUNDED)\n" +
-        "    with   Mapper<Refunded, …> REFUNDED = map(Refunded.class).to(….class);  … a class that is a Payload"
+        "  WRITE  .set(Message::payload).from(PLACED, SHIPPED, FAILED, REFUNDED)\n" +
+        "  WITH   Mapper<Refunded, …> REFUNDED = map(Refunded.class).to(….class);\n" +
+        "         … a class that is a Payload"
     );
     // The lines written as the refusal offers them, a class of Payload in place of each …, run.
     ranAlike(
@@ -253,10 +253,12 @@ class ByKindTest {
     assertEquals(
       "error: Job.MESSAGE does not use gateway of PaymentFailed: mapStrict(...) uses everything of OrderEvent\n" +
         "\n" +
-        "    PaymentFailed.gateway  not used\n" +
+        "  NOT USED  PaymentFailed.gateway\n" +
         "\n" +
-        "    Write  .ignoring(PaymentFailed::gateway)                    not used, on purpose\n" +
-        "    or     .set(FailedPayload::…).from(PaymentFailed::gateway)  in FAILED: the property that holds it",
+        "  WRITE  .ignoring(PaymentFailed::gateway)\n" +
+        "         not used, on purpose\n" +
+        "  OR     .set(FailedPayload::…).from(PaymentFailed::gateway)\n" +
+        "         in FAILED: the property that holds it",
       said.generated()
     );
     // The running program cannot see what a lambda reads, so it checks only what ignoring names.
@@ -285,10 +287,12 @@ class ByKindTest {
       said(EVENTS.replace("/*GATEWAY*/", ", String gateway"), SEEN, "MESSAGE.explain()"),
       "Job.MESSAGE does not use gateway of PaymentFailed: mapStrict(...) uses everything of OrderEvent\n" +
         "\n" +
-        "    PaymentFailed.gateway  not used\n" +
+        "  NOT USED  PaymentFailed.gateway\n" +
         "\n" +
-        "    Write  .ignoring(PaymentFailed::gateway)                    not used, on purpose\n" +
-        "    or     .set(FailedPayload::…).from(PaymentFailed::gateway)  in FAILED: the property that holds it"
+        "  WRITE  .ignoring(PaymentFailed::gateway)\n" +
+        "         not used, on purpose\n" +
+        "  OR     .set(FailedPayload::…).from(PaymentFailed::gateway)\n" +
+        "         in FAILED: the property that holds it"
     );
   }
 
@@ -342,11 +346,13 @@ class ByKindTest {
       said(EVENTS, twice, THREE),
       "Job.MESSAGE cannot fill payload for an OrderPlaced: PLACED and AGAIN both take one\n" +
         "\n" +
-        "    PLACED  takes an OrderPlaced\n" +
-        "    AGAIN   takes an OrderPlaced\n" +
+        "  PLACED  takes an OrderPlaced\n" +
+        "  AGAIN   takes an OrderPlaced\n" +
         "\n" +
-        "    Write  .set(Message::payload).from(SHIPPED, FAILED, AGAIN)   without PLACED\n" +
-        "    or     .set(Message::payload).from(PLACED, SHIPPED, FAILED)  without AGAIN"
+        "  WRITE  .set(Message::payload).from(SHIPPED, FAILED, AGAIN)\n" +
+        "         without PLACED\n" +
+        "  OR     .set(Message::payload).from(PLACED, SHIPPED, FAILED)\n" +
+        "         without AGAIN"
     );
     // The first line offered, written in place of the word, runs.
     ranAlike(
@@ -362,7 +368,8 @@ class ByKindTest {
       said(EVENTS, MESSAGES.replace("from(PLACED, SHIPPED, FAILED)", "from(PLACED, SHIPPED, PLACED, FAILED)"), THREE),
       "Job.MESSAGE cannot fill payload: from(...) names PLACED twice\n" +
         "\n" +
-        "    Write  .set(Message::payload).from(PLACED, SHIPPED, FAILED)  each mapper once"
+        "  WRITE  .set(Message::payload).from(PLACED, SHIPPED, FAILED)\n" +
+        "         each mapper once"
     );
   }
 
@@ -397,8 +404,10 @@ class ByKindTest {
       ),
       "Job.OUT cannot fill view by kind: Event is not sealed, so its kinds are not known\n" +
         "\n" +
-        "    Write  sealed interface Event permits …  the classes an Event can be\n" +
-        "    or     .set(Out::view).from(…)           a static method of yours taking an Event, which switches on it"
+        "  WRITE  sealed interface Event permits …\n" +
+        "         the classes an Event can be\n" +
+        "  OR     .set(Out::view).from(…)\n" +
+        "         a static method of yours taking an Event, which switches on it"
     );
   }
 
@@ -427,10 +436,10 @@ class ByKindTest {
       ),
       "Job.OUT cannot fill view with OTHER: it takes a Special, which is only some Other\n" +
         "\n" +
-        "    Change  Added, Other\n" +
-        "    OTHER   takes Special, a class below Other\n" +
+        "  Change  Added, Other\n" +
         "\n" +
-        "    Write  Mapper<Other, …> OTHER  a mapper of the whole case, which takes every class below it"
+        "  WRITE  Mapper<Other, …> OTHER\n" +
+        "         a mapper of the whole case, which takes every class below it"
     );
   }
 
@@ -465,10 +474,12 @@ class ByKindTest {
       said(NESTED.replace("/*GAIN*/", ", String price"), NESTED_MAPPERS, "NOTE.map(new Opened(\"o\", \"Bo\"))"),
       "Job.NOTE does not use price of Sold: mapStrict(...) uses everything of Ev\n" +
         "\n" +
-        "    Sold.price  not used\n" +
+        "  NOT USED  Sold.price\n" +
         "\n" +
-        "    Write  .ignoring(Sold::price)                not used, on purpose\n" +
-        "    or     .set(MovedBody::…).from(Sold::price)  in MOVED: the property that holds it"
+        "  WRITE  .ignoring(Sold::price)\n" +
+        "         not used, on purpose\n" +
+        "  OR     .set(MovedBody::…).from(Sold::price)\n" +
+        "         in MOVED: the property that holds it"
     );
   }
 
@@ -580,10 +591,12 @@ class ByKindTest {
       said(model, mappers, "OUT.map(new H2.Cr(\"a\", \"b\"))"),
       "Job.OUT does not use x of H2.Cr: mapStrict(...) uses everything of Ev\n" +
         "\n" +
-        "    H2.Cr.x  not used\n" +
+        "  NOT USED  H2.Cr.x\n" +
         "\n" +
-        "    Write  .ignoring(H2.Cr::x)         not used, on purpose\n" +
-        "    or     .set(BV::…).from(H2.Cr::x)  in B: the property that holds it"
+        "  WRITE  .ignoring(H2.Cr::x)\n" +
+        "         not used, on purpose\n" +
+        "  OR     .set(BV::…).from(H2.Cr::x)\n" +
+        "         in B: the property that holds it"
     );
     // The ignoring the refusal offers, written in MESSAGE, runs.
     ranAlike(
@@ -638,8 +651,10 @@ class ByKindTest {
     assertEquals(
       "error: Job.OUT cannot fill v: Hidden is not public, and the code generated for OUT in all names it\n" +
         "\n" +
-        "    Write  public                   on Hidden\n" +
-        "    or     OUT in a class of other  where Hidden can be named",
+        "  WRITE  public\n" +
+        "         on Hidden\n" +
+        "  OR     OUT in a class of other\n" +
+        "         where Hidden can be named",
       said.generated()
     );
     assertEquals("Out[v=View[text=s]]", said.runtime());
@@ -664,6 +679,84 @@ class ByKindTest {
     assertEquals(said.generated(), said.runtime());
     assertTrue(said.runtime().contains("B.text"), said.runtime());
     assertFalse(said.runtime().contains("A.text"), said.runtime());
+  }
+
+  /** Events whose records are nested in their sealed interface, as they are usually written. */
+  private static final String NESTED_EVENTS = """
+    sealed interface OrderEvent {
+      String id();
+      record Placed(String id, String sku) implements OrderEvent {}
+      record Shipped(String id, String carrier) implements OrderEvent {}
+    }
+    sealed interface Payload {
+      record PlacedPayload(String sku) implements Payload {}
+      record ShippedPayload(String carrier) implements Payload {}
+    }
+    record Message(String key, Payload payload) {}
+    record Batch(List<OrderEvent> messages) {}
+    record BatchView(List<Message> messages) {}
+    record Envelope(String id, OrderEvent event) {}
+    record EnvelopeView(String id, Message event) {}
+    record Holder(Envelope env) {}
+    record HolderView(EnvelopeView env) {}
+    """;
+
+  private static final String NESTED_MESSAGE = """
+    Mapper<OrderEvent.Placed, Payload.PlacedPayload> PLACED = map(OrderEvent.Placed.class).to(Payload.PlacedPayload.class);
+    Mapper<OrderEvent.Shipped, Payload.ShippedPayload> SHIPPED = map(OrderEvent.Shipped.class).to(Payload.ShippedPayload.class);
+    Mapper<OrderEvent, Message> MESSAGE = map(OrderEvent.class).to(Message.class)
+      .set(Message::key).from(OrderEvent::id)
+      .set(Message::payload).from(PLACED, SHIPPED);
+    """;
+
+  /** Chains naming the message mapper, by each, by from(step, MAPPER), and a third above that. */
+  private static String users(final String holder) {
+    return (
+      "  Mapper<Batch, BatchView> BATCH = map(Batch.class).to(BatchView.class).each(BatchView::messages, " +
+      holder +
+      "MESSAGE);\n" +
+      "  Mapper<Envelope, EnvelopeView> ENVELOPE = map(Envelope.class).to(EnvelopeView.class)\n" +
+      "    .set(EnvelopeView::event).from(Envelope::event, " +
+      holder +
+      "MESSAGE);\n" +
+      "  Mapper<Holder, HolderView> HOLDER = map(Holder.class).to(HolderView.class)\n" +
+      "    .set(HolderView::env).from(Holder::env, ENVELOPE);\n"
+    );
+  }
+
+  private static final String NESTED_RUN =
+    "BATCH.map(new Batch(List.of(new OrderEvent.Placed(\"o-1\", \"PEN\"), new OrderEvent.Shipped(\"o-2\", \"DHL\")))) + \" \" + " +
+    "HOLDER.map(new Holder(new Envelope(\"e\", new OrderEvent.Shipped(\"o-2\", \"DHL\"))))";
+
+  private static final String NESTED_MADE =
+    "BatchView[messages=[Message[key=o-1, payload=PlacedPayload[sku=PEN]], Message[key=o-2, payload=ShippedPayload[carrier=DHL]]]] " +
+    "HolderView[env=EnvelopeView[id=e, event=Message[key=o-2, payload=ShippedPayload[carrier=DHL]]]]";
+
+  @Test
+  @DisplayName(
+    "chains naming a message mapper over records nested in their sealed interface run on both paths, whichever is read first"
+  )
+  void chainsNamingAMapperOfNestedCases() {
+    // The users read before the message mapper's class.
+    ranAlike(
+      said(
+        NESTED_EVENTS,
+        users("Zzz."),
+        NESTED_RUN,
+        ProcessorHarness.source("all.Zzz", HEAD + "public interface Zzz {\n" + NESTED_MESSAGE + "}\n")
+      ),
+      NESTED_MADE
+    );
+    // The message mapper's class read first.
+    ranAlike(
+      said(
+        NESTED_EVENTS,
+        NESTED_MESSAGE,
+        "Aaa." + NESTED_RUN.replace("HOLDER.map", "Aaa.HOLDER.map"),
+        ProcessorHarness.source("all.Aaa", HEAD + "public interface Aaa {\n" + users("Job.") + "}\n")
+      ),
+      NESTED_MADE
+    );
   }
 
   @Test

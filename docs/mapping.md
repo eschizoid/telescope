@@ -447,11 +447,11 @@ code. A `Refunded` added to `OrderEvent` stops the build at `MESSAGE`:
 ```text
 Messages.MESSAGE cannot fill payload for a Refunded: none of PLACED, SHIPPED and FAILED takes one
 
-    OrderEvent  OrderPlaced, OrderShipped, PaymentFailed, Refunded
-    Refunded    no mapper takes it
+  OrderEvent  OrderPlaced, OrderShipped, PaymentFailed, Refunded
 
-    Write  .set(Message::payload).from(PLACED, SHIPPED, FAILED, REFUNDED)
-    with   Mapper<Refunded, …> REFUNDED = map(Refunded.class).to(….class);  … a class that is a Payload
+  WRITE  .set(Message::payload).from(PLACED, SHIPPED, FAILED, REFUNDED)
+  WITH   Mapper<Refunded, …> REFUNDED = map(Refunded.class).to(….class);
+         … a class that is a Payload
 ```
 
 A mapper takes the kind whose class it maps, or a sealed type below the source and with it every kind of that type. A
@@ -468,10 +468,12 @@ need not be strict. When `PaymentFailed` gains `gateway`, `MESSAGE` stops the bu
 ```text
 Messages.MESSAGE does not use gateway of PaymentFailed: mapStrict(...) uses everything of OrderEvent
 
-    PaymentFailed.gateway  not used
+  NOT USED  PaymentFailed.gateway
 
-    Write  .ignoring(PaymentFailed::gateway)                    not used, on purpose
-    or     .set(FailedPayload::…).from(PaymentFailed::gateway)  in FAILED: the property that holds it
+  WRITE  .ignoring(PaymentFailed::gateway)
+         not used, on purpose
+  OR     .set(FailedPayload::…).from(PaymentFailed::gateway)
+         in FAILED: the property that holds it
 ```
 
 `explain()` says it in one row, `payload  the whole OrderEvent, by its kind: PLACED, SHIPPED or FAILED`; a trace opens

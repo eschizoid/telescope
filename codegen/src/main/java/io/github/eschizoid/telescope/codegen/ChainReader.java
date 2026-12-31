@@ -36,6 +36,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -2506,7 +2507,72 @@ final class ChainReader {
           return true;
         }
       }
-      return false;
+      // A chain whose own words name such a chain, at any depth, is left to the runtime path too,
+      // and has no generated class either.
+      final var through = nestedNamed(mapperField, new HashSet<>());
+      if (through == null) return false;
+      if (nestedThrough == null) nestedThrough = through;
+      return true;
+    }
+
+    /**
+     * The nested class a mapper the words of the chain {@code chainField} name maps, or one the
+     * words of such a mapper's chain name, at any depth; null where there is none. The words are
+     * read by name, as their declaring class resolves them, attributing nothing; a lambda's body is
+     * not read, since it calls a mapper as it runs.
+     */
+    private TypeElement nestedNamed(final VariableElement chainField, final Set<VariableElement> seen) {
+      if (!seen.add(chainField) || !(trees.getTree(chainField) instanceof VariableTree tree)) return null;
+      final var chain = chainOf(tree.getInitializer());
+      if (chain == null) return null;
+      final var owner = (TypeElement) chainField.getEnclosingElement();
+      final var path = trees.getPath(chainField);
+      final var fieldUnit = path == null ? null : path.getCompilationUnit();
+      for (final var word : chain.words()) {
+        for (final var arg : word.getArguments()) {
+          final var named = namedField(fieldUnit, owner, arg);
+          if (
+            named == null ||
+            !(named.asType() instanceof DeclaredType declared) ||
+            declared.getTypeArguments().size() != 2
+          ) continue;
+          for (final var side : declared.getTypeArguments()) {
+            if (
+              side instanceof DeclaredType sideType &&
+              sideType.asElement() instanceof TypeElement type &&
+              type.getNestingKind() != NestingKind.TOP_LEVEL
+            ) return type;
+          }
+          final var deeper = nestedNamed(named, seen);
+          if (deeper != null) return deeper;
+        }
+      }
+      return null;
+    }
+
+    /**
+     * The static field {@code arg} names, as {@code PLACED} or {@code Payloads.PLACED}, read by
+     * name from {@code owner} and the classes around it, or null where it names none.
+     */
+    private VariableElement namedField(final CompilationUnitTree fieldUnit, final TypeElement owner, final Tree arg) {
+      final String name;
+      final List<TypeElement> holders = new ArrayList<>();
+      if (arg instanceof IdentifierTree identifier) {
+        name = identifier.getName().toString();
+        for (Element at = owner; at instanceof TypeElement type; at = type.getEnclosingElement()) holders.add(type);
+      } else if (arg instanceof MemberSelectTree select && fieldUnit != null) {
+        name = select.getIdentifier().toString();
+        final var holder = typeByName(fieldUnit, select.getExpression().toString(), owner);
+        if (holder != null) holders.add(holder);
+      } else {
+        return null;
+      }
+      for (final var holder : holders) {
+        for (final var field : ElementFilter.fieldsIn(holder.getEnclosedElements())) {
+          if (field.getSimpleName().contentEquals(name) && field.getModifiers().contains(Modifier.STATIC)) return field;
+        }
+      }
+      return null;
     }
 
     /**

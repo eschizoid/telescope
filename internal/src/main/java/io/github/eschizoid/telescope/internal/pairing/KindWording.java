@@ -66,7 +66,6 @@ public final class KindWording {
         source
     )
       .side(source, String.join(", ", cases))
-      .side(name, "takes " + ChainWording.withArticle(taken))
       .write("Mapper<" + UNKNOWN + ", " + UNKNOWN + "> " + name, "a mapper of a case of " + source)
       .text();
   }
@@ -93,7 +92,6 @@ public final class KindWording {
         whole
     )
       .side(source, String.join(", ", cases))
-      .side(name, "takes " + taken + ", a class below " + whole)
       .write(
         "Mapper<" + whole + ", " + UNKNOWN + "> " + name,
         "a mapper of the whole case, which takes every class below it"
@@ -187,7 +185,6 @@ public final class KindWording {
         " takes " +
         (missing.size() == 1 ? "one" : "them")
     ).side(source, String.join(", ", cases));
-    for (final var name : missing) layout.side(name, "no mapper takes it");
     final var fields = new ArrayList<String>(missing.size());
     for (final var name : missing) fields.add(constant(name));
     final var all = new ArrayList<>(names);
