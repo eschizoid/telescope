@@ -1150,11 +1150,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
           field.getSimpleName() +
           ": no code is generated for this mapper, since " +
           nested.getQualifiedName() +
-          " is a nested class, so it works out each conversion as it runs, which is slower"
+          " is " +
+          ChainReader.unnamedWhy(nested) +
+          ", so it works out each conversion as it runs, which is slower"
       )
-        .then("Declare " + nested.getSimpleName() + " in a file of its own")
+        .then(ChainReader.unnamedFix(nested))
         .text(),
-      nested.getQualifiedName() + " is a nested class"
+      nested.getQualifiedName() + " is " + ChainReader.unnamedWhy(nested)
     );
   }
 
@@ -1178,9 +1180,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         if (
           side instanceof DeclaredType declared &&
           declared.asElement() instanceof TypeElement sideType &&
-          sideType.getNestingKind() != NestingKind.TOP_LEVEL &&
+          ChainReader.unnamed(sideType) != null &&
           nestedSide == null
-        ) nestedSide = sideType;
+        ) nestedSide = ChainReader.unnamed(sideType);
       }
     }
     final String why;
@@ -1199,9 +1201,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         named +
         " maps " +
         nestedSide.getQualifiedName() +
-        ", a nested class, and telescope-codegen generates no" +
-        " code for such a mapper";
-      fix = "Declare " + nestedSide.getSimpleName() + " in a file of its own";
+        ", " +
+        ChainReader.unnamedWhy(nestedSide) +
+        ", and telescope-codegen generates no code for such a mapper";
+      fix = ChainReader.unnamedFix(nestedSide);
     } else {
       why = named + " was compiled without code generated for it";
       fix = "Put telescope-codegen on the annotation processor path where " + owner.getSimpleName() + " is compiled";
@@ -1491,10 +1494,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       // class is checked and left to the runtime path, and so is one naming such a chain, which
       // has no generated class to convert through.
       final var nested =
-        parsed.source().getNestingKind() != NestingKind.TOP_LEVEL
-          ? parsed.source()
-          : parsed.target().getNestingKind() != NestingKind.TOP_LEVEL
-            ? parsed.target()
+        ChainReader.unnamed(parsed.source()) != null
+          ? ChainReader.unnamed(parsed.source())
+          : ChainReader.unnamed(parsed.target()) != null
+            ? ChainReader.unnamed(parsed.target())
             : parsed.nestedThrough();
       if (nested != null) {
         chainLeftToRuntime(field, carrier, nested);
@@ -7399,9 +7402,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var base =
       ChainReader.chainSimpleName(owner, lane.substring(at + 1)) +
       "_" +
-      source.getSimpleName() +
+      GeneratedNames.typePart(enclosingNames(source)) +
       "To" +
-      target.getSimpleName() +
+      GeneratedNames.typePart(enclosingNames(target)) +
       (owned == null ? "" : "_Owned");
     final var sourcePkg = elements.getPackageOf(source).getQualifiedName().toString();
     final var carrierPkg = carrier == null ? sourcePkg : elements.getPackageOf(carrier).getQualifiedName().toString();
@@ -7417,6 +7420,15 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     var name = new ClassName(pkg, simple);
     for (var n = 2; taken(name.qualified()); n++) name = new ClassName(pkg, simple + n);
     return name;
+  }
+
+  /** The simple names of {@code type} and the classes around it, outermost first. */
+  private static List<String> enclosingNames(final TypeElement type) {
+    final var names = new ArrayList<String>();
+    for (Element at = type; at instanceof TypeElement each; at = each.getEnclosingElement()) {
+      names.addFirst(each.getSimpleName().toString());
+    }
+    return names;
   }
 
   /** Whether a pair below a chain other than the one being named holds {@code qualified}. */
@@ -8182,7 +8194,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
           !other.getQualifiedName().contentEquals(type.getQualifiedName()) &&
           other.getSimpleName().contentEquals(type.getSimpleName())
       );
-    if (clash) return type.getQualifiedName().toString();
+    // A nested class is named in full, which needs no import and names it from any package.
+    if (clash || type.getNestingKind() != NestingKind.TOP_LEVEL) return type.getQualifiedName().toString();
     addTypeImport(imports, type, pkg);
     return type.getSimpleName().toString();
   }
