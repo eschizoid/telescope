@@ -26,7 +26,23 @@ class StaticServiceTest {
     "public record Payment(String number) {}",
     "$.Plain",
     "public record Plain(String last4) {}",
+    "$.ItemChange",
+    "public record ItemChange(String name) {}",
+    "$.Item",
+    "public class Item { private String name, price; public Item() {} public String getPrice() { return price; }" +
+    " public String getName() { return name; } public void setName(final String name) { this.name = name; }" +
+    " public void setPrice(final String price) { this.price = price; } public String toString() { return price; } }",
   };
+
+  private static final String U = """
+    import static io.github.eschizoid.telescope.Telescope.*;
+    import io.github.eschizoid.telescope.conversion.Updater;
+    public class M {
+      public static String of(final ItemChange change) { return "#" + change.name(); }
+      public static final Updater<ItemChange, Item> U = apply(ItemChange.class).to(Item.class).set(Item::getPrice).%s(M::of);
+      public static String run() { return String.valueOf(U.update(new Item(), new ItemChange("tea"))); }
+    }
+    """;
 
   private static final String M = """
     import static io.github.eschizoid.telescope.Telescope.*;
@@ -46,17 +62,31 @@ class StaticServiceTest {
       "\n" +
       "  WRITE  .set(Plain::last4).from(M::last4)\n" +
       "         calls it with the Payment";
-    assertEquals(List.of(refusal, refusal), both("fromService", "sst0"));
-    assertEquals(List.of("Plain[last4=345]", "Plain[last4=345]"), both("from", "sst1"));
+    assertEquals(List.of(refusal, refusal), both(M, "fromService", "sst0"));
+    assertEquals(List.of("Plain[last4=345]", "Plain[last4=345]"), both(M, "from", "sst1"));
+  }
+
+  @Test
+  @DisplayName("an updater's fromService naming a static method is refused on both paths, offering the from")
+  void anUpdatersStaticMethodIsNoService() throws ReflectiveOperationException {
+    final var refusal =
+      "M.U cannot call M::of for price: it is static, and fromService(...) calls a method of a service\n" +
+      "\n" +
+      "  WRITE  .set(Item::getPrice).from(M::of)\n" +
+      "         calls it with the ItemChange";
+    assertEquals(List.of(refusal, refusal), both(U, "fromService", "sst2"));
+    assertEquals(List.of("#tea", "#tea"), both(U, "from", "sst3"));
   }
 
   /**
-   * What {@code M.run()} gives with {@code word} in its chain, on each path, the generated first.
+   * What {@code M.run()} of {@code template} gives with {@code word} in its chain, on each path,
+   * the generated first.
    */
-  private static List<String> both(final String word, final String q) throws ReflectiveOperationException {
+  private static List<String> both(final String template, final String word, final String q)
+    throws ReflectiveOperationException {
     final var files = new ArrayList<>(List.of(MODELS));
     files.add("$.M");
-    files.add(M.formatted(word));
+    files.add(template.formatted(word));
     final var out = new ArrayList<String>();
     for (final var processed : List.of(true, false)) {
       final var p = PACKAGE + "." + q + (processed ? "g" : "r");

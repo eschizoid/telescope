@@ -690,6 +690,27 @@ final class ApplyWords {
                 continue;
               }
               final var method = method(unit, arg);
+              // A static method taking what a change sends is a step of from(...), not a service's.
+              if (
+                method != null &&
+                method.getModifiers().contains(Modifier.STATIC) &&
+                method.getParameters().size() == 1 &&
+                types().isAssignable(
+                  types().erasure(sent.asType()),
+                  types().erasure(method.getParameters().getFirst().asType())
+                )
+              ) {
+                errors.add(
+                  ApplyWording.serviceStatic(
+                    label,
+                    property,
+                    arg.toString(),
+                    sent.getSimpleName().toString(),
+                    (once ? ".setOnce(" : ".set(") + written + ")"
+                  )
+                );
+                continue;
+              }
               if (method == null || method.getModifiers().contains(Modifier.STATIC)) {
                 return leave(
                   field,

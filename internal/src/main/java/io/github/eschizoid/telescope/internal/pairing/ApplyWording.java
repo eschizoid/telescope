@@ -99,6 +99,31 @@ public final class ApplyWording {
   }
 
   /**
+   * A {@code fromService} of the updater {@code field}, writing {@code property}, naming {@code
+   * reference}, a static method taking {@code sent}, what a change sends: {@code fromService(...)}
+   * calls a method of a service, and {@code from(...)} calls a static one. {@code head} is the word
+   * up to its {@code fromService}, as {@code .set(Item::getPrice)}.
+   */
+  public static String serviceStatic(
+    final String field,
+    final String property,
+    final String reference,
+    final String sent,
+    final String head
+  ) {
+    return RefusalLayout.of(
+      field +
+        " cannot call " +
+        reference +
+        " for " +
+        property +
+        ": it is static, and fromService(...) calls a method of a service"
+    )
+      .write(head + ".from(" + reference + ")", "calls it with the " + sent)
+      .text();
+  }
+
+  /**
    * A word of {@code field} writing {@code property}, the version the persistence provider
    * increments.
    */
