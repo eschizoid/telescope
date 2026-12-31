@@ -430,8 +430,8 @@ public final class ApplyRules<T> {
       if (same) protectedSent.add(protect.property());
     }
     final var written = new LinkedHashMap<String, Integer>();
-    // What a word refused for writing the version or a protected property reads, which is not
-    // refused again as unread.
+    // What a word refused for writing the version, a protected property or a property another word
+    // writes reads, which is not refused again as unread.
     final var versionReads = new HashSet<String>();
     // The protected properties a word also writes: one refusal says so, for the word and for what
     // is sent under its name.
@@ -441,6 +441,7 @@ public final class ApplyRules<T> {
       final var word = words.get(i);
       if (written.containsKey(word.property())) {
         refusals.add(ApplyWording.writtenTwice(field, word.written()));
+        if (word.reads() != null) versionReads.add(word.reads());
         continue;
       }
       if (protectedHeld.containsKey(word.property())) {

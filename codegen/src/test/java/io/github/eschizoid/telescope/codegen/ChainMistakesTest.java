@@ -450,6 +450,40 @@ class ChainMistakesTest {
     assertEquals(String.join("\n\n", said.errors().stream().map(Reported::message).toList()), thrown(said, "U"));
   }
 
+  private static final String TWICE_MODEL = """
+    class H {
+      private String a;
+      public String getA() { return a; }
+      public void setA(String v) { a = v; }
+    }
+    record C(String a, String b) {}
+    record R(String a) {}
+    """;
+
+  @Test
+  @DisplayName("an updater's word writing a property again still reads what its steps name")
+  void updaterTwiceReads() {
+    final var said = said(
+      "Updater<C, H> U = apply(C.class).to(H.class).set(H::getA).from(C::a).set(H::getA).from(C::b);",
+      TWICE_MODEL
+    );
+    assertEquals(1, said.errors().size(), said.errors()::toString);
+    assertTrue(said.errors().getFirst().message().startsWith("M.U writes H::getA twice"), said.errors()::toString);
+    assertEquals(said.errors().getFirst().message(), thrown(said, "U"));
+  }
+
+  @Test
+  @DisplayName("a mapStrict's word filling a property again still reads what its steps name")
+  void strictTwiceReads() {
+    final var said = said(
+      "Mapper<C, R> X = mapStrict(C.class).to(R.class).set(R::a).from(C::a).set(R::a).from(C::b);",
+      TWICE_MODEL
+    );
+    assertEquals(1, said.errors().size(), said.errors()::toString);
+    assertTrue(said.errors().getFirst().message().startsWith("M.X fills a twice"), said.errors()::toString);
+    assertEquals(said.errors().getFirst().message(), thrown(said, "X"));
+  }
+
   @Test
   @DisplayName("an updater whose refused word keeps its meaning is checked whole as well")
   void updaterWordAndUnread() {
