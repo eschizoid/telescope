@@ -83,8 +83,8 @@ class IgnoringRulesTest {
     assertEquals(
       "M.VISIT cannot ignore Visit.id: set(Shown::id).from(Visit::id) reads it\n" +
         "\n" +
-        "    Write  take Visit::id out of ignoring(...)\n" +
-        "    or     take it out of set(Shown::id).from(Visit::id)",
+        "  WRITE  take Visit::id out of ignoring(...)\n" +
+        "  OR     take it out of set(Shown::id).from(Visit::id)",
       RULES.refusal(
         "M.VISIT",
         Visit.class,

@@ -15,7 +15,8 @@ import java.util.regex.Pattern;
  * cannot do. Nor does it hold {@code mapStrict}, {@code fromService} or {@code ignoring} as a bare
  * noun: in a sentence each is code, with its brackets, as {@code ignoring(...)}. Nor the engine's
  * own words, which say how telescope works rather than what to write: handed or carried across,
- * handed over, is made, still null, the last round.
+ * handed over, is made, still null, the last round. Nor a line to write sharing its row with what
+ * it is, a label of the older layout ({@code Write}, {@code or}), or a table row missing a cell.
  */
 final class ChainRefusalWords {
 
@@ -34,6 +35,24 @@ final class ChainRefusalWords {
   private ChainRefusalWords() {}
 
   /**
+   * The rows of each table {@code text} holds, led by {@code FIELD}, that have fewer cells than its
+   * heading: a cell no value fills, which a refusal leaves out with its column instead.
+   */
+  private static List<String> emptyCells(final String text) {
+    final var found = new ArrayList<String>();
+    final var lines = text.split("\n");
+    for (var i = 0; i < lines.length; i++) {
+      final var heading = lines[i].strip();
+      if (!heading.startsWith("FIELD  ")) continue;
+      final var columns = heading.split(" {2,}").length;
+      for (var j = i + 1; j < lines.length && !lines[j].isBlank(); j++) {
+        if (lines[j].strip().split(" {2,}").length < columns) found.add("'" + lines[j].strip() + "' misses a cell");
+      }
+    }
+    return found;
+  }
+
+  /**
    * A refusal led by a mapper and a colon, as {@code OrderMappers.RECEIPT: } or {@code
    * map(A.class).to(B.class): }, past what names the exception.
    */
@@ -42,9 +61,20 @@ final class ChainRefusalWords {
       "\\.class\\)\\.to\\([\\w$.]+\\.class\\)): "
   );
 
+  /** A label of the older layout, leading a line to write. */
+  private static final Pattern OLD_LABEL = Pattern.compile("(?m)^\\s*(?:Write|or|with|and) {2,}\\S");
+
+  /** A line to write and what it is on one row: a second cell after the line. */
+  private static final Pattern SHARED_ROW = Pattern.compile("(?m)^\\s*(?:WRITE|OR|WITH|AND) {2,}\\S.*?\\S {2,}\\S.*$");
+
   /** Each older word {@code text} holds, with a few words around it; empty where it holds none. */
   static List<String> in(final String text) {
     final var found = new ArrayList<String>();
+    for (final var pattern : List.of(OLD_LABEL, SHARED_ROW)) {
+      final var layout = pattern.matcher(text);
+      while (layout.find()) found.add("'" + layout.group().strip() + "' laid out as the older form");
+    }
+    found.addAll(emptyCells(text));
     final var led = COLON_LED.matcher(text);
     while (led.find()) {
       found.add(

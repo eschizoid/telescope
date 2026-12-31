@@ -475,11 +475,12 @@ class ApplyMatrixTest {
       ),
       "MMismatchByName.U cannot write H.v: S.v is a Money, and H.v is an int\n" +
         "\n" +
-        "    S.v  Money\n" +
-        "    H.v  int\n" +
+        "  FIELD  TYPE  CHANGED BY\n" +
+        "  v      int   S.v, a Money\n" +
         "\n" +
-        "    Write  .set(H::getV).from(S::v, …)  a static method of yours that takes a Money and gives an Integer\n" +
-        "    or     take v out of S"
+        "  WRITE  .set(H::getV).from(S::v, …)\n" +
+        "         a static method of yours that takes a Money and gives an Integer\n" +
+        "  OR     take v out of S"
     ),
     refused(
       scalar(
@@ -500,8 +501,9 @@ class ApplyMatrixTest {
       ),
       "MRecordByName.U cannot change H.v: Money is a record\n" +
         "\n" +
-        "    Write  .set(H::getV).from(S::v)  puts the Money that was sent in its place\n" +
-        "    or     take v out of S"
+        "  WRITE  .set(H::getV).from(S::v)\n" +
+        "         puts the Money that was sent in its place\n" +
+        "  OR     take v out of S"
     ),
     // A matched element is changed in place, a new one added, and a replace removes one not
     // sent;

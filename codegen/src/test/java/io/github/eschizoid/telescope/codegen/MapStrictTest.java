@@ -199,9 +199,10 @@ class MapStrictTest {
       ),
       "Job.EVENT does not use phone: mapStrict(...) uses everything of Appointment\n" +
         "\n" +
-        "    Appointment.patient.phone  not used\n" +
+        "  NOT USED  Appointment.patient.phone\n" +
         "\n" +
-        "    Write  .ignoring(Patient::phone)  not used, on purpose"
+        "  WRITE  .ignoring(Patient::phone)\n" +
+        "         not used, on purpose"
     );
   }
 
@@ -300,9 +301,10 @@ class MapStrictTest {
       ),
       "Job.EXPORT does not use country: mapStrict(...) uses everything of Customer\n" +
         "\n" +
-        "    Customer.contact.address.country  not used\n" +
+        "  NOT USED  Customer.contact.address.country\n" +
         "\n" +
-        "    Write  .ignoring(Address::country)  not used, on purpose"
+        "  WRITE  .ignoring(Address::country)\n" +
+        "         not used, on purpose"
     );
   }
 
@@ -487,32 +489,34 @@ class MapStrictTest {
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, StatementLine::bankRef"),
         "Job.ENTRY cannot ignore StatementLine.bankRef: set(JournalEntry::entryId) reads it\n" +
           "\n" +
-          "    Write  take StatementLine::bankRef out of ignoring(...)\n" +
-          "    or     take it out of set(JournalEntry::entryId)"
+          "  WRITE  take StatementLine::bankRef out of ignoring(...)\n" +
+          "  OR     take it out of set(JournalEntry::entryId)"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::bookingDate"),
         "Job.ENTRY cannot ignore StatementLine.bookingDate: JournalEntry.bookingDate is filled from it\n" +
           "\n" +
-          "    Write  take StatementLine::bookingDate out of ignoring(...)"
+          "  WRITE  take StatementLine::bookingDate out of ignoring(...)"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, StatementLine::valueDate"),
         "Job.ENTRY cannot ignore StatementLine.valueDate: ignoring(...) names StatementLine::valueDate twice\n" +
           "\n" +
-          "    Write  one of the two"
+          "  WRITE  one of the two"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, Books::toString"),
         "Job.ENTRY cannot ignore Books.toString: it is no property of Books\n" +
           "\n" +
-          "    Write  .ignoring(Books::…)  a record component or a getter"
+          "  WRITE  .ignoring(Books::…)\n" +
+          "         a record component or a getter"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, Unused::note"),
         "Job.ENTRY cannot ignore Unused.note: StatementLine does not reach Unused\n" +
           "\n" +
-          "    Write  .ignoring(StatementLine::…)  a property of StatementLine or of a class it holds"
+          "  WRITE  .ignoring(StatementLine::…)\n" +
+          "         a property of StatementLine or of a class it holds"
       )
     );
     for (final var cell : cells) refusedAlike(said(BANK_MODEL, cell.get(0), "ENTRY", BANK_LINE, null), cell.get(1));

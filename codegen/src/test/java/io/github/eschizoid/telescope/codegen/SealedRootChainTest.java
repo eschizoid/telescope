@@ -197,19 +197,15 @@ class SealedRootChainTest {
    * own.
    */
   private static String caseMappedElsewhere(final String card) {
-    final var write = "case Card card -> " + card + ".map(card);";
-    final var take = "take the set(...) lines out of " + card;
-    final var width = Math.max(write.length(), take.length());
     return (
       "Mappers.VIEW cannot map Card: it would match Card to CardView by name and never use " +
       card +
-      "\n\n    Write  " +
-      write +
-      " ".repeat(width - write.length() + 2) +
-      "in a method of yours that switches on Payment, used in place of VIEW\n    or     " +
-      take +
-      " ".repeat(width - take.length() + 2) +
-      "VIEW then maps Card by name"
+      "\n\n  WRITE  case Card card -> " +
+      card +
+      ".map(card);\n         in a method of yours that switches on Payment, used in place of VIEW\n  OR     " +
+      "take the set(...) lines out of " +
+      card +
+      "\n         VIEW then maps Card by name"
     );
   }
 

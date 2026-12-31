@@ -1108,13 +1108,13 @@ class MapChainProcessorTest {
       List.of(
         "M.PLAIN cannot choose how to fill many: M.INNER also maps Inner to InnerDto, and PLAIN does not name it\n" +
           "\n" +
-          "    Src.many  List<Inner>\n" +
-          "    T.many    List<InnerDto>\n" +
+          "  FIELD  TYPE            COMES FROM\n" +
+          "  many   List<InnerDto>  Src.many, a List<Inner>\n" +
           "\n" +
-          "    Write  .each(T::many, INNER)\n" +
-          "    or     .each(T::many, INNER_DTO)                                                a second mapper that only" +
-          " matches names\n" +
-          "    with   Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)"
+          "  WRITE  .each(T::many, INNER)\n" +
+          "  OR     .each(T::many, INNER_DTO)\n" +
+          "         a second mapper that only matches names\n" +
+          "  WITH   Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)"
       ),
       errors(collection)
         .stream()
@@ -1307,14 +1307,14 @@ class MapChainProcessorTest {
       warnings.contains(
         "Forms.STATIC: the processor reads a mapper written as the field's initializer, and this one is assigned in a" +
           " static block, so no code is generated for it and it works out each conversion as it runs, which is" +
-          " slower\n\n    Write map(...).to(...) as the initializer of STATIC"
+          " slower\n\n  Write map(...).to(...) as the initializer of STATIC"
       ),
       () -> String.join("\n", warnings)
     );
     assertTrue(
       warnings.contains(
         "Forms.inst: a mapper held by a field that is not static final gets no generated code, so it works out each" +
-          " conversion as it runs, which is slower\n\n    Declare inst static final"
+          " conversion as it runs, which is slower\n\n  Declare inst static final"
       ),
       () -> String.join("\n", warnings)
     );

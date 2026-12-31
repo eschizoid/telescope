@@ -46,7 +46,9 @@ class ChainRefusalWordsTest {
     );
     assertEquals(
       List.of(),
-      ChainRefusalWords.in("M.R cannot fill items: nothing turns an Item into a Line\n\n    A.items  List<Item>")
+      ChainRefusalWords.in(
+        "M.R cannot fill items: nothing turns an Item into a Line\n\n  FIELD  TYPE        COMES FROM\n  items  List<Line>  A.items, a List<Item>"
+      )
     );
     assertEquals(
       List.of("ignoring", "mapStrict"),
@@ -58,8 +60,8 @@ class ChainRefusalWordsTest {
     assertEquals(
       List.of(),
       ChainRefusalWords.in(
-        "M.R cannot write ignoring(...): only mapStrict(...) knows it\n\n    Write  .ignoring(S::x)  read" +
-          " in your service\n    or     .set(T::p).fromService(…)"
+        "M.R cannot write ignoring(...): only mapStrict(...) knows it\n\n  WRITE  .ignoring(S::x)\n         read" +
+          " in your service\n  OR     .set(T::p).fromService(…)"
       )
     );
     assertEquals(
@@ -68,6 +70,13 @@ class ChainRefusalWordsTest {
         .stream()
         .map(found -> found.substring(1, found.indexOf("' in")))
         .toList()
+    );
+    assertEquals(
+      3,
+      ChainRefusalWords.in(
+        "M.R cannot fill x: S has no x\n\n  FIELD  TYPE    COMES FROM\n  x      String\n\n" +
+          "    Write  .set(T::x).from(…)  a property\n  WRITE  .set(T::x).to(null)  left empty"
+      ).size()
     );
   }
 
@@ -245,9 +254,8 @@ class ChainRefusalWordsTest {
     final var runtime = answers.get(1);
     for (final var line : List.of(
       head,
-      "    S.raw  Page\n",
-      "    T.raw  Page<LineView>\n",
-      "Write  Page<LineView> raw  in S"
+      "  raw    Page<LineView>  S.raw, a Page\n",
+      "  WRITE  Page<LineView> raw\n         in S"
     )) {
       assertTrue(runtime.contains(line), () -> "the runtime path says " + line + ": " + runtime);
     }
@@ -285,9 +293,8 @@ class ChainRefusalWordsTest {
     final var runtime = answers.get(1);
     for (final var line : List.of(
       head,
-      "    S.raw  Page<LineView>\n",
-      "    T.raw  Page\n",
-      "Write  Page<LineView> raw  in T"
+      "  raw    Page  S.raw, a Page<LineView>\n",
+      "  WRITE  Page<LineView> raw\n         in T"
     )) {
       assertTrue(runtime.contains(line), () -> "the runtime path says " + line + ": " + runtime);
     }

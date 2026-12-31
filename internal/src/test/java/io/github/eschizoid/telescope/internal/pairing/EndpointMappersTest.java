@@ -83,8 +83,10 @@ class EndpointMappersTest {
     final var names = List.of("standard", "sale");
     assertEquals(
       head +
-        "    Write  @Primary                  on the one to use\n" +
-        "    or     one bean of shop.Pricing  keep one, and take the others out",
+        "  WRITE  @Primary\n" +
+        "         on the one to use\n" +
+        "  OR     one bean of shop.Pricing\n" +
+        "         keep one, and take the others out",
       EndpointMappers.serviceBeansAmbiguous(
         "OrderMappers.ORDER",
         "shop.OrderMappers.ORDER",
@@ -97,8 +99,10 @@ class EndpointMappersTest {
     );
     assertEquals(
       head +
-        "    Write  @Alternative @Priority(1)  on the one to use\n" +
-        "    or     one bean of shop.Pricing   keep one, and take the others out",
+        "  WRITE  @Alternative @Priority(1)\n" +
+        "         on the one to use\n" +
+        "  OR     one bean of shop.Pricing\n" +
+        "         keep one, and take the others out",
       EndpointMappers.serviceBeansAmbiguous(
         "OrderMappers.ORDER",
         "shop.OrderMappers.ORDER",

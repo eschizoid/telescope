@@ -518,7 +518,7 @@ not fit.
 ```text
 map(Typed.class).to(Picking.class) could not make a Picking: quantity is not a number
 
-    check(value), in place of map(value), gives every problem at once, each with its place
+  check(value), in place of map(value), gives every problem at once, each with its place
 ```
 
 Where the value came from a client, `check` gives every such value at once, each named by its field:

@@ -388,7 +388,8 @@ class FromLambdaTest {
       List.of(
         "Clinic.AMBIGUOUS cannot read from(...) for title: a lambda stands alone in from(...), and here other steps stand beside it\n" +
           "\n" +
-          "    Write  .set(CalendarEvent::title).from(a -> …)  one lambda that takes an Appointment"
+          "  WRITE  .set(CalendarEvent::title).from(a -> …)\n" +
+          "         one lambda that takes an Appointment"
       ),
       refusals(
         """

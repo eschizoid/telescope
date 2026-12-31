@@ -111,7 +111,7 @@ class ApplyChainServicesTest {
         "IllegalArgumentException: Mappers.PRICED.with(...) also needs a Stamps:" +
           " set(Held::getStamp).fromService(Stamps::next) calls it",
         "",
-        "    Write  Mappers.PRICED.with(catalog, stamps)"
+        "  WRITE  Mappers.PRICED.with(catalog, stamps)"
       ),
       String.join(
         "\n",
@@ -133,8 +133,10 @@ class ApplyChainServicesTest {
         "IllegalStateException: Mappers.PRICED cannot run without a Catalog:" +
         " set(Held::getPrice).fromService(Catalog::price) calls it\n" +
         "\n" +
-        "    Write  inject Updater<Sent, Held>            with Spring or Quarkus, which give it its services\n" +
-        "    or     Mappers.PRICED.with(catalog, stamps)  anywhere else, as in a test: PRICED calls a Catalog and a Stamps"
+        "  WRITE  inject Updater<Sent, Held>\n" +
+        "         with Spring or Quarkus, which give it its services\n" +
+        "  OR     Mappers.PRICED.with(catalog, stamps)\n" +
+        "         anywhere else, as in a test: PRICED calls a Catalog and a Stamps"
       ).replaceAll(" {3,}", "   "),
       // Inside a native image the updater is named by its words, which lays its columns out
       // wider.
@@ -157,13 +159,13 @@ class ApplyChainServicesTest {
         "IllegalArgumentException: Mappers.PLAIN.with(...) got null as its first value, and takes nothing: PLAIN" +
           " calls no service",
         "",
-        "    Write  Mappers.PLAIN  without with(...)",
+        "  WRITE  Mappers.PLAIN\n" + "         without with(...)",
         "IllegalArgumentException: Mappers.PLAIN.with(...) takes nothing: PLAIN calls no service",
         "",
-        "    Write  Mappers.PLAIN  without with(...)",
+        "  WRITE  Mappers.PLAIN\n" + "         without with(...)",
         "IllegalArgumentException: Mappers.SHOWN.with(...) takes nothing: SHOWN calls no service",
         "",
-        "    Write  Mappers.SHOWN  without with(...)"
+        "  WRITE  Mappers.SHOWN\n" + "         without with(...)"
       ),
       String.join(
         "\n",

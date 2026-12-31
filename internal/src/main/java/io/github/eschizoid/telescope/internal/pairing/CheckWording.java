@@ -215,9 +215,9 @@ public final class CheckWording {
     return wrongCount(places.size()) + "\n\n" + String.join("\n", Columns.lay(rows, 2, false));
   }
 
-  /** {@code place} as a row of several refused values shows it: {@code the value} for none. */
+  /** {@code place} as a row of several refused values shows it: {@code (the whole)} for none. */
   private static String shown(final String place) {
-    return place == null || place.isEmpty() ? "the value" : place;
+    return place == null || place.isEmpty() ? "(the whole)" : place;
   }
 
   /**

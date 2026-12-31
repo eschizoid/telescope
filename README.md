@@ -173,7 +173,7 @@ OrderMappers.RECEIPT cannot fill giftNote: Order has no giftNote
   ```text
   OrderMappers.ORDER does not use coupon: mapStrict(...) uses everything of Checkout
 
-    Checkout.coupon  not used
+    NOT USED  Checkout.coupon
 
     WRITE  .ignoring(Checkout::coupon)
            not used, on purpose

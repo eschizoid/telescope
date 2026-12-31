@@ -84,11 +84,12 @@ class ChainUnbuiltTargetTest {
   private static final String BUILDER_REFUSED =
     "M.R cannot build Built: its builder has no method for z\n" +
     "\n" +
-    "    B  has no z\n" +
-    "\n" +
-    "    Write  public B z(… z)                         in B\n" +
-    "    or     mapStrict(Src.class) … .ignoring(N::z)  leaves Built.z alone\n" +
-    "    or     …                                       a constructor of every property of Built, or setters";
+    "  WRITE  public B z(… z)\n" +
+    "         in B\n" +
+    "  OR     mapStrict(Src.class) … .ignoring(N::z)\n" +
+    "         leaves Built.z alone\n" +
+    "  OR     …\n" +
+    "         a constructor of every property of Built, or setters";
 
   @Test
   @DisplayName("a builder with no method for a property is refused alike on both paths, told to add the method")

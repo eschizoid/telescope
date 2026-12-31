@@ -132,7 +132,7 @@ class FromRefusalsTest {
   void exactStepProposed() {
     assertTrue(
       refusal("  Mapper<Row, Tu> A = map(Row.class).to(Tu.class).set(Tu::v).from(Row::s);").endsWith(
-        "\n    Write  .set(Tu::v).from(Row::s, UUID::fromString)  parses it"
+        "\n  WRITE  .set(Tu::v).from(Row::s, UUID::fromString)\n" + "         parses it"
       )
     );
   }
@@ -142,7 +142,7 @@ class FromRefusalsTest {
   void mapperAfterSeveralSteps() {
     assertTrue(
       refusal("  Mapper<Row, Ti> A = map(Row.class).to(Ti.class).set(Ti::v).from(Same::in, In::s);").endsWith(
-        "\n    Write  .set(Ti::v).from(…)  a mapper of Row to Inner that makes it"
+        "\n  WRITE  .set(Ti::v).from(…)\n" + "         a mapper of Row to Inner that makes it"
       )
     );
   }

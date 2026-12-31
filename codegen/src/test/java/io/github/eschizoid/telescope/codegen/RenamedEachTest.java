@@ -422,7 +422,7 @@ class RenamedEachTest {
     final var both = "V[lines=[L[sku=a, quantity=1], L[sku=b, quantity=2]], labels=[Label[sku=a], Label[sku=b]]]";
     final var refused =
       " could not make a V: lines[1].quantity is missing\n\n" +
-      "    check(value), in place of map(value), gives every problem at once, each with its place";
+      "  check(value), in place of map(value), gives every problem at once, each with its place";
     assertEquals(
       String.join(" ", both, both, both, "V[lines=null, labels=null]", "M.FAN" + refused, "M.FAN_EACH_LAST" + refused),
       runtime

@@ -310,8 +310,8 @@ class MappingHowToTest {
     final var refusal = """
       Messages.MESSAGE cannot fill id and count: Event is an interface, whose properties are not matched by name
 
-          Write  .set(Message::id).from(Event::id)
-          and    .set(Message::count).from(Event::count)""";
+        WRITE  .set(Message::id).from(Event::id)
+        AND    .set(Message::count).from(Event::count)""";
     final var bare = ProcessorHarness.compileFully(List.of(new MapperProcessor()), List.of(), events(""));
     assertFalse(bare.success());
     assertTrue(
