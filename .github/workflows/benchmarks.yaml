@@ -93,6 +93,11 @@ jobs:
           echo "| jvm_args | \`${JVM_ARGS}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "Triggered by **${{ github.actor }}** on \`${{ github.ref_name }}\` (sha \`${{ github.sha }}\`)." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          # Runners of one label differ in CPU, and a ratio between rows can differ with it.
+          CPU="$(lscpu | sed -n 's/^Model name: *//p'), $(nproc) CPUs"
+          echo "Runner CPU: ${CPU}"
+          echo "Runner CPU: \`${CPU}\`." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run JMH
         # `--no-configuration-cache` works around a long-standing JMH-plugin
