@@ -79,8 +79,9 @@ stops: `CustomerMappers.PARTNER does not use phone: mapStrict(...) uses everythi
 itself, as `mapStrict(Customer.class).to(Customer.class)`, copies every property by name, a new one too, so nothing asks
 about it; the build says so in a note, once:
 `CustomerMappers.COPY: mapStrict from Customer to Customer copies every property by name, so it cannot notice one Customer gains`,
-and `To be asked about each new property, map into a class of its own`. A value of one class handed across whole, as a
-`Money` or an `Address` both sides hold, is ordinary and gets no note.
+and `To be asked about each new property, map into a class of its own`. For a copy of one class with a field or two
+changed, write the constructor: a field the class gains then stops the build. A value of one class handed across whole,
+as a `Money` or an `Address` both sides hold, is ordinary and gets no note.
 
 `from(NAME)` hands the whole source to another mapper, which makes the nested object; the generated code calls `NAME`'s
 own, and the beans `NAME` asks come along.

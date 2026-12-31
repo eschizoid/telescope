@@ -263,10 +263,11 @@ class ReadmeTest {
   }
 
   @Test
-  @DisplayName("Gradle writes the generated mappers where the README says")
+  @DisplayName("Gradle writes the generated mappers where the README says, which gives their speed from the perf page")
   void generatedCodeLandsWhereTheReadmeSays() throws IOException {
     assertThat(readme().replaceAll("\\s+", " ")).contains(
-      "Gradle writes it under `build/generated/sources/annotationProcessor`"
+      "Gradle writes it under `build/generated/sources/annotationProcessor`",
+      "takes 0.93 to 1.15 times its time on flat records and on a set or map of 100"
     );
     assertThat(
       Path.of(System.getProperty("user.dir")).resolve(

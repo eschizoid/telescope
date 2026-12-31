@@ -188,7 +188,7 @@ OrderMappers.RECEIPT cannot fill giftNote: Order has no giftNote
 - **Rename a field in your IDE and the mapper follows.** Mappers are method references, not strings in annotations.
 - **It generates plain Java, as you'd write it by hand.** Gradle writes it under
   `build/generated/sources/annotationProcessor`, Maven under `target/generated-sources/annotations`. The generated code
-  allocates what MapStruct allocates and takes 0.93 to 1.11 times its time on flat records and on a set or map of 100.
+  allocates what MapStruct allocates and takes 0.93 to 1.15 times its time on flat records and on a set or map of 100.
   On nested and deep objects the same code swings from run to run, between about MapStruct's time and 1.8 times it, and
   a hand-written copy of the deep code swings with it. [The benchmarks](docs/perf-mapstruct-comparison.md) have the
   method.
@@ -304,14 +304,14 @@ in the email, or in `each` for a list.
 
 ## Any shape
 
-| What you have                                                                              | How it maps                                                                           |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| records, beans with getters and setters, classes with a builder or an all-args constructor | into each other, property by property, by name, at every depth                        |
-| classes Lombok writes with `@Data`, `@Value` or `@Builder`                                 | the same, with Lombok anywhere on the processor path                                  |
-| `List`, `Set`, `Map` values and `Optional`                                                 | element by element; a list fills a set and a set a list                               |
-| text and a number, an enum or a `boolean`; an `int` and a `long`                           | text both ways; an `int` fills a `long`, and a `long` never fills an `int` on its own |
-| dates and text                                                                             | never on their own: you pick the format                                               |
-| sealed interfaces                                                                          | case by case: each case becomes the case of the target whose properties it has        |
+| What you have                                                                              | How it maps                                                                                                                                     |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| records, beans with getters and setters, classes with a builder or an all-args constructor | into each other, property by property, by name, at every depth                                                                                  |
+| classes Lombok writes with `@Data`, `@Value` or `@Builder`                                 | the same, with Lombok anywhere on the processor path                                                                                            |
+| `List`, `Set`, `Map` values and `Optional`                                                 | element by element; a list fills a set and a set a list                                                                                         |
+| text and a number, an enum or a `boolean`; an `int` and a `long`                           | text both ways; an `int` fills a `long`, and a `long` never fills an `int` on its own                                                           |
+| dates and text                                                                             | never on their own: you pick the format                                                                                                         |
+| sealed interfaces                                                                          | case by case: each case becomes the case of the target whose properties it has, or goes to a mapper of its own, `from(PLACED, SHIPPED, FAILED)` |
 
 ## Install
 
@@ -386,7 +386,8 @@ Company lowered = emails.update(company, String::toLowerCase);   // a new Compan
 
 ## Documentation
 
-- [Mappers](docs/mapping.md): every word, nulls, beans, and each error you may meet.
+- [Mappers](docs/mapping.md): every word, nulls, beans, each error you may meet, and
+  [when to write the constructor instead](docs/mapping.md#how-do-i).
 - [Changing an object](docs/changing-an-object.md): `update`, `replace`, and what each refuses;
   [changing an entity](docs/changing-an-entity.md), the same on JPA.
 - [Every problem at once](docs/checking.md): `check`, for what a client sent, names every value it cannot take.

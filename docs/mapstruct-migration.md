@@ -225,24 +225,24 @@ final class Notes {
 
 ## Word for word
 
-| MapStruct                                      | telescope                                                                  |
-| ---------------------------------------------- | -------------------------------------------------------------------------- |
-| fields with the same name                      | the same: they map themselves, at every depth                              |
-| `@Mapping(target = "x", source = "a.b")`       | `.set(T::x).from(S::getA, A::getB)`                                        |
-| `expression = "java(...)"`                     | `.from(...)` with a method of the source, or a step of your own            |
-| `defaultValue`                                 | `.orElse(value)`                                                           |
-| `constant`                                     | `.to(value)`                                                               |
-| `dateFormat`, `numberFormat`                   | a step: `DAY::format` on a constant, or a static method                    |
-| `@Condition`                                   | a method that gives null, then `.orElse(...)`                              |
-| `uses = OtherMapper.class`                     | `.each(T::xs, MAPPER)` for a collection, `.from(S::x, MAPPER)` for a value |
-| `@Mapping(target = "lines", source = "items")` | `.set(T::lines).from(S::items, LINE)`, `LINE` a mapper of one element      |
-| a bean injected into an abstract mapper        | `.set(T::x).fromService(Bean::method)`                                     |
-| `@ValueMapping`                                | `.set(T.X).from(S.Y, S.Z)`                                                 |
-| `@SubclassMapping` on sealed types             | nothing: the cases match by their fields                                   |
-| `unmappedTargetPolicy = ReportingPolicy.ERROR` | always on: a field nothing fills stops the build                           |
-| `@Mapping(target = "x", ignore = true)`        | `.set(T::x).to(null)`                                                      |
-| `componentModel = "spring"` or `"cdi"`         | each mapper is a bean on the Spring Boot and Quarkus starters              |
-| `@MappingTarget`                               | `apply(...).to(...)`, in [changing an entity](changing-an-entity.md)       |
+| MapStruct                                      | telescope                                                                                       |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| fields with the same name                      | the same: they map themselves, at every depth                                                   |
+| `@Mapping(target = "x", source = "a.b")`       | `.set(T::x).from(S::getA, A::getB)`                                                             |
+| `expression = "java(...)"`                     | `.from(...)` with a method of the source, or a step of your own                                 |
+| `defaultValue`                                 | `.orElse(value)`                                                                                |
+| `constant`                                     | `.to(value)`                                                                                    |
+| `dateFormat`, `numberFormat`                   | a step: `DAY::format` on a constant, or a static method                                         |
+| `@Condition`                                   | a method that gives null, then `.orElse(...)`                                                   |
+| `uses = OtherMapper.class`                     | `.each(T::xs, MAPPER)` for a collection, `.from(S::x, MAPPER)` for a value                      |
+| `@Mapping(target = "lines", source = "items")` | `.set(T::lines).from(S::items, LINE)`, `LINE` a mapper of one element                           |
+| a bean injected into an abstract mapper        | `.set(T::x).fromService(Bean::method)`                                                          |
+| `@ValueMapping`                                | `.set(T.X).from(S.Y, S.Z)`                                                                      |
+| `@SubclassMapping` on sealed types             | nothing: the cases match by their fields; or `from(PLACED, SHIPPED, FAILED)`, a mapper per case |
+| `unmappedTargetPolicy = ReportingPolicy.ERROR` | always on: a field nothing fills stops the build                                                |
+| `@Mapping(target = "x", ignore = true)`        | `.set(T::x).to(null)`                                                                           |
+| `componentModel = "spring"` or `"cdi"`         | each mapper is a bean on the Spring Boot and Quarkus starters                                   |
+| `@MappingTarget`                               | `apply(...).to(...)`, in [changing an entity](changing-an-entity.md)                            |
 
 ## What to leave on MapStruct for now
 

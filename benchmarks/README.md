@@ -160,7 +160,7 @@ call after it:
 | Set    | 1.10, 1.00 | 1.08, 1.004          | 1.36, 1.004        |
 | Map    | 1.04, 1.00 | 1.04, 1.00           | 1.08, 1.004        |
 
-Later runs with 3 forks of 5 iterations give the figures to quote: the generated chain takes 0.93 to 1.11 times
+Later runs with 3 forks of 5 iterations give the figures to quote: the generated chain takes 0.93 to 1.15 times
 MapStruct's time on flat, set and map, swings between about MapStruct's time and 1.8 times it on nested and deep, and
 the runtime path takes 1.1 to 2.3 times MapStruct's time. The hand-written flat and nested rows are slower than
 MapStruct's, and the nested one's error band is as wide as its value. The final runs, the error bands and the other
