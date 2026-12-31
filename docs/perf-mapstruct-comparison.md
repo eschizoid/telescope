@@ -6,7 +6,7 @@ generated code.
 
 ## Headline
 
-**The generated code allocates what MapStruct allocates and takes 0.93 to 1.11 times its time on flat records and on a
+**The generated code allocates what MapStruct allocates and takes 0.93 to 1.15 times its time on flat records and on a
 set or map of 100.** On nested and deep objects the same code swings from run to run, between about MapStruct's time and
 1.8 times it, and a hand-written copy of the deep code swings with it. The runtime path, a chain the processor did not
 compile, takes 1.1 to 2.3 times MapStruct's time.
@@ -50,38 +50,42 @@ the range covers all of them. Bytes are exact.
 | 51957302322 | a scratch branch: the nested body copied by hand into a class of its own, with and without its `try` | 5 × 5              |
 | 51961239936 | a scratch branch: one class per tier, with a hand copy of the generated body as the control          | 3 × 5 of 3 s       |
 | 51961248442 | the same, a second time                                                                              | 3 × 5 of 3 s       |
+| 52891191583 | every class, at `main` `0f1e8818`                                                                    | 3 forks            |
 
 Generated code against MapStruct:
 
-- **Flat:** 1.06 to 1.11 times MapStruct's time (51954194102, 51961239936, 51961248442). 32 bytes in every row.
-- **Set of 100:** 0.95 to 1.09 times (the same three runs). It allocates 7,544 to 7,565 bytes, within 32 bytes of
+- **Flat:** 1.06 to 1.15 times MapStruct's time (51954194102, 51961239936, 51961248442, 52891191583: 2.710 ns against
+  2.353). 32 bytes in every row.
+- **Set of 100:** 0.94 to 1.09 times (the same four runs). It allocates 7,544 to 7,565 bytes, within 32 bytes of
   MapStruct.
 - **Map of 100:** 0.95 and 0.93 times (51961239936, 51961248442). 7,528 bytes by hand, by MapStruct and generated. The
-  map rows of 51954194102 have error bands a quarter of their value, so that run gives no ratio for map.
-- **Deep:** 0.94 times MapStruct in 51954194102, 1.16 in 51961239936 and 1.44 in 51961248442. 376 bytes in every row. In
-  both tier runs the generated row ran within 4 percent of the hand copy of its own body (1.01 and 1.04).
+  map rows of 51954194102 have error bands a quarter of their value, so that run gives no ratio for map, and neither
+  does 52891191583, whose band is as wide.
+- **Deep:** 0.94 times MapStruct in 51954194102, 1.16 in 51961239936, 1.44 in 51961248442 and 0.96 in 52891191583. 376
+  bytes in every row. In both tier runs the generated row ran within 4 percent of the hand copy of its own body (1.01
+  and 1.04).
 - **Nested:** 1.58 (51954194102), 1.17 (51956529872), 1.78 (51956533745), 1.05 (51957302322, through the field), 1.65
-  (51961239936) and 1.06 (51961248442) times MapStruct's time. 48 bytes in every row.
+  (51961239936), 1.06 (51961248442) and 1.61 (52891191583) times MapStruct's time. 48 bytes in every row.
 
 The nested and deep rows jump from run to run and from fork to fork. The generated nested row took 1.05 to 1.78 times
-MapStruct's time across six runs, and a hand-written copy of the deep body took 51 ns in one fork and 74 ns in the other
-two forks of run 51961248442.
+MapStruct's time across seven runs, and a hand-written copy of the deep body took 51 ns in one fork and 74 ns in the
+other two forks of run 51961248442.
 
 No form we tried made the rows steady: not one class per tier (runs 51961239936 and 51961248442), and not the body in a
 class of its own (run 51957302322). So the page gives a range for these tiers. The code is the same in every fork and
 fully inlined (run 51956758123). What changes is the machine code the JIT compiles from it, not the code telescope
 writes.
 
-The runtime path against MapStruct, from 51954194102, 51961239936 and 51961248442 (map from the two tier runs alone),
-with nested also from 51956529872 and 51956533745:
+The runtime path against MapStruct, from 51954194102, 51961239936, 51961248442 and 52891191583 (map from the two tier
+runs and 52891191583), with nested also from 51956529872 and 51956533745:
 
 | Tier   | runtime to MapStruct |
 | ------ | -------------------- |
 | flat   | 1.28 to 1.65         |
 | nested | 1.23 to 2.27         |
 | deep   | 1.27 to 1.76         |
-| set    | 1.24 to 1.41         |
-| map    | 1.07 and 1.09        |
+| set    | 1.22 to 1.41         |
+| map    | 1.07 to 1.13         |
 
 It allocates what the generated chain allocates on flat, nested and deep, 7,544 to 7,555 bytes on set, and 7,549 to
 7,560 on map, where the generated chain allocates 7,528.
@@ -167,12 +171,12 @@ The same run measured every other benchmark class. The figures that say most abo
   and without it, in time within the band and in bytes exactly (`ChainPolicyBenchmark`).
 - **Changing an object held.** Writing five sent properties into a held bean takes 1.3 to 1.6 times five setter calls on
   the generated path, and twenty take 1.1 to 1.3 times twenty, allocating nothing like the setters (runs 51954196857,
-  51880643165, 51883979905). On the runtime path five take 35 to 43 times and twenty 47 to 52 times. Matching 10 to
-  1,000 lines by `id` takes 1.7 to 3.1 times a loop that indexes them in a `HashMap`, with 1.5 to 2.3 times its bytes,
-  generated, and 8.6 to 13.9 times on the runtime path (runs 51954199554, 51880643165, 51883979905). A list of values
-  takes 2.2 to 3.6 times a `clear` and `addAll`, with 3.0 to 5.5 times its bytes, on the generated path (run
-  51959553272). Before #1014 it took 3.7 to 5.5 times, with 5.0 to 7.9 times its bytes (runs 51954199554 and
-  51957351307).
+  51880643165, 51883979905, 52891191583). On the runtime path five take 35 to 43 times and twenty 47 to 52 times.
+  Matching 10 to 1,000 lines by `id` takes 1.7 to 3.2 times a loop that indexes them in a `HashMap`, with 1.5 to 2.3
+  times its bytes, generated (runs 51954199554, 51880643165, 51883979905, 52891191583), and 8.6 to 13.9 times on the
+  runtime path (the first three). A list of values takes 2.2 to 3.6 times a `clear` and `addAll`, with 3.0 to 5.5 times
+  its bytes, on the generated path (runs 51959553272 and 52891191583). Before #1014 it took 3.7 to 5.5 times, with 5.0
+  to 7.9 times its bytes (runs 51954199554 and 51957351307).
 
 The collection rows, including a defect the generated copy-on-write list shows, are in
 [runtime collection measurements](perf-runtime-collections.md).

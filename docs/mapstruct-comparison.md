@@ -70,8 +70,11 @@ case nobody listed then throws when it runs
 ([subclass mappings](https://mapstruct.org/documentation/1.6/reference/html/#sub-class-mappings)).
 
 Telescope maps two sealed interfaces with no words at all: each case becomes the case of the other side whose fields it
-has. A case that fits two cases, or none, stops the build and says which field to add. A hierarchy that is not sealed
-does not map this way, and MapStruct's `@SubclassMapping` handles it.
+has. Where each case needs words of its own, `set(Message::payload).from(PLACED, SHIPPED, FAILED)` hands each case to
+its mapper, and a case none of them takes stops the build
+([each kind by its own mapper](mapping.md#each-kind-by-its-own-mapper)). A case that fits two cases, or none, stops the
+build and says which field to add. A hierarchy that is not sealed does not map this way, and MapStruct's
+`@SubclassMapping` handles it.
 
 ## Enums
 
@@ -147,7 +150,7 @@ Both write into an object you already hold. MapStruct marks a parameter `@Mappin
 
 ## Speed
 
-The generated code allocates what MapStruct allocates and takes 0.93 to 1.11 times its time on flat records and on a set
+The generated code allocates what MapStruct allocates and takes 0.93 to 1.15 times its time on flat records and on a set
 or map of 100. On nested and deep objects the same code swings from run to run, between about MapStruct's time and 1.8
 times it, and a hand-written copy of the deep code swings with it. The figures and the method are in
 [the benchmark results](perf-mapstruct-comparison.md), measured on GitHub Actions against MapStruct 1.6.3 on JDK 25.
