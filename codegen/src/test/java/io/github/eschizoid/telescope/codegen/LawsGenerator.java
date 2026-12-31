@@ -5,6 +5,7 @@ import io.github.eschizoid.telescope.codegen.LawsModel.Cls;
 import io.github.eschizoid.telescope.codegen.LawsModel.Each;
 import io.github.eschizoid.telescope.codegen.LawsModel.Fixed;
 import io.github.eschizoid.telescope.codegen.LawsModel.Inner;
+import io.github.eschizoid.telescope.codegen.LawsModel.Kinds;
 import io.github.eschizoid.telescope.codegen.LawsModel.Lambda;
 import io.github.eschizoid.telescope.codegen.LawsModel.ListOf;
 import io.github.eschizoid.telescope.codegen.LawsModel.MapModel;
@@ -186,6 +187,25 @@ final class LawsGenerator {
       } else if (kind < 93) {
         tProps.add(new Prop(name, Scalar.STRING));
         words.add(new Using(name));
+      } else if (kind < 97 && words.stream().noneMatch(Kinds.class::isInstance)) {
+        // A sealed value, each of its cases handed to its own mapper.
+        classes.put(
+          "KiA",
+          new Cls("KiA", chance(60), List.of(new Prop("a", Scalar.STRING), new Prop("n", Scalar.INTEGER)))
+        );
+        classes.put("KiB", new Cls("KiB", chance(60), List.of(new Prop("b", Scalar.STRING))));
+        classes.put(
+          "KiAV",
+          new Cls("KiAV", chance(60), List.of(new Prop("a", Scalar.STRING), new Prop("n", Scalar.LONG)))
+        );
+        classes.put("KiBV", new Cls("KiBV", chance(60), List.of(new Prop("b", Scalar.STRING))));
+        classes.put("KiH", new Cls("KiH", chance(50), List.of(new Prop("v", new Obj("KiV")))));
+        flavor("KiA.a", Scalar.STRING);
+        flavor("KiB.b", Scalar.STRING);
+        final var sourceName = chance(50) ? name + "Kind" : name;
+        addSource(sProps, "S", sourceName, new Obj("Ki"), null);
+        tProps.add(new Prop(name, new Obj("KiH")));
+        words.add(new Kinds(name, sourceName));
       } else {
         addSource(sProps, "S", name + "A", Scalar.STRING, Scalar.STRING);
         addSource(sProps, "S", name + "B", chance(50) ? Scalar.STRING : Scalar.INTEGER, Scalar.STRING);
@@ -373,6 +393,7 @@ final class LawsGenerator {
     if (!(ty instanceof Opt) && ty != Scalar.INT && chance(15)) return null;
     return switch (ty) {
       case Scalar s -> scalar(s, at);
+      case Obj o when o.cls().equals("Ki") -> value(new Obj(chance(50) ? "KiA" : "KiB"), m, at, made, depth);
       case Obj o -> {
         final var shared = made
           .stream()

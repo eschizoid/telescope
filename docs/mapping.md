@@ -15,7 +15,8 @@ On this page:
 - **Values:** [nulls](#nulls), [conditions](#conditions), [dates and numbers](#dates-and-numbers).
 - **More than one mapper:** [one mapper using another](#one-mapper-using-another),
   [beans, and testing without a container](#beans-and-testing-without-a-container),
-  [a list of objects](#a-list-of-objects), [types that contain themselves](#types-that-contain-themselves).
+  [each kind of a sealed type by its own mapper](#each-kind-by-its-own-mapper), [a list of objects](#a-list-of-objects),
+  [types that contain themselves](#types-that-contain-themselves).
 - **When something is wrong:** [errors](#errors), each with its text and what to write,
   [what is generated](#what-is-generated) and [what mappers cannot do yet](#what-mappers-cannot-do-yet).
 - **Every rule in one sentence:** [the laws](laws.md), each with a line of Java.
@@ -410,6 +411,76 @@ OrderMappers.ITEM cannot run without a Catalog: set(Item::getPrice).fromService(
   OR     OrderMappers.ITEM.with(catalog)
          anywhere else, as in a test: ITEM calls a Catalog
 ```
+
+## Each kind by its own mapper
+
+When a sealed type gains a kind, the build stops until a mapper takes it: `from(PLACED, SHIPPED, FAILED)` hands each
+value of a sealed source to the mapper of its kind, and every kind must be taken by exactly one of them. A shop sends
+each event of an order to a queue, in one message whose payload depends on the event:
+
+<!-- prettier-ignore -->
+```java
+sealed interface OrderEvent permits OrderPlaced, OrderShipped, PaymentFailed {
+  String orderId(); Instant at(); Actor actor();
+}
+
+interface Messages {
+  Mapper<OrderPlaced, PlacedPayload> PLACED = map(OrderPlaced.class).to(PlacedPayload.class)
+      .set(PlacedPayload::total).from(OrderPlaced::lines, Messages::total);
+  Mapper<OrderShipped, ShippedPayload> SHIPPED = map(OrderShipped.class).to(ShippedPayload.class)
+      .set(ShippedPayload::physical).from(OrderShipped::lines, Messages::physical);
+  Mapper<PaymentFailed, FailedPayload> FAILED = map(PaymentFailed.class).to(FailedPayload.class)
+      .set(FailedPayload::retry).from(e -> e.attempt() < 3);
+
+  Mapper<OrderEvent, Message> MESSAGE = mapStrict(OrderEvent.class).to(Message.class)
+      .set(Message::key).from(OrderEvent::orderId)
+      .set(Message::timestamp).from(OrderEvent::at, Instant::toEpochMilli)
+      .set(Message::actorId).from(OrderEvent::actor, Actor::id).orElse("system")
+      .set(Message::payload).from(PLACED, SHIPPED, FAILED);
+}
+```
+
+An `OrderShipped` goes to `SHIPPED`, which makes a `ShippedPayload`, and so on for each kind. Which mapper takes a class
+is worked out once per class; the generated code is a plain `switch` over the kinds, calling each mapper's own generated
+code. A `Refunded` added to `OrderEvent` stops the build at `MESSAGE`:
+
+```text
+Messages.MESSAGE cannot fill payload for a Refunded: none of PLACED, SHIPPED and FAILED takes one
+
+  OrderEvent  OrderPlaced, OrderShipped, PaymentFailed, Refunded
+
+  WRITE  .set(Message::payload).from(PLACED, SHIPPED, FAILED, REFUNDED)
+  WITH   Mapper<Refunded, …> REFUNDED = map(Refunded.class).to(….class);
+         … a class that is a Payload
+```
+
+A mapper takes the kind whose class it maps, or a sealed type below the source and with it every kind of that type. A
+`non-sealed` kind is taken by a mapper of that kind, which takes every class below it; a mapper of one class below it
+takes only some, and is refused. A generic kind is taken by a mapper of all of it, as `Mapper<Wrapped, …>`, never of
+`Wrapped<String>` alone. A kind two mappers take, a mapper named twice, one of a class that is no kind of the source,
+one making what the property does not hold, and a source that is not sealed are each refused by name, with the line to
+write. `orElse` comes after the mappers as it does after `from(MAPPER)`, and the beans the mappers ask come along.
+
+With `mapStrict`, what `MESSAGE` reads and what each kind's mapper reads are counted together: `MESSAGE` reads
+`orderId`, `at` and `actor` of every event, so no payload mapper names them in an `ignoring`, and the payload mappers
+need not be strict. When `PaymentFailed` gains `gateway`, `MESSAGE` stops the build:
+
+```text
+Messages.MESSAGE does not use gateway of PaymentFailed: mapStrict(...) uses everything of OrderEvent
+
+  NOT USED  PaymentFailed.gateway
+
+  WRITE  .ignoring(PaymentFailed::gateway)
+         not used, on purpose
+  OR     .set(FailedPayload::…).from(PaymentFailed::gateway)
+         in FAILED: the property that holds it
+```
+
+`explain()` says it in one row, `payload  the whole OrderEvent, by its kind: PLACED, SHIPPED or FAILED`; a trace opens
+the mapper that ran, and `check` gives the values that mapper refused, each named where it was sent.
+
+Only this form chooses by kind: a step before the mappers, as `from(Order::payment, CARD, PAYPAL)`, does not compile,
+and neither does a list of sealed values; write the mapper of the property's class and name it after its step.
 
 ## A list of objects
 

@@ -94,6 +94,16 @@ assertEquals(SAME.map(new N(v)), RENAMED.map(new G(v)));
 The law machine names a mapper after a renamed list of objects now and then, and `RenamedEachTest` holds the two forms
 side by side on both paths, for `map` and for `apply`.
 
+**A sealed value goes to the mapper of its kind.** `set(T::x).from(A_MAPPER, B_MAPPER)` gives what the mapper taking the
+value's case makes of it, and every case of the source is taken by exactly one of them.
+
+```java
+assertEquals(A_MAPPER.map(a), KIND.map(a).x()); assertEquals(B_MAPPER.map(b), KIND.map(b).x());
+```
+
+The law machine hands a sealed value of two cases to a mapper of this form now and then, and `ByKindTest` holds its
+refusals and its `mapStrict` on both paths.
+
 **A null never becomes 0 or false; a nullable value into an `Optional` gives an empty one, and an empty `Optional` into
 a nullable value gives null.** A null, or an empty `Optional`, that a primitive would have to take is refused with an
 `IllegalArgumentException` naming where it was read, whichever word or rule of one name reads it; an `orElse` gives the

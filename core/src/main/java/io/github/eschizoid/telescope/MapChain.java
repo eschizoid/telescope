@@ -9,11 +9,14 @@ import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
+import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
+import io.github.eschizoid.telescope.internal.pairing.KindRules;
+import io.github.eschizoid.telescope.internal.pairing.KindWording;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
@@ -31,6 +34,7 @@ import java.lang.reflect.Type;
 import java.text.Format;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -327,6 +331,32 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       return chain.sourced(new ChainWord.Through(target, Objects.requireNonNull(step, "step"), mapper, null));
     }
 
+    /**
+     * Fills the property with what the mapper of the source's case makes of it, the source being a
+     * sealed type, as {@code from(PLACED, SHIPPED, FAILED)}: every case of the source, through the
+     * sealed types below it, must be taken by exactly one of the mappers, so a case the source
+     * gains stops the build until a mapper takes it. A mapper takes the case whose class it maps,
+     * or a sealed type below the source and every case of it. Which mapper takes a class is worked
+     * out once per class. The mappers' services come along, and null is null.
+     *
+     * @param first the mapper of one case
+     * @param second the mapper of another
+     * @param more the mappers of the other cases
+     * @return the chain, which takes an {@code orElse} next
+     */
+    @SafeVarargs
+    public final Sourced<A, B, X> from(
+      final Mapper<? extends A, ? extends X> first,
+      final Mapper<? extends A, ? extends X> second,
+      final Mapper<? extends A, ? extends X>... more
+    ) {
+      final var mappers = new ArrayList<Mapper<?, ?>>(2 + more.length);
+      mappers.add(first);
+      mappers.add(second);
+      for (final var each : more) mappers.add(each);
+      return chain.sourced(new ChainWord.ByKind(target, Collections.unmodifiableList(mappers), null));
+    }
+
     private Sourced<A, B, X> path(final Accessor<?, ?>... steps) {
       for (final var step : steps) Objects.requireNonNull(step, "step");
       return chain.sourced(new ChainWord.FromSource(target, List.of(steps), null));
@@ -421,6 +451,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
             through.mapper(),
             given
           );
+          case ChainWord.ByKind kinds -> new ChainWord.ByKind(kinds.target(), kinds.mappers(), given);
           default -> throw new IllegalStateException("orElse(...) comes after from(...) or fromService(...)");
         }
       );
@@ -750,6 +781,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         case ChainWord.FromSource from -> from.orElse() == null ? null : from.orElse().held();
         case ChainWord.Using using -> using.orElse() == null ? null : using.orElse().held();
         case ChainWord.Through through -> through.orElse() == null ? null : through.orElse().held();
+        case ChainWord.ByKind kinds -> kinds.orElse() == null ? null : kinds.orElse().held();
         default -> null;
       };
       if (given != null) return given;
@@ -998,6 +1030,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       case ChainWord.Using __ -> "Using";
       case ChainWord.EachOf __ -> "Each";
       case ChainWord.Through __ -> "From";
+      case ChainWord.ByKind __ -> "Kinds";
       case ChainWord.Fixed __ -> "To";
       case ChainWord.Constants __ -> "Constant";
       case ChainWord.EachEdit __ -> "Each";
@@ -1015,6 +1048,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       case ChainWord.FromSource from -> from.orElse() != null;
       case ChainWord.Using using -> using.orElse() != null;
       case ChainWord.Through through -> through.orElse() != null;
+      case ChainWord.ByKind kinds -> kinds.orElse() != null;
       default -> false;
     };
   }
@@ -1040,6 +1074,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         case ChainWord.Through through -> through.step() == null
           ? ""
           : LambdaIntrospection.methodNameOf(through.step());
+        case ChainWord.ByKind __ -> "";
         case ChainWord.Fixed __ -> "";
         case ChainWord.Constants constants -> {
           final var sources = new ArrayList<String>(constants.sources().size());
@@ -1229,6 +1264,27 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
             notes.add(ChainWording.wholeToMapper(name, source.getSimpleName(), mapperName(through.mapper())));
           }
         }
+        case ChainWord.ByKind kinds -> {
+          // Each mapper reads under the case it takes, a sealed type below the source with each of
+          // its cases.
+          for (final var mapper : kinds.mappers()) {
+            if (mapper == null) continue;
+            final var taken = mapper.sourceClass();
+            final var under = READS.caseOf(taken);
+            for (final var each : KINDS.cases(taken)) {
+              named = named.taking(
+                new ReadsAll.Taker(PROPS.typeName(each), takerName(mapper), mapper.targetClass().getSimpleName())
+              );
+            }
+            if (mapper instanceof MapChain<?, ?> chain) {
+              named = named.and(chain.chainReads(lambdas, seen, held(chain)).under(under));
+            } else {
+              // A mapper that is no chain reads what it reads; every property of its case counts.
+              paths.add(new ReadsAll.Path<>(List.of(new ReadsAll.Hop<>(taken, ReadsAll.EVERY)), written(word)));
+              notes.add(ChainWording.wholeToMapper(name, taken.getSimpleName(), mapperName(mapper)));
+            }
+          }
+        }
         case ChainWord.EachOf each -> {
           final var property = property(each.target(), target);
           if (READS.memberType(source, property) == null) continue;
@@ -1349,6 +1405,11 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           ? ""
           : source.getSimpleName() + "::" + LambdaIntrospection.methodNameOf(through.step()) + ", ") +
         "...)";
+        case ChainWord.ByKind kinds when kinds.mappers().contains(null) -> "set(" +
+        target.getSimpleName() +
+        "::" +
+        LambdaIntrospection.methodNameOf(kinds.target()) +
+        ").from(...)";
         case ChainWord.EachOf each when each.mapper() == null -> "each(" +
         target.getSimpleName() +
         "::" +
@@ -1440,6 +1501,17 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
             Mapping.compute(
               (Accessor) through.target(),
               new ChainWord.Whole((Mapper<Object, Object>) through.mapper(), orElse(through.orElse(), written, written))
+            )
+          );
+          keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
+        }
+        case ChainWord.ByKind byKind -> {
+          // Each case of the sealed source goes to the mapper taking it.
+          final var byCase = kinds(name, byKind, written);
+          rows.add(
+            Mapping.compute(
+              (Accessor) byKind.target(),
+              checks ? new ChainWord.Placed(byCase, place(name, tgt)) : byCase
             )
           );
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
@@ -1565,6 +1637,110 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       mapperLabel
     );
     if (sentBack != null) throw new IllegalStateException(sentBack);
+  }
+
+  private static final KindRules<Type> KINDS = new KindRules<>(PROPS);
+
+  /**
+   * The function of {@code kinds}, filling property {@code written}, once the shared rule takes its
+   * mappers: the mapper of the source's case, found once per class.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  private ChainWord.Kinds kinds(final String name, final ChainWord.ByKind kinds, final String written) {
+    final var refusal = KINDS.refusal(kindWord(name, kinds, written), takers(kinds));
+    if (refusal != null) throw new IllegalStateException(refusal);
+    return new ChainWord.Kinds((List) kinds.mappers(), orElse(kinds.orElse(), written, written), type ->
+      KindWording.unknownCase(name, written, type.getSimpleName(), names(kinds))
+    );
+  }
+
+  /** The mappers {@code kinds} names, as it names them. */
+  private List<String> names(final ChainWord.ByKind kinds) {
+    final var names = new ArrayList<String>(kinds.mappers().size());
+    for (final var mapper : kinds.mappers()) names.add(takerName(mapper));
+    return names;
+  }
+
+  /** The word {@code kinds} filling property {@code written}, as the shared rule reads it. */
+  private KindRules.Word<Type> kindWord(final String name, final ChainWord.ByKind kinds, final String written) {
+    final var names = new ArrayList<String>(kinds.mappers().size());
+    for (final var mapper : kinds.mappers()) names.add(takerName(mapper));
+    final var type = propertyType(target, written);
+    return new KindRules.Word<>(
+      name,
+      source,
+      target,
+      written,
+      type == null ? Object.class : type,
+      "." +
+        ChainWording.setWord(target.getSimpleName(), LambdaIntrospection.methodNameOf(kinds.target())) +
+        ".from(" +
+        String.join(", ", names) +
+        ")"
+    );
+  }
+
+  /** The mappers {@code kinds} names, as the shared rule takes them. */
+  private List<KindRules.Taker<Type>> takers(final ChainWord.ByKind kinds) {
+    final var takers = new ArrayList<KindRules.Taker<Type>>(kinds.mappers().size());
+    for (final var mapper : kinds.mappers()) {
+      takers.add(
+        new KindRules.Taker<>(
+          takerName(mapper),
+          new Identity(mapper),
+          mapper.sourceClass(),
+          mapper.targetClass(),
+          declaredSource(mapper)
+        )
+      );
+    }
+    return takers;
+  }
+
+  /** A mapper, equal only to itself. */
+  private record Identity(Object held) {
+    @Override
+    public boolean equals(final Object other) {
+      return other instanceof Identity identity && identity.held == held;
+    }
+
+    @Override
+    public int hashCode() {
+      return System.identityHashCode(held);
+    }
+  }
+
+  /**
+   * How a word of this chain names {@code mapper}: by its field alone where this chain's class
+   * declares it, as {@code PLACED}, else by its class and field, as {@code Payloads.PLACED}.
+   */
+  String takerName(final Mapper<?, ?> mapper) {
+    if (mapper instanceof MapChain<?, ?> chain) {
+      final var field = RuntimePaths.chainField(chain.caller, chain, chain.source, chain.target);
+      if (field == null) return chain.unheldName();
+      return chain.caller == caller ? field : chain.caller.getSimpleName() + "." + field;
+    }
+    final var field = RuntimePaths.chainField(caller, mapper, mapper.sourceClass(), mapper.targetClass());
+    return field != null
+      ? field
+      : "the mapper of " + mapper.sourceClass().getSimpleName() + " to " + mapper.targetClass().getSimpleName();
+  }
+
+  /**
+   * The source of {@code mapper} as the field holding it declares it, type arguments included, as
+   * {@code Wrapped<String>}; null where no field is known to hold it.
+   */
+  private static Type declaredSource(final Mapper<?, ?> mapper) {
+    if (!(mapper instanceof MapChain<?, ?> chain) || chain.caller == null || NativeImage.IN_IMAGE) return null;
+    final var field = RuntimePaths.chainField(chain.caller, chain, chain.source, chain.target);
+    if (field == null) return null;
+    try {
+      return chain.caller.getDeclaredField(field).getGenericType() instanceof ParameterizedType declared
+        ? declared.getActualTypeArguments()[0]
+        : null;
+    } catch (final NoSuchFieldException | SecurityException | LinkageError e) {
+      return null;
+    }
   }
 
   /**
@@ -2010,6 +2186,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       case ChainWord.FromSource from -> from.orElse();
       case ChainWord.Using using -> using.orElse();
       case ChainWord.Through through -> through.orElse();
+      case ChainWord.ByKind kinds -> kinds.orElse();
       default -> null;
     };
     if (given != null && given.value() == null && given.supplier() == null) {
@@ -2048,6 +2225,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       case ChainWord.Using using -> List.of(using.method());
       case ChainWord.EachOf __ -> List.of();
       case ChainWord.Through through -> through.step() == null ? List.of() : List.of(through.step());
+      case ChainWord.ByKind __ -> List.of();
       case ChainWord.Fixed __ -> List.of();
       case ChainWord.Constants __ -> List.of();
       case ChainWord.EachEdit __ -> List.of();
@@ -2061,6 +2239,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       case ChainWord.FromSource from -> from.orElse();
       case ChainWord.Using using -> using.orElse();
       case ChainWord.Through through -> through.orElse();
+      case ChainWord.ByKind kinds -> kinds.orElse();
       default -> null;
     };
     // A from is one lambda, which Java checked against the property where it came through the

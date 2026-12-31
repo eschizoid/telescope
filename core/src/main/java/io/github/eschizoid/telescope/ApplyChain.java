@@ -821,6 +821,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
             case ChainWord.Once __ -> throw new IllegalStateException("setOnce holds one word");
             case ChainWord.EachOf __ -> "Each";
             case ChainWord.Constants __ -> "Constant";
+            case ChainWord.ByKind __ -> "Kinds";
           }
       );
     }

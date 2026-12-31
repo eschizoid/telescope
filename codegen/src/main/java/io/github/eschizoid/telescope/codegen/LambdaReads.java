@@ -352,8 +352,7 @@ final class LambdaReads {
     if (types.isSameType(from, to) || !types.isSubtype(to, from) || reads.inside(to) == null) {
       return new Flow(value.places(), type, value.wraps());
     }
-    final var name = types.asElement(to).getSimpleName();
-    return value.then(new ReadsAll.Hop<>(to, "[" + name + "]"), type);
+    return value.then(reads.caseOf(to), type);
   }
 
   /** Counts every value of the parameter {@code tree} names read whole, noting it. */

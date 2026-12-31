@@ -4,6 +4,7 @@ import io.github.eschizoid.telescope.codegen.LawsModel.ApplyModel;
 import io.github.eschizoid.telescope.codegen.LawsModel.Cls;
 import io.github.eschizoid.telescope.codegen.LawsModel.Each;
 import io.github.eschizoid.telescope.codegen.LawsModel.Fixed;
+import io.github.eschizoid.telescope.codegen.LawsModel.Kinds;
 import io.github.eschizoid.telescope.codegen.LawsModel.Lambda;
 import io.github.eschizoid.telescope.codegen.LawsModel.ListOf;
 import io.github.eschizoid.telescope.codegen.LawsModel.MapModel;
@@ -134,6 +135,7 @@ final class LawsInterpreter {
       case Path p -> p.source() + "." + p.inner();
       case Named n -> n.source();
       case Each e -> e.source();
+      case Kinds k -> k.source();
       case Fixed __ -> tp.name();
       case Using __ -> tp.name();
       case Lambda __ -> tp.name();
@@ -173,6 +175,15 @@ final class LawsInterpreter {
       case Named n -> convert(m, src.get(n.source()), s.prop(n.source()).ty(), target, converting);
       // A renamed each converts the source property it names as the each of its name would.
       case Each e -> convert(m, src.get(e.source()), s.prop(e.source()).ty(), target, converting);
+      // Each case of the sealed value goes to the mapper taking it, which maps it by name into its
+      // own case.
+      case Kinds k -> {
+        final var v = (ObjV) src.get(k.source());
+        if (v == null) yield null;
+        final var out = new ObjV("KiH");
+        out.put("v", object(m, v, m.cls(v.cls), m.cls(LawsModel.kindOf(v.cls)), List.of(), converting));
+        yield out;
+      }
     };
   }
 

@@ -129,6 +129,28 @@ class MappingGuideTest {
     error(messages, "a mapper not named", "OrderMappers", m ->
       replaceOnce(m, "    .each(Order::getItems, ITEM)\n", "")
     );
+    messages.put(
+      "a kind no mapper takes",
+      one(
+        diagnostics(
+          Map.of("OrderEvent", e -> replaceOnce(e, "PaymentFailed {", "PaymentFailed, Refunded {")),
+          List.of(
+            ProcessorHarness.source(
+              "io.github.eschizoid.telescope.shop.Refunded",
+              """
+              package io.github.eschizoid.telescope.shop;
+              import java.time.Instant;
+              record Refunded(String orderId, Instant at, Actor actor) implements OrderEvent {}
+              """
+            )
+          ),
+          Diagnostic.Kind.ERROR
+        )
+      )
+    );
+    error(messages, "a kind gaining a property", "PaymentFailed", p ->
+      replaceOnce(p, "int attempt)", "int attempt, String gateway)")
+    );
     error(messages, "a Format", "ShippingMappers", m ->
       replaceOnce(m, "Money::show", "PRICE::format").replace(
         "  DateTimeFormatter DAY",

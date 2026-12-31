@@ -372,3 +372,27 @@ A source collection may fill several targets, each through a mapper of its own, 
 either order, as any source property may. The generated mapper converts the first through its own loop and each further
 one through `ChainValues.elements`, the conversion the runtime path builds for an `each`, so the containers are built,
 and refused values named, alike on both paths.
+
+## Note, 2026-12-30: a sealed source goes to the mapper of each case
+
+`set(T::x).from(FIRST, SECOND, ...)`, two or more mappers on a chain whose source is a sealed interface or a sealed
+class, hands each value to the mapper taking its case, where a lambda with a `switch` did it before. Every case, through
+the sealed types below the source, is taken by exactly one mapper: a mapper takes the case whose class it maps, or a
+sealed type below the source with all its cases. A case none takes is refused, naming the case, the field and the line
+to paste, so a kind the source gains stops the build; so are a case two take, a mapper named twice, one of a class that
+is no case or only some of one, one of a generic case given type arguments, one making what the property does not hold,
+and a source that is not sealed. A `non-sealed` case is taken by a mapper of that case. `KindRules` decides this for
+both paths and `KindWording` words it.
+
+The signature is
+`from(Mapper<? extends A, ? extends X> first, Mapper<? extends A, ? extends X> second, Mapper<? extends A, ? extends X>... more)`.
+`Mapper` is a class, so no method reference or lambda fits it, and javac binds every call that compiled before in the
+phases that never consider a variable-arity method: `from(step, M1, M2)` stays refused, and no form in updaters. The
+generated mapper is one `switch` over the classes the mappers take, each case calling that mapper's generated code; the
+runtime path finds the mapper of a class once and keeps it in a `ClassValue`.
+
+A `mapStrict` counts, for each case, what the chain reads and what the case's mapper reads under that case together, so
+the payload mappers name in no `ignoring` what the outer chain reads, and a property a case gains stops the build at the
+outer chain, offering an `ignoring` there or a word in the case's mapper. A read naming no case, or only the sealed
+types above one, now counts for every case below, at any depth. A mapper the build cannot see counts as `from(MAPPER)`
+does.

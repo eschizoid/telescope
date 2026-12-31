@@ -173,7 +173,8 @@ final class LawsValues {
           case COLOR, HUE -> Enum.valueOf((Class) type(s.java), ((EnumV) v).name());
           default -> v;
         };
-        case Obj o -> buildObj((ObjV) v, classes.get(o.cls()), done);
+        // A value of a sealed interface is one of its cases, by the class it names.
+        case Obj o -> buildObj((ObjV) v, classes.getOrDefault(o.cls(), classes.get(((ObjV) v).cls)), done);
         case ListOf l -> {
           final var out = new ArrayList<>();
           for (final var e : (List<?>) v) out.add(build(e, l.element(), done));
@@ -242,7 +243,8 @@ final class LawsValues {
       return switch (ty) {
         case Scalar s -> o instanceof Enum<?> e ? new EnumV(e.name()) : o;
         case Obj ob -> {
-          final var cls = classes.get(ob.cls());
+          final var cls = classes.getOrDefault(ob.cls(), classes.get(o.getClass().getSimpleName()));
+          if (cls == null) yield "?" + o.getClass().getSimpleName() + ":" + o;
           if (!o.getClass().getSimpleName().equals(cls.name())) yield "?" + o.getClass().getSimpleName() + ":" + o;
           final var seen = done.get(o);
           if (seen != null) yield seen;
