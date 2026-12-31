@@ -266,6 +266,40 @@ final class ChainReader {
     return ((TypeElement) field.getEnclosingElement()).getQualifiedName() + "#" + field.getSimpleName();
   }
 
+  /**
+   * The class among {@code type} and the classes around it that generated code cannot name: a
+   * private one, a local one or an anonymous one; null where every one can be named.
+   */
+  static TypeElement unnamed(final TypeElement type) {
+    for (Element at = type; at instanceof TypeElement each; at = each.getEnclosingElement()) {
+      if (
+        each.getModifiers().contains(Modifier.PRIVATE) ||
+        each.getNestingKind() == NestingKind.LOCAL ||
+        each.getNestingKind() == NestingKind.ANONYMOUS
+      ) return each;
+    }
+    return null;
+  }
+
+  /**
+   * Why generated code cannot name {@code unnamed}, a class {@link #unnamed} gives, as a note says
+   * it: {@code private}, a local class, or an anonymous one.
+   */
+  static String unnamedWhy(final TypeElement unnamed) {
+    return switch (unnamed.getNestingKind()) {
+      case LOCAL -> "a local class, which generated code cannot name";
+      case ANONYMOUS -> "an anonymous class, which generated code cannot name";
+      default -> "private, which generated code cannot name";
+    };
+  }
+
+  /** What lets generated code name {@code unnamed}, a class {@link #unnamed} gives. */
+  static String unnamedFix(final TypeElement unnamed) {
+    return unnamed.getNestingKind() == NestingKind.MEMBER
+      ? "Make " + unnamed.getSimpleName() + " package-private"
+      : "Declare " + unnamed.getSimpleName() + " as a member of a class, or in a file of its own";
+  }
+
   /** The class a class-literal argument names, or null when the argument is not one. */
   TypeElement classLiteral(final CompilationUnitTree unit, final ExpressionTree arg) {
     if (!(arg instanceof MemberSelectTree select) || !select.getIdentifier().contentEquals("class")) return null;
@@ -2501,11 +2535,20 @@ final class ChainReader {
         return false;
       }
       for (final var side : List.of(mapperSource, mapperTarget)) {
-        final var type = (TypeElement) side.asElement();
-        if (type.getNestingKind() != NestingKind.TOP_LEVEL) {
+        final var type = unnamed((TypeElement) side.asElement());
+        if (type != null) {
           if (nestedThrough == null) nestedThrough = type;
           return true;
         }
+      }
+      final var hidden = hiddenIn(
+        mapperField,
+        (TypeElement) mapperSource.asElement(),
+        (TypeElement) mapperTarget.asElement()
+      );
+      if (hidden != null) {
+        if (nestedThrough == null) nestedThrough = hidden;
+        return true;
       }
       // A chain whose own words name such a chain, at any depth, is left to the runtime path too,
       // and has no generated class either.
@@ -2540,14 +2583,37 @@ final class ChainReader {
             if (
               side instanceof DeclaredType sideType &&
               sideType.asElement() instanceof TypeElement type &&
-              type.getNestingKind() != NestingKind.TOP_LEVEL
-            ) return type;
+              unnamed(type) != null
+            ) return unnamed(type);
+          }
+          if (
+            declared.getTypeArguments().get(0) instanceof DeclaredType from &&
+            declared.getTypeArguments().get(1) instanceof DeclaredType to
+          ) {
+            final var hidden = hiddenIn(named, (TypeElement) from.asElement(), (TypeElement) to.asElement());
+            if (hidden != null) return hidden;
           }
           final var deeper = nestedNamed(named, seen);
           if (deeper != null) return deeper;
         }
       }
       return null;
+    }
+
+    /**
+     * The class the chain {@code chainField}, from {@code source} into {@code target}, cannot name
+     * or make, where a side of it is a nested class, which leaves that chain on the runtime path;
+     * null where it can, or both sides are top-level classes.
+     */
+    private TypeElement hiddenIn(final VariableElement chainField, final TypeElement source, final TypeElement target) {
+      if (
+        !(trees.getTree(chainField) instanceof VariableTree tree) ||
+        chainOf(tree.getInitializer()) == null ||
+        (source.getNestingKind() == NestingKind.TOP_LEVEL && target.getNestingKind() == NestingKind.TOP_LEVEL)
+      ) return null;
+      final var pkg = env.getElementUtils().getPackageOf(chainField).getQualifiedName().toString();
+      final var hidden = Nameable.hidden(env, source, target, pkg);
+      return hidden == null ? null : hidden.type();
     }
 
     /**

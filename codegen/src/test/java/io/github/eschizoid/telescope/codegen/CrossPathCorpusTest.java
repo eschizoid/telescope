@@ -6081,12 +6081,12 @@ class CrossPathCorpusTest {
   void enumConstantsConvertTheSameWayOnBothPaths() throws ReflectiveOperationException {
     // The generated column runs the classes of a compilation with the processor; the runtime column
     // runs the same chains compiled with no processor. A chain mapping a nested class, and one
-    // naming such a chain, runs on the runtime path in both, its field's own mapper.
+    // naming such a chain, is generated as any other.
     final var p = "McEn";
     final var processed = bridged(enumShop(p, ENUM_SHOP_MAPPERS).toArray(JavaFileObject[]::new));
     assertTrue(processed.success(), () -> "the shop should compile: " + processed.errorMessages());
-    assertFalse(processed.generated().containsKey(PACKAGE + "." + p + "Mappers_CUT"));
-    assertFalse(processed.generated().containsKey(PACKAGE + "." + p + "Mappers_PARCEL"));
+    assertTrue(processed.generated().containsKey(PACKAGE + "." + p + "Mappers_CUT"));
+    assertTrue(processed.generated().containsKey(PACKAGE + "." + p + "Mappers_PARCEL"));
     final var plain = ProcessorHarness.compileFully(
       List.of(),
       List.of(),

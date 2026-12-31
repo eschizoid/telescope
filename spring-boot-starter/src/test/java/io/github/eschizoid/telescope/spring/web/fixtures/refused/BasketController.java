@@ -38,18 +38,27 @@ public class BasketController {
     }
   }
 
-  static final Mapper<ItemForm, Item> ITEM = map(ItemForm.class)
-    .to(Item.class)
-    .set(Item::price)
-    .fromService(Prices::price);
+  /**
+   * The controller's mappers, held by a nested class so they run on the runtime path and are no
+   * beans: the controller hands them their {@code Prices} itself.
+   */
+  static final class Mappers {
 
-  static final Mapper<BasketForm, Basket> BASKET = map(BasketForm.class).to(Basket.class).each(Basket::items, ITEM);
+    private Mappers() {}
+
+    static final Mapper<ItemForm, Item> ITEM = map(ItemForm.class)
+      .to(Item.class)
+      .set(Item::price)
+      .fromService(Prices::price);
+
+    static final Mapper<BasketForm, Basket> BASKET = map(BasketForm.class).to(Basket.class).each(Basket::items, ITEM);
+  }
 
   public BasketController() {}
 
   @PostMapping("/baskets")
   public Basket place(@RequestBody final BasketForm basket) {
-    return BASKET.with(new Prices()).map(basket);
+    return Mappers.BASKET.with(new Prices()).map(basket);
   }
 
   /** A POST a change refuses two values of, as a change refuses every value it cannot take. */

@@ -30,6 +30,7 @@ import org.openjdk.jmh.annotations.State;
 public class ByKindBenchmark {
 
   private KindEvent[] events;
+  private NestedKindEvent[] nested;
   private int next;
 
   @Setup
@@ -39,7 +40,13 @@ public class ByKindBenchmark {
       new KindShipped("o-2", 2L, "DHL", "TR-9"),
       new KindFailed("o-3", 3L, "declined", 2),
     };
+    nested = new NestedKindEvent[] {
+      new NestedKindEvent.Placed("o-1", 1L, "EUR", new BigDecimal("12.50")),
+      new NestedKindEvent.Shipped("o-2", 2L, "DHL", "TR-9"),
+      new NestedKindEvent.Failed("o-3", 3L, "declined", 2),
+    };
     CodePaths.generated(KindMappers.BY_KIND.explain());
+    CodePaths.generated(NestedKindMappers.BY_KIND.explain());
     CodePaths.generated(KindMappers.BY_LAMBDA.explain());
     for (final var event : events) {
       final var expected = hand(event);
@@ -58,6 +65,14 @@ public class ByKindBenchmark {
   @Benchmark
   public KindMessage byKind() {
     return KindMappers.BY_KIND.map(event());
+  }
+
+  /** {@code byKind} over events whose kinds are declared inside their sealed interface. */
+  @Benchmark
+  public NestedKindEvent.Message byKindNested() {
+    final var event = nested[next];
+    next = next == nested.length - 1 ? 0 : next + 1;
+    return NestedKindMappers.BY_KIND.map(event);
   }
 
   @Benchmark

@@ -116,9 +116,10 @@ final class LawsModel {
   /**
    * {@code set(T::target).from(S::source, KIND)}, where {@code KIND} maps the sealed {@code Ki},
    * whose cases are {@code KiA} and {@code KiB}, into {@code KiH}, whose {@code v} it fills by
-   * {@code from(KI_A, KI_B)}: each case into its own case of the sealed {@code KiV} by name.
+   * {@code from(KI_A, KI_B)}: each case into its own case of the sealed {@code KiV} by name. Where
+   * {@code nested}, each case is declared inside its sealed interface, as events usually are.
    */
-  record Kinds(String target, String source) implements Word {}
+  record Kinds(String target, String source, boolean nested) implements Word {}
 
   /** The case of {@code KiV} the case {@code from} of {@code Ki} goes to. */
   static String kindOf(final String from) {
@@ -347,10 +348,7 @@ final class LawsModel {
       )
     );
     final var body = new StringBuilder("public interface " + mappers(m.pkg()) + " {\n");
-    if (m.words().stream().anyMatch(Kinds.class::isInstance)) {
-      kindSources(m.pkg(), files, m);
-      body.append(kindMappers(m));
-    }
+    if (m.words().stream().anyMatch(Kinds.class::isInstance)) body.append(kindMappers(m));
     for (final var inner : m.inners()) {
       body
         .append("  Mapper<")
@@ -370,6 +368,7 @@ final class LawsModel {
     for (final var w : m.words()) body.append("\n    ").append(word(m, w));
     body.append(";\n}\n");
     files.add(file(m.pkg(), mappers(m.pkg()), body.toString()));
+    if (m.words().stream().anyMatch(Kinds.class::isInstance)) kindSources(m.pkg(), files, m);
     return files;
   }
 
@@ -426,6 +425,15 @@ final class LawsModel {
    * declared as one of them.
    */
   private static void kindSources(final String pkg, final List<JavaFileObject> files, final MapModel m) {
+    if (
+      m
+        .words()
+        .stream()
+        .anyMatch(w -> w instanceof Kinds k && k.nested())
+    ) {
+      nestedKinds(pkg, files, m);
+      return;
+    }
     files.add(file(pkg, "Ki", "public sealed interface Ki permits KiA, KiB {}\n"));
     files.add(file(pkg, "KiV", "public sealed interface KiV permits KiAV, KiBV {}\n"));
     for (final var each : List.of("KiA", "KiB", "KiAV", "KiBV")) {
@@ -442,6 +450,58 @@ final class LawsModel {
           );
       files.add(file(pkg, each, declared));
     }
+  }
+
+  /**
+   * {@code files} with each case of a {@link Kinds} word declared inside its sealed interface, and
+   * every file importing the cases by name.
+   */
+  private static void nestedKinds(final String pkg, final List<JavaFileObject> files, final MapModel m) {
+    for (final var iface : List.of("Ki", "KiV")) {
+      final var body = new StringBuilder("public sealed interface " + iface + " {\n");
+      for (final var each : iface.equals("Ki") ? List.of("KiA", "KiB") : List.of("KiAV", "KiBV")) {
+        files.removeIf(f -> f.getName().endsWith("/" + each + ".java"));
+        body.append(
+          declaredAs(m.cls(each), iface).replace("public class ", "final class ").replace("public record ", "record ")
+        );
+      }
+      files.add(file(pkg, iface, body.append("}\n").toString()));
+    }
+    final var imports =
+      "import " +
+      pkg +
+      ".Ki.KiA;\nimport " +
+      pkg +
+      ".Ki.KiB;\nimport " +
+      pkg +
+      ".KiV.KiAV;\nimport " +
+      pkg +
+      ".KiV.KiBV;\n";
+    final var imported = new ArrayList<JavaFileObject>(files.size());
+    for (final var f : files) {
+      try {
+        final var text = f.getCharContent(true).toString();
+        final var at = text.indexOf("\n\n") + 2;
+        final var name = f.getName().substring(1, f.getName().length() - ".java".length()).replace('/', '.');
+        imported.add(ProcessorHarness.source(name, text.substring(0, at) + imports + text.substring(at)));
+      } catch (final IOException e) {
+        throw new IllegalStateException(e);
+      }
+    }
+    files.clear();
+    files.addAll(imported);
+  }
+
+  /** The source of {@code cls}, declared as a case of the sealed {@code iface}. */
+  private static String declaredAs(final Cls cls, final String iface) {
+    final var text = classSource(cls);
+    final var head = text.indexOf(" {\n");
+    return cls.record()
+      ? text.substring(0, head) + " implements " + iface + text.substring(head)
+      : text.replaceFirst(
+          "public class " + cls.name() + " \\{",
+          "public final class " + cls.name() + " implements " + iface + " {"
+        );
   }
 
   private static String orElse(final String literal) {

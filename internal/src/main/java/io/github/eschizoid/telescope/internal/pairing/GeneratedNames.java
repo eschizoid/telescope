@@ -1,5 +1,9 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 
@@ -23,7 +27,26 @@ public final class GeneratedNames {
    * after those of the classes enclosing it, {@code declaring} lists, outermost first.
    */
   public static String simple(final List<String> declaring, final String field) {
-    return String.join(JOIN, declaring) + JOIN + field;
+    return fitted(String.join(JOIN, declaring) + JOIN + field);
+  }
+
+  /**
+   * The longest simple name a generated class takes, its provider's suffix and the file's after it.
+   */
+  static final int LONGEST = 200;
+
+  /**
+   * {@code simple} where it fits a file name with room for what follows it, else its first part and
+   * a hash of all of it, the same in every build, so a long name still names one class.
+   */
+  public static String fitted(final String simple) {
+    if (simple.length() <= LONGEST) return simple;
+    try {
+      final var hash = MessageDigest.getInstance("SHA-256").digest(simple.getBytes(StandardCharsets.UTF_8));
+      return simple.substring(0, LONGEST - 17) + JOIN + HexFormat.of().formatHex(hash, 0, 8);
+    } catch (final NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 is required of every Java platform", e);
+    }
   }
 
   /**
@@ -33,6 +56,16 @@ public final class GeneratedNames {
    */
   public static String clashKey(final String pkg, final String simple) {
     return ((pkg.isEmpty() ? "" : pkg + ".") + simple).toLowerCase(Locale.ROOT);
+  }
+
+  /**
+   * How the name of a class generated for a pair below a chain names a side of the pair, whose
+   * simple name and those of the classes around it {@code enclosing} lists, outermost first: by its
+   * simple name, or joined by underscores, as {@code Order_Line}, for a nested class, so two
+   * classes of one simple name nested in different classes name two pairs.
+   */
+  public static String typePart(final List<String> enclosing) {
+    return String.join(JOIN, enclosing);
   }
 
   /** {@link #simple}, qualified by {@code pkg}, empty for the unnamed package. */
