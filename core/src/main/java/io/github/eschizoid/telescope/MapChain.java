@@ -1380,7 +1380,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * where it names a static method taking the class the chain maps, which {@code from(...)} calls.
    */
   private void refuseStaticService(final String name, final ChainWord.Using using, final String tgt) {
-    if (using.supplier() || !LambdaIntrospection.isStaticReference(using.method())) return;
+    if (!LambdaIntrospection.isStaticReference(using.method())) return;
     final var taken = LambdaIntrospection.serviceOf(using.method()).service();
     if (taken == null || !taken.isAssignableFrom(source)) return;
     final var reference =
