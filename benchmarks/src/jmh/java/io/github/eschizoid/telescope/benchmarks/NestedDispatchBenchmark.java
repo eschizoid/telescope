@@ -137,6 +137,58 @@ public class NestedDispatchBenchmark {
     }
   }
 
+  /** The generated body without the try around its nested conversion. */
+  static final class NoTryBodyDn extends Dn<McNestedBean, McNestedRec> {
+
+    @Override
+    McNestedRec map(final McNestedBean s) {
+      if (s == null) return null;
+      final var id = s.getId();
+      final var email = s.getEmail();
+      final var address = s.getAddress();
+      final var converted = McChainMappers_NESTED_McAddressBeanToMcAddressRec.forward(address);
+      return new McNestedRec(id, email, converted);
+    }
+  }
+
+  /** A volatile delegate called with no try. */
+  static final class VolatileOnly<A, B> extends Dn<A, B> {
+
+    private volatile Dn<A, B> built;
+
+    VolatileOnly(final Dn<A, B> built) {
+      this.built = built;
+    }
+
+    @Override
+    B map(final A a) {
+      return built.map(a);
+    }
+  }
+
+  /** A plain delegate called inside a try. */
+  static final class TryOnly<A, B> extends Dn<A, B> {
+
+    private Dn<A, B> built;
+
+    TryOnly(final Dn<A, B> built) {
+      this.built = built;
+    }
+
+    @Override
+    B map(final A a) {
+      final var known = built;
+      try {
+        return known.map(a);
+      } catch (final RuntimeException refused) {
+        throw new IllegalStateException(refused);
+      }
+    }
+  }
+
+  static final Dn<McNestedBean, McNestedRec> VOLATILE_ONLY_GENERATED = new VolatileOnly<>(new GeneratedDn());
+  static final Dn<McNestedBean, McNestedRec> TRY_ONLY_GENERATED = new TryOnly<>(new GeneratedDn());
+  static final Dn<McNestedBean, McNestedRec> VOLATILE_TRY_NO_TRY_BODY = new VolatileTry<>(new NoTryBodyDn());
   static final Dn<McNestedBean, McNestedRec> VOLATILE_TRY_GENERATED = new VolatileTry<>(new GeneratedDn());
   static final Dn<McNestedBean, McNestedRec> PLAIN_GENERATED = new Plain<>(new GeneratedDn());
   static final Dn<McNestedBean, McNestedRec> LAZY = new Lazy<>(new MapStructDn());
@@ -187,6 +239,21 @@ public class NestedDispatchBenchmark {
   @Benchmark
   public McNestedRec generatedBehindPlain() {
     return PLAIN_GENERATED.map(nested);
+  }
+
+  @Benchmark
+  public McNestedRec generatedBehindVolatile() {
+    return VOLATILE_ONLY_GENERATED.map(nested);
+  }
+
+  @Benchmark
+  public McNestedRec generatedBehindTry() {
+    return TRY_ONLY_GENERATED.map(nested);
+  }
+
+  @Benchmark
+  public McNestedRec noTryBodyBehindVolatileTry() {
+    return VOLATILE_TRY_NO_TRY_BODY.map(nested);
   }
 
   @Benchmark
