@@ -485,6 +485,7 @@ public final class DeepMap {
       inProgress,
       sealedCases,
       trail,
+      null,
       null
     );
     sealedCases.refuseUntaken(source, target);
@@ -859,9 +860,11 @@ public final class DeepMap {
     // collector is not threaded through the Iso recursion.
     final List<OpticNode> trailOut,
     // The back-reference the owner fills where the pair is reached as its collection's elements.
-    final String owned
+    final String owned,
+    // The two sides given type arguments, where the pair converts with its arguments put in.
+    final Arguments arguments
   ) {
-    final var key = new TypePair(source, target, owned);
+    final var key = new TypePair(source, target, owned, arguments);
     if (cache.containsKey(key)) {
       // Re-entry on an in-progress slot (sentinel == null) means we've found a static cycle in the
       // type graph. Mark this pair AND every ancestor on the recursion stack as cyclic: they're all
@@ -901,7 +904,7 @@ public final class DeepMap {
       final var onceTgt = new HashSet<String>();
       final var telescopeFixups = new ArrayList<Mapping<?, ?>>();
 
-      for (final var row : rowsAt(overrides, key.plain())) {
+      for (final var row : arguments == null ? rowsAt(overrides, key.plain()) : List.<Mapping<?, ?>>of()) {
         final var rawSrcField = row.sourceField();
         final var srcField = rawSrcField == null ? null : srcRefl.normalize(rawSrcField);
         // Constant and compute words are fixups the target is written through after it is built;
@@ -946,10 +949,25 @@ public final class DeepMap {
         final var tgtType = paired.target();
         final var sides = new RowSides(source, target, srcField, tgtField);
         // In the conversion check runs, a collection whose element was refused is the mark of a
-        // refusal, which no check of what map builds takes; map's own build checked the rest.
-        final var rowIso = cache.checks
-          ? liftEach(each, srcType, tgtType, sides, true, true)
-          : eachChecked(liftEach(each, srcType, tgtType, sides, true, false), each, paired, sides, tgtRefl);
+        // refusal, which no check of what map builds takes; map's own build checked the rest. A
+        // mapper of the values inside two generic objects given type arguments that differ
+        // converts each of them, and the rest of the two objects maps by name.
+        final var rowIso = convertsInside(each, srcType, tgtType)
+          ? namedInside(
+              each,
+              srcType,
+              tgtType,
+              tgtField,
+              overrides,
+              beanRefl,
+              cache,
+              cyclicPairs,
+              inProgress,
+              sealedCases
+            )
+          : cache.checks
+            ? liftEach(each, srcType, tgtType, sides, true, true)
+            : eachChecked(liftEach(each, srcType, tgtType, sides, true, false), each, paired, sides, tgtRefl);
         byTargetName.put(tgtField, new FieldStep(srcField, tgtField, rowIso));
         if (trailOut != null) trailOut.add(
           new OpticNode.Transformed(srcField, tgtField, simpleTypeName(srcType), simpleTypeName(tgtType))
@@ -1048,7 +1066,13 @@ public final class DeepMap {
           );
           continue;
         }
-        final var autoPaired = Reflective.pairedTypes(srcRefl, source, name, tgtRefl, target, name);
+        final var asMembers = Reflective.pairedTypes(srcRefl, source, name, tgtRefl, target, name);
+        final var autoPaired =
+          arguments == null ? asMembers : PAIRING.withArguments(asMembers, arguments.source(), arguments.target());
+        // A mapper a word names for the values inside converts them only where the arguments
+        // type the property; every other property maps by name.
+        final var typed =
+          arguments == null || PAIRING.readsAsDeclared(asMembers.sourceMember(), asMembers.targetMember());
         final var autoSrcType = autoPaired.source();
         final var autoTgtType = autoPaired.target();
         // A collection whose elements point back at the owner: the element pair it reaches leaves
@@ -1075,16 +1099,18 @@ public final class DeepMap {
           reference != null
             ? reference
             : checkedAgainstFixed(
-                autoIso(
-                  autoSrcType,
-                  autoTgtType,
-                  name,
-                  overrides,
-                  beanRefl,
-                  cache,
-                  cyclicPairs,
-                  inProgress,
-                  sealedCases
+                namedWhere(typed, cache, () ->
+                  autoIso(
+                    autoSrcType,
+                    autoTgtType,
+                    name,
+                    overrides,
+                    beanRefl,
+                    cache,
+                    cyclicPairs,
+                    inProgress,
+                    sealedCases
+                  )
                 ),
                 autoPaired,
                 new RowSides(source, target, name, name),
@@ -1539,14 +1565,41 @@ public final class DeepMap {
     }
 
     // (b) Both reflectable (record or bean) → recurse, return cache-reading Iso so cycles work.
+    if (decision instanceof PairDecision.RecursePair && cache.named != null && cache.named.converts(srcType, tgtType)) {
+      // A pair a word names a mapper for, inside two generic objects, converts through the mapper.
+      return cache.named.iso(cache.checks);
+    }
     if (decision instanceof PairDecision.RecursePair) {
-      // A pair given type arguments converts as its raw classes, which read each other's type
-      // variables by position, so the arguments name no pair of their own.
+      // A pair given the same type arguments converts as its raw classes, which read each other's
+      // type variables by position, so the arguments name no pair of their own. A pair given
+      // arguments that differ converts with them put in, apart from every other pair of its
+      // classes.
       final var srcCls = rawClassOf(srcType);
       final var tgtCls = rawClassOf(tgtType);
       final var owned = cache.owned(srcCls, tgtCls);
-      final var subKey = new TypePair(srcCls, tgtCls, owned);
-      populateIso(srcCls, tgtCls, overrides, beanRefl, cache, null, cyclicPairs, inProgress, sealedCases, null, owned);
+      final var arguments = ((PairDecision.RecursePair<Type>) decision).withArguments()
+        ? new Arguments(srcType, tgtType, cache.named)
+        : null;
+      final var subKey = new TypePair(srcCls, tgtCls, owned, arguments);
+      // A mapper named for the values inside generic objects reaches no pair below one of two
+      // classes the walk converts as themselves, which converts by name wherever it is reached.
+      namedWhere(arguments != null, cache, () -> {
+        populateIso(
+          srcCls,
+          tgtCls,
+          overrides,
+          beanRefl,
+          cache,
+          null,
+          cyclicPairs,
+          inProgress,
+          sealedCases,
+          null,
+          owned,
+          arguments
+        );
+        return null;
+      });
       return lazyCacheIso(cache, subKey, !cyclicPairs.contains(subKey), cache);
     }
 
@@ -1555,7 +1608,10 @@ public final class DeepMap {
     if (decision instanceof PairDecision.DispatchCases) {
       final var srcCls = rawClassOf(srcType);
       final var tgtCls = rawClassOf(tgtType);
-      populateSealed(srcCls, tgtCls, overrides, beanRefl, cache, cyclicPairs, inProgress, sealedCases, null);
+      namedWhere(false, cache, () -> {
+        populateSealed(srcCls, tgtCls, overrides, beanRefl, cache, cyclicPairs, inProgress, sealedCases, null);
+        return null;
+      });
       final var subKey = new TypePair(srcCls, tgtCls);
       return lazyCacheIso(cache, subKey, !cyclicPairs.contains(subKey), cache);
     }
@@ -2475,14 +2531,100 @@ public final class DeepMap {
    * converts apart from the same classes reached any other way, where the back-reference is an
    * ordinary reference.
    */
-  private record TypePair(Class<?> source, Class<?> target, String owned) implements Paired<Type> {
+  private record TypePair(Class<?> source, Class<?> target, String owned, Arguments arguments) implements Paired<Type> {
     TypePair(final Class<?> source, final Class<?> target) {
-      this(source, target, null);
+      this(source, target, null, null);
+    }
+
+    TypePair(final Class<?> source, final Class<?> target, final String owned) {
+      this(source, target, owned, null);
     }
 
     /** The pair of the same classes, reached any other way. */
     TypePair plain() {
-      return owned == null ? this : new TypePair(source, target);
+      return owned == null && arguments == null ? this : new TypePair(source, target);
+    }
+  }
+
+  /**
+   * The two sides of a pair of generic classes given type arguments that differ, which converts
+   * with them put in, and the mapper a word names for the values inside them, or null. Two pairs of
+   * the same classes given other arguments, or another mapper, convert apart.
+   */
+  private record Arguments(Type source, Type target, Named named) {}
+
+  /**
+   * A mapper a {@code from(step, MAPPER)} names for the values inside two generic objects: each
+   * value of the class it takes that has to become the class it makes converts through it.
+   */
+  private record Named(Class<?> source, Class<?> target, Mapper<?, ?> mapper) {
+    /**
+     * Whether a value of {@code srcType} becoming a {@code tgtType} converts through the mapper.
+     */
+    boolean converts(final Type srcType, final Type tgtType) {
+      return source.equals(srcType) && target.equals(tgtType);
+    }
+
+    /**
+     * The conversion of one value through the mapper; in the conversion check runs, as the mapper's
+     * own check converts it.
+     */
+    @SuppressWarnings("unchecked")
+    Iso<Object, Object> iso(final boolean checks) {
+      final var through = (Mapper<Object, Object>) mapper;
+      return oneWay(checks ? CheckPlaces.through(through) : value -> element(through, value));
+    }
+  }
+
+  /**
+   * Whether {@code row}, a {@code from(step, MAPPER)} reading {@code srcType} into {@code tgtType},
+   * names a mapper for the values inside two generic objects given type arguments that differ,
+   * rather than one taking the source property whole.
+   */
+  private static boolean convertsInside(final Each<?, ?> row, final Type srcType, final Type tgtType) {
+    final var mapper = row.mapper();
+    if (mapper == null || !PAIRING.convertsWithArguments(srcType, tgtType)) return false;
+    return !mapper.sourceClass().isAssignableFrom(rawClassOf(srcType));
+  }
+
+  /**
+   * The conversion of {@code srcType} into {@code tgtType}, two generic objects given type
+   * arguments that differ, with each value inside of the class {@code row}'s mapper takes becoming
+   * the class it makes converted through it, and everything else by name.
+   */
+  private static Iso<?, ?> namedInside(
+    final Each<?, ?> row,
+    final Type srcType,
+    final Type tgtType,
+    final String componentName,
+    final Map<TypePair, List<Mapping<?, ?>>> overrides,
+    final Reflective beanRefl,
+    final PairCache cache,
+    final Set<TypePair> cyclicPairs,
+    final Deque<TypePair> inProgress,
+    final SealedCases sealedCases
+  ) {
+    final var mapper = row.mapper();
+    final var previous = cache.named;
+    cache.named = new Named(mapper.sourceClass(), mapper.targetClass(), mapper);
+    try {
+      return autoIso(srcType, tgtType, componentName, overrides, beanRefl, cache, cyclicPairs, inProgress, sealedCases);
+    } finally {
+      cache.named = previous;
+    }
+  }
+
+  /**
+   * What {@code build} makes with the mapper named for the values inside generic objects kept where
+   * {@code keep}, and set aside otherwise.
+   */
+  private static <R> R namedWhere(final boolean keep, final PairCache cache, final Supplier<R> build) {
+    final var named = cache.named;
+    if (!keep) cache.named = null;
+    try {
+      return build.get();
+    } finally {
+      cache.named = named;
     }
   }
 
@@ -2789,6 +2931,8 @@ public final class DeepMap {
     private transient String reachingBack;
     // The pair the mapper converts, whose words apply wherever it is reached.
     transient TypePair top;
+    // The mapper a word names for the values inside the generic objects being converted, or null.
+    transient Named named;
     // The source properties a mapStrict chain's ignoring names.
     transient List<LeftAlone> leftAlone = List.of();
 

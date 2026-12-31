@@ -81,17 +81,19 @@ public final class PairingRules<T> {
     final var classTypes = props.isClassType(srcType) && props.isClassType(tgtType);
     final var srcArgumentsView = classTypes ? null : containerViewOf(srcType);
     final var tgtArgumentsView = classTypes ? null : containerViewOf(tgtType);
+    if (!classTypes) {
+      final var unbuilt = unbuiltWithArguments(srcType, tgtType, srcArgumentsView, tgtArgumentsView);
+      if (unbuilt != null) return new PairDecision.Incompatible<>(
+        PairingMessages.genericArgumentsDiffer(componentName, props.typeName(srcType), props.typeName(tgtType), unbuilt)
+      );
+    }
     if (!classTypes && genericClassPair(srcType, tgtType, srcArgumentsView, tgtArgumentsView)) {
-      return argumentsInUseAgree(srcType, tgtType)
-        ? new PairDecision.RecursePair<>()
-        : new PairDecision.Incompatible<>(
-            PairingMessages.genericArgumentsDiffer(
-              componentName,
-              props.typeName(srcType),
-              props.typeName(tgtType),
-              argumentsUnpaired(srcType, tgtType)
-            )
-          );
+      if (argumentsInUseAgree(srcType, tgtType)) return new PairDecision.RecursePair<>();
+      final var unknown = argumentsUnknown(srcType, tgtType);
+      if (unknown != null) return new PairDecision.Incompatible<>(
+        PairingMessages.genericArgumentsDiffer(componentName, props.typeName(srcType), props.typeName(tgtType), unknown)
+      );
+      return new PairDecision.RecursePair<>(true);
     }
 
     if (classTypes) {
@@ -385,6 +387,219 @@ public final class PairingRules<T> {
       if (!props.sameType(srcArguments.get(i), tgtArguments.get(i))) return false;
     }
     return true;
+  }
+
+  /**
+   * Why a pair of generic classes whose arguments differ cannot convert with its arguments put in,
+   * or null where it can: a side whose class declares type variables a property uses and which is
+   * given no type arguments, or one giving such a variable a wildcard that names no one type. A
+   * wildcard bounded above is read as its bound on the source side, whose values are all of that
+   * bound; on the target side no wildcard says what the property is to hold.
+   */
+  private String argumentsUnknown(final T srcType, final T tgtType) {
+    for (final var side : List.of(srcType, tgtType)) {
+      final var variables = props.typeParameters(side);
+      final var inUse = props.typeParametersInUse(side);
+      final var arguments = props.typeArguments(side);
+      for (int i = 0; i < variables.size(); i++) {
+        if (!inUse.contains(variables.get(i))) continue;
+        final var known =
+          i < arguments.size() &&
+          (!props.isWildcard(arguments.get(i)) || (side == srcType && boundAbove(arguments.get(i))));
+        if (known) continue;
+        return (
+          "and the " +
+          (side == srcType ? "source " : "target ") +
+          props.typeName(props.rawType(side)) +
+          " is given " +
+          (i < arguments.size() ? "a wildcard" : "no type arguments") +
+          " for its " +
+          typedBy(side, variables.get(i))
+        );
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Why two generic classes of the application given type arguments that differ cannot convert
+   * because the target's is one telescope cannot build, an interface that is not sealed or an
+   * abstract class, saying whether the source's class has a {@code map} of its own that makes the
+   * target's ({@link PropertySystem#mapsEach}); null for any other pair.
+   */
+  private String unbuiltWithArguments(
+    final T srcType,
+    final T tgtType,
+    final ContainerView<T> srcView,
+    final ContainerView<T> tgtView
+  ) {
+    if (srcView != null || tgtView != null || !namesClass(srcType) || !namesClass(tgtType)) return null;
+    if (sameArguments(srcType, tgtType)) return null;
+    final var target = props.rawType(tgtType);
+    if (props.isSealedInterfaceType(target) || props.packageName(target).startsWith("java.")) return null;
+    final var kind = props.isInterfaceType(target)
+      ? "an interface"
+      : props.isAbstractType(target)
+        ? "an abstract class"
+        : null;
+    if (kind == null) return null;
+    return (
+      "and the target " +
+      props.typeName(target) +
+      " is " +
+      kind +
+      ", which telescope cannot build" +
+      (props.mapsEach(srcType, tgtType) ? ", and the source maps each value" : "")
+    );
+  }
+
+  /**
+   * Whether the wildcard {@code wildcard} is bounded above by a class other than {@code Object}.
+   */
+  private boolean boundAbove(final T wildcard) {
+    final var upper = props.upperBound(wildcard);
+    return (
+      props.lowerBound(wildcard) == null &&
+      upper != null &&
+      !props.typeName(props.erasure(upper)).equals("java.lang.Object")
+    );
+  }
+
+  /** The first property of the class {@code owner} names whose type uses {@code variable}. */
+  private String typedBy(final T owner, final T variable) {
+    for (final var property : props.properties(props.rawType(owner))) {
+      if (mentions(property.member(), variable)) return property.name();
+    }
+    return "values";
+  }
+
+  /** Whether {@code type} names the type variable {@code variable} at any depth. */
+  private boolean mentions(final T type, final T variable) {
+    if (props.isTypeVariable(type)) return props.typeName(type).equals(props.typeName(variable));
+    if (props.isWildcard(type)) {
+      final var upper = props.upperBound(type);
+      final var lower = props.lowerBound(type);
+      return (upper != null && mentions(upper, variable)) || (lower != null && mentions(lower, variable));
+    }
+    if (props.isArrayType(type)) return mentions(props.componentType(type), variable);
+    for (final var argument : props.typeArguments(type)) if (mentions(argument, variable)) return true;
+    return false;
+  }
+
+  /**
+   * {@code member}, the type of a property read off the class {@code owner} names, with each type
+   * variable that class declares read as the argument {@code owner} gives it, at any depth: {@code
+   * List<T>} of a {@code Page<Order>} is a {@code List<Order>}. A wildcard argument bounded above
+   * is read as its bound. A member of a class given no arguments, or not as many as it declares, is
+   * returned as it is.
+   */
+  public T withArguments(final T member, final T owner) {
+    final var arguments = props.typeArguments(owner);
+    final var variables = props.typeParameters(owner);
+    if (arguments.isEmpty() || arguments.size() != variables.size()) return member;
+    final var put = new ArrayList<T>(arguments.size());
+    for (final var argument : arguments) {
+      put.add(props.isWildcard(argument) && boundAbove(argument) ? props.upperBound(argument) : argument);
+    }
+    return props.substitute(member, variables, put);
+  }
+
+  /**
+   * Whether {@code srcType} and {@code tgtType} are generic classes given type arguments that
+   * differ, which convert with their arguments put in ({@link PairDecision.RecursePair}).
+   */
+  public boolean convertsWithArguments(final T srcType, final T tgtType) {
+    return decidePair(srcType, tgtType, "") instanceof PairDecision.RecursePair<T> recurse && recurse.withArguments();
+  }
+
+  /**
+   * Whether a value of {@code taken} has to become a value of {@code made} at a place inside the
+   * pair of {@code srcType} and {@code tgtType}, two generic classes given type arguments that
+   * differ, that the arguments type: a property of the target and its namesake in the source, read
+   * with the arguments put in, holding the two classes, as they are, in a list, a set, a map's
+   * values or an {@code Optional}, or in another such pair at any depth. With {@code sourceOnly},
+   * whether a value of {@code taken} is met there, whatever it becomes.
+   */
+  public boolean holdsInside(final T srcType, final T tgtType, final T taken, final T made, final boolean sourceOnly) {
+    return holdsInside(srcType, tgtType, taken, made, sourceOnly, new ArrayList<>());
+  }
+
+  /**
+   * {@link #holdsInside(Object, Object, Object, Object, boolean)}, with {@code walked} holding each
+   * pair already walked, its source then its target: one source type reached again with another
+   * target is another pair, and is walked too.
+   */
+  private boolean holdsInside(
+    final T srcType,
+    final T tgtType,
+    final T taken,
+    final T made,
+    final boolean sourceOnly,
+    final List<T> walked
+  ) {
+    for (var i = 0; i < walked.size(); i += 2) {
+      if (props.sameType(walked.get(i), srcType) && props.sameType(walked.get(i + 1), tgtType)) return false;
+    }
+    walked.add(srcType);
+    walked.add(tgtType);
+    final var sourceProperties = props.properties(props.rawType(srcType));
+    for (final var written : props.properties(props.rawType(tgtType))) {
+      for (final var read : sourceProperties) {
+        if (!read.name().equals(written.name())) continue;
+        if (!mentionsTypeVariableOf(read.member(), srcType) && !mentionsTypeVariableOf(written.member(), tgtType)) {
+          continue;
+        }
+        final var gives = withArguments(read.member(), srcType);
+        final var holds = withArguments(written.member(), tgtType);
+        if (holdsAt(gives, holds, taken, made, sourceOnly, walked)) return true;
+      }
+    }
+    return false;
+  }
+
+  /** Whether {@code type} names a type variable the class {@code owner} names declares. */
+  private boolean mentionsTypeVariableOf(final T type, final T owner) {
+    for (final var variable : props.typeParameters(owner)) if (mentions(type, variable)) return true;
+    return false;
+  }
+
+  /** {@link #holdsInside} at one place, whose two sides are {@code gives} and {@code holds}. */
+  private boolean holdsAt(
+    final T gives,
+    final T holds,
+    final T taken,
+    final T made,
+    final boolean sourceOnly,
+    final List<T> walked
+  ) {
+    final var read = props.isWildcard(gives) && boundAbove(gives) ? props.upperBound(gives) : gives;
+    if (
+      props.typeArguments(read).isEmpty() &&
+      props.sameType(props.erasure(read), props.erasure(taken)) &&
+      (sourceOnly || props.sameType(props.erasure(holds), props.erasure(made)))
+    ) return true;
+    final var sourceView = containerViewOf(read);
+    final var targetView = containerViewOf(holds);
+    if (sourceView != null && targetView != null) {
+      return (
+        sourceView.elementType() != null &&
+        targetView.elementType() != null &&
+        holdsAt(sourceView.elementType(), targetView.elementType(), taken, made, sourceOnly, walked)
+      );
+    }
+    return convertsWithArguments(read, holds) && holdsInside(read, holds, taken, made, sourceOnly, walked);
+  }
+
+  /**
+   * The types a property of a pair converted with its arguments put in is read as: each side's type
+   * as a member of its class, with the arguments {@code sourceOwner} and {@code targetOwner} give
+   * put in ({@link #withArguments}). Such a pair reads no property as declared, so none is handed
+   * across on the strength of its declaration.
+   */
+  public PairedTypes<T> withArguments(final PairedTypes<T> paired, final T sourceOwner, final T targetOwner) {
+    final var source = withArguments(paired.sourceMember(), sourceOwner);
+    final var target = withArguments(paired.targetMember(), targetOwner);
+    return new PairedTypes<>(source, target, source, target, false);
   }
 
   /**

@@ -501,19 +501,42 @@ class ChainWordsTest {
   }
 
   @Test
-  @DisplayName("a generic class of yours on both sides with other type arguments offers a method of yours")
-  void genericClassOfYours() throws IOException {
+  @DisplayName("a generic interface of yours on both sides with other type arguments offers its own map")
+  void genericInterfaceOfYours() throws IOException {
     assertEquals(
-      "M.X cannot fill box: a Box<Item> has to become a Box<Line>, and telescope does not know how to build a Box\n" +
+      "M.X cannot fill box: a Box<Item> has to become a Box<Line>, and Box is an interface, which telescope cannot" +
+        " build\n" +
+        "\n" +
+        "  FIELD  TYPE       COMES FROM\n" +
+        "  box    Box<Line>  Holder.box, a Box<Item>\n" +
+        "\n" +
+        "  WRITE  .set(View::box).from(s -> s.box().map(…))\n" +
+        "         Box's own map, handed the mapper of an Item",
+      refusal(
+        "Mapper<Holder, View> X = map(Holder.class).to(View.class);",
+        "record Item(String sku) {}\nrecord Line(String sku) {}\n" +
+          "interface Box<T> { T getValue(); <U> Box<U> map(java.util.function.Function<? super T, ? extends U> each); }\n" +
+          "record Holder(Box<Item> box) {}\nrecord View(Box<Line> box) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a generic abstract class of yours on both sides with other type arguments offers a method of yours")
+  void genericAbstractClassOfYours() throws IOException {
+    assertEquals(
+      "M.X cannot fill box: a Box<Item> has to become a Box<Line>, and Box is an abstract class, which telescope" +
+        " cannot build\n" +
         "\n" +
         "  FIELD  TYPE       COMES FROM\n" +
         "  box    Box<Line>  Holder.box, a Box<Item>\n" +
         "\n" +
         "  WRITE  .set(View::box).from(Holder::box, …)\n" +
-        "         a method of yours that takes the Box<Item> and gives a Box<Line>",
+        "         a method of yours that takes a Box<Item> and gives a Box<Line>",
       refusal(
         "Mapper<Holder, View> X = map(Holder.class).to(View.class);",
-        "record Item(String sku) {}\nrecord Line(String sku) {}\nrecord Box<T>(T value) {}\n" +
+        "record Item(String sku) {}\nrecord Line(String sku) {}\n" +
+          "abstract class Box<T> { public abstract T getValue(); }\n" +
           "record Holder(Box<Item> box) {}\nrecord View(Box<Line> box) {}"
       )
     );

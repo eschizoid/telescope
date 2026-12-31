@@ -562,22 +562,27 @@ GENERIC_SEALED_REFUSALS: a generic record field against an array
     
       WRITE  .set($Tgt::b).from($Src::b, …)
              a method of yours that takes a $Box<Integer>
-GENERIC_SEALED_REFUSALS: a generic record field given a generic record pair as its argument
-    $SrcChain.CHAIN cannot fill b: a $Box<$Box<Integer>> has to become a $BoxDto<$BoxDto<Integer>>, and telescope does not know how to build a $BoxDto
+GENERIC_SEALED_REFUSALS: a generic record field given a wildcard against one given other type arguments
+    $SrcChain.CHAIN cannot fill b: $Src.b is a $Page<?> that does not say what it holds
     
-      FIELD  TYPE                                   COMES FROM
-      b      $BoxDto<$BoxDto<Integer>>  $Src.b, a $Box<$Box<Integer>>
+      FIELD  TYPE                           COMES FROM
+      b      $Page<$OrderView>  $Src.b, a $Page<?>
     
-      WRITE  .set($Tgt::b).from($Src::b, …)
-             a method of yours that takes the $Box<$Box<Integer>> and gives a $BoxDto<$BoxDto<Integer>>
-GENERIC_SEALED_REFUSALS: a generic record passing its variable into a record declaring none
-    $SrcChain.CHAIN cannot fill b: a $Box<Integer> has to become a $FixedDto, and telescope does not know how to build a $FixedDto
+      WRITE  $Page<…> b
+             in $Src, with the class its items are
+GENERIC_SEALED_REFUSALS: a generic record field given other type arguments, through a mapper a from names of a class it does not hold
+    $SrcChain.CHAIN cannot convert b: the mapper from names takes $Customer, and $Src.b is a $Page<$Order>
     
-      FIELD  TYPE             COMES FROM
-      b      $FixedDto  $Src.b, a $Box<Integer>
+      WRITE  .from(…, …)
+             a mapper that takes what $Src.b holds
+GENERIC_SEALED_REFUSALS: a generic record field used raw against one given other type arguments
+    $SrcChain.CHAIN cannot fill b: $Src.b is a $Page that does not say what it holds
     
-      WRITE  .set($Tgt::b).from($Src::b, …)
-             a method of yours that takes the $Box<Integer> and gives a $FixedDto
+      FIELD  TYPE                           COMES FROM
+      b      $Page<$OrderView>  $Src.b, a $Page
+    
+      WRITE  $Page<…> b
+             in $Src, with the class its items are
 GENERIC_SEALED_REFUSALS: a generic record whose component the other fills with its variable
     $SrcChain.CHAIN cannot fill b.v: $BoxDto leaves it to T, and $Box fixes it to Integer
     
@@ -602,14 +607,6 @@ GENERIC_SEALED_REFUSALS: a generic record whose variables the other declares in 
     
       WRITE  A a
              in $PairDto
-GENERIC_SEALED_REFUSALS: a record declaring no variables against a generic record passing its variable across
-    $SrcChain.CHAIN cannot fill b: a $IntBox has to become a $BoxDto<Integer>, and telescope does not know how to build a $BoxDto
-    
-      FIELD  TYPE                    COMES FROM
-      b      $BoxDto<Integer>  $Src.b, a $IntBox
-    
-      WRITE  .set($Tgt::b).from($Src::b, …)
-             a method of yours that takes the $IntBox and gives a $BoxDto<Integer>
 GENERIC_SEALED_REFUSALS: a sealed field used raw against one given type arguments
     $SrcChain.CHAIN cannot fill r: $Src.r is a $Res without <…>, so nothing says what it holds
     
@@ -618,14 +615,6 @@ GENERIC_SEALED_REFUSALS: a sealed field used raw against one given type argument
     
       WRITE  $Res<…> r
              in $Src
-GENERIC_SEALED_REFUSALS: generic beans passing their variable to a superclass's property, given different type arguments
-    $SrcChain.CHAIN cannot fill b: a $Box<Integer> has to become a $BoxDto<String>, and telescope does not know how to build a $BoxDto
-    
-      FIELD  TYPE                   COMES FROM
-      b      $BoxDto<String>  $Src.b, a $Box<Integer>
-    
-      WRITE  .set($Tgt::b).from($Src::b, …)
-             a method of yours that takes the $Box<Integer> and gives a $BoxDto<String>
 GENERIC_SEALED_REFUSALS: generic beans whose property two different generic superclasses declare
     $SrcChain.CHAIN cannot fill b.item: $Box gives it T, and $BoxDto U
     
@@ -634,14 +623,6 @@ GENERIC_SEALED_REFUSALS: generic beans whose property two different generic supe
     
       WRITE  T item
              in $BoxDto
-GENERIC_SEALED_REFUSALS: generic record fields passing their variable across, given different type arguments
-    $SrcChain.CHAIN cannot fill b: a $Box<Integer> has to become a $BoxDto<String>, and telescope does not know how to build a $BoxDto
-    
-      FIELD  TYPE                   COMES FROM
-      b      $BoxDto<String>  $Src.b, a $Box<Integer>
-    
-      WRITE  .set($Tgt::b).from($Src::b, …)
-             a method of yours that takes the $Box<Integer> and gives a $BoxDto<String>
 GENERIC_SEALED_REFUSALS: generic records bounding their variable differently
     $SrcChain.CHAIN cannot fill b.v: $Box bounds T by Number, and $BoxDto by Object
     

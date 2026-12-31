@@ -4449,9 +4449,34 @@ final class ChainReader {
       // source property's name does, refused where an each would be.
       final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
       final var elements = new ChainRules<>(props).convertsElements(s.type(), mapperSource);
+      // A mapper of the values inside two generic objects given type arguments that differ
+      // converts each of them, the rest by name, as a pair below planned in the mapper's lane.
+      final var inside =
+        !elements &&
+        trees.getTree(mapperField) instanceof VariableTree held &&
+        chainOf(held.getInitializer()) != null &&
+        new ChainRules<>(props).convertsInside(
+          source.asType(),
+          target.asType(),
+          s.property(),
+          t.property(),
+          mapperSource
+        );
       if (elements) {
         final var refused = eachRefused(word, s, t, mapperField, mapperSource, mapperTarget, props);
         if (refused != null) return refused;
+      } else if (inside) {
+        final var misfit = new ChainRules<>(props).insideRefusal(
+          fieldName,
+          "from",
+          source.asType(),
+          target.asType(),
+          s.property(),
+          t.property(),
+          mapperSource,
+          mapperTarget
+        );
+        if (misfit != null) return new Refused(word, misfit);
       } else {
         final var misfit = new ChainRules<>(props).wholeRefusal(
           fieldName,
@@ -4498,28 +4523,29 @@ final class ChainReader {
       // interface source, read through the methods the field's words name, which a pair below the
       // chain has no words for.
       final var ownPair =
-        mapperSource.asElement().getKind() != ElementKind.ENUM &&
-        mapperSource.asElement().getKind() != ElementKind.INTERFACE &&
-        env.getElementUtils().getTypeElement(via) == null &&
-        trees.getTree(mapperField) instanceof VariableTree declared &&
-        chainOf(declared.getInitializer()) != null &&
-        (elements
-          ? new ChainRules<>(props).elementsArePair(
-              source.asType(),
-              target.asType(),
-              s.property(),
-              t.property(),
-              mapperSource,
-              mapperTarget
-            )
-          : types.isSameType(types.erasure(s.type()), types.erasure(mapperSource)) &&
-            types.isSameType(types.erasure(t.type()), types.erasure(mapperTarget)) &&
-            // Values given type arguments, or typed by a type variable, are converted
-            // through
-            // the mapper's own class, which takes the variable's bound.
-            !(s.type() instanceof TypeVariable) &&
-            !(s.type() instanceof DeclaredType given && !given.getTypeArguments().isEmpty()) &&
-            !(t.type() instanceof DeclaredType held && !held.getTypeArguments().isEmpty()));
+        inside ||
+        (mapperSource.asElement().getKind() != ElementKind.ENUM &&
+          mapperSource.asElement().getKind() != ElementKind.INTERFACE &&
+          env.getElementUtils().getTypeElement(via) == null &&
+          trees.getTree(mapperField) instanceof VariableTree declared &&
+          chainOf(declared.getInitializer()) != null &&
+          (elements
+            ? new ChainRules<>(props).elementsArePair(
+                source.asType(),
+                target.asType(),
+                s.property(),
+                t.property(),
+                mapperSource,
+                mapperTarget
+              )
+            : types.isSameType(types.erasure(s.type()), types.erasure(mapperSource)) &&
+              types.isSameType(types.erasure(t.type()), types.erasure(mapperTarget)) &&
+              // Values given type arguments, or typed by a type variable, are converted
+              // through
+              // the mapper's own class, which takes the variable's bound.
+              !(s.type() instanceof TypeVariable) &&
+              !(s.type() instanceof DeclaredType given && !given.getTypeArguments().isEmpty()) &&
+              !(t.type() instanceof DeclaredType held && !held.getTypeArguments().isEmpty())));
       if (again) {
         return throughAgain(word, s, t, via, mapperField, helper == null ? null : (String) helper, mark);
       }

@@ -75,6 +75,169 @@ a generic record field against a record declaring no type variables
       public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
     }
 
+a generic record field given a generic record pair as its argument
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Box
+    package io.github.eschizoid.telescope.codegen;
+    public record $Box<T>(T v) {}
+
+  file io.github.eschizoid.telescope.codegen.$BoxDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $BoxDto<T>(T v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Box<$Box<Integer>> b) {
+      public static $Src sample() { return new $Src(new $Box<>(new $Box<>(3))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($BoxDto<$BoxDto<Integer>> b) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+a generic record field given a wildcard bounded above against one given other type arguments
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Order
+    package io.github.eschizoid.telescope.codegen;
+    public record $Order(String sku, int quantity, String secret) {}
+
+  file io.github.eschizoid.telescope.codegen.$OrderView
+    package io.github.eschizoid.telescope.codegen;
+    public record $OrderView(String sku, int quantity) {}
+
+  file io.github.eschizoid.telescope.codegen.$Page
+    package io.github.eschizoid.telescope.codegen;
+    public record $Page<T>(java.util.List<T> items, int number, long total) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Page<? extends $Order> b) {
+      public static $Src sample() { return new $Src(new $Page<>(java.util.List.of(new $Order("a", 2, "s"), new $Order("b", 3, "t")), 1, 9L)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Page<$OrderView> b) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+a generic record field given other type arguments against another generic record
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Order
+    package io.github.eschizoid.telescope.codegen;
+    public record $Order(String sku, int quantity, String secret) {}
+
+  file io.github.eschizoid.telescope.codegen.$OrderView
+    package io.github.eschizoid.telescope.codegen;
+    public record $OrderView(String sku, int quantity) {}
+
+  file io.github.eschizoid.telescope.codegen.$Page
+    package io.github.eschizoid.telescope.codegen;
+    public record $Page<T>(java.util.List<T> items, int number, long total) {}
+
+  file io.github.eschizoid.telescope.codegen.$PageDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $PageDto<T>(java.util.List<T> items, int number, long total) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Page<$Order> b) {
+      public static $Src sample() { return new $Src(new $Page<>(java.util.List.of(new $Order("a", 2, "s"), new $Order("b", 3, "t")), 1, 9L)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($PageDto<$OrderView> b) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+a generic record field given other type arguments, its list holding records the other side's leaves a property out of
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Order
+    package io.github.eschizoid.telescope.codegen;
+    public record $Order(String sku, int quantity, String secret) {}
+
+  file io.github.eschizoid.telescope.codegen.$OrderView
+    package io.github.eschizoid.telescope.codegen;
+    public record $OrderView(String sku, int quantity) {}
+
+  file io.github.eschizoid.telescope.codegen.$Page
+    package io.github.eschizoid.telescope.codegen;
+    public record $Page<T>(java.util.List<T> items, int number, long total) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Page<$Order> b) {
+      public static $Src sample() { return new $Src(new $Page<>(java.util.List.of(new $Order("a", 2, "s"), new $Order("b", 3, "t")), 1, 9L)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Page<$OrderView> b) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+a generic record field given other type arguments, its values converted through a mapper a from names
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Order
+    package io.github.eschizoid.telescope.codegen;
+    public record $Order(String sku, int quantity, String secret) {}
+
+  file io.github.eschizoid.telescope.codegen.$OrderView
+    package io.github.eschizoid.telescope.codegen;
+    public record $OrderView(String sku, int quantity) {}
+
+  file io.github.eschizoid.telescope.codegen.$Page
+    package io.github.eschizoid.telescope.codegen;
+    public record $Page<T>(java.util.List<T> items, int number, long total) {}
+
+  file io.github.eschizoid.telescope.codegen.$Up
+    package io.github.eschizoid.telescope.codegen;
+    public final class $Up {
+      public static String up(final String s) { return s == null ? null : s.toUpperCase(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Page<$Order> b) {
+      public static $Src sample() { return new $Src(new $Page<>(java.util.List.of(new $Order("a", 2, "s"), new $Order("b", 3, "t")), 1, 9L)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Page<$OrderView> b) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Order, $OrderView> VIEW = io.github.eschizoid.telescope.Telescope.map($Order.class).to($OrderView.class).set($OrderView::sku).from($Order::sku, $Up::up);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class).set($Tgt::b).from($Src::b, VIEW);
+    }
+
 a generic record field holding none of its variable
   chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
   file io.github.eschizoid.telescope.codegen.$Box
@@ -201,6 +364,41 @@ a generic record field whose record carries its own bridge
       public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
     }
 
+a generic record given another generic record given other type arguments, its variable two records deep
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Order
+    package io.github.eschizoid.telescope.codegen;
+    public record $Order(String sku, int quantity, String secret) {}
+
+  file io.github.eschizoid.telescope.codegen.$OrderView
+    package io.github.eschizoid.telescope.codegen;
+    public record $OrderView(String sku, int quantity) {}
+
+  file io.github.eschizoid.telescope.codegen.$Page
+    package io.github.eschizoid.telescope.codegen;
+    public record $Page<T>(java.util.List<T> items, int number, long total) {}
+
+  file io.github.eschizoid.telescope.codegen.$Envelope
+    package io.github.eschizoid.telescope.codegen;
+    public record $Envelope<T>(T content, String tag) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Envelope<$Page<$Order>> e) {
+      public static $Src sample() { return new $Src(new $Envelope<>(new $Page<>(java.util.List.of(new $Order("a", 2, "s"), new $Order("b", 3, "t")), 1, 9L), "x")); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($Envelope<$Page<$OrderView>> e) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
 a generic record holding another of its variable, two records deep
   chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
   file io.github.eschizoid.telescope.codegen.$Inner
@@ -244,6 +442,62 @@ a generic record holding another of its variable, two records deep
       }
       public static $Tgt partial() { return new $Tgt(null); }
     }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+a generic record passing its variable into a record declaring none
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Box
+    package io.github.eschizoid.telescope.codegen;
+    public record $Box<T>(T v) {}
+
+  file io.github.eschizoid.telescope.codegen.$FixedDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $FixedDto(Integer v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Box<Integer> b) {
+      public static $Src sample() { return new $Src(new $Box<>(3)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($FixedDto b) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+a record declaring no variables against a generic record passing its variable across
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$IntBox
+    package io.github.eschizoid.telescope.codegen;
+    public record $IntBox(Integer v) {}
+
+  file io.github.eschizoid.telescope.codegen.$BoxDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $BoxDto<T>(T v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($IntBox b) {
+      public static $Src sample() { return new $Src(new $IntBox(3)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($BoxDto<Integer> b) {}
 
   file io.github.eschizoid.telescope.codegen.$SrcChain
     package io.github.eschizoid.telescope.codegen;
@@ -336,6 +590,42 @@ generic bean fields passing their variable to a superclass's property
       public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
     }
 
+generic beans passing their variable to a superclass's property, given different type arguments
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Base
+    package io.github.eschizoid.telescope.codegen;
+    public class $Base<T> {
+      private T item;
+      public T getItem() { return item; }
+      public void setItem(final T item) { this.item = item; }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Box
+    package io.github.eschizoid.telescope.codegen;
+    public class $Box<X> extends $Base<X> {}
+
+  file io.github.eschizoid.telescope.codegen.$BoxDto
+    package io.github.eschizoid.telescope.codegen;
+    public class $BoxDto<Y> extends $Base<Y> {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Box<Integer> b) {
+      public static $Src sample() { final var b = new $Box<Integer>(); b.setItem(3); return new $Src(b); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($BoxDto<String> b) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
 generic record fields holding none of their variable, given different type arguments
   chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
   file io.github.eschizoid.telescope.codegen.$Box
@@ -359,6 +649,65 @@ generic record fields holding none of their variable, given different type argum
       public static $Tgt sample() { return new $Tgt(new $BoxDto<>("y")); }
       public static $Tgt partial() { return new $Tgt(new $BoxDto<>("z")); }
     }
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+generic record fields passing their variable across, given different type arguments
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Box
+    package io.github.eschizoid.telescope.codegen;
+    public record $Box<T>(T v) {}
+
+  file io.github.eschizoid.telescope.codegen.$BoxDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $BoxDto<T>(T v) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+
+    public record $Src($Box<Integer> b) {
+      public static $Src sample() { return new $Src(new $Box<>(3)); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($BoxDto<String> b) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
+    }
+
+generic records given other type arguments in a List, an Optional and a Map value
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Order
+    package io.github.eschizoid.telescope.codegen;
+    public record $Order(String sku, int quantity, String secret) {}
+
+  file io.github.eschizoid.telescope.codegen.$OrderView
+    package io.github.eschizoid.telescope.codegen;
+    public record $OrderView(String sku, int quantity) {}
+
+  file io.github.eschizoid.telescope.codegen.$Page
+    package io.github.eschizoid.telescope.codegen;
+    public record $Page<T>(java.util.List<T> items, int number, long total) {}
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src(java.util.List<$Page<$Order>> bs, java.util.Optional<$Page<$Order>> o, java.util.Map<String, $Page<$Order>> m) {
+      public static $Src sample() { return new $Src(java.util.List.of(new $Page<>(java.util.List.of(new $Order("a", 2, "s"), new $Order("b", 3, "t")), 1, 9L)), java.util.Optional.of(new $Page<>(java.util.List.of(new $Order("a", 2, "s"), new $Order("b", 3, "t")), 1, 9L)), java.util.Map.of("k", new $Page<>(java.util.List.of(new $Order("a", 2, "s"), new $Order("b", 3, "t")), 1, 9L))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt(java.util.List<$Page<$OrderView>> bs, java.util.Optional<$Page<$OrderView>> o, java.util.Map<String, $Page<$OrderView>> m) {}
 
   file io.github.eschizoid.telescope.codegen.$SrcChain
     package io.github.eschizoid.telescope.codegen;
@@ -404,3 +753,52 @@ generic records in a List, an Optional and a Map value
       public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class);
     }
 
+a generic record field given other type arguments, a mapper a from names converting only the values the arguments type
+  chain io.github.eschizoid.telescope.codegen.$SrcChain#CHAIN
+  file io.github.eschizoid.telescope.codegen.$Order
+    package io.github.eschizoid.telescope.codegen;
+    public record $Order(String sku, int quantity, String secret) {}
+
+  file io.github.eschizoid.telescope.codegen.$OrderView
+    package io.github.eschizoid.telescope.codegen;
+    public record $OrderView(String sku, int quantity) {}
+
+  file io.github.eschizoid.telescope.codegen.$Box
+    package io.github.eschizoid.telescope.codegen;
+    public record $Box($Order in) {}
+
+  file io.github.eschizoid.telescope.codegen.$BoxView
+    package io.github.eschizoid.telescope.codegen;
+    public record $BoxView($OrderView in) {}
+
+  file io.github.eschizoid.telescope.codegen.$Page
+    package io.github.eschizoid.telescope.codegen;
+    public record $Page<T>(java.util.List<T> items, $Order best, $Box box) {}
+
+  file io.github.eschizoid.telescope.codegen.$PageDto
+    package io.github.eschizoid.telescope.codegen;
+    public record $PageDto<T>(java.util.List<T> items, $OrderView best, $BoxView box) {}
+
+  file io.github.eschizoid.telescope.codegen.$Up
+    package io.github.eschizoid.telescope.codegen;
+    public final class $Up {
+      public static String up(final String s) { return s == null ? null : s.toUpperCase(); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Src
+    package io.github.eschizoid.telescope.codegen;
+    public record $Src($Page<$Order> b) {
+      public static $Src sample() { return new $Src(new $Page<>(java.util.List.of(new $Order("a", 2, "s")), new $Order("b", 3, "t"), new $Box(new $Order("c", 4, "u")))); }
+    }
+
+  file io.github.eschizoid.telescope.codegen.$Tgt
+    package io.github.eschizoid.telescope.codegen;
+    public record $Tgt($PageDto<$OrderView> b) {}
+
+  file io.github.eschizoid.telescope.codegen.$SrcChain
+    package io.github.eschizoid.telescope.codegen;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public final class $SrcChain {
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Order, $OrderView> VIEW = io.github.eschizoid.telescope.Telescope.map($Order.class).to($OrderView.class).set($OrderView::sku).from($Order::sku, $Up::up);
+      public static final io.github.eschizoid.telescope.conversion.Mapper<$Src, $Tgt> CHAIN = io.github.eschizoid.telescope.Telescope.map($Src.class).to($Tgt.class).set($Tgt::b).from($Src::b, VIEW);
+    }

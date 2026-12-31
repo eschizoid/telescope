@@ -44,8 +44,18 @@ public sealed interface PairDecision<T> {
    */
   record BuiltIn<T>(Scalar source, Scalar target) implements PairDecision<T> {}
 
-  /** Both sides reflectable (record or bean) — recurse into the nested pair. */
-  record RecursePair<T>() implements PairDecision<T> {}
+  /**
+   * Both sides reflectable (record or bean) — recurse into the nested pair. Where {@code
+   * withArguments}, the two sides are generic classes given type arguments that differ, and the
+   * pair converts property by property with each property's type read with the arguments put in
+   * ({@link PairingRules#withArguments}); otherwise it converts as its two classes.
+   */
+  record RecursePair<T>(boolean withArguments) implements PairDecision<T> {
+    /** The pair of two classes, converted as the classes themselves. */
+    public RecursePair() {
+      this(false);
+    }
+  }
 
   /**
    * Both sides sealed interfaces — each case of the source pairs with one case of the target, and a

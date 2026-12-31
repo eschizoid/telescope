@@ -619,6 +619,103 @@ public final class ChainWording {
   }
 
   /**
+   * Why a pair of generic classes given other arguments has no class to build, as the rules say it.
+   */
+  private static final Pattern UNBUILT = Pattern.compile(
+    "and the target (\\S+) is (an? (?:interface|abstract class)), which telescope cannot build(, and the source maps" +
+      " each value)?"
+  );
+
+  /**
+   * The refusal of {@code from}, a generic class given type arguments, that has to become {@code
+   * to}, given others, whose class {@code raw} is {@code kind}, an interface or an abstract class,
+   * which telescope cannot build: where {@code maps}, the source's class has a {@code map} of its
+   * own, which a lambda hands the mapper of what it holds; else a method of the application's.
+   */
+  private static String unbuiltWithArguments(
+    final String field,
+    final String filled,
+    final String from,
+    final String to,
+    final String raw,
+    final String kind,
+    final boolean maps,
+    final TypesAt at
+  ) {
+    final var head =
+      field +
+      " cannot fill " +
+      filled +
+      ": " +
+      withArticle(from) +
+      " has to become " +
+      withArticle(to) +
+      ", and " +
+      raw +
+      " is " +
+      kind +
+      ", which telescope cannot build";
+    if (!maps || at == null || !at.top()) return typesRefused(
+      head,
+      at,
+      null,
+      "a method of yours that takes " + withArticle(from) + " and gives " + withArticle(to)
+    );
+    final var open = from.indexOf('<');
+    final var held = from.substring(open + 1, from.lastIndexOf('>')).split(",")[0].trim();
+    return RefusalLayout.of(head)
+      .field(filledAt(at), at.targetType(), comesFromAt(at))
+      .write(
+        "." + setWord(at.target(), at.writer()) + ".from(s -> s." + at.reader() + "().map(" + UNKNOWN + "))",
+        from.substring(0, open) + "'s own map, handed the mapper of " + withArticle(held)
+      )
+      .text();
+  }
+
+  /** Why a pair of generic classes cannot be given its arguments, as the shared rules say it. */
+  private static final Pattern UNKNOWN_ARGUMENTS = Pattern.compile(
+    "and the (source|target) (\\S+) is given (?:no type arguments|a wildcard) for its (\\S+)"
+  );
+
+  /**
+   * The refusal of a property whose generic class, on the source side where {@code source}, says
+   * nothing of the type its property {@code typed} holds: written raw, or given a wildcard that
+   * names no one type.
+   */
+  private static String unknownArguments(
+    final String field,
+    final String filled,
+    final boolean source,
+    final String raw,
+    final String typed,
+    final TypesAt at
+  ) {
+    final var with = "with the class its " + typed + " are";
+    if (at == null) return RefusalLayout.of(
+      field + " cannot fill " + filled + ": " + withArticle(raw) + " does not say what it holds"
+    )
+      .write(raw + "<" + UNKNOWN + ">", "where " + raw + " is written, " + with)
+      .text();
+    final var shown = source ? at.sourceType() : at.targetType();
+    return RefusalLayout.of(
+      field +
+        " cannot fill " +
+        filledAt(at.written(), at) +
+        ": " +
+        (source ? at.source() + "." + at.read() : at.target() + "." + at.written()) +
+        " is " +
+        withArticle(shown) +
+        " that does not say what it holds"
+    )
+      .field(filledAt(at), at.targetType(), comesFromAt(at))
+      .write(
+        raw + "<" + UNKNOWN + "> " + (source ? at.read() : at.written()),
+        "in " + (source ? at.source() : at.target()) + ", " + with
+      )
+      .text();
+  }
+
+  /**
    * The refusal of the chain {@code field} filling {@code filled} where one side names {@code raw},
    * a generic class, with no type arguments, met where {@code at} says or at a place not known
    * where it is null: the class that writes it raw gives it the arguments.
@@ -820,6 +917,26 @@ public final class ChainWording {
         simple(why.substring(4, why.indexOf(" is given"))),
         at
       );
+      final var unbuilt = UNBUILT.matcher(why);
+      if (unbuilt.matches()) return unbuiltWithArguments(
+        field,
+        at == null ? filled : filledAt(at.written(), at),
+        simple(generic.group(2)),
+        simple(generic.group(3)),
+        simple(unbuilt.group(1)),
+        unbuilt.group(2),
+        unbuilt.group(3) != null,
+        at
+      );
+      final var unknown = UNKNOWN_ARGUMENTS.matcher(why);
+      if (unknown.matches()) return unknownArguments(
+        field,
+        filled,
+        unknown.group(1).equals("source"),
+        simple(unknown.group(2)),
+        unknown.group(3),
+        at
+      );
       final var from = simple(generic.group(2));
       final var to = simple(generic.group(3));
       final var head =
@@ -969,7 +1086,9 @@ public final class ChainWording {
    * do not pair.
    */
   private static final Pattern GENERIC_PAIR = Pattern.compile(
-    "component '([^']+)' pairs (.+?) with (.+?), (and \\S+ is given no type arguments|and \\S+ declares no type" +
+    "component '([^']+)' pairs (.+?) with (.+?), (and the (?:source|target) \\S+ is given (?:no type arguments|a" +
+      " wildcard) for its \\S+|and the target \\S+ is an? (?:interface|abstract class), which telescope cannot" +
+      " build(?:, and the source maps each value)?|and \\S+ is given no type arguments|and \\S+ declares no type" +
       " variables|and a wildcard among their type arguments names no one type|(?:generic classes|sealed" +
       " interfaces) whose type arguments are not the same, one by one)\\. A (?:generic class|case) converts"
   );

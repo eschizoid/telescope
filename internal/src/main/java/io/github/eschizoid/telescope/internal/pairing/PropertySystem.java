@@ -111,6 +111,16 @@ public interface PropertySystem<T> {
     return null;
   }
 
+  /**
+   * Whether the class {@code t} names has a public instance method {@code map} taking one {@code
+   * java.util.function.Function} and returning a value of the class {@code into} names, as a
+   * generic container of the application's maps each value it holds. False for a type that names no
+   * class.
+   */
+  default boolean mapsEach(final T t, final T into) {
+    return false;
+  }
+
   /** Whether {@code t} is a sealed interface, whose permitted subclasses are its only cases. */
   boolean isSealedInterfaceType(T t);
 
