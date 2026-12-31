@@ -103,7 +103,18 @@ final class ApplyWords {
   /** A value a word holds that the code reads from the field, the first time it needs it. */
   record Given(String accessor, TypeMirror type) {}
 
-  /** What the reader made of a field: the words, or why it writes no code for it. */
+  /**
+   * A word the reader refuses, with the tree to report it on, or null to report it on the field.
+   */
+  record Mistake(Tree at, String message) {}
+
+  /**
+   * What the reader made of a field: the words, or why it writes no code for it. {@code errors} are
+   * the words it refuses, each on its own, in the order written; {@code checkable} is whether what
+   * each refused word writes and reads is known, so the checks of the whole updater can run over
+   * its words: a word refused only for its {@code orElse} or a step's receiver still writes and
+   * reads what it names.
+   */
   record Read(
     VariableElement field,
     TypeElement declaring,
@@ -117,7 +128,8 @@ final class ApplyWords {
     String keySent,
     List<String> kinds,
     List<Given> givens,
-    String error,
+    List<Mistake> errors,
+    boolean checkable,
     String runtime
   ) {}
 
@@ -318,7 +330,9 @@ final class ApplyWords {
     final var excepts = new ArrayList<IgnoringRules.Named<TypeMirror>>();
     final var kinds = new ArrayList<String>();
     final var givens = new ArrayList<Given>();
-    final var errors = new ArrayList<String>();
+    final var errors = new ArrayList<Mistake>();
+    // Whether what every refused word writes and reads is known.
+    var checkable = true;
     String runtime = null;
     String keyHeld = null;
     String keySent = null;
@@ -342,7 +356,10 @@ final class ApplyWords {
         case "protect" -> {
           for (final var arg : call.getArguments()) {
             if (arg instanceof LambdaExpressionTree) {
-              errors.add(ChainWording.lambdaGiven(label, "protect", heldName, "protect(" + heldName + "::...)"));
+              errors.add(
+                new Mistake(arg, ChainWording.lambdaGiven(label, "protect", heldName, "protect(" + heldName + "::...)"))
+              );
+              checkable = false;
               continue;
             }
             final var method = method(unit, arg);
@@ -359,7 +376,13 @@ final class ApplyWords {
           final var sentName = sent.getSimpleName().toString();
           for (final var arg : call.getArguments()) {
             if (!(arg instanceof MemberReferenceTree ref)) {
-              errors.add(ChainWording.lambdaGiven(label, "ignoring", sentName, "ignoring(" + sentName + "::...)"));
+              errors.add(
+                new Mistake(
+                  arg,
+                  ChainWording.lambdaGiven(label, "ignoring", sentName, "ignoring(" + sentName + "::...)")
+                )
+              );
+              checkable = false;
               continue;
             }
             final var method = method(unit, arg);
@@ -384,7 +407,10 @@ final class ApplyWords {
           kinds.add("Except" + call.getArguments().size());
         }
         case "matching" -> {
-          if (keyHeld != null) errors.add(ApplyWording.matchingTwice(label));
+          if (keyHeld != null) {
+            errors.add(new Mistake(call, ApplyWording.matchingTwice(label)));
+            checkable = false;
+          }
           final var method = method(unit, call.getArguments().getFirst());
           keyHeld = method == null ? null : property(method, held);
           if (i + 1 < rest.size() && name(rest.get(i + 1)).equals("from")) {
@@ -469,7 +495,10 @@ final class ApplyWords {
           final var once = word.equals("setOnce");
           final var targetArg = call.getArguments().getFirst();
           if (targetArg instanceof LambdaExpressionTree) {
-            errors.add(ChainWording.lambdaGiven(label, "set", heldName, "set(" + heldName + "::...)"));
+            errors.add(
+              new Mistake(targetArg, ChainWording.lambdaGiven(label, "set", heldName, "set(" + heldName + "::...)"))
+            );
+            checkable = false;
             i++;
             continue;
           }
@@ -528,13 +557,17 @@ final class ApplyWords {
                 );
                 if (args.getFirst() instanceof LambdaExpressionTree) {
                   errors.add(
-                    ChainWording.lambdaGiven(
-                      label,
-                      "from",
-                      written,
-                      "set(" + written + ").from(" + sent.getSimpleName() + "::…, …)"
+                    new Mistake(
+                      args.getFirst(),
+                      ChainWording.lambdaGiven(
+                        label,
+                        "from",
+                        written,
+                        "set(" + written + ").from(" + sent.getSimpleName() + "::…, …)"
+                      )
                     )
                   );
+                  checkable = false;
                   continue;
                 }
                 final var step = step(unit, args.getFirst(), label, written, errors);
@@ -623,13 +656,17 @@ final class ApplyWords {
                 final var arg = args.get(s);
                 if (arg instanceof LambdaExpressionTree) {
                   errors.add(
-                    ChainWording.lambdaGiven(
-                      label,
-                      "from",
-                      written,
-                      "set(" + written + ").from(" + sent.getSimpleName() + "::…, …)"
+                    new Mistake(
+                      arg,
+                      ChainWording.lambdaGiven(
+                        label,
+                        "from",
+                        written,
+                        "set(" + written + ").from(" + sent.getSimpleName() + "::…, …)"
+                      )
                     )
                   );
+                  checkable = false;
                   break;
                 }
                 final var step = step(unit, arg, label, written, errors);
@@ -685,8 +722,12 @@ final class ApplyWords {
               final var arg = filler.getArguments().getFirst();
               if (arg instanceof LambdaExpressionTree) {
                 errors.add(
-                  ChainWording.lambdaGiven(label, "fromService", written, "set(" + written + ").fromService(…)")
+                  new Mistake(
+                    arg,
+                    ChainWording.lambdaGiven(label, "fromService", written, "set(" + written + ").fromService(…)")
+                  )
                 );
+                checkable = false;
                 continue;
               }
               final var method = method(unit, arg);
@@ -701,14 +742,18 @@ final class ApplyWords {
                 )
               ) {
                 errors.add(
-                  ApplyWording.serviceStatic(
-                    label,
-                    property,
-                    arg.toString(),
-                    sent.getSimpleName().toString(),
-                    (once ? ".setOnce(" : ".set(") + written + ")"
+                  new Mistake(
+                    arg,
+                    ApplyWording.serviceStatic(
+                      label,
+                      property,
+                      arg.toString(),
+                      sent.getSimpleName().toString(),
+                      (once ? ".setOnce(" : ".set(") + written + ")"
+                    )
                   )
                 );
+                checkable = false;
                 continue;
               }
               if (method == null || method.getModifiers().contains(Modifier.STATIC)) {
@@ -762,7 +807,9 @@ final class ApplyWords {
               // setOnce(x).to(null) leaves a new object's property empty on purpose; on every
               // change it would clear what is held.
               if (empty && !once) {
-                errors.add(ApplyWording.toNull(label, written, heldName, property));
+                errors.add(new Mistake(filler, ApplyWording.toNull(label, written, heldName, property)));
+                // Taken out, the property is changed by name; kept as setOnce, it is not.
+                checkable = false;
                 continue;
               }
               final var value = empty
@@ -839,7 +886,8 @@ final class ApplyWords {
       keySent,
       List.copyOf(kinds),
       List.copyOf(givens),
-      errors.isEmpty() ? null : String.join("\n\n", errors),
+      List.copyOf(errors),
+      checkable,
       runtime
     );
   }
@@ -919,7 +967,8 @@ final class ApplyWords {
       null,
       List.of(),
       List.of(),
-      why,
+      List.of(new Mistake(null, why)),
+      false,
       null
     );
   }
@@ -945,7 +994,8 @@ final class ApplyWords {
       null,
       List.of(),
       List.of(),
-      null,
+      List.of(),
+      false,
       why
     );
   }
@@ -956,7 +1006,7 @@ final class ApplyWords {
     final ExpressionTree arg,
     final String label,
     final String written,
-    final List<String> errors
+    final List<Mistake> errors
   ) {
     if (!(arg instanceof MemberReferenceTree reference)) return null;
     final var method = method(unit, arg);
@@ -991,11 +1041,14 @@ final class ApplyWords {
       final var format = env.getElementUtils().getTypeElement("java.text.Format");
       if (format != null && types().isAssignable(constant.asType(), format.asType())) {
         errors.add(
-          ChainWording.formatReceiver(
-            label,
-            method.getSimpleName().toString(),
-            written,
-            types().asElement(constant.asType()).getSimpleName().toString()
+          new Mistake(
+            arg,
+            ChainWording.formatReceiver(
+              label,
+              method.getSimpleName().toString(),
+              written,
+              types().asElement(constant.asType()).getSimpleName().toString()
+            )
           )
         );
       }
@@ -1022,15 +1075,17 @@ final class ApplyWords {
     final String property,
     final TypeMirror type,
     final List<Given> givens,
-    final List<String> errors
+    final List<Mistake> errors
   ) {
     final var arg = orElse.getArguments().getFirst();
     if (arg instanceof LiteralTree literal && literal.getKind() == Tree.Kind.NULL_LITERAL) {
-      errors.add(ChainWording.orElseNull(label, written));
+      errors.add(new Mistake(arg, ChainWording.orElseNull(label, written)));
       return null;
     }
     if (arg instanceof LambdaExpressionTree) {
-      errors.add(ChainWording.lambdaGiven(label, "orElse", written, "orElse(…), a method taking nothing"));
+      errors.add(
+        new Mistake(arg, ChainWording.lambdaGiven(label, "orElse", written, "orElse(…), a method taking nothing"))
+      );
       return null;
     }
     if (arg instanceof MemberReferenceTree reference) {

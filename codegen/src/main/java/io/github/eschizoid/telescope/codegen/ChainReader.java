@@ -91,7 +91,7 @@ final class ChainReader {
   static final String SOURCE = "s";
 
   /** What the reader found for a field. */
-  sealed interface Result permits Parsed, Refused {}
+  sealed interface Result permits Parsed, Refused, Mistakes {}
 
   /**
    * The configuration a field's chain declares. {@code classes} are the classes to write beside the
@@ -218,6 +218,17 @@ final class ChainReader {
       return new Refused(at, null);
     }
   }
+
+  /**
+   * The words of a chain refused each on its own, in the order written, each refusal on its word.
+   * {@code checked} is the chain read with each refused word standing for writing the target
+   * property it names and nothing more, which the checks of the whole chain run over; null where a
+   * refused word writes a property that is not known, or where javac cannot type a word, so the
+   * property the chain leaves unfilled may be the one a word meant. {@code readsKnown} is whether
+   * what every refused word reads of the source is known, which a {@code mapStrict} needs before it
+   * says what nothing reads.
+   */
+  record Mistakes(List<Refused> refused, Parsed checked, boolean readsKnown) implements Result {}
 
   private final ProcessingEnvironment env;
   private final Trees trees;
@@ -856,23 +867,23 @@ final class ChainReader {
   record Handed(VariableElement field, TypeMirror narrowed) {}
 
   /**
-   * The refusal of a step of a {@code from} of the chain {@code field} holds, named {@code label},
-   * that names a method its class does not have, read from the names written in {@code unit} before
-   * anything attributes the chain, which would have javac report the name first; null where every
-   * step names one, or where a class is not certain.
+   * The refusals of the steps of the {@code from}s of the chain {@code field} holds, named {@code
+   * label}, that name a method their class does not have, in the order written, read from the names
+   * written in {@code unit} before anything attributes the chain, which would have javac report the
+   * name first; empty where every step names one, or where a class is not certain.
    */
-  Refused unknownSteps(final VariableElement field, final String label) {
+  List<Refused> unknownSteps(final VariableElement field, final String label) {
     final var path = trees.getPath(field);
-    if (path == null || !(path.getLeaf() instanceof VariableTree variable)) return null;
+    if (path == null || !(path.getLeaf() instanceof VariableTree variable)) return List.of();
     final var chain = chainOf(variable.getInitializer());
-    if (chain == null) return null;
+    if (chain == null) return List.of();
+    final var refused = new ArrayList<Refused>();
     for (final var word : chain.words()) {
       if (!selectedName(word).equals("from")) continue;
       final var args = word.getArguments().stream().map(ChainReader::unwrappedArgument).toList();
-      final var refused = unknownStep(path.getCompilationUnit(), field, label, args);
-      if (refused != null) return refused;
+      refused.addAll(unknownStep(path.getCompilationUnit(), field, label, args));
     }
-    return null;
+    return List.copyOf(refused);
   }
 
   /** Whether {@code type}, or a class it extends, carries an annotation of Lombok's. */
@@ -895,22 +906,24 @@ final class ChainReader {
   }
 
   /**
-   * The refusal of the first step of {@code args}, method references of a {@code from} of the chain
-   * {@code field} holds in {@code unit}, named {@code label}, that names a method its class,
-   * resolved by the names in scope, does not have; null where every step names one, or where a
-   * class is not certain.
+   * The refusals of the steps of {@code args}, method references of a {@code from} of the chain
+   * {@code field} holds in {@code unit}, named {@code label}, that name a method their class,
+   * resolved by the names in scope, does not have, in the order written. Each step names its own
+   * class, so one unknown step leaves the classes of the others certain; the steps after one whose
+   * class is not certain are not judged.
    */
-  private Refused unknownStep(
+  private List<Refused> unknownStep(
     final CompilationUnitTree unit,
     final VariableElement field,
     final String label,
     final List<? extends ExpressionTree> args
   ) {
-    if (!args.stream().allMatch(MemberReferenceTree.class::isInstance)) return null;
+    if (!args.stream().allMatch(MemberReferenceTree.class::isInstance)) return List.of();
     final var written = args.stream().map(Object::toString).toList();
+    final var refused = new ArrayList<Refused>();
     for (var i = 0; i < args.size(); i++) {
       final var reference = (MemberReferenceTree) args.get(i);
-      if (reference.getMode() != MemberReferenceTree.ReferenceMode.INVOKE) return null;
+      if (reference.getMode() != MemberReferenceTree.ReferenceMode.INVOKE) break;
       final var owner = ScopedTypes.resolve(
         env.getElementUtils(),
         unit,
@@ -918,14 +931,14 @@ final class ChainReader {
         (TypeElement) field.getEnclosingElement()
       );
       // A class Lombok fills in may lack a method Lombok has yet to add.
-      if (owner == null || lombokFilled(owner)) return null;
+      if (owner == null || lombokFilled(owner)) break;
       final var name = reference.getName().toString();
       final var named = ElementFilter.methodsIn(env.getElementUtils().getAllMembers(owner))
         .stream()
         .anyMatch(method -> method.getSimpleName().contentEquals(name));
-      if (!named) return new Refused(reference, unknownStep(owner, name, written, i, label));
+      if (!named) refused.add(new Refused(reference, unknownStep(owner, name, written, i, label)));
     }
-    return null;
+    return refused;
   }
 
   /**
@@ -1117,16 +1130,12 @@ final class ChainReader {
     rows.readsAll = selectedName(chain.start()).equals("mapStrict");
     // A step naming a method its class lacks is refused from the names written, before anything
     // attributes the chain, which would have javac report it first.
+    final var unknown = new ArrayList<Refused>();
     for (final var word : chain.words()) {
       if (!selectedName(word).equals("from")) continue;
-      final var unknown = unknownStep(
-        unit,
-        field,
-        fieldName,
-        word.getArguments().stream().map(Rows::unwrapped).toList()
-      );
-      if (unknown != null) return unknown;
+      unknown.addAll(unknownStep(unit, field, fieldName, word.getArguments().stream().map(Rows::unwrapped).toList()));
     }
+    if (!unknown.isEmpty()) return new Mistakes(List.copyOf(unknown), null, false);
     final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
     final var filled = new ArrayList<String>();
     final var kinds = new ArrayList<String>();
@@ -1185,14 +1194,31 @@ final class ChainReader {
     }
     final var twice = new ChainRules<>(props).filledTwice(fieldName, target.asType(), filled, kinds);
     if (twice != null) return new Refused(chain.to(), twice);
+    // A refused word does not stop the reading: the words after it are read as well, and the
+    // refused word stands for writing the target property it names.
+    final var mistakes = new ArrayList<Refused>();
+    var writesKnown = true;
+    var readsKnown = true;
     for (var i = 0; i < words.size(); i++) {
       final var word = words.get(i);
+      final var rowsBefore = rows.chain.size();
       final Refused refused;
+      MethodInvocationTree filler = null;
       if (selectedName(word).equals("each")) refused = rows.chainEach(word, props);
       else {
-        final var filler = words.get(++i);
+        filler = words.get(++i);
         final var notAProperty = notAProperty(unit, word, filler, source, target, props, fieldName);
-        if (notAProperty != null) return notAProperty;
+        if (notAProperty != null) {
+          mistakes.add(notAProperty);
+          if (i + 1 < words.size() && selectedName(words.get(i + 1)).equals("orElse")) i++;
+          // Either the property written is no property, or the step read is none: what was meant
+          // is not known.
+          if (isProperty(props, target, propertyNamed(unit, word.getArguments().getFirst(), target))) {
+            rows.standsFor(word);
+          } else writesKnown = false;
+          readsKnown = false;
+          continue;
+        }
         final var orElse =
           i + 1 < words.size() && selectedName(words.get(i + 1)).equals("orElse") ? words.get(++i) : null;
         final var written =
@@ -1214,10 +1240,49 @@ final class ChainReader {
           default -> Refused.javacReports(filler);
         };
       }
-      if (refused != null) return refused;
+      if (refused == null) continue;
+      mistakes.add(refused);
+      rows.chain.subList(rowsBefore, rows.chain.size()).clear();
+      if (refused.message() == null) writesKnown = false;
+      else if (isProperty(props, target, propertyNamed(unit, word.getArguments().getFirst(), target))) {
+        rows.standsFor(word);
+      } else writesKnown = false;
+      readsKnown &= refused.message() != null && readsKnown(unit, word, filler);
     }
-    rows.readsOf(words, props);
-    return rows.parsed();
+    if (mistakes.isEmpty()) {
+      rows.readsOf(words, props);
+      return rows.parsed();
+    }
+    // A refused word may be one whose reads cannot be followed; the refusals stand either way.
+    try {
+      rows.readsOf(words, props);
+    } catch (final RuntimeException unfollowed) {
+      readsKnown = false;
+    }
+    return new Mistakes(List.copyOf(mistakes), writesKnown ? rows.parsed() : null, readsKnown);
+  }
+
+  /**
+   * Whether what the refused {@code word}, filled by {@code filler} (null for an {@code each}),
+   * reads of the source is known from its words alone: an {@code each} reads the property of its
+   * name, a {@code to} reads nothing, and a {@code from} whose every step is a method reference
+   * javac resolves reads what its steps name. A lambda, a mapper and a service may read anything.
+   */
+  private boolean readsKnown(
+    final CompilationUnitTree unit,
+    final MethodInvocationTree word,
+    final MethodInvocationTree filler
+  ) {
+    if (filler == null) return selectedName(word).equals("each");
+    return switch (selectedName(filler)) {
+      case "to" -> true;
+      case "from" -> filler
+        .getArguments()
+        .stream()
+        .map(Rows::unwrapped)
+        .allMatch(arg -> arg instanceof MemberReferenceTree && elementAt(unit, arg) instanceof ExecutableElement);
+      default -> false;
+    };
   }
 
   /**
@@ -4267,6 +4332,22 @@ final class ChainReader {
         bare = bare instanceof TypeCastTree cast ? cast.getExpression() : ((ParenthesizedTree) bare).getExpression();
       }
       return bare instanceof LiteralTree literal && literal.getKind() == Tree.Kind.NULL_LITERAL;
+    }
+
+    /**
+     * Records that the refused {@code word} writes the target property its first argument names, so
+     * the checks of the whole chain count that property written and nothing read for it.
+     */
+    void standsFor(final MethodInvocationTree word) {
+      chain.add(
+        new PairWalk.KeyedRow<>(
+          source.asType(),
+          target.asType(),
+          PairWalk.RowKind.KEEP,
+          null,
+          methodName(word.getArguments().getFirst())
+        )
+      );
     }
 
     /**
