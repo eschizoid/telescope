@@ -205,7 +205,7 @@ class EntityGuideTest {
     List.of("compares the version in one line", SPRING + "OrderService.java"),
     List.of("is built from the request", SPRING + "OrderMappers.java"),
     List.of("The handler maps the entity the service answers", SPRING + "OrderController.java"),
-    List.of("Its one row reads", SPRING + "OrderMappers.java")
+    List.of("Its one word reads", SPRING + "OrderMappers.java")
   );
 
   @Test
