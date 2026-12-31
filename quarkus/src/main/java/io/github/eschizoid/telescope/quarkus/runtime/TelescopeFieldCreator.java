@@ -10,9 +10,9 @@ import java.util.ArrayList;
 
 /**
  * Builds the bean of a mapper field: the field's mapper, read from the provider the processor
- * generated for it, bound, where its rows call a service, to the one bean of each service the
+ * generated for it, bound, where its words call a service, to the one bean of each service the
  * container holds. A service with no bean, or with several, fails the bean's creation naming the
- * field, the row and the service. The container makes one for each creation and hands it the
+ * field, the word and the service. The container makes one for each creation and hands it the
  * field's class as the {@link #DECLARING} parameter, the field's name as {@link #FIELD} and the
  * bean's name as {@link #NAME}. The provider is found through the loader of the field's class,
  * whichever thread first uses the bean.

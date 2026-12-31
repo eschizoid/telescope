@@ -927,14 +927,8 @@ public final class Beans {
 
   /**
    * The property name behind a getter method name: {@code getCity} &rarr; {@code city}, {@code
-   * isActive} &rarr; {@code active}. A name without a recognized prefix is returned unchanged. A
-   * {@code null} input returns {@code null} — belt-and-suspenders against callers that read a row's
-   * source/target field name from a sealed {@code Mapping} variant whose nested-telescope
-   * sub-shapes return {@code null} for that field by design (e.g. {@code FromTelescopeTo
-   * .sourceField()} returns {@code null} because the source is a nested telescope rather than a
-   * flat accessor). The structural fix lives at the {@code DeepMap.populateIso} call site that
-   * peels those sub-shapes before normalising; this guard prevents the public {@code
-   * Beans.normalize}/{@code propertyOf} surface from NPE-ing if any future caller forgets to peel.
+   * isActive} &rarr; {@code active}. A name without a recognized prefix is returned unchanged, and
+   * a {@code null} input returns {@code null}.
    */
   public static String propertyOf(final String getterName) {
     return PropertyNames.property(getterName);
@@ -1326,8 +1320,7 @@ public final class Beans {
    * only write path is its private fields — a no-arg constructor and nothing else — is refused,
    * exactly as the processor refuses it: a private field is not part of the class's write contract.
    * An immutable all-args-only POJO compiled with neither {@code -parameters} nor {@code -g}, or
-   * running in a native image without {@code -parameters}, is refused too; its escape is a {@code
-   * writeBean(target, CONSTRUCTOR)} hint among the mapper's rows.
+   * running in a native image without {@code -parameters}, is refused too.
    */
   @SuppressWarnings("unchecked")
   public static <P> BeanWriter<P> autoWriter(final Class<P> cls) {

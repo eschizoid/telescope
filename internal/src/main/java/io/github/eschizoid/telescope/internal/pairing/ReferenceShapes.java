@@ -56,7 +56,8 @@ public final class ReferenceShapes {
 
   /**
    * The back-reference the target property is: what sets it, as {@code POrder.lines}, the owner's
-   * collection whose {@code mappedBy} names it, or null where a {@code backReference} row names it.
+   * collection whose {@code mappedBy} names it, or null where it is named for the element, which no
+   * word of a chain does.
    */
   public record BackReference(String collection) {}
 
@@ -134,8 +135,8 @@ public final class ReferenceShapes {
   }
 
   /**
-   * The row a refusal of an unbound mapper names for a reference: {@code OrderLine.product, a
-   * reference to Product by id}.
+   * What a refusal of an unbound mapper names in place of a word, for a reference: {@code
+   * OrderLine.product, a reference to Product by id}.
    */
   public static String row(final Names names, final String identifier) {
     return names.owner() + "." + names.property() + ", a reference to " + names.entity() + " by " + identifier;

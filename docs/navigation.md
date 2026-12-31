@@ -102,8 +102,7 @@ The path starts at the class the first accessor is applied to where it is writte
 at `Admin` even when `getAddress` is declared by a superclass. It starts with `Telescope.of` for a record and
 `Telescope.ofBean` for any other class, as the chain would. A first accessor that is a lambda is refused by name, since
 a path needs the class it starts at. `path(...)` is a `Telescope`, so navigation continues after it
-(`path(User::address, Address::geo).field(Geo::lat)`), and it goes into every mapping row that takes a path, as a source
-or as a target.
+(`path(User::address, Address::geo).field(Geo::lat)`).
 
 Java infers the class a path starts at from its first accessor, and cannot when that accessor names an overloaded
 method, as `Bean::getInner` does beside `getInner(int)`. Name the types for it, with a typed variable or a type witness:

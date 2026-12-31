@@ -66,8 +66,7 @@ public final class PropertyNames {
   /**
    * Normalize an accessor name to its property name: the {@code getX} / {@code isX} strip when the
    * name is getter-shaped, otherwise the name unchanged (record component accessors pass through).
-   * {@code null} passes through — callers that read a field name off a row shape whose
-   * nested-telescope variants return {@code null} by design rely on that.
+   * {@code null} passes through.
    */
   public static String property(final String name) {
     if (name == null) return null;

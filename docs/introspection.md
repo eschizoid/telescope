@@ -42,7 +42,7 @@ Mappers.RECEIPT makes a Receipt from an Order
 - **One row for each field of the result,** in the order the result declares them, saying in words where its value comes
   from. Nothing is quoted from the mapper's code.
 - **A mapper a row names is named and not opened:** ask it. What maps by name, a nested object, a list of objects, a
-  sealed interface, is opened below its row, two spaces further in, at every depth, since nobody wrote those rows.
+  sealed interface, is opened below its row, two spaces further in, at every depth, since no word was written for it.
 - **`NOT USED` is what is certainly not used** by the mapper: a getter of the source that reads other fields, as
   `getFull()` reading `first` and `last`, does not count. A field a method handed the whole source may use, as a bean's,
   goes on `NOT SEEN` with who may use it, and `unread()` leaves it out. On a `mapStrict` the row reads `IGNORED` and

@@ -19,8 +19,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHan
 
 /**
  * Answers the refusals of what a request sent that telescope names the field of. A value refused
- * with a {@link RefusedValueException}, by a row's function, as a reference naming no entity, or as
- * every value a change refused, answers {@code 422 Unprocessable Content} with a problem detail
+ * with a {@link RefusedValueException}, by a word's function, as a reference naming no entity, or
+ * as every value a change refused, answers {@code 422 Unprocessable Content} with a problem detail
  * whose {@code detail} is the refusal's sentence, naming no mapper, and whose property {@code
  * errors} lists each value as its {@code field} and {@code reason}; a refusal of one value also has
  * the property {@code field}, where the request sent it. A write the persistence provider refuses

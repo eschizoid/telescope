@@ -35,7 +35,7 @@ public sealed interface OpticNode {
     DROPPED,
     /**
      * A target field that nothing fills: on the lenient paths one with no same-name source and no
-     * row, and on {@code fromMap} a bean property no row names, the bean's writer cannot set, and
+     * word, and on {@code fromMap} a bean property no row names, the bean's writer cannot set, and
      * no {@code @FromMap(required = ...)} requires.
      */
     MISSING_SOURCE,
@@ -69,7 +69,7 @@ public sealed interface OpticNode {
   enum Runs {
     /** The code the processor generated from the field's words. */
     GENERATED,
-    /** The runtime mapper, built from the same rows. */
+    /** The runtime mapper, built from the same words. */
     RUNTIME,
   }
 
@@ -108,16 +108,17 @@ public sealed interface OpticNode {
 
   /**
    * A same-typed correspondence: a source field lands on a target field unchanged. {@code from ==
-   * to} is a same-name auto pair; distinct names are an explicit rename row. For nested pairs both
-   * carry the dotted path (e.g. {@code new Mapped("address.city", "address.city")}).
+   * to} is a same-name auto pair; distinct names are a {@code from} naming another property. For
+   * nested pairs both carry the dotted path (e.g. {@code new Mapped("address.city",
+   * "address.city")}).
    */
   record Mapped(String from, String to) implements Row {}
 
   /**
-   * A type-changing correspondence: a typed-transform row or a cross-type pairing decision
-   * (primitive↔wrapper, Optional conversion, container lift). {@code from} / {@code to} are the
-   * source and target field names (equal for a same-name transform, distinct for a renamed one);
-   * {@code fromType} / {@code toType} are their type names.
+   * A type-changing correspondence: a {@code from} converting the type or a cross-type pairing
+   * decision (primitive↔wrapper, Optional conversion, container lift). {@code from} / {@code to}
+   * are the source and target field names (equal for a same-name transform, distinct for a renamed
+   * one); {@code fromType} / {@code toType} are their type names.
    */
   record Transformed(String from, String to, String fromType, String toType) implements Row {}
 
@@ -161,7 +162,7 @@ public sealed interface OpticNode {
   record Declared(String declaredBy, Runs runs, String why) implements Row {}
 
   /**
-   * A row of the mapper that calls {@code service}: {@code line} says what it does, as {@code
+   * A word of the mapper that calls {@code service}: {@code line} says what it does, as {@code
    * OrderLine.unitPrice: computed by Catalog.price(LineDto)}, and {@code bound} whether the mapper
    * is bound to a service. {@link #toString()} is the line {@code explain()} prints for it, as in
    * {@code OrderLine.unitPrice: computed by Catalog.price(LineDto), Catalog handed over}. It says
@@ -185,7 +186,7 @@ public sealed interface OpticNode {
    * {@code MAPPED_BY} for {@code @OneToMany(mappedBy)}. Both are null where nothing declares one.
    * {@code unused} names the methods that could each be the adder or the remover, none named for
    * the property, which the write therefore leaves unused; null where there are none. The generated
-   * and the runtime mapper of the same rows report the same nodes.
+   * and the runtime mapper of the same words report the same nodes.
    *
    * <p>{@link #toString()} is the line {@code explain()} prints for it, as in {@code Order.lines:
    * through Order.addLine(OrderLine)}.

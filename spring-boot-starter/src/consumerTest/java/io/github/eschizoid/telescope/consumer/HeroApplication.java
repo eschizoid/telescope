@@ -11,7 +11,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The entity guide's resource as an application: its controller, service and repository over
- * Hibernate and H2, with the {@code Catalog} bean its line rows call.
+ * Hibernate and H2, with the {@code Catalog} bean its {@code fromService} words call.
  */
 @SpringBootConfiguration
 @EnableAutoConfiguration

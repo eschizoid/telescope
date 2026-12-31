@@ -285,7 +285,7 @@ tasks.jacocoTestReport {
 
 // The README's shop: chains with no annotation, compiled with the processor and Lombok against the starter alone, and a
 // service that takes each chain's field as a bean of its generic type. The shop has source sets of its own because the
-// starter binds every field whose rows call a service at startup, so an application holding the consumer's classes
+// starter binds every field whose words call a service at startup, so an application holding the consumer's classes
 // beside the shop's would need the shop's beans too.
 val shop by sourceSets.creating
 

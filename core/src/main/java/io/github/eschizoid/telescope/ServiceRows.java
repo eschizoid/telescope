@@ -10,16 +10,16 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * The rows of a mapper that call a service: which services they call, the rows rebuilt bound to
+ * The words of a mapper that call a service: which services they call, the steps rebuilt bound to
  * given services, and the name a refusal gives a mapper. A mapper binds by building itself again
- * from the bound rows, so a bound mapper converts through the same composition, and writes through
- * the same writers, as one whose rows call static methods.
+ * from the bound steps, so a bound mapper converts through the same composition, and writes through
+ * the same writers, as one whose words call static methods.
  */
 final class ServiceRows {
 
   private ServiceRows() {}
 
-  /** The function a row holds that calls a service, or null. */
+  /** The function {@code row} holds that calls a service, or null. */
   static Served servedOf(final Mapping<?, ?> row) {
     return switch (row) {
       case ComputeFromSource<?, ?, ?> c -> c.function() instanceof Served s ? s : null;
@@ -29,8 +29,8 @@ final class ServiceRows {
   }
 
   /**
-   * The services {@code steps} call: each row's own, in row order, then those of each mapper a word
-   * names.
+   * The services {@code steps} call: each word's own, in the words' order, then those of each
+   * mapper a word names.
    */
   static List<ServiceNeeds.Need> needs(final MapStep[] steps) {
     return needs(steps, List.of());
@@ -38,8 +38,8 @@ final class ServiceRows {
 
   /**
    * As {@link #needs(MapStep[])}, with {@code references}, the service each reference to another
-   * entity the mapper makes is made through, after its own rows' and before those of the mappers it
-   * converts through.
+   * entity the mapper makes is made through, after its own words' and before those of the mappers
+   * it converts through.
    */
   static List<ServiceNeeds.Need> needs(final MapStep[] steps, final List<ServiceNeeds.Need> references) {
     final var own = new ArrayList<ServiceNeeds.Need>();
@@ -61,7 +61,7 @@ final class ServiceRows {
 
   /**
    * The function of a {@code from(first, second, more...)} {@code row} fills its property with, as
-   * it is or as a place a failure names; null for any other row.
+   * it is or as a place a failure names; null for any other word.
    */
   private static ChainWord.Kinds kindsOf(final Mapping<?, ?> row) {
     if (!(row instanceof ComputeFromSource<?, ?, ?> c)) return null;
@@ -72,8 +72,8 @@ final class ServiceRows {
   }
 
   /**
-   * The nodes {@code explain()} reports for the rows of {@code steps} that call a service, each
-   * saying whether the row is bound.
+   * The nodes {@code explain()} reports for the words of {@code steps} that call a service, each
+   * saying whether the word is bound.
    */
   static List<OpticNode> nodes(final MapStep[] steps) {
     final var nodes = new ArrayList<OpticNode>();
@@ -85,7 +85,7 @@ final class ServiceRows {
     return nodes;
   }
 
-  /** {@code trail} followed by the nodes of the rows of {@code steps} that call a service. */
+  /** {@code trail} followed by the nodes of the words of {@code steps} that call a service. */
   static List<OpticNode> withNodes(final List<OpticNode> trail, final MapStep[] steps) {
     final var nodes = nodes(steps);
     if (nodes.isEmpty()) return trail;
@@ -119,7 +119,7 @@ final class ServiceRows {
     return false;
   }
 
-  /** {@code steps}, each row calling a service bound to the one {@code services} holds for it. */
+  /** {@code steps}, each word calling a service bound to the one {@code services} holds for it. */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   static MapStep[] bind(final MapStep[] steps, final Map<Class<?>, Object> services) {
     final var bound = new MapStep[steps.length];

@@ -151,7 +151,7 @@ public final class PairingMessages {
   }
 
   /**
-   * A bean has no getter for {@code property}, which a row or path names on the class whose binary
+   * A bean has no getter for {@code property}, which a word or path names on the class whose binary
    * name is {@code beanClass}.
    */
   public static String noGetter(final String property, final String beanClass) {
@@ -159,15 +159,16 @@ public final class PairingMessages {
   }
 
   /**
-   * A record has no component named {@code component}, which a row or path names on the class whose
-   * binary name is {@code recordClass}; {@code known} are its components in declaration order.
+   * A record has no component named {@code component}, which a word or path names on the class
+   * whose binary name is {@code recordClass}; {@code known} are its components in declaration
+   * order.
    */
   public static String noComponent(final String component, final String recordClass, final List<String> known) {
     return "No field '" + component + "' on " + recordClass + " — known fields: " + known;
   }
 
   /**
-   * One row in a {@link #rowsNeverVisited} refusal, by the raw method names of its accessors. A
+   * One word in a {@link #rowsNeverVisited} refusal, by the raw method names of its accessors. A
    * side given as a telescope path has no accessor and is written {@code <path>}.
    */
   public static String unvisitedRow(final String sourceMethod, final String targetMethod) {
@@ -175,9 +176,9 @@ public final class PairingMessages {
   }
 
   /**
-   * Two rows keyed to two pairs of sealed interfaces, neither of which extends the other, that both
-   * apply to the pair of cases {@code caseSource} and {@code caseTarget} and both claim its
-   * property {@code property}. The rows come from {@link #unvisitedRow}; classes are named by
+   * Two words keyed to two pairs of sealed interfaces, neither of which extends the other, that
+   * both apply to the pair of cases {@code caseSource} and {@code caseTarget} and both claim its
+   * property {@code property}. The words come from {@link #unvisitedRow}; classes are named by
    * binary name.
    */
   public static String interfaceRowsClash(
@@ -215,9 +216,9 @@ public final class PairingMessages {
   }
 
   /**
-   * A row keyed to two sealed interfaces, which applies to each pair of their cases a mapper
+   * A word keyed to two sealed interfaces, which applies to each pair of their cases a mapper
    * converts, where one case of the pair {@code caseSource} and {@code caseTarget} has no property
-   * the row names. {@code row} comes from {@link #unvisitedRow}; classes are named by binary name.
+   * the word names. {@code row} comes from {@link #unvisitedRow}; classes are named by binary name.
    */
   public static String interfaceRowOffCase(
     final String row,
@@ -250,7 +251,7 @@ public final class PairingMessages {
   }
 
   /**
-   * The rows keyed to one type pair the mapper never visits, as one entry of a {@link
+   * The words keyed to one type pair the mapper never visits, as one entry of a {@link
    * #rowsNeverVisited} refusal. Classes are named by binary name; {@code rows} come from {@link
    * #unvisitedRow}.
    */
@@ -259,9 +260,9 @@ public final class PairingMessages {
   }
 
   /**
-   * Rows keyed to type pairs the mapper's recursion never reaches, which would otherwise be ignored
-   * without a trace. Classes are named by binary name; {@code pairs} come from {@link
-   * #unvisitedPair}, in the order the first row of each was given.
+   * Words keyed to type pairs the mapper's recursion never reaches, which would otherwise be
+   * ignored without a trace. Classes are named by binary name; {@code pairs} come from {@link
+   * #unvisitedPair}, in the order the first word of each was given.
    */
   public static String rowsNeverVisited(final String topSource, final String topTarget, final List<String> pairs) {
     return (
@@ -287,9 +288,9 @@ public final class PairingMessages {
   }
 
   /**
-   * A {@code via} row naming a class whose methods named {@code method} cannot convert {@code
-   * property}: {@code why} says how, and finishes the sentence that starts with the method's name.
-   * Both paths refuse with these words.
+   * A word naming another mapper, whose generated class's methods named {@code method} cannot
+   * convert {@code property}: {@code why} says how, and finishes the sentence that starts with the
+   * method's name. Both paths refuse with these words.
    */
   public static String viaClassRefused(
     final String source,
@@ -303,8 +304,9 @@ public final class PairingMessages {
   }
 
   /**
-   * A {@code via} row naming a class that has no static method named {@code method}, of one
-   * parameter, that the code converting the row can call. Both paths refuse with these words.
+   * A word naming another mapper, whose generated class has no static method named {@code method},
+   * of one parameter, that the code converting the word can call. Both paths refuse with these
+   * words.
    */
   public static String viaClassDeclaresNo(
     final String source,
@@ -363,7 +365,7 @@ public final class PairingMessages {
   }
 
   /**
-   * A {@code via} row whose mapper is handed one side's property as it is, though no value of that
+   * A word naming a mapper that is handed one side's property as it is, though no value of that
    * property can be an instance of the class the mapper converts on that side: the property is not
    * a List, Set, Optional or a map's values the mapper's elements lift over, so every call would
    * fail.
@@ -394,7 +396,7 @@ public final class PairingMessages {
   }
 
   /**
-   * A {@code via} row whose mapper is handed one side's property as it is, though the parameter its
+   * A word naming a mapper that is handed one side's property as it is, though the parameter its
    * methods take fixes type arguments no value of the property has: {@code propertyType} gives the
    * parameter's class other ones, so every call would pass a value of the wrong type.
    */
@@ -427,9 +429,9 @@ public final class PairingMessages {
   }
 
   /**
-   * A {@code via} row whose mapper's result is written into one side's property, though no value of
-   * the class the mapper returns can be an instance of the class the property takes there, the
-   * class that side fixes the property's type variable to among them: every write would fail.
+   * A word naming a mapper whose result is written into one side's property, though no value of the
+   * class the mapper returns can be an instance of the class the property takes there, the class
+   * that side fixes the property's type variable to among them: every write would fail.
    */
   public static String viaResultNeverFits(
     final String source,
@@ -499,9 +501,9 @@ public final class PairingMessages {
   );
 
   /**
-   * Why a {@code via} row's method cannot convert: it returns {@code returned}, which the member
-   * {@code owner} writes {@code property} through, taking {@code taken}, does not take. The end of
-   * a {@link #viaClassRefused} sentence.
+   * Why the method of a mapper a word names cannot convert: it returns {@code returned}, which the
+   * member {@code owner} writes {@code property} through, taking {@code taken}, does not take. The
+   * end of a {@link #viaClassRefused} sentence.
    */
   public static String viaResultNotTaken(
     final String returned,
@@ -577,7 +579,7 @@ public final class PairingMessages {
   }
 
   /**
-   * A {@code compute} row filling {@code tgtField} through {@code reference}, a function that takes
+   * A word filling {@code tgtField} through {@code reference}, a function of the source that takes
    * {@code takes}, which the source is not an instance of.
    */
   public static String computeFunctionOffSource(
@@ -867,15 +869,15 @@ public final class PairingMessages {
     return String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.getLast();
   }
 
-  /** Duplicate override row claiming an already-claimed target field. */
+  /** A word claiming a target field another word already claims. */
   public static String duplicateTargetRow(final String source, final String target, final String tgtField) {
     return ("Deep map " + source + " → " + target + ": two steps write the target field '" + tgtField + "'.");
   }
 
   /**
-   * A row that writes the mapper's target ({@code constant}, {@code compute}, {@code to} or {@code
-   * zip}) whose target names a property of a class the mapper's target neither is nor extends. Such
-   * a row always writes on the mapper's target, so the property it names is not one the target has.
+   * A word whose target names a property of a class the mapper's target neither is nor extends.
+   * Such a word always writes on the mapper's target, so the property it names is not one the
+   * target has.
    */
   public static String targetRowOffTarget(
     final String source,
@@ -904,9 +906,9 @@ public final class PairingMessages {
   }
 
   /**
-   * A row whose target path narrows the mapper's target, with {@code as(...)}, to a class the
-   * target neither is nor extends. The narrowing never matches the target the mapper builds, so the
-   * row would never write.
+   * A target path that narrows the mapper's target, with {@code as(...)}, to a class the target
+   * neither is nor extends. The narrowing never matches the target the mapper builds, so nothing
+   * would be written through it.
    */
   public static String targetPathNarrowsOffTarget(
     final String source,
@@ -934,11 +936,10 @@ public final class PairingMessages {
   }
 
   /**
-   * A row whose target path starts at a class the mapper's target neither is, extends, nor is
-   * extended by, and that cannot be started again at the target because its first step off the root
-   * is not an accessor navigation: the path starts at a lens, reaches its first property through an
-   * iso or a generated class, or writes the root value itself. Such a path can never write the
-   * target.
+   * A target path that starts at a class the mapper's target neither is, extends, nor is extended
+   * by, and that cannot be started again at the target because its first step off the root is not
+   * an accessor navigation: the path starts at a lens, reaches its first property through an iso or
+   * a generated class, or writes the root value itself. Such a path can never write the target.
    */
   public static String targetPathNotOnTarget(
     final String source,
@@ -967,8 +968,8 @@ public final class PairingMessages {
   }
 
   /**
-   * A {@code constant} row that replaces the mapper's target with its value, through a path started
-   * at a supertype or subtype of the target, whose value is not an instance of the target.
+   * A fixed value that replaces the mapper's target, through a path started at a supertype or
+   * subtype of the target, whose value is not an instance of the target.
    */
   public static String targetValueOffTarget(
     final String source,
@@ -996,10 +997,9 @@ public final class PairingMessages {
   }
 
   /**
-   * A write through a row's target path, started at a supertype or subtype of the mapper's target
-   * or at a class that is not known, that returned something other than a target instance or null:
-   * a lens setter, iso or generated class that built another class in place of the target it was
-   * given.
+   * A write through a target path, started at a supertype or subtype of the mapper's target or at a
+   * class that is not known, that returned something other than a target instance or null: a lens
+   * setter, iso or generated class that built another class in place of the target it was given.
    */
   public static String targetPathWroteOffTarget(
     final String source,
@@ -1026,7 +1026,7 @@ public final class PairingMessages {
     );
   }
 
-  /** Strict-bijection failure: a target field has no same-name source and no row. */
+  /** Strict-bijection failure: a target field has no same-name source and no word. */
   public static String noSameNameSource(
     final String source,
     final String target,
@@ -1050,8 +1050,8 @@ public final class PairingMessages {
   }
 
   /**
-   * Strict-bijection failure: a target field no row writes, whose same-name source a row renames or
-   * drops, so nothing pairs with it by name.
+   * Strict-bijection failure: a target field no word writes, whose same-name source a word reads
+   * elsewhere, so nothing pairs with it by name.
    */
   public static String sameNameSourceRead(
     final String source,
@@ -1075,7 +1075,7 @@ public final class PairingMessages {
     );
   }
 
-  /** Strict-bijection failure: a source field has no same-name target and no row. */
+  /** Strict-bijection failure: a source field has no same-name target and no word. */
   public static String noSameNameTarget(
     final String source,
     final String target,
@@ -1794,14 +1794,14 @@ public final class PairingMessages {
   }
 
   /**
-   * One {@code cases} row in a diagnostic, by the simple names of the two cases it pairs, as the
-   * row is written at its call site.
+   * One pair of cases in a diagnostic, by the simple names of the two cases it pairs, written as
+   * the {@code cases(...)} call that pairs them.
    */
   public static String caseRow(final String sourceCase, final String targetCase) {
     return "cases(" + sourceCase + ".class, " + targetCase + ".class)";
   }
 
-  /** A {@code cases} row naming a class no sealed interface permits, so it pairs nothing. */
+  /** A pair of cases naming a class no sealed interface permits, so it pairs nothing. */
   public static String notACase(final String row, final String className) {
     return (row + ": " + className + " is not a permitted subclass of a sealed interface.");
   }
@@ -1896,7 +1896,7 @@ public final class PairingMessages {
   }
 
   /**
-   * A value of class {@code foundClass}, which a conversion of the row's own returned for the
+   * A value of class {@code foundClass}, which a conversion of the word's own returned for the
    * property {@code propertyName} of {@code ownerClass}, written through the member the property's
    * type chooses, which takes {@code expectedClass}, a class the value is not of. The conversion is
    * typed wider than that member, so only the value's own class says whether it fits.
@@ -1922,7 +1922,7 @@ public final class PairingMessages {
 
   /**
    * A value of class {@code foundClass}, read from the property {@code propertyName} of {@code
-   * ownerClass}, handed to a conversion of the row's own that takes {@code expectedClass}, a class
+   * ownerClass}, handed to a conversion of the word's own that takes {@code expectedClass}, a class
    * the value is not of. The property is declared with a type variable, which the class does not
    * fix, and the conversion takes a class narrower than the variable's bound, so only the value's
    * own class says whether it fits.
@@ -2095,7 +2095,7 @@ public final class PairingMessages {
     );
   }
 
-  /** Two {@code cases} rows pairing the same case of a sealed source. */
+  /** Two pairs of cases pairing the same case of a sealed source. */
   public static String caseRowPairedTwice(final String source, final String target, final String sourceCase) {
     return (
       "Deep map " +
@@ -2113,8 +2113,8 @@ public final class PairingMessages {
   }
 
   /**
-   * {@code cases} rows no sealed pair the mapper converts takes, because no pair it dispatches on
-   * has a source permitting the row's first class and a target permitting its second. {@code rows}
+   * Pairs of cases no sealed pair the mapper converts takes, because no pair it dispatches on has a
+   * source permitting the first class of the pair and a target permitting its second. {@code rows}
    * come from {@link #caseRow}.
    */
   public static String caseRowsNeverDispatched(
@@ -2133,7 +2133,7 @@ public final class PairingMessages {
     );
   }
 
-  /** A row's service function called on a copy handed no service. */
+  /** A {@code fromService} word called on a copy handed no service. */
   public static String serviceRowUnbound(final String row) {
     return (
       row + " calls a service, and none was handed over. Inject the mapper's bean, or hand one over with with(...)."
@@ -2141,11 +2141,11 @@ public final class PairingMessages {
   }
 
   /**
-   * The refusal of a call on {@code mapper}, which needs {@code service} for {@code row} and was
-   * given none. {@code in} names the mapper the row belongs to where it is not {@code mapper}
-   * itself, {@code type} is the mapper's declared type, which the container's bean has, and {@code
-   * services} every service the mapper and the mappers it converts through call, each of which its
-   * {@code with} takes. Both paths refuse with these words.
+   * The refusal of a call on {@code mapper}, which needs {@code service} for the word {@code row}
+   * and was given none. {@code in} names the mapper the word belongs to where it is not {@code
+   * mapper} itself, {@code type} is the mapper's declared type, which the container's bean has, and
+   * {@code services} every service the mapper and the mappers it converts through call, each of
+   * which its {@code with} takes. Both paths refuse with these words.
    */
   public static String serviceUnbound(
     final String mapper,
@@ -2294,8 +2294,9 @@ public final class PairingMessages {
 
   /**
    * A reference whose target is the back-reference {@code collection} sets, as {@code
-   * POrder.lines}, or a {@code backReference} row names where it is null: an edit never writes it
-   * into an element it is handed, so the identifier sent for it would be lost.
+   * POrder.lines}, or one named for the element where it is null, which no word of a chain names:
+   * an edit never writes it into an element it is handed, so the identifier sent for it would be
+   * lost.
    */
   public static String referenceBackReference(final ReferenceShapes.Names names, final String collection) {
     return (
@@ -2444,8 +2445,9 @@ public final class PairingMessages {
   }
 
   /**
-   * {@code with(...)}, or a container's binding, gave {@code mapper} no {@code service}, which
-   * {@code row} calls; {@code services} are all it calls, each of which its {@code with} takes.
+   * {@code with(...)}, or a container's binding, gave {@code mapper} no {@code service}, which the
+   * word {@code row} calls; {@code services} are all it calls, each of which its {@code with}
+   * takes.
    */
   public static String serviceWithMissing(
     final String mapper,

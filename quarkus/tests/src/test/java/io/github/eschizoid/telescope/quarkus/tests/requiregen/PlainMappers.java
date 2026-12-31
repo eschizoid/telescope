@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.quarkus.tests.requiregen;
 
-/** A mapper field without {@code }, so no bridge is generated from its rows. */
+/** A class a test lists as holding mapper fields, with none, so no code is generated for it. */
 public final class PlainMappers {
 
   private PlainMappers() {}

@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * Which pairs of scalars the shared spec converts without a row, in which directions, and how it
- * words the refusals and the value failures both paths give.
+ * Which pairs of scalars the shared spec converts with no step that converts them, in which
+ * directions, and how it words the refusals and the value failures both paths give.
  */
 class BuiltInPairingTest {
 

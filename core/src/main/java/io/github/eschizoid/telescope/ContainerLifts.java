@@ -73,7 +73,7 @@ final class ContainerLifts {
    * the other could refuse, such as a class declaring no type parameters that fixes them ({@code
    * class ImageUrls extends ArrayList<ImageUrl>}), a generic class or interface used raw, or a
    * class fixing every argument to {@code Object}. Users whose element types differ across sides
-   * should declare an explicit row.
+   * should name the element's mapper in an {@code each}.
    */
   static Iso<?, ?> collectionCopyIso(final Type srcType, final Type tgtType) {
     if (PROPS.sameType(srcType, tgtType)) return unchangedCopyIso(srcType);

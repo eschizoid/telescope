@@ -12,11 +12,11 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * <b>Module-internal seam — NOT public API.</b> The services a mapper's rows call, its own and
+ * <b>Module-internal seam — NOT public API.</b> The services a mapper's words call, its own and
  * those of the mappers it converts through, whether it is bound to them, and how a copy bound to
- * other ones is built. A mapper whose rows call no service holds none.
+ * other ones is built. A mapper whose words call no service holds none.
  *
- * <p>An unbound mapper refuses every operation before it reads anything, naming the first row that
+ * <p>An unbound mapper refuses every operation before it reads anything, naming the first word that
  * calls a service; {@code with(...)} returns a copy bound to the services given, refusing a null, a
  * value no service accepts, two values for one service, a service not given, and a service a
  * reference to another entity is made through that does not manage that entity.
@@ -24,9 +24,9 @@ import java.util.function.Supplier;
 public final class ServiceNeeds {
 
   /**
-   * One service a mapper needs: its class, the row that calls it, as it is written, the mapper that
-   * row belongs to where it is not the mapper itself, by its field's name or its type, and what
-   * {@code explain()} says the row does, as {@code OrderLine.unitPrice: computed by
+   * One service a mapper needs: its class, {@code row}, the word that calls it, as it is written,
+   * the mapper that word belongs to where it is not the mapper itself, by its field's name or its
+   * type, and what {@code explain()} says the word does, as {@code OrderLine.unitPrice: computed by
    * Catalog.price(LineDto)}, and, for a reference to another entity the service makes, the class of
    * that entity, which the service bound for it has to manage.
    */
@@ -36,14 +36,14 @@ public final class ServiceNeeds {
       Objects.requireNonNull(row, "row");
     }
 
-    /** A need of a row that calls {@code service}, which makes no reference. */
+    /** A need of a word that calls {@code service}, which makes no reference. */
     public Need(final Class<?> service, final String row, final String in, final String explain) {
       this(service, row, in, explain, null);
     }
 
     /**
-     * The node {@code explain()} reports for this row, saying whether a service is bound, and
-     * naming the mapper the row belongs to where it is not the mapper explained.
+     * The node {@code explain()} reports for this word, saying whether a service is bound, and
+     * naming the mapper the word belongs to where it is not the mapper explained.
      */
     public OpticNode node(final boolean bound) {
       return new OpticNode.ServiceCall(
@@ -127,7 +127,7 @@ public final class ServiceNeeds {
     return bound != null;
   }
 
-  /** Every need, in the order the rows and the mappers they convert through list them. */
+  /** Every need, in the order the words and the mappers they convert through list them. */
   public List<Need> needs() {
     var list = known;
     if (list == null) {
@@ -139,7 +139,7 @@ public final class ServiceNeeds {
 
   /**
    * {@code trail} followed by the node of each need of a mapper this one converts through, whose
-   * rows the trail does not list, saying whether these services are bound.
+   * words the trail does not list, saying whether these services are bound.
    */
   public static List<OpticNode> withNested(final List<OpticNode> trail, final ServiceNeeds needs) {
     if (needs == null) return trail;
@@ -175,7 +175,7 @@ public final class ServiceNeeds {
 
   /**
    * Refuses a call on {@code mapper} while it was handed no services and needs one, naming the
-   * first row that calls one and offering a {@code with} of every service it needs.
+   * first word that calls one and offering a {@code with} of every service it needs.
    *
    * @throws IllegalStateException when the mapper is not bound
    */
@@ -289,7 +289,7 @@ public final class ServiceNeeds {
   }
 
   /**
-   * Refuses {@code values} handed to {@code with(...)} on {@code who}, a mapper whose rows call no
+   * Refuses {@code values} handed to {@code with(...)} on {@code who}, a mapper whose words call no
    * service: a null and any other value alike.
    *
    * @throws IllegalArgumentException for the first value

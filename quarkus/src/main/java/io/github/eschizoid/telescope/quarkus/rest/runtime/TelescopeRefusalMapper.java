@@ -11,8 +11,8 @@ import jakarta.ws.rs.ext.Providers;
 /**
  * Answers the refusals of what a request sent that telescope names the field of, found in the
  * exception handed to it or any exception it was caused by. A value refused with a {@link
- * RefusedValueException}, by a row's function, as a reference naming no entity, or as every value a
- * change refused, answers {@code 422 Unprocessable Content} with an {@code
+ * RefusedValueException}, by a word's function, as a reference naming no entity, or as every value
+ * a change refused, answers {@code 422 Unprocessable Content} with an {@code
  * application/problem+json} body whose {@code detail} is the refusal's sentence, naming no mapper,
  * and whose property {@code errors} lists each value as its {@code field} and {@code reason}; a
  * refusal of one value also has the property {@code field}, where the request sent it. A write

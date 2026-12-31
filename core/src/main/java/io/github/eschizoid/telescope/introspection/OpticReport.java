@@ -96,7 +96,7 @@ public record OpticReport(List<OpticNode> nodes) {
   }
 
   /**
-   * The rows of the mapper that call a service, in trail order, each saying whether the mapper is
+   * The words of the mapper that call a service, in trail order, each saying whether the mapper is
    * bound to one.
    */
   public List<OpticNode.ServiceCall> serviceCalls() {

@@ -12,14 +12,11 @@ import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Types;
 
 /**
- * What the processor decides about a {@code compute} row's method reference, so it refuses the same
- * rows in the same words as the runtime path.
+ * What the processor decides about the method reference of a {@code from} word of one step, so it
+ * refuses what the runtime path refuses, in the same words.
  *
- * <p>Java binds a reference fitting both a supplier and a function of the source to the {@code
- * compute} overload whose parameter extends both, as the supplier. Where the reference's name also
- * has a form taking the source, that form is the one the row never reaches. A reference bound to
- * the overload taking a function of the source is called on the source, so the class it takes must
- * be the source's or a type the source extends.
+ * <p>The reference is handed the source, so the class it takes must be the source's or a type the
+ * source extends.
  */
 final class ComputeForms {
 
@@ -27,7 +24,7 @@ final class ComputeForms {
 
   /**
    * {@code arg} without the parentheses and casts written around it. Each leaves the value
-   * unchanged, so the row is handed what is written inside them, and a cast gives a method
+   * unchanged, so the word is handed what is written inside them, and a cast gives a method
    * reference or a lambda inside it the cast's type as the one it implements.
    */
   static ExpressionTree unwrapped(final ExpressionTree arg) {

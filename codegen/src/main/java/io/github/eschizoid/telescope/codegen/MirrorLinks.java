@@ -103,10 +103,10 @@ final class MirrorLinks {
   /**
    * The link of each collection of {@code owner} a direction writes from the other side: {@code
    * written} gives, by owner property, the type of the other side's property it is converted from;
-   * {@code viaRows} the owner properties a {@code via} row converts; {@code rows} the property a
-   * {@code backReference} row names and {@code rowTypes} the class its getter returns, both by the
-   * element class's qualified name. A row whose getter returns another class than the owner is not
-   * taken.
+   * {@code viaRows} the owner properties a mapper a word names converts; {@code rows} the property
+   * pinned as the back-reference of each element class and {@code rowTypes} the class its getter
+   * returns, both by the element class's qualified name. A pinned property whose getter returns
+   * another class than the owner is not taken.
    */
   Map<String, Link> of(
     final TypeElement owner,
@@ -678,9 +678,9 @@ final class MirrorLinks {
 
   /**
    * The back-reference property {@code name} of {@code element} is: the owner's collection whose
-   * {@code @OneToMany(mappedBy)} names it, or one with no collection where it is {@code pinned},
-   * the property a {@code backReference} row names; null where it is neither, or where {@code
-   * telescope-jpa} is not on the class path and no row names it.
+   * {@code @OneToMany(mappedBy)} names it, or one with no collection where it is {@code pinned};
+   * null where it is neither, or where {@code telescope-jpa} is not on the class path and it is not
+   * {@code pinned}.
    */
   ReferenceShapes.BackReference backReferenceOf(final TypeElement element, final String name, final String pinned) {
     if (name.equals(pinned)) return new ReferenceShapes.BackReference(null);

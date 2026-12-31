@@ -574,6 +574,6 @@ class LambdaIntrospectionTest {
     assertFalse(LambdaIntrospection.isLambda(reference));
   }
 
-  /** A serializable function, as the rows take one. */
+  /** A serializable function, as the words take one. */
   interface Accessor<A, B> extends Function<A, B>, Serializable {}
 }

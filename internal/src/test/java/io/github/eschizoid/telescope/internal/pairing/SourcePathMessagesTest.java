@@ -6,9 +6,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * The text of each refusal a row's source path can meet. The mapper and the bridge processor both
- * build these messages and compare them by equality, so each one names the mapper's pair, the row,
- * the class at fault, and the fix in exactly these words.
+ * The text of each refusal a word's source path can meet. The mapper and the processor both build
+ * these messages and compare them by equality, so each one names the mapper's pair, the word, the
+ * class at fault, and the fix in exactly these words.
  */
 class SourcePathMessagesTest {
 

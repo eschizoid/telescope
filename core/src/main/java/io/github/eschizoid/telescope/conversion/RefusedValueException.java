@@ -7,9 +7,9 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The refusal of a value an edit sends, naming where the edit sent it. Throw it from a row's
- * function, a service row included, when the value it is handed cannot be accepted, such as a SKU
- * the catalog does not hold:
+ * The refusal of a value, naming where the source holds it: what a mapper maps from, or what a
+ * change sends an updater. Throw it from the function of a {@code from} or {@code fromService} word
+ * when the value it is handed cannot be accepted, such as a SKU the catalog does not hold:
  *
  * <pre>{@code
  * public BigDecimal price(LineDto line) {
@@ -18,13 +18,13 @@ import java.util.Objects;
  * }
  * }</pre>
  *
- * <p>As the refusal travels out of an updater, each level it passes through names where it is: the
- * property of the edit's source holding the value, and the position of an element in a list or the
- * key of a value in a map. A line refused as above, the first of a request's {@code lines}, reaches
- * the caller with {@link #getField()} {@code lines[0].sku}. Telescope refuses a reference sent by
- * identifier that names no entity with it too, as {@code customer is not the id of any Customer}. A
- * path names each property by its Java name, as the source class names it, which is not the name
- * Jackson writes where the two differ. A set and an {@code Optional} add no position.
+ * <p>As the refusal travels out of a mapper or an updater, each level it passes through names where
+ * it is: the property of the source holding the value, and the position of an element in a list or
+ * the key of a value in a map. A line refused as above, the first of a request's {@code lines},
+ * reaches the caller with {@link #getField()} {@code lines[0].sku}. Telescope refuses a reference
+ * sent by identifier that names no entity with it too, as {@code customer is not the id of any
+ * Customer}. A path names each property by its Java name, as the source class names it, which is
+ * not the name Jackson writes where the two differ. A set and an {@code Optional} add no position.
  *
  * <p>One refusal may hold several values, as {@code Checked.orElseThrow()} throws it for every
  * value {@code Mapper.check} refused: {@link #problems()} lists each, and a refusal of one value is
@@ -54,7 +54,8 @@ public class RefusedValueException extends RuntimeException {
   private final String lead;
 
   /**
-   * The refusal of the value a row is handed as a whole, which the levels around it name.
+   * The refusal of the value a word's function is handed as a whole, which the levels around it
+   * name.
    *
    * @param reason why the value is refused, in terms a client can act on
    */
@@ -63,10 +64,10 @@ public class RefusedValueException extends RuntimeException {
   }
 
   /**
-   * The refusal of {@code field} of the value a row is handed, such as {@code sku} of the line a
-   * {@code compute} row reads.
+   * The refusal of {@code field} of the value a word's function is handed, such as {@code sku} of
+   * the line a {@code fromService} word hands {@code Catalog.price}.
    *
-   * @param field the property refused, relative to the value the row is handed; a path such as
+   * @param field the property refused, relative to the value the function is handed; a path such as
    *     {@code address.city} names a nested one; null names none
    * @param reason why the value is refused, in terms a client can act on
    */
@@ -139,8 +140,8 @@ public class RefusedValueException extends RuntimeException {
 
   /**
    * Every value refused, each with where it was sent and why, in the order they were met: one for
-   * the refusal a row throws, every one {@code Mapper.check} found for the refusal {@code
-   * Checked.orElseThrow()} throws.
+   * the refusal a word's function throws, every one {@code Mapper.check} found for the refusal
+   * {@code Checked.orElseThrow()} throws.
    *
    * @return the problems; never empty
    */

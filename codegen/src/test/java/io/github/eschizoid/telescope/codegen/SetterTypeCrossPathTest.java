@@ -376,11 +376,11 @@ class SetterTypeCrossPathTest {
   /** How a bridge cell's record value becomes the bean's: as it is, or through user code. */
   private enum Conversion {
     NONE,
-    /** A forward-only row through a static method. */
+    /** Through a static method. */
     TRANSFORM_METHOD,
-    /** A converting row through a {@code MapperCode} class. */
+    /** Through a {@code MapperCode} class. */
     TRANSFORM_FN,
-    /** A via row naming a class, whose read is gated on a null source. */
+    /** Through a mapper a word names, whose read is gated on a null source. */
     VIA_MAPPER,
   }
 

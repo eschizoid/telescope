@@ -12,33 +12,35 @@ import java.util.Set;
 
 /**
  * The type pairs a mapper visits, walked one way for the runtime mapper and the processor alike, so
- * a row keyed to a pair the walk never reaches is refused by one rule on both.
+ * a word keyed to a pair the walk never reaches is refused by one rule on both. Each word of a
+ * chain comes here as a {@link KeyedRow}: the pair it is keyed to, its {@link RowKind} and the
+ * accessors it names.
  *
  * <p>The walk starts at the mapper's own pair. At a pair of records or beans it follows, in order,
- * each row keyed to the pair that passes a property through unchanged, then each target property no
- * row with accessors on both sides claims and the source has under the same name, where no such row
- * or {@code drop} reads that source property ({@link PairingRules#matchFields}). The two properties
- * of each are read as {@link PairingRules#pairedTypes} reads them, and {@link
+ * each {@link RowKind#PASS_THROUGH} keyed to the pair, then each target property no word with
+ * accessors on both sides claims and the source has under the same name, where no such word, nor a
+ * {@link RowKind#DROP}, reads that source property ({@link PairingRules#matchFields}). The two
+ * properties of each are read as {@link PairingRules#pairedTypes} reads them, and {@link
  * PairingRules#decidePair} decides where they lead: a pair of records or beans on to that pair, as
  * its classes whatever type arguments the properties give them; a pair of sealed interfaces on to
  * the pair of each case; an {@code Optional} or a container on to its elements; anything else
  * nowhere. A pair the shared decision refuses leaves the walk open: construction refuses that pair
- * itself, so no row is refused for a pair the walk did not reach, and the refusal named is the
- * property's own. A row with a conversion of its own claims its target property and leads nowhere;
- * a row through a telescope path, and a {@code constant}, {@code compute}, {@code when} or {@code
- * drop} row, claims nothing the walk follows. Each pair is walked once, so a cycle ends where it
+ * itself, so no word is refused for a pair the walk did not reach, and the refusal named is the
+ * property's own. A word with a conversion of its own claims its target property and leads nowhere,
+ * and so does a {@link RowKind#KEEP}, which reads nothing; a {@link RowKind#PATH} or a {@link
+ * RowKind#DROP} claims nothing the walk follows. Each pair is walked once, so a cycle ends where it
  * closes.
  *
- * <p>A row keyed to two sealed interfaces applies to every pair of classes the walk meets that
- * implement them, after the pair's own rows ({@link #inheritsRows}): its accessors are declared on
- * the interfaces, so each case has them. Where two rows claim one property of a pair, the more
- * specific applies ({@link #inherited}): a row of the pair's own over one keyed to interfaces when
- * both convert the same target property or both drop the same source property ({@link
- * #overridden}), and a row keyed to interfaces extending another's on both sides over that other.
- * Two rows keyed to interfaces neither of which extends the other's are refused, as is a case pair
- * on which one of a row's accessors reads no property ({@link #offCase}); either leaves the walk
- * open. Such a row counts as visited where the walk visits the pair of interfaces or a pair it
- * applies to.
+ * <p>A word keyed to two sealed interfaces applies to every pair of classes the walk meets that
+ * implement them, after the pair's own words ({@link #inheritsRows}): its accessors are declared on
+ * the interfaces, so each case has them. Where two words claim one property of a pair, the more
+ * specific applies ({@link #inherited}): a word of the pair's own over one keyed to interfaces when
+ * both convert the same target property or both are {@link RowKind#DROP}s of the same source
+ * property ({@link #overridden}), and a word keyed to interfaces extending another's on both sides
+ * over that other. Two words keyed to interfaces neither of which extends the other's are refused,
+ * as is a case pair on which one of a word's accessors reads no property ({@link #offCase}); either
+ * leaves the walk open. Such a word counts as visited where the walk visits the pair of interfaces
+ * or a pair it applies to.
  *
  * <p>What only one world can tell is asked of {@link Decisions}: whether a nested pair converts
  * through a generated class of its own, which then stands in for the walk below it, and which case
@@ -48,26 +50,37 @@ import java.util.Set;
  */
 public final class PairWalk<T> {
 
-  /** What a row does at the pair it is keyed to, as far as which pairs the walk visits. */
+  /** What a word does at the pair it is keyed to, as far as which pairs the walk visits. */
   public enum RowKind {
-    /** {@code to(src, tgt)}: claims the target property and leads where an unclaimed one does. */
+    /**
+     * Claims the target property and leads where an unclaimed one does; no word of a chain is one.
+     */
     PASS_THROUGH,
-    /** A row with a conversion of its own: claims the target property, and leads nowhere. */
+    /**
+     * An {@code each}, or a {@code from} naming a mapper after a step: a word with a conversion of
+     * its own, which claims the target property and leads nowhere.
+     */
     CONVERTING,
-    /** A row through a telescope path, or {@code constant}, {@code compute} or {@code when}. */
+    /** A side given as a telescope path, which claims nothing; no word of a chain is one. */
     PATH,
-    /** {@code drop}, which is never refused for a pair the walk does not visit. */
+    /**
+     * A source property read and nothing written, never refused for a pair the walk does not visit;
+     * no word of a chain is one.
+     */
     DROP,
-    /** {@code keep}: claims the target property, reads nothing and leads nowhere. */
+    /**
+     * Every other {@code set}: claims the target property, names no source property and leads
+     * nowhere.
+     */
     KEEP,
   }
 
   /**
-   * A row and the pair it is keyed to.
+   * A word of a chain as the walk reads it, and the pair it is keyed to.
    *
-   * @param source the class the row is keyed to on the source side
-   * @param target the class the row is keyed to on the target side
-   * @param kind what the row does at that pair
+   * @param source the class the word is keyed to on the source side
+   * @param target the class the word is keyed to on the target side
+   * @param kind what the word does at that pair
    * @param sourceAccessor the source accessor's method name as written, or null for a path
    * @param targetAccessor the target accessor's method name as written, or null for a path
    * @param sourcePathStart for a source given as a path, the method name its first step reads
@@ -84,7 +97,7 @@ public final class PairWalk<T> {
     String sourcePathStart,
     String targetPathStart
   ) implements Paired<T> {
-    /** A row with no side given as a path, or whose paths' first steps are not known. */
+    /** A word with no side given as a path, or whose paths' first steps are not known. */
     public KeyedRow(
       final T source,
       final T target,
@@ -96,7 +109,7 @@ public final class PairWalk<T> {
     }
   }
 
-  /** A row keyed to two sealed interfaces that a pair of their cases cannot take, and why. */
+  /** A word keyed to two sealed interfaces that a pair of their cases cannot take, and why. */
   public record RowOffCase<T>(KeyedRow<T> row, String message) {}
 
   /** A pair of classes the walk meets. */
@@ -120,8 +133,9 @@ public final class PairWalk<T> {
     List<Pair<T>> casePairs(T sourceRoot, T targetRoot);
 
     /**
-     * Told of each property the walk fills on a pair it walks: from a row with accessors on both
-     * sides, other than {@code drop}, and from each same-named property no such row claims.
+     * Told of each property the walk fills on a pair it walks: from a word with accessors on both
+     * sides, other than a {@link RowKind#DROP}, and from each same-named property no such word
+     * claims.
      */
     default void fills(final T source, final T target, final String sourceProperty, final String targetProperty) {}
 
@@ -210,12 +224,12 @@ public final class PairWalk<T> {
    * @param dispatched the pairs of sealed interfaces among them
    * @param open whether the walk met a pair the shared decision refuses, or a pair of sealed
    *     interfaces whose cases this world cannot pair or construction refuses to pair, so that
-   *     construction refuses for its own reason or what lies below is unknown, and no row is
+   *     construction refuses for its own reason or what lies below is unknown, and no word is
    *     refused
-   * @param neverVisited the rows keyed to a pair the walk never visits, {@code drop} rows aside, in
-   *     the order they were given; empty when {@code open}
-   * @param refusal the refusal those rows earn, or null when there are none
-   * @param offCase each row keyed to two sealed interfaces that a pair of their cases the walk met
+   * @param neverVisited the words keyed to a pair the walk never visits, {@link RowKind#DROP}s
+   *     aside, in the order they were given; empty when {@code open}
+   * @param refusal the refusal those words earn, or null when there are none
+   * @param offCase each word keyed to two sealed interfaces that a pair of their cases the walk met
    *     cannot take, in the order met ({@link #offCase})
    * @param entries by each pair of {@code visited} below the mapper's own, the property of the
    *     mapper's own pair the walk first went down to reach it, keyed by the pair itself
@@ -249,8 +263,8 @@ public final class PairWalk<T> {
   }
 
   /**
-   * Walks the pairs a mapper from {@code source} to {@code target} visits, given the rows keyed to
-   * pairs, in the order they were given.
+   * Walks the pairs a mapper from {@code source} to {@code target} visits, given {@code rows}, the
+   * words keyed to pairs, in the order they were given.
    */
   public Walk<T> walk(final T source, final T target, final List<KeyedRow<T>> rows, final Decisions<T> decisions) {
     final var run = new Run(rows, decisions);
@@ -303,10 +317,10 @@ public final class PairWalk<T> {
   }
 
   /**
-   * Whether a row keyed to {@code rowSource} and {@code rowTarget} applies to the pair of {@code
+   * Whether a word keyed to {@code rowSource} and {@code rowTarget} applies to the pair of {@code
    * caseSource} and {@code caseTarget}, which are not that pair: both are sealed interfaces, and
    * each class of the pair implements the one on its side. Every pair of classes of a mapper
-   * converts through one conversion wherever it is met, so a row applies to the pair wherever the
+   * converts through one conversion wherever it is met, so a word applies to the pair wherever the
    * walk meets it.
    */
   public boolean inheritsRows(final T caseSource, final T caseTarget, final T rowSource, final T rowTarget) {
@@ -316,10 +330,10 @@ public final class PairWalk<T> {
   }
 
   /**
-   * Whether {@code inherited}, a row keyed to two sealed interfaces, gives way on the pair of
-   * {@code caseSource} and {@code caseTarget} to one of {@code own}, the rows keyed to that pair,
-   * which are the more specific: one that converts the same target property, or drops the same
-   * source property.
+   * Whether {@code inherited}, a word keyed to two sealed interfaces, gives way on the pair of
+   * {@code caseSource} and {@code caseTarget} to one of {@code own}, the words keyed to that pair,
+   * which are the more specific: one that converts the same target property, or a {@link
+   * RowKind#DROP} of the same source property.
    */
   public boolean overridden(
     final KeyedRow<T> inherited,
@@ -352,14 +366,14 @@ public final class PairWalk<T> {
   }
 
   /**
-   * The rows keyed to two sealed interfaces the pair of {@code caseSource} and {@code caseTarget}
-   * applies, and those it refuses, out of {@code candidates}, given {@code own}, the rows keyed to
+   * The words keyed to two sealed interfaces the pair of {@code caseSource} and {@code caseTarget}
+   * applies, and those it refuses, out of {@code candidates}, given {@code own}, the words keyed to
    * the pair. A candidate applies where the pair's classes implement its interfaces ({@link
-   * #inheritsRows}), unless a row of the pair's own claims the same property ({@link #overridden})
+   * #inheritsRows}), unless a word of the pair's own claims the same property ({@link #overridden})
    * or another candidate does whose interfaces extend its own on both sides, which is the more
    * specific. Two candidates claiming one property of the pair, neither of whose pairs of
    * interfaces extends the other's, are refused, naming both; two keyed to one pair of interfaces
-   * are left to the refusal any two rows keyed to one pair earn. A candidate the pair cannot take
+   * are left to the refusal any two words keyed to one pair earn. A candidate the pair cannot take
    * is refused by name ({@link #offCase}).
    */
   public Inherited<T> inherited(
@@ -512,9 +526,9 @@ public final class PairWalk<T> {
     private final Map<Key, Pair<T>> visited = new LinkedHashMap<>();
     private final List<Pair<T>> dispatched = new ArrayList<>();
     private final List<RowOffCase<T>> offCase = new ArrayList<>();
-    // The rows keyed to two sealed interfaces some pair the walk visited applies.
+    // The words keyed to two sealed interfaces some pair the walk visited applies.
     private final Set<KeyedRow<T>> applied = Collections.newSetFromMap(new IdentityHashMap<>());
-    // The rows keyed to two sealed interfaces, which each pair of their cases applies.
+    // The words keyed to two sealed interfaces, which each pair of their cases applies.
     private final List<KeyedRow<T>> interfaceRows = new ArrayList<>();
     // The pairs being walked, the outermost first; read innermost first through `inward`.
     private final ArrayList<Pair<T>> around = new ArrayList<>();
@@ -690,9 +704,9 @@ public final class PairWalk<T> {
     }
 
     /**
-     * The rows the pair applies: its own, then each row keyed to two sealed interfaces it inherits
-     * ({@link #inherited}), in the order given, leaving out one the pair refuses, which is recorded
-     * and leaves the walk open. Null when there are none.
+     * The words the pair applies: its own, then each word keyed to two sealed interfaces it
+     * inherits ({@link #inherited}), in the order given, leaving out one the pair refuses, which is
+     * recorded and leaves the walk open. Null when there are none.
      */
     private List<KeyedRow<T>> rowsAt(final Key key, final T source, final T target) {
       final var own = rowsByPair.get(key);

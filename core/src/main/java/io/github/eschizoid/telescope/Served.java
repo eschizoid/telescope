@@ -12,16 +12,16 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * The function a row holds where its factory was handed a {@link ServiceCall} or a {@link
- * ServiceSupplier}: the service function, the service it is bound to or none, and the row's own
- * accessors, which name the row in a refusal. Each kind implements the functional interface the
- * plain row holds, so the engine writes a service row through the same path as the plain one; a
- * mapper binds its service rows by building itself again from rows holding bound copies.
+ * The function a {@code fromService} word holds, made from a {@link ServiceCall} or a {@link
+ * ServiceSupplier}: the service function, the service it is bound to or none, and the word's own
+ * accessors, which name the word in a refusal. Each kind implements the functional interface a
+ * plain word holds, so the engine writes a service word through the same path as a plain one; a
+ * mapper binds its service words by building itself again from steps holding bound copies.
  *
  * <p>An unbound copy is never called: every operation of a mapper holding one refuses before it
- * reads anything. Calling one anyway throws the refusal that names the row.
+ * reads anything. Calling one anyway throws the refusal that names the word.
  *
- * <p>Internal: users build these with {@code service(...)} and never name this type.
+ * <p>Internal: users build these with {@code fromService(...)} and never name this type.
  */
 abstract sealed class Served implements Serializable {
 
@@ -59,8 +59,8 @@ abstract sealed class Served implements Serializable {
   public abstract Served bind(Object service);
 
   /**
-   * The row as it is written, with each accessor and the function named, as {@code
-   * compute(OrderLine::getUnitPrice, service(Catalog::price))}.
+   * The word as it is written, with each accessor and the function named, as {@code
+   * set(OrderLine::getUnitPrice).fromService(Catalog::price)}.
    */
   public final String describe() {
     if (row.equals("fromService")) {
@@ -73,7 +73,7 @@ abstract sealed class Served implements Serializable {
   }
 
   /**
-   * What {@code explain()} says the row does: the target property and the call, as {@code
+   * What {@code explain()} says the word does: the target property and the call, as {@code
    * OrderLine.unitPrice: computed by Catalog.price(LineDto)}.
    */
   public final String explain() {
@@ -120,13 +120,13 @@ abstract sealed class Served implements Serializable {
     }
   }
 
-  /** The bound service, or the refusal naming the row where there is none. */
+  /** The bound service, or the refusal naming the word where there is none. */
   final Object bound() {
     if (service == null) throw new IllegalStateException(PairingMessages.serviceRowUnbound(describe()));
     return service;
   }
 
-  /** A row's function of the value it hands on: {@code compute}'s and {@code toOneWay}'s. */
+  /** The function of a {@code fromService} word whose method takes the value it hands on. */
   public static final class Value extends Served implements MapChain.FromSource<Object, Object> {
 
     @Serial
@@ -197,7 +197,7 @@ abstract sealed class Served implements Serializable {
     }
   }
 
-  /** {@code compute}'s supplier, asking the service alone. */
+  /** The supplier of a {@code fromService} word whose method takes the service alone. */
   public static final class Supply extends Served implements Supplier<Object> {
 
     @Serial

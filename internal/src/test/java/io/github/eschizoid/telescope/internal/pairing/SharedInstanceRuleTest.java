@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Pins {@link PairingRules#mayShareInstance} and {@link PairingRules#viaParameterNeverFitting}, the
- * decision a {@code via} row naming a class is refused by on every path, through the reflection
- * world's {@link ReflectionProps}.
+ * decision a word naming a mapper is refused by on every path, through the reflection world's
+ * {@link ReflectionProps}.
  */
 class SharedInstanceRuleTest {
 

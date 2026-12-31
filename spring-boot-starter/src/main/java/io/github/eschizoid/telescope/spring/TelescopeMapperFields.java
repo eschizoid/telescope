@@ -29,11 +29,11 @@ import org.springframework.core.ResolvableType;
 /**
  * Registers, for every mapper field, one singleton bean of the field's declared type, {@code
  * Updater<OrderChanges, Order>}, {@code Mapper<Order, OrderDto>} or {@code Mapper<Order,
- * OrderDto>}. Where the field's rows call a service, their own or through a mapper they convert
+ * OrderDto>}. Where the field's words call a service, their own or through a mapper they convert
  * through, the bean holds the field's mapper bound to the one bean of each service, and is built
  * with the other singletons at startup; any other field's bean is the field's own value, built only
  * when something injects it. Where the context records its auto-configuration packages, a field of
- * a class outside them, as one of a library, is lazy whatever its rows: it is built when a bean
+ * a class outside them, as one of a library, is lazy whatever its words: it is built when a bean
  * that injects it is, which for a singleton the context builds at startup is startup, and never
  * where nothing injects it, so a library's mapper the application does not use costs nothing and
  * asks for no service. The fields are the ones the processor recorded in its generated providers,
@@ -45,7 +45,7 @@ import org.springframework.core.ResolvableType;
  * binary name is always an alias. Either name is what a {@code @Qualifier} takes. It is an ordinary
  * bean of its type: another bean of that type, a second field's or the application's own, makes an
  * unqualified injection point ambiguous. A service with no bean, or with two beans and none
- * primary, fails the building of the field's bean naming the field, the row and the service: at
+ * primary, fails the building of the field's bean naming the field, the word and the service: at
  * startup for a field of the application, and for a library's field where a bean built at startup
  * injects it, and at the first use where only a lazy injection point or an {@code ObjectProvider}
  * reaches a library's field.
@@ -172,7 +172,7 @@ public final class TelescopeMapperFields
   /**
    * The value of the mapper field {@code field}, its class's binary name and the field's, {@code
    * shop.OrderMappers.DTO}, read through the provider the processor generated for it; the bean of a
-   * field whose rows call no service. The class is loaded through {@code factory}'s bean class
+   * field whose words call no service. The class is loaded through {@code factory}'s bean class
    * loader.
    *
    * @throws IllegalStateException where no provider records the field
@@ -183,8 +183,8 @@ public final class TelescopeMapperFields
 
   /**
    * The mapper of the field {@code field}, named as {@link #field} names it, bound to the one bean
-   * of each of its services in {@code factory}; the bean, named {@code name}, of a field whose rows
-   * call a service.
+   * of each of its services in {@code factory}; the bean, named {@code name}, of a field whose
+   * words call a service.
    *
    * @throws IllegalStateException where a service has no bean, or several with none primary
    */

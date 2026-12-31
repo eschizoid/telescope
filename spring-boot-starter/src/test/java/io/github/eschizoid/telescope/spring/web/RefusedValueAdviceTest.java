@@ -17,8 +17,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * Pins that a value a row refuses answers 422 naming where the request sent it, and that the answer
- * is the last one asked: an advice the application declares for the refusal or for any class it
+ * Pins that a refused value answers 422 naming where the request sent it, and that the answer is
+ * the last one asked: an advice the application declares for the refusal or for any class it
  * extends answers instead.
  */
 class RefusedValueAdviceTest {

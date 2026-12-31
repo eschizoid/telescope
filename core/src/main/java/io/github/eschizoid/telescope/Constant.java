@@ -12,9 +12,9 @@ package io.github.eschizoid.telescope;
  * <p>Intermediate hops without a same-name source counterpart are allocated as a recursive
  * default-tree (records only).
  *
- * <p>Package-private — users construct via {@link Mapping#constant Mapping.constant} and never see
- * this type at the call site. The engine in {@link DeepMap} routes this row through the
- * telescope-fixup machinery.
+ * <p>Package-private — users write {@code set(...).to(value)}, which {@link MapChain} builds this
+ * from, and never see this type at the call site. The engine in {@link DeepMap} routes this word
+ * through the telescope-fixup machinery.
  */
 record Constant<A, B, X>(Telescope<B, X> targetTelescope, X value) implements Mapping<A, B> {
   /** Returns {@code null} — no source-side accessor; outer-pair pinning. */

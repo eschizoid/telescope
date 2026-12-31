@@ -8,10 +8,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * A {@code constant} or {@code compute} row whose accessor names a superclass or interface of the
- * mapper's target writes the property on the target class itself, so the result keeps that class
- * and every property the declaring type lacks. Each base shape is driven through both rows, on the
- * bidirectional mapper's forward direction and on a forward-only mapper.
+ * A path whose accessor names an interface of a record reads the property through it, and refuses a
+ * write, naming the interface.
  */
 class SuperclassTargetRowTest {
 

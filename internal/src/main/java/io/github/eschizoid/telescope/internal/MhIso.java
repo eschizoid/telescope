@@ -943,8 +943,8 @@ public final class MhIso {
    * One filter handle {@code (srcCls) -> slotType[i]} per target slot. Identity slots with a source
    * read the raw accessor straight through, primitive-to-primitive, no box — the fast path this
    * assembler exists for. Every other slot mirrors the array path's {@code iso.to(v)} / {@code
-   * iso.from(v)}, including the {@code sp < 0} case where {@code v == null} (constant / compute /
-   * gated rows produce their value from a null input — this rule is load-bearing; do not drop it).
+   * iso.from(v)}, including the {@code sp < 0} case where {@code v == null} (a word that reads no
+   * source property, as {@code to} does, produces its value from a null input).
    */
   private static MethodHandle[] buildFilters(
     final Class<?> srcCls,
@@ -1006,9 +1006,9 @@ public final class MhIso {
       );
       return MethodHandles.catchException(inner, RuntimeException.class, handler);
     }
-    // A slot a conversion of the row's own fills: the check of the value read where the row reads
-    // it as a narrower class, the conversion's own filter, then the check of its result against
-    // the member written, so the slot stays on the composed handle.
+    // A slot a conversion of the word's own fills: the check of the value read where the word reads
+    // it as a narrower class, the conversion's own filter, then the check of its result against the
+    // member written, so the slot stays on the composed handle.
     if (slotIso instanceof ResultCheck check && sp >= 0) {
       final MethodHandle filter = isoDir == ISO_TO ? check.forwardFilter() : check.backwardFilter();
       final MethodHandle argument = isoDir == ISO_TO ? check.forwardArgumentFilter() : check.backwardArgumentFilter();
@@ -1073,7 +1073,7 @@ public final class MhIso {
     // slot has no source. isoStep : (Object) -> Object.
     final MethodHandle isoStep = isoDir.bindTo(slotIso);
     if (sp < 0) {
-      // v == null: constant / compute / gated rows produce their value from a null input.
+      // v == null: a word that reads no source property produces its value from a null input.
       return MethodHandles.dropArguments(MethodHandles.insertArguments(isoStep, 0, (Object) null), 0, srcCls).asType(
         MethodType.methodType(slotType, srcCls)
       );

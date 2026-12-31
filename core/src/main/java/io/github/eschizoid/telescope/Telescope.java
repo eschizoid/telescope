@@ -140,11 +140,10 @@ public sealed class Telescope<
   final Function<S, S> chain;
   // The method name of the FIRST hop accessor used to build this Telescope (e.g. "customer" for
   // Telescope.of(A.class).field(A::getCustomer)…). Stays null for telescopes built without a path
-  // (e.g. Iso.identity() from Telescope.of). Used by DeepMap to route Mapping.to(Telescope, ...)
-  // rows back to the top-level source/target field — without it, deeply-nested telescope rows
-  // can't tell the engine which top-level field they traverse. Package-private; recovered via
-  // LambdaIntrospection.methodNameOf(accessor) on the first .field(…) / .each(…) / .eachValue(…)
-  // / .whenPresent(…) call that takes an Accessor.
+  // (e.g. Iso.identity() from Telescope.of). DeepMap and CheckPlaces read it to find the target
+  // property a chain's word writes, which the word holds as a one-hop path. Package-private;
+  // recovered via LambdaIntrospection.methodNameOf(accessor) on the first .field(…) / .each(…) /
+  // .eachValue(…) / .whenPresent(…) call that takes an Accessor.
   final String firstHopName;
   // The full navigation trail: one OpticNode per combinator hop that built this Telescope, in
   // order, surfaced by explain(). The generalization of firstHopName from a single slot to the
@@ -264,8 +263,7 @@ public sealed class Telescope<
   /**
    * Package-private — exposes the method name of the FIRST navigation hop used to build this
    * Telescope, or {@code null} if the Telescope wasn't built via accessor-based navigation. {@link
-   * DeepMap} uses this to recover the top-level source/target field a {@code Mapping.to(Telescope,
-   * …)} row traverses so it can register a corresponding top-level mapping step.
+   * DeepMap} uses this to recover the target property a chain's word writes.
    */
   String firstHopName() {
     return firstHopName;
@@ -1913,9 +1911,8 @@ public sealed class Telescope<
    * }</pre>
    *
    * <p>The getter must be a method reference, as for {@link #field(Accessor)}. Its method name is
-   * kept as the path's first step when this is the first step, so a mapping row reading or writing
-   * this path finds the property it starts at. To pass a lambda, hold it in a {@link Function}
-   * variable, which picks {@link #field(Function, BiFunction)}.
+   * kept as the name of the path's first step when this is the first step. To pass a lambda, hold
+   * it in a {@link Function} variable, which picks {@link #field(Function, BiFunction)}.
    *
    * <p>The setter returns a new value and leaves the one it is given alone. A class changed in
    * place, such as a bean with setters, can call its setter on the value it is given and return
@@ -1947,7 +1944,7 @@ public sealed class Telescope<
   /**
    * The same step as {@link #field(Accessor, BiFunction)} for a getter that is any {@link
    * Function}, a lambda included. Nothing is read from the getter, so the path keeps no name for
-   * this step; prefer the method-reference form when the path is a mapping row's first step.
+   * this step; prefer the method-reference form for a path's first step.
    *
    * @param getter reads the value from the current focus
    * @param setter returns the current focus with the value replaced
@@ -2129,9 +2126,9 @@ public sealed class Telescope<
     // Records.fieldLens that fails at call time because the focus type isn't a record.
     final Lens<A, B> fieldLens =
       fieldOptics == BeanFieldOptics.INSTANCE ? Beans.fieldLens(fieldName) : Records.fieldLens(fieldName);
-    // Propagate (or establish) the first-hop name: resetting it to null mid-path made the NEXT
-    // typed hop falsely claim first-hop status — wrong empty-read messages, and DeepMap routes
-    // telescope-mapping rows by this name. The string itself is a perfectly good first hop.
+    // Propagate (or establish) the first-hop name: reset to null mid-path, the NEXT typed hop
+    // would falsely claim first-hop status and word its empty reads wrongly. The string itself is
+    // a perfectly good first hop.
     return new Telescope<>(
       optic.then(fieldLens),
       fieldOptics,

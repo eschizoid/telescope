@@ -34,7 +34,7 @@ public final class EndpointMappers {
 
   /**
    * The refusal of the bean {@code bean}, the mapper of the field {@code field}, a binary name,
-   * whose {@code row}, in the mapper {@code in} where that is not the field's own, calls the
+   * whose word {@code row}, in the mapper {@code in} where that is not the field's own, calls the
    * service {@code service}, a binary name, of which the container holds no bean. Both starters
    * refuse with these words; {@code quarkus} adds that a bean Quarkus removed as unused is kept by
    * marking it unremovable, which is true of Quarkus alone.
@@ -65,9 +65,9 @@ public final class EndpointMappers {
   }
 
   /**
-   * The refusal of the bean {@code bean}, the mapper of the field {@code field}, whose {@code row}
-   * calls the service {@code service}, of which the container holds the beans {@code names} and
-   * marks none as the one to use. Both starters refuse with these words, but for the annotation
+   * The refusal of the bean {@code bean}, the mapper of the field {@code field}, whose word {@code
+   * row} calls the service {@code service}, of which the container holds the beans {@code names}
+   * and marks none as the one to use. Both starters refuse with these words, but for the annotation
    * that marks a bean as the one to use, which is each container's own.
    */
   public static String serviceBeansAmbiguous(
@@ -111,7 +111,7 @@ public final class EndpointMappers {
     );
   }
 
-  /** Who calls a service: {@code row} of the mapper {@code in}, else of the field's mapper. */
+  /** Who calls a service: word {@code row} of the mapper {@code in}, else the field's mapper. */
   private static String caller(final String row, final String in, final String field) {
     if (row == null) return "the mapper " + field;
     return row + " of the mapper " + (in == null ? field : in);
