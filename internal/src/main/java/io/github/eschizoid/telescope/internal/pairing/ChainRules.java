@@ -825,16 +825,21 @@ public final class ChainRules<T> {
           sharesNothing(pair.source(), pair.target())
         ) {
           final var caseNames = new ArrayList<String>();
-          for (final var each : props.permittedSubclasses(pair.source())) caseNames.add(props.simpleName(each));
-          final var targetNames = new ArrayList<String>();
-          for (final var each : props.properties(pair.target())) targetNames.add(each.name());
+          String lacking = null;
+          for (final var each : props.permittedSubclasses(pair.source())) {
+            caseNames.add(props.simpleName(each));
+            if (lacking == null && propertyOf(props.rawType(each), name) == null) lacking = props.simpleName(each);
+          }
           return new Checked<>(
             ChainWording.sealedIntoClass(
               field,
               props.simpleName(pair.source()),
               caseNames,
               props.simpleName(pair.target()),
-              targetNames
+              name,
+              ChainWording.accessor(name, record, primitiveBoolean),
+              shown(property.declared()),
+              lacking == null ? props.simpleName(pair.source()) : lacking
             ),
             List.copyOf(cases)
           );

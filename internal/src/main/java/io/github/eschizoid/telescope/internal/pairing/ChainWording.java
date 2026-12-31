@@ -1329,33 +1329,34 @@ public final class ChainWording {
 
   /**
    * The sealed interface {@code sealed}, whose cases are {@code cases}, converted by the chain
-   * {@code field} into the class {@code target}, whose properties are {@code properties}: one class
-   * holds no case of its own, so a method of the reader's switches on the cases, or the class
-   * becomes a sealed interface of its own.
+   * {@code field} into the class {@code target}, whose property {@code property}, named by {@code
+   * accessor} and declared as {@code type}, the case {@code lacking} has not: one class holds no
+   * case of its own, so a method of the reader's switches on the cases for that property, or the
+   * class becomes a sealed interface of its own.
    */
   public static String sealedIntoClass(
     final String field,
     final String sealed,
     final List<String> cases,
     final String target,
-    final List<String> properties
+    final String property,
+    final String accessor,
+    final String type,
+    final String lacking
   ) {
-    final var parameter = Character.toLowerCase(sealed.charAt(0)) + sealed.substring(1);
-    final var method = Character.toLowerCase(target.charAt(0)) + target.substring(1);
+    final var holder =
+      field.contains(".") && !field.contains("(") ? field.substring(0, field.lastIndexOf('.')) : UNKNOWN;
     return RefusalLayout.of(
       field + " cannot map " + sealed + ": it is a sealed interface, and " + target + " is one class"
     )
-      .field("all", target, sealed + ", which is " + orOf(cases))
+      .field(
+        property,
+        type,
+        "nothing: " + withArticle(sealed) + " is " + orOf(cases) + ", and " + lacking + " has no " + property
+      )
       .write(
-        "static " + target + " " + method + "(" + sealed + " " + parameter + ")",
-        "a method of yours that switches on " +
-          sealed +
-          "; name it in from(" +
-          UNKNOWN +
-          ") where " +
-          withArticle(sealed) +
-          " becomes " +
-          withArticle(target)
+        "." + setWord(target, accessor) + ".from(" + holder + "::" + UNKNOWN + ")",
+        "a static method of yours that takes the " + sealed + ", switches on it and gives the " + type
       )
       .write("sealed interface " + target + " permits " + UNKNOWN, "a case of " + target + " " + forEach(cases))
       .text();
@@ -3129,6 +3130,31 @@ public final class ChainWording {
     );
     if (lambda != null) layout.write(lambda, "one lambda that takes " + withArticle(source));
     return layout.write(reference, "a method reference in place of " + name).text();
+  }
+
+  /**
+   * A {@code fromService} of the mapper {@code field}, filling {@code property}, naming {@code
+   * reference}, a static method taking {@code source}, the class the mapper maps: {@code
+   * fromService(...)} calls a method of a service, and {@code from(...)} calls a static one. {@code
+   * head} is the word up to its {@code fromService}, as {@code .set(Plain::last4)}.
+   */
+  public static String serviceStatic(
+    final String field,
+    final String property,
+    final String reference,
+    final String source,
+    final String head
+  ) {
+    return RefusalLayout.of(
+      field +
+        " cannot call " +
+        reference +
+        " for " +
+        property +
+        ": it is static, and fromService(...) calls a method of a service"
+    )
+      .write(head + ".from(" + reference + ")", "calls it with the " + source)
+      .text();
   }
 
   /**

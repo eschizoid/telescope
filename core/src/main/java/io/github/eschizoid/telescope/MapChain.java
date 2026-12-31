@@ -1375,6 +1375,29 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return checked.byName().and(wordReads(name, lambdas, seen).placedIn(" of " + name));
   }
 
+  /**
+   * Refuses the {@code fromService} {@code using} of the chain {@code name}, writing {@code tgt},
+   * where it names a static method taking the class the chain maps, which {@code from(...)} calls.
+   */
+  private void refuseStaticService(final String name, final ChainWord.Using using, final String tgt) {
+    if (using.supplier() || !LambdaIntrospection.isStaticReference(using.method())) return;
+    final var taken = LambdaIntrospection.serviceOf(using.method()).service();
+    if (taken == null || !taken.isAssignableFrom(source)) return;
+    final var reference =
+      LambdaIntrospection.implClassOf(using.method()).getSimpleName() +
+      "::" +
+      LambdaIntrospection.methodNameOf(using.method());
+    throw new IllegalStateException(
+      ChainWording.serviceStatic(
+        name,
+        property(using.target(), target),
+        reference,
+        source.getSimpleName(),
+        "." + ChainWording.setWord(target.getSimpleName(), tgt)
+      )
+    );
+  }
+
   /** The {@code set} or {@code each} {@code word} as written, its filler left out. */
   private String written(final ChainWord word) {
     final var accessor = target.getSimpleName() + "::" + LambdaIntrospection.methodNameOf(word.target());
@@ -1487,6 +1510,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
         }
         case ChainWord.Using using -> {
+          refuseStaticService(name, using, tgt);
           rows.add(using(using, place(name, tgt), orElse(using.orElse(), written, written)));
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
         }
