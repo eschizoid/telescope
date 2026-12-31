@@ -11,9 +11,6 @@
 [![Javadoc](https://javadoc.io/badge2/io.github.eschizoid/telescope-core/javadoc.svg?color=purple)](https://javadoc.io/doc/io.github.eschizoid/telescope-core)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-> This page is about 2.6.0, which is coming next. On 2.5.0? Read
-> [its README](https://github.com/eschizoid/telescope/blob/v2.5.0/README.md).
-
 **Telescope maps Java objects into other Java objects: requests, entities, DTOs, events.** Fields with the same name
 match on their own. You write only what's different, and a field you forget is a compile error.
 
