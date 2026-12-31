@@ -543,7 +543,7 @@ public final class ChainWording {
       final var setter = "set" + Character.toUpperCase(property.charAt(0)) + property.substring(1);
       return RefusalLayout.of(field + " cannot write " + property + ": " + bean + " has no " + setter)
         .write(ignoringFrom + ".ignoring(" + byName.group(1) + ")", "leaves " + bean + "." + property + " alone")
-        .write("public void " + setter + "(" + UNKNOWN + " " + property + ")", "in " + bean)
+        .write("public void " + setter + "(" + declaredAs(unled) + " " + property + ")", "in " + bean)
         .text();
     }
     final var narrowed = NARROWING.matcher(unled);
@@ -802,7 +802,10 @@ public final class ChainWording {
       final var layout = RefusalLayout.of(field + " cannot write " + property + ": " + bean + " has no " + setter);
       if (known) layout.field(filledAt(at), at.targetType(), comesFromAt(at));
       return layout
-        .write("public void " + setter + "(" + (known ? at.targetType() : UNKNOWN) + " " + property + ")", "in " + bean)
+        .write(
+          "public void " + setter + "(" + (known ? at.targetType() : declaredAs(message)) + " " + property + ")",
+          "in " + bean
+        )
         .text();
     }
     final var generic = GENERIC_PAIR.matcher(message);
@@ -1059,6 +1062,18 @@ public final class ChainWording {
       if (writtenFrom.contains(read.substring(0, read.indexOf("::")) + "." + missing.get(i))) return false;
     }
     return true;
+  }
+
+  /** The type an unwritable property is declared as, as the engine names it. */
+  private static final Pattern DECLARED_AS = Pattern.compile(" It is declared as (.+?)\\.(?= It is read by name| ?$)");
+
+  /**
+   * The type {@code message}, a refusal of a property no member writes, declares it as, else {@code
+   * …}.
+   */
+  private static String declaredAs(final String message) {
+    final var declared = DECLARED_AS.matcher(message);
+    return declared.find() ? declared.group(1) : UNKNOWN;
   }
 
   /** The source property an unwritable property is read from by name, as the engine names it. */
@@ -2417,7 +2432,12 @@ public final class ChainWording {
     layout.write(declared, "above " + chain + (after == null ? "" : ", below " + after));
     if (fromChain.isEmpty()) layout.and(
       UNKNOWN,
-      holder + " named where " + chain + " reaches " + sourceOwner + ", through a mapper of each pair between"
+      holder +
+        " named where " +
+        chain +
+        " reaches " +
+        sourceOwner +
+        ", through a mapper named for each class on the way"
     );
     else layout.and("." + String.join(".", fromChain), "in " + chain);
     return layout.text();
