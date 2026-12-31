@@ -386,7 +386,8 @@ Company lowered = emails.update(company, String::toLowerCase);   // a new Compan
 
 ## Documentation
 
-- [Mappers](docs/mapping.md): every word, nulls, beans, and each error you may meet.
+- [Mappers](docs/mapping.md): every word, nulls, beans, each error you may meet, and
+  [when to write the constructor instead](docs/mapping.md#how-do-i).
 - [Changing an object](docs/changing-an-object.md): `update`, `replace`, and what each refuses;
   [changing an entity](docs/changing-an-entity.md), the same on JPA.
 - [Every problem at once](docs/checking.md): `check`, for what a client sent, names every value it cannot take.
