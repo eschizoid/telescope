@@ -424,6 +424,21 @@ final class Applying implements ApplyCode<Object, Object> {
             }
             case ChainWord.Using using -> {
               final var service = LambdaIntrospection.serviceOf(using.method());
+              // A static method taking what a change sends is a step of from(...), not a service's.
+              if (LambdaIntrospection.isStaticReference(using.method()) && service.service().isAssignableFrom(sent)) {
+                refusals.add(
+                  ApplyWording.serviceStatic(
+                    name,
+                    property,
+                    LambdaIntrospection.implClassOf(using.method()).getSimpleName() +
+                      "::" +
+                      LambdaIntrospection.methodNameOf(using.method()),
+                    sent.getSimpleName(),
+                    (once ? ".setOnce(" : ".set(") + written + ")"
+                  )
+                );
+                continue;
+              }
               own.add(
                 new ServiceNeeds.Need(
                   service.service(),
