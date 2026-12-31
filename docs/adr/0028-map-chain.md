@@ -396,3 +396,15 @@ the payload mappers name in no `ignoring` what the outer chain reads, and a prop
 outer chain, offering an `ignoring` there or a word in the case's mapper. A read naming no case, or only the sealed
 types above one, now counts for every case below, at any depth. A mapper the build cannot see counts as `from(MAPPER)`
 does.
+
+## Amendment (2026-12-30): a mapper of nested classes is generated too
+
+Decision 3 left a chain mapping a nested class, at its own pair or naming such a chain, on the runtime path, since a
+generated class is a top-level class beside its classes. Nested records and classes are the everyday way to write events
+and request bodies, so that cost them the compiler's checks, the speed and a clean log. Such a chain is now generated
+wherever the generated class can name every type it converts: public, protected, or package-private in the generated
+class's package, each written in full. A private class, a local or an anonymous one, or a member of a private one, is
+left to the runtime path with a note saying what helps, as `Make Order package-private`. The class of a pair below a
+chain names a nested side with the classes around it, as `M_VIEW_Order_LineToView_Line`, so two classes of one simple
+name nested in different classes name two pairs; `GeneratedNames.typePart` decides it. A chain declared in a nested
+class still runs on the runtime path, as before.
