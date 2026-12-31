@@ -485,13 +485,16 @@ final class ContainerLifts {
    * What an element conversion of the container {@code componentName} names throws for {@code e}: a
    * value it refuses with {@link PairingMessages#notAValue} is refused with the element's {@code
    * position} after the property's name, as {@link PairingMessages#notAValueAt} writes it, keeping
-   * the refusal's cause, and any other failure is {@code e} itself.
+   * the refusal's cause, and any other failure is {@code e} itself. A {@link ValueRefused} keeps
+   * its place as levels it travels through add to it, the loop converting the element adding the
+   * position, so its message, which reads as the text it was made of, is not written again.
    */
   private static IllegalArgumentException located(
     final IllegalArgumentException e,
     final String componentName,
     final String position
   ) {
+    if (e instanceof ValueRefused) return e;
     final var located = PairingMessages.notAValueAt(e.getMessage(), componentName, position);
     if (located == null) return e;
     return new IllegalArgumentException(located, e.getCause());

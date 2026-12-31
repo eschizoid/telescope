@@ -5,6 +5,7 @@ import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.ResultCheck;
 import io.github.eschizoid.telescope.internal.optics.Iso;
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import java.lang.invoke.MethodType;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -109,8 +110,23 @@ final class TelescopeFixups {
     final Map<Mapping<?, ?>, InPlace> plans
   ) {
     final var values = new Object[fixups.size()];
-    for (var i = 0; i < fixups.size(); i++) values[i] = wordValue(fixups.get(i), s);
+    try {
+      for (var i = 0; i < fixups.size(); i++) values[i] = wordValue(fixups.get(i), s);
+    } catch (final RuntimeException failure) {
+      throw placed(failure);
+    }
     return written(initial, fixups, plans, values);
+  }
+
+  /**
+   * {@code failure}, thrown by a word, with a refusal of text named by the property the text names,
+   * as a refusal the levels around add their places to; anything else as it is. A pair containing
+   * itself runs its words below the chain's own pair too, where the text alone would name the
+   * property without the way to it.
+   */
+  static RuntimeException placed(final RuntimeException failure) {
+    final var text = ValueRefused.text(failure);
+    return text == null ? failure : text;
   }
 
   /** The value a constant, compute or compute-from-source word writes for source {@code s}. */
