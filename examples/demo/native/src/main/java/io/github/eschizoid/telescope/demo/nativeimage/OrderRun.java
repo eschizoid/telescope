@@ -149,7 +149,7 @@ public final class OrderRun {
     );
     results.add(
       step(
-        "a shelf is restocked through a generated edit mapper bound to its service, with no registration",
+        "a shelf is restocked through a generated updater bound to its service, with no registration",
         OrderRun::shelfRestock
       )
     );
@@ -158,7 +158,7 @@ public final class OrderRun {
 
   private static OrderDesk openShop() {
     final var orders = new InMemoryOrders();
-    // No container here: the edit mappers are bound to the catalog by hand.
+    // No container here: the updaters are bound to the catalog by hand.
     final var catalog = new Catalog(Catalog.stock());
     final var desk = new OrderDesk(
       orders,

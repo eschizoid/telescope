@@ -18,13 +18,13 @@ import java.util.Objects;
  * }
  * }</pre>
  *
- * <p>As the refusal travels out of an edit mapper, each level it passes through names where it is:
- * the property of the edit's source holding the value, and the position of an element in a list or
- * the key of a value in a map. A line refused as above, the first of a request's {@code lines},
- * reaches the caller with {@link #getField()} {@code lines[0].sku}. Telescope refuses a reference
- * sent by identifier that names no entity with it too, as {@code customer is not the id of any
- * Customer}. A path names each property by its Java name, as the source class names it, which is
- * not the name Jackson writes where the two differ. A set and an {@code Optional} add no position.
+ * <p>As the refusal travels out of an updater, each level it passes through names where it is: the
+ * property of the edit's source holding the value, and the position of an element in a list or the
+ * key of a value in a map. A line refused as above, the first of a request's {@code lines}, reaches
+ * the caller with {@link #getField()} {@code lines[0].sku}. Telescope refuses a reference sent by
+ * identifier that names no entity with it too, as {@code customer is not the id of any Customer}. A
+ * path names each property by its Java name, as the source class names it, which is not the name
+ * Jackson writes where the two differ. A set and an {@code Optional} add no position.
  *
  * <p>One refusal may hold several values, as {@code Checked.orElseThrow()} throws it for every
  * value {@code Mapper.check} refused: {@link #problems()} lists each, and a refusal of one value is

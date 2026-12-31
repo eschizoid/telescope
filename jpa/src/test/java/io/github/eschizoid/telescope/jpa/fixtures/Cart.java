@@ -10,8 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A cart whose lines an edit mapper writes, each priced on the way in. Its identifier is generated
- * and its lines point back at it through {@code mappedBy}, so neither needs a row; it has no adder.
+ * A cart whose lines an updater writes, each priced on the way in. Its identifier is generated and
+ * its lines point back at it through {@code mappedBy}, so neither needs a line; it has no adder.
  */
 @Entity
 public class Cart {
