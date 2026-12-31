@@ -362,7 +362,7 @@ final class ApplyEmitter {
       )
     );
     if (checked.refusal() != null) {
-      error(field, checked.refusal());
+      for (final var refusal : checked.refusals()) error(field, refusal);
       return;
     }
     if (mistaken) return;

@@ -1192,8 +1192,11 @@ final class ChainReader {
     if (unmade != null) {
       return new Refused(chain.to(), ChainWording.cannotMake(fieldName, target.getSimpleName().toString(), unmade));
     }
-    final var twice = new ChainRules<>(props).filledTwice(fieldName, target.asType(), filled, kinds);
-    if (twice != null) return new Refused(chain.to(), twice);
+    // A property more than one word fills is one refusal, which follows the words' own, as the
+    // running program finds it: the first word filling it is read as any other, so the property
+    // counts as written, and the words filling it again are not read.
+    final var twice = new ChainRules<>(props).everyFilledTwice(fieldName, target.asType(), filled, kinds);
+    final var filledOnce = new HashSet<String>();
     // A refused word does not stop the reading: the words after it are read as well, and the
     // refused word stands for writing the target property it names.
     final var mistakes = new ArrayList<Refused>();
@@ -1201,6 +1204,16 @@ final class ChainReader {
     var readsKnown = true;
     for (var i = 0; i < words.size(); i++) {
       final var word = words.get(i);
+      final var fills = twice.isEmpty() ? null : propertyNamed(unit, word.getArguments().getFirst(), target);
+      if (fills != null && twice.containsKey(fills) && !filledOnce.add(fills)) {
+        MethodInvocationTree again = null;
+        if (!selectedName(word).equals("each")) {
+          again = words.get(++i);
+          if (i + 1 < words.size() && selectedName(words.get(i + 1)).equals("orElse")) i++;
+        }
+        readsKnown &= readsKnown(unit, word, again);
+        continue;
+      }
       final var rowsBefore = rows.chain.size();
       final Refused refused;
       MethodInvocationTree filler = null;
@@ -1249,6 +1262,7 @@ final class ChainReader {
       } else writesKnown = false;
       readsKnown &= refused.message() != null && readsKnown(unit, word, filler);
     }
+    for (final var refusal : twice.values()) mistakes.add(new Refused(chain.to(), refusal));
     if (mistakes.isEmpty()) {
       rows.readsOf(words, props);
       return rows.parsed();

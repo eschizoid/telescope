@@ -736,12 +736,19 @@ public final class ChainRules<T> {
     final var copiedRefusal = copiedRefusal(field, walk, byName, rootKey, claimedBy(rows, target), declaredBy);
     if (copiedRefusal != null) return new Checked<>(copiedRefusal, List.copyOf(cases));
     // A property of one name whose two types nothing converts is refused here, in the chain's
-    // words,
-    // before either path builds anything.
-    if (!typesRefusals.isEmpty()) return several(List.copyOf(typesRefusals), cases);
-    if (referenceRefusal[0] != null) return new Checked<>(referenceRefusal[0], List.copyOf(cases));
-    if (unmadeRefusal[0] != null) return new Checked<>(unmadeRefusal[0], List.copyOf(cases));
-    if (walk.open()) return new Checked<>(null, List.copyOf(cases));
+    // words, before either path builds anything. It counts as filled, and the walk visits nothing
+    // below it, so where every pair it visited is whole, the properties of those pairs that nothing
+    // fills are refused beside it.
+    final var unconverted = List.copyOf(typesRefusals);
+    if (!unconverted.isEmpty()) {
+      if (!walk.visitedWhole() || referenceRefusal[0] != null || unmadeRefusal[0] != null) {
+        return several(unconverted, cases);
+      }
+    } else {
+      if (referenceRefusal[0] != null) return new Checked<>(referenceRefusal[0], List.copyOf(cases));
+      if (unmadeRefusal[0] != null) return new Checked<>(unmadeRefusal[0], List.copyOf(cases));
+      if (walk.open()) return new Checked<>(null, List.copyOf(cases));
+    }
     final var claimedAtTop = new HashSet<String>();
     for (final var row : rows) {
       if (row.kind() == PairWalk.RowKind.KEEP) claimedAtTop.add(propertyName(row.targetAccessor(), target));
@@ -875,7 +882,11 @@ public final class ChainRules<T> {
         );
       }
     }
-    if (!unfilled.isEmpty()) return several(unfilled, cases);
+    if (!unconverted.isEmpty() || !unfilled.isEmpty()) {
+      final var refused = new ArrayList<>(unconverted);
+      refused.addAll(unfilled);
+      return several(refused, cases);
+    }
     return new Checked<>(
       null,
       List.copyOf(cases),
@@ -2215,21 +2226,40 @@ public final class ChainRules<T> {
     final List<String> filledTargets,
     final List<String> kinds
   ) {
+    final var twice = everyFilledTwice(field, target, filledTargets, kinds);
+    return twice.isEmpty() ? null : twice.values().iterator().next();
+  }
+
+  /**
+   * As {@link #filledTwice}, the refusal of each target property more than one word fills, by the
+   * property, in the order its second word is written; one refusal a property, however many words
+   * fill it.
+   */
+  public Map<String, String> everyFilledTwice(
+    final String field,
+    final T target,
+    final List<String> filledTargets,
+    final List<String> kinds
+  ) {
+    final var twice = new LinkedHashMap<String, String>();
     for (var i = 0; i < filledTargets.size(); i++) {
       final var name = filledTargets.get(i);
       final var first = filledTargets.indexOf(name);
-      if (first == i) continue;
+      if (first == i || twice.containsKey(name)) continue;
       final var property = propertyOf(target, name);
       final var accessor = property == null ? name : property.reader();
-      return ChainWording.filledTwice(
-        field,
-        props.simpleName(target),
+      twice.put(
         name,
-        accessor,
-        List.of(kinds.get(first), kinds.get(i))
+        ChainWording.filledTwice(
+          field,
+          props.simpleName(target),
+          name,
+          accessor,
+          List.of(kinds.get(first), kinds.get(i))
+        )
       );
     }
-    return null;
+    return twice;
   }
 
   /**

@@ -92,10 +92,11 @@ class ApplyRefusalTest {
     // javac indents each line of a message after the first by two spaces.
     for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));
     // A mapper the runtime path accepts answers what it needs, and the processor refuses nothing.
+    // The runtime path throws every refusal joined; the processor reports each on its own.
     final var accepted = atRuntime.startsWith("[");
     assertEquals(
       accepted ? List.of() : List.of(atRuntime),
-      errors,
+      errors.isEmpty() ? List.of() : List.of(String.join("\n\n", errors)),
       "the processor refuses in the runtime path's words"
     );
     return atRuntime;

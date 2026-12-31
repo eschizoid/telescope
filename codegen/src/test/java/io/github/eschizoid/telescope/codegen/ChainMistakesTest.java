@@ -324,6 +324,133 @@ class ChainMistakesTest {
   }
 
   @Test
+  @DisplayName(
+    "a property whose types nothing converts and the properties of its class nothing fills are each an error"
+  )
+  void unconvertedAndUnfilled() {
+    final var said = said(
+      "Mapper<A, B> X = map(A.class).to(B.class).set(B::x).from(A::s);",
+      """
+      record A(String s, java.util.Date when) {}
+      record B(String x, String when, String gift, String wrap) {}
+      """
+    );
+    reports(
+      said,
+      "X = map",
+      """
+      M.X cannot fill when: nothing turns a Date into a String
+
+        FIELD  TYPE    COMES FROM
+        when   String  A.when, a Date
+
+        WRITE  .set(B::when).from(A::when, …)
+               a method of yours that takes a Date""",
+      "X = map",
+      """
+      M.X cannot fill gift: A has no gift
+
+        FIELD  TYPE    COMES FROM
+        gift   String  nothing: A has no gift
+
+        WRITE  .set(B::gift).from(…)
+               the property of A that holds it
+        OR     .set(B::gift).to(null)
+               left empty on purpose""",
+      "X = map",
+      """
+      M.X cannot fill wrap: A has no wrap
+
+        FIELD  TYPE    COMES FROM
+        wrap   String  nothing: A has no wrap
+
+        WRITE  .set(B::wrap).from(…)
+               the property of A that holds it
+        OR     .set(B::wrap).to(null)
+               left empty on purpose"""
+    );
+    assertEquals(said.errors().getFirst().message(), thrown(said, "X"));
+  }
+
+  @Test
+  @DisplayName("what lies below a pair whose types nothing converts is not called unfilled")
+  void belowUnconverted() {
+    final var said = said(
+      "Mapper<A, B> X = map(A.class).to(B.class).set(B::x).from(A::s);",
+      """
+      record Inner(String a) {}
+      record Outer(String a, String b) {}
+      record A(String s, Inner in) {}
+      record B(String x, java.util.Map<String, Outer> in, String gift) {}
+      """
+    );
+    assertEquals(2, said.errors().size(), said.errors()::toString);
+    assertTrue(said.errors().getFirst().message().startsWith("M.X cannot fill in:"), said.errors()::toString);
+    assertTrue(said.errors().get(1).message().startsWith("M.X cannot fill gift:"), said.errors()::toString);
+  }
+
+  @Test
+  @DisplayName("a property filled twice is one error, and the chain is checked whole beside it")
+  void filledTwiceAndUnfilled() {
+    final var said = said("Mapper<A, B> X = map(A.class).to(B.class).set(B::x).to(\"a\").set(B::x).to(\"b\");", AB);
+    reports(
+      said,
+      "(B.class)",
+      """
+      M.X fills x twice
+
+        FIELD  COMES FROM
+        x      .set(B::x).to(…)
+        x      .set(B::x).to(…)
+
+        WRITE  one of the two""",
+      "X = map",
+      """
+      M.X cannot fill y: A has no y
+
+        FIELD  TYPE    COMES FROM
+        y      String  nothing: A has no y
+
+        WRITE  .set(B::y).from(…)
+               the property of A that holds it
+        OR     .set(B::y).to(null)
+               left empty on purpose"""
+    );
+    assertEquals(said.errors().getFirst().message(), thrown(said, "X"));
+  }
+
+  @Test
+  @DisplayName("a refused word comes before a property filled twice, as the running program finds them")
+  void wordBeforeFilledTwice() {
+    final var said = said(
+      "Mapper<A, B> X = map(A.class).to(B.class).set(B::y).to(\"a\").set(B::y).to(\"b\")\n" +
+        "    .set(B::x).from(A::s).orElse((String) null);",
+      AB
+    );
+    assertEquals(2, said.errors().size(), said.errors()::toString);
+    assertEquals(X_OR_ELSE_NULL, said.errors().getFirst().message());
+    assertTrue(said.errors().get(1).message().startsWith("M.X fills y twice"), said.errors()::toString);
+    assertEquals(said.errors().getFirst().message(), thrown(said, "X"));
+  }
+
+  @Test
+  @DisplayName("an updater writing one property twice and leaving a sent property unread has an error for each")
+  void updaterWrittenTwiceAndUnread() {
+    final var said = said(
+      "Updater<Change, Order> U = apply(Change.class).to(Order.class)\n" +
+        "    .set(Order::getNote).from(Change::note).set(Order::getNote).from(Change::note).protect(Order::getId);",
+      ORDER + "record Change(String note, String gift, String other) {}\n"
+    );
+    assertEquals(2, said.errors().size(), said.errors()::toString);
+    assertTrue(
+      said.errors().getFirst().message().startsWith("M.U writes Order::getNote twice"),
+      said.errors()::toString
+    );
+    assertTrue(said.errors().get(1).message().startsWith("M.U cannot use Change.other"), said.errors()::toString);
+    assertEquals(String.join("\n\n", said.errors().stream().map(Reported::message).toList()), thrown(said, "U"));
+  }
+
+  @Test
   @DisplayName("an updater whose refused word keeps its meaning is checked whole as well")
   void updaterWordAndUnread() {
     final var said = said(
