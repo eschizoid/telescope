@@ -93,9 +93,20 @@ class MappingGuideRunsTest {
   }
 
   @Test
+  @DisplayName("a page of orders inside a search becomes a page of receipts, each through the receipt's mapper")
+  void pageOfReceipts() {
+    final var order = order(null);
+    final var search = SearchMappers.SEARCH.map(new OrderSearch("bags", new Page<>(List.of(order), 2, 31L)));
+    assertThat(search).isEqualTo(
+      new ReceiptSearch("bags", new Page<>(List.of(OrderMappers.RECEIPT.map(order)), 2, 31L))
+    );
+    assertThat(search.results().items().getFirst().customerName()).isEqualTo("walk-in");
+  }
+
+  @Test
   @DisplayName("every mapper the guide shows runs the code the processor generated")
   void generated() {
-    for (final var mapper : List.of(ShippingMappers.EMAIL, CategoryMappers.MENU)) {
+    for (final var mapper : List.of(ShippingMappers.EMAIL, CategoryMappers.MENU, SearchMappers.SEARCH)) {
       assertThat(mapper.explain().generated()).isTrue();
     }
   }

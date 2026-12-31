@@ -114,6 +114,11 @@ final class Explaining {
     MAPPED,
     /** A named mapper or updater, element by element of a source container. */
     EACH,
+    /**
+     * A named mapper, value by value of what the type arguments of a generic object of the
+     * application's hold, the rest of the object by name.
+     */
+    INSIDE,
     /** A reference to an entity, made from the identifier sent. */
     REFERENCE,
     /** The key the element held is found by. */
@@ -1426,6 +1431,24 @@ final class Explaining {
             false,
             null
           );
+      case ChainWord.Through through when inside(through, source, target) -> {
+        final var read = read(through.step(), true);
+        yield new Comes(
+          Kind.INSIDE,
+          List.of(read),
+          List.of(),
+          null,
+          given(through.orElse(), caller, given),
+          null,
+          named(through.mapper(), caller),
+          null,
+          Tables.article(typeText(byName(source).get(read).member())) +
+            "; each " +
+            through.mapper().sourceClass().getSimpleName(),
+          false,
+          null
+        );
+      }
       case ChainWord.Through through -> mapped(
         through.step(),
         named(through.mapper(), caller),
@@ -1484,6 +1507,24 @@ final class Explaining {
       case ChainWord.Protect __ -> Comes.of(Kind.PROTECTED, List.of());
       case ChainWord.Except __ -> Comes.of(Kind.NOT_READ, List.of());
     };
+  }
+
+  /**
+   * Whether {@code through}, a {@code from(step, MAPPER)} filling a property of {@code target} from
+   * one of {@code source}, names a mapper for the values inside two generic objects given type
+   * arguments that differ, by the rule both paths ask.
+   */
+  private static boolean inside(final ChainWord.Through through, final Class<?> source, final Class<?> target) {
+    if (through.step() == null || through.mapper() == null) return false;
+    final var read = read(through.step(), true);
+    if (read == null || !byName(source).containsKey(read)) return false;
+    return CHAIN_RULES.convertsInside(
+      source,
+      target,
+      read,
+      property(through.target(), target),
+      through.mapper().sourceClass()
+    );
   }
 
   /**

@@ -160,14 +160,19 @@ class GenericCasePairingTest {
 
   @Test
   @DisplayName(
-    "two generic records given the same arguments recurse, and ones given different arguments are refused by name"
+    "two generic records given the same arguments recurse as their classes, ones given others with the arguments" +
+      " put in, and one whose arguments say nothing is refused by name"
   )
   void genericRecordsGivenArgumentsRecurseWhereTheArgumentsMatch() {
-    assertInstanceOf(PairDecision.RecursePair.class, rules.decidePair(held("loose"), held("looseDto"), "b"));
+    assertEquals(new PairDecision.RecursePair<>(false), rules.decidePair(held("loose"), held("looseDto"), "b"));
+    // Other arguments, a source wildcard bounded above, which is read as its bound, and a class
+    // declaring no variables on either side recurse with the arguments put in.
+    assertEquals(new PairDecision.RecursePair<>(true), rules.decidePair(held("loose"), held("looseStrings"), "b"));
+    assertEquals(new PairDecision.RecursePair<>(true), rules.decidePair(held("someLoose"), held("looseDto"), "b"));
+    assertEquals(new PairDecision.RecursePair<>(true), rules.decidePair(held("loose"), Fixed.class, "b"));
+    assertEquals(new PairDecision.RecursePair<>(true), rules.decidePair(Fixed.class, held("looseDto"), "b"));
     for (final var pair : List.of(
-      List.of("loose", "looseStrings"),
       List.of("loose", "someLooseDto"),
-      List.of("someLoose", "looseDto"),
       List.of("someLoose", "someLooseDto"),
       List.of("rawLoose", "looseDto")
     )) {
@@ -177,9 +182,6 @@ class GenericCasePairingTest {
       );
       assertTrue(argumentsRefused(refused.message()), refused.message());
     }
-    // A variable a member uses, with no counterpart on a class declaring none, refuses the pair.
-    assertInstanceOf(PairDecision.Incompatible.class, rules.decidePair(held("loose"), Fixed.class, "b"));
-    assertInstanceOf(PairDecision.Incompatible.class, rules.decidePair(Fixed.class, held("looseDto"), "b"));
     // A wildcard, a type variable or an interface on either side is no generic record pair.
     final var wildcard = ((ParameterizedType) held("someLoose")).getActualTypeArguments()[0];
     final var variable = Gen.class.getTypeParameters()[0];
@@ -412,8 +414,8 @@ class GenericCasePairingTest {
     assertInstanceOf(PairDecision.RecursePair.class, rules.decidePair(held("tagged"), held("taggedStrings"), "b"));
     assertInstanceOf(PairDecision.RecursePair.class, rules.decidePair(held("rawTagged"), held("taggedStrings"), "b"));
     assertInstanceOf(PairDecision.RecursePair.class, rules.decidePair(held("tagged"), Fixed.class, "b"));
-    assertInstanceOf(PairDecision.RecursePair.class, rules.decidePair(held("half"), held("halfOther"), "b"));
-    assertInstanceOf(PairDecision.Incompatible.class, rules.decidePair(held("half"), held("halfDiffers"), "b"));
+    assertEquals(new PairDecision.RecursePair<>(false), rules.decidePair(held("half"), held("halfOther"), "b"));
+    assertEquals(new PairDecision.RecursePair<>(true), rules.decidePair(held("half"), held("halfDiffers"), "b"));
   }
 
   @Test
@@ -460,6 +462,7 @@ class GenericCasePairingTest {
     return (
       message.contains("whose type arguments are not the same") ||
       message.contains("is given no type arguments") ||
+      message.contains("is given a wildcard for its") ||
       message.contains("declares no type variables") ||
       message.contains("a wildcard among their type arguments names no one type")
     );

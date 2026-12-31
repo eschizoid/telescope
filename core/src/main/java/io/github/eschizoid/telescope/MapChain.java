@@ -1545,7 +1545,22 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           // A mapper named after a step giving several converts each element, as an each of the
           // source property's name does.
           if (convertsElements(through)) refuseEach(name, "from", through.target(), read, written, through.mapper());
-          else if (through.mapper() != null) {
+          else if (
+            through.mapper() != null &&
+            RULES.convertsInside(source, target, read, written, through.mapper().sourceClass())
+          ) {
+            final var misfit = RULES.insideRefusal(
+              name,
+              "from",
+              source,
+              target,
+              read,
+              written,
+              through.mapper().sourceClass(),
+              through.mapper().targetClass()
+            );
+            if (misfit != null) throw new IllegalStateException(misfit);
+          } else if (through.mapper() != null) {
             final var misfit = RULES.wholeRefusal(
               name,
               source,

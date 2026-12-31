@@ -168,18 +168,22 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    * class apart from the same classes reached any other way, where the back-reference is an
    * ordinary reference.
    */
-  private record TypePair(String sourceFq, String targetFq, String lane, String owned) {
+  private record TypePair(String sourceFq, String targetFq, String lane, String owned, String arguments) {
     TypePair(final String sourceFq, final String targetFq) {
-      this(sourceFq, targetFq, null, null);
+      this(sourceFq, targetFq, null, null, null);
     }
 
     TypePair(final String sourceFq, final String targetFq, final String lane) {
-      this(sourceFq, targetFq, lane, null);
+      this(sourceFq, targetFq, lane, null, null);
+    }
+
+    TypePair(final String sourceFq, final String targetFq, final String lane, final String owned) {
+      this(sourceFq, targetFq, lane, owned, null);
     }
 
     /** The pair of the same classes in the same lane, reached any other way. */
     TypePair plain() {
-      return owned == null ? this : new TypePair(sourceFq, targetFq, lane);
+      return owned == null && arguments == null ? this : new TypePair(sourceFq, targetFq, lane);
     }
 
     /** Whether the pair is in a chain's lane. */
@@ -200,9 +204,29 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    */
   private String owned;
 
+  /**
+   * The two sides of the pair being planned where they are generic classes given type arguments
+   * that differ, written as {@link #argumentsKey} writes them, or null.
+   */
+  private String arguments;
+
+  /** The two sides each {@link #argumentsKey} was made of, the source first. */
+  private final Map<String, List<TypeMirror>> argumentTypes = new HashMap<>();
+
+  /**
+   * The key of a pair of two generic classes given type arguments that differ, {@code source} and
+   * {@code target} written in full, which plans the pair apart from every other pair of its two
+   * classes.
+   */
+  private String argumentsKey(final TypeMirror source, final TypeMirror target) {
+    final var key = source + " to " + target;
+    argumentTypes.putIfAbsent(key, List.of(source, target));
+    return key;
+  }
+
   /** The pair of {@code sourceFq} and {@code targetFq} in the lane being planned. */
   private TypePair lanePair(final String sourceFq, final String targetFq) {
-    return new TypePair(sourceFq, targetFq, lane);
+    return new TypePair(sourceFq, targetFq, lane, null, arguments);
   }
 
   /**
@@ -685,7 +709,12 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
     for (final var element : elements) {
       if (element.getKind() == ElementKind.FIELD) {
-        registerField((VariableElement) element, roundEnv, pending, seen);
+        registering = ChainReader.chainKey((VariableElement) element);
+        try {
+          registerField((VariableElement) element, roundEnv, pending, seen);
+        } finally {
+          registering = null;
+        }
         continue;
       }
     }
@@ -712,11 +741,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       if (sourceEl == null || targetEl == null) continue;
       lane = pair.lane();
       owned = pair.owned();
+      arguments = pair.arguments();
       try {
         generate(sourceEl, targetEl, pending, seen);
       } finally {
         lane = null;
         owned = null;
+        arguments = null;
       }
     }
     // Drain deferred pairs on the final round — Lombok's AST patches are guaranteed to have fired
@@ -736,11 +767,13 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
           if (sourceEl == null || targetEl == null) continue;
           lane = pair.lane();
           owned = pair.owned();
+          arguments = pair.arguments();
           try {
             generate(sourceEl, targetEl, deferredPending, deferredSeen);
           } finally {
             lane = null;
             owned = null;
+            arguments = null;
           }
         }
       } finally {
@@ -1535,6 +1568,9 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
             ? mapAllVerdict(label, parsed, checked.byName(), rows)
             : null;
         if (verdict != null && verdict.refusal() != null) error(field, verdict.refusal());
+        refusedChainPairs.add(
+          new TypePair(parsed.source().getQualifiedName().toString(), parsed.target().getQualifiedName().toString())
+        );
         return;
       }
       for (final var note : checked.notes())
@@ -1935,6 +1971,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   /** Reports {@code message} as an error on {@code at}, a tree in {@code field}'s source. */
   private void errorAt(final Trees trees, final VariableElement field, final Tree at, final String message) {
+    if (registering != null) refusedLanes.add(registering);
     trees.printMessage(Diagnostic.Kind.ERROR, message, at, trees.getPath(field).getCompilationUnit());
   }
 
@@ -2006,9 +2043,10 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var cfg = configOf(lanePair(source.getQualifiedName().toString(), target.getQualifiedName().toString()));
     if (
       cfg == null &&
-      refusedChainPairs.contains(
-        new TypePair(source.getQualifiedName().toString(), target.getQualifiedName().toString())
-      )
+      (refusedChainPairs.contains(
+          new TypePair(source.getQualifiedName().toString(), target.getQualifiedName().toString())
+        ) ||
+        (lane != null && refusedLanes.contains(lane)))
     ) return;
     final var previous = fieldOrigin;
     fieldOrigin = cfg == null || cfg.declaringField() == null ? null : cfg.carrierFq() + "#" + cfg.declaringField();
@@ -2083,6 +2121,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
 
   @Override
   protected void error(final Element element, final String message) {
+    if (registering != null) refusedLanes.add(registering);
     final var origin = refusalOrigin();
     final var field = origin == null ? null : fieldNamed(origin);
     if (field == null) {
@@ -4200,11 +4239,14 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       ) {
         final var subSourceEl = (TypeElement) st.asElement();
         final var subTargetEl = (TypeElement) tt.asElement();
-        final var subLane = laneBelow(sf.name());
+        final var subArguments = argumentsBelow(st, tt, sf.name());
+        final var subLane = laneInside(source, target, sf.name(), subSourceEl, subTargetEl, subArguments);
         final var subPair = new TypePair(
           subSourceEl.getQualifiedName().toString(),
           subTargetEl.getQualifiedName().toString(),
-          subLane
+          subLane,
+          null,
+          subArguments
         );
         final var sealedSub = dispatchesCases(st, tt, sf.name());
         if (sealedSub) sealedSubPairParents.putIfAbsent(subPair, source);
@@ -4222,7 +4264,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         }
         // A pair below converts as the chain's own pair does: a target property nothing fills takes
         // its type's default.
-        final var subClassName = subReference(subSourceEl, subTargetEl, parentPkg, subLane, null);
+        final var subClassName = subReference(subSourceEl, subTargetEl, parentPkg, subLane, null, subArguments);
         threadPathTo(source, target, subSourceEl, subTargetEl, subClassName);
         plans.put(sf.name(), FieldPlan.recurse(subClassName));
         continue;
@@ -4419,7 +4461,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     ) {
       final var subSourceEl = (TypeElement) sd.asElement();
       final var subTargetEl = (TypeElement) td.asElement();
-      final var subLane = laneBelow(fieldName);
+      final var subArguments = argumentsBelow(sd, td, fieldName);
+      final var subLane = laneInside(parentSource, parentTarget, fieldName, subSourceEl, subTargetEl, subArguments);
       // A chain's collection whose elements point back at the owner, paired by name: the element
       // pair it reaches leaves the back-reference to the owner, and is planned apart from the same
       // pair reached any other way.
@@ -4437,7 +4480,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         subSourceEl.getQualifiedName().toString(),
         subTargetEl.getQualifiedName().toString(),
         subLane,
-        back
+        back,
+        subArguments
       );
       if (dispatchesCases(sd, td, fieldName)) sealedSubPairParents.putIfAbsent(subPair, parentSource);
       // Container-element sub-pair: same Lombok deferral as the field class of the pair below path
@@ -4447,7 +4491,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         else pending.add(subPair);
       }
       // The element pair converts as the chain's own pair does, as a scalar pair below does.
-      final var subClassName = subReference(subSourceEl, subTargetEl, parentPkg, subLane, back);
+      final var subClassName = subReference(subSourceEl, subTargetEl, parentPkg, subLane, back, subArguments);
       threadPathTo(parentSource, parentTarget, subSourceEl, subTargetEl, subClassName);
       return FieldPlan.ofKind(kind, subClassName);
     }
@@ -7513,7 +7557,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       GeneratedNames.typePart(enclosingNames(source)) +
       "To" +
       GeneratedNames.typePart(enclosingNames(target)) +
-      (owned == null ? "" : "_Owned");
+      (owned == null ? "" : "_Owned") +
+      (arguments == null ? "" : "_Of" + argumentsPart(argumentTypes.get(arguments)));
     final var sourcePkg = elements.getPackageOf(source).getQualifiedName().toString();
     final var carrierPkg = carrier == null ? sourcePkg : elements.getPackageOf(carrier).getQualifiedName().toString();
     final String pkg;
@@ -7528,6 +7573,25 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     var name = new ClassName(pkg, GeneratedNames.fitted(simple));
     for (var n = 2; taken(name.qualified()); n++) name = new ClassName(pkg, GeneratedNames.fitted(simple) + n);
     return name;
+  }
+
+  /**
+   * The type arguments of the two sides of a pair given arguments that differ, as a part of a
+   * generated name: each argument's simple names, the source's first, as {@code OrderToOrderView}.
+   */
+  private static String argumentsPart(final List<TypeMirror> sides) {
+    final var parts = new ArrayList<String>();
+    for (final var side : sides) {
+      final var named = new ArrayList<String>();
+      for (final var argument : ((DeclaredType) side).getTypeArguments())
+        named.add(
+          argument instanceof DeclaredType declared
+            ? GeneratedNames.typePart(enclosingNames((TypeElement) declared.asElement()))
+            : "Any"
+        );
+      parts.add(String.join("And", named));
+    }
+    return String.join("To", parts);
   }
 
   /** The simple names of {@code type} and the classes around it, outermost first. */
@@ -7620,7 +7684,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
         ChainReader.chainSimpleName(carrier.getSimpleName().toString(), cfg.declaringField())
       );
     }
-    return chainNames.computeIfAbsent(new TypePair(pair.sourceFq(), pair.targetFq(), lane, owned), unused ->
+    return chainNames.computeIfAbsent(new TypePair(pair.sourceFq(), pair.targetFq(), lane, owned, arguments), unused ->
       pairBelowChainName(source, target)
     );
   }
@@ -7639,7 +7703,8 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       source.getQualifiedName().toString(),
       target.getQualifiedName().toString(),
       lane,
-      owned
+      owned,
+      arguments
     );
     final var nameOwner = generatedNameOwner.putIfAbsent(name.qualified(), thisPair);
     if (nameOwner == null) return true;
@@ -7720,15 +7785,34 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final String subLane,
     final String subOwned
   ) {
+    return subReference(subSource, subTarget, parentPkg, subLane, subOwned, null);
+  }
+
+  /**
+   * As {@link #subReference(TypeElement, TypeElement, String, String, String)}, for a pair of two
+   * generic classes given type arguments that differ, keyed as {@code subArguments}, or any other
+   * pair where it is null.
+   */
+  private String subReference(
+    final TypeElement subSource,
+    final TypeElement subTarget,
+    final String parentPkg,
+    final String subLane,
+    final String subOwned,
+    final String subArguments
+  ) {
     final var previousLane = lane;
     final var previousOwned = owned;
+    final var previousArguments = arguments;
     lane = subLane;
     owned = subOwned;
+    arguments = subArguments;
     try {
       return subReference(subSource, subTarget, parentPkg);
     } finally {
       lane = previousLane;
       owned = previousOwned;
+      arguments = previousArguments;
     }
   }
 
@@ -8474,6 +8558,83 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
+   * Where a word names a mapper for the values inside two generic objects given type arguments that
+   * differ: the lane of the chain whose word it is, and the two classes the mapper converts.
+   */
+  private record Inside(String outer, String source, String target) {}
+
+  /**
+   * The mapper named for the values inside each pair of generic objects planned in its lane, by the
+   * lane and the pair's {@link #argumentsKey}.
+   */
+  private final Map<String, Inside> insides = new HashMap<>();
+
+  /**
+   * The lane of the pair of {@code subSource} and {@code subTarget}, reached through the property
+   * {@code name} of the pair being planned, of {@code source} and {@code target}, as the runtime
+   * reaches it. A pair of generic objects a word names a mapper for the values inside is planned in
+   * that mapper's lane, where the pair of the two classes the mapper converts is the mapper's own.
+   * Below it only a property its type arguments type stays there: a pair of generic objects given
+   * other arguments, or a value of the mapper's classes. Every other pair maps by name, in the lane
+   * of the chain whose word it is.
+   */
+  private String laneInside(
+    final TypeElement source,
+    final TypeElement target,
+    final String name,
+    final TypeElement subSource,
+    final TypeElement subTarget,
+    final String subArguments
+  ) {
+    final var below = laneBelow(name);
+    final var inside = arguments == null ? null : insides.get(lane + "|" + arguments);
+    if (inside == null) {
+      if (subArguments != null && below != null && !below.equals(lane)) {
+        final var mapper = fieldNamed(below);
+        if (
+          mapper != null &&
+          mapper.asType() instanceof DeclaredType declared &&
+          declared.getTypeArguments().size() == 2 &&
+          declared.getTypeArguments().get(0) instanceof DeclaredType taken &&
+          declared.getTypeArguments().get(1) instanceof DeclaredType made
+        ) insides.putIfAbsent(
+          below + "|" + subArguments,
+          new Inside(
+            lane,
+            ((TypeElement) taken.asElement()).getQualifiedName().toString(),
+            ((TypeElement) made.asElement()).getQualifiedName().toString()
+          )
+        );
+      }
+      return below;
+    }
+    final var read = hasField(fieldsOf(source), name) ? fieldByName(fieldsOf(source), name).type() : null;
+    final var written = hasField(fieldsOf(target), name) ? fieldByName(fieldsOf(target), name).type() : null;
+    final var typed = read != null && written != null && rules.readsAsDeclared(read, written);
+    if (typed && subArguments != null) {
+      insides.putIfAbsent(lane + "|" + subArguments, inside);
+      return lane;
+    }
+    if (
+      typed &&
+      subSource.getQualifiedName().contentEquals(inside.source()) &&
+      subTarget.getQualifiedName().contentEquals(inside.target())
+    ) return lane;
+    return inside.outer();
+  }
+
+  /**
+   * The key of the pair below {@code source} and {@code target} where the shared rules convert them
+   * with their type arguments put in, or null for a pair converted as its two classes.
+   */
+  private String argumentsBelow(final DeclaredType source, final DeclaredType target, final String name) {
+    return rules.decidePair(source, target, name) instanceof PairDecision.RecursePair<TypeMirror> recurse &&
+      recurse.withArguments()
+      ? argumentsKey(source, target)
+      : null;
+  }
+
+  /**
    * The shared rules' refusal of two declared types at least one of which is given type arguments,
    * or null for a pair the rules convert and for one given none. A class of the pair below names
    * both classes raw, so it converts such a pair whatever arguments it is given: the rules decide
@@ -8502,6 +8663,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
    * chain's refusal alone: the pair is not planned again under no chain's words.
    */
   private final Set<TypePair> refusedChainPairs = new HashSet<>();
+
+  /** The chain field being read, as {@code Carrier#FIELD}, while its words are read, or null. */
+  private String registering;
+
+  /**
+   * The chain fields, as {@code Carrier#FIELD}, refused while their words were read. A pair another
+   * chain reaches in such a field's lane has no words to plan it by, and is refused by that field's
+   * refusal alone.
+   */
+  private final Set<String> refusedLanes = new HashSet<>();
 
   /**
    * The verdict on the chain {@code label}, as {@code parsed} reads it: for a plain {@code map},
@@ -10508,7 +10679,16 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
       final var targetOwn = asReachedThrough(target, tf);
       var sourceRead = sf.type();
       var targetRead = tf.type();
-      if (ownConversions.contains(sf.name())) {
+      if (arguments != null && !ownConversions.contains(sf.name())) {
+        // A pair given type arguments that differ reads each property with its side's arguments
+        // put in, as the runtime reads it; the generated class reaches it raw and casts the read.
+        final var sides = argumentTypes.get(arguments);
+        sourceRead = rules.withArguments(sf.type(), sides.get(0));
+        targetRead = rules.withArguments(tf.type(), sides.get(1));
+        pairedSource.set(i, new Field(sf.name(), sourceRead));
+        pairedTarget.set(pairedTarget.indexOf(tf), new Field(tf.name(), targetRead));
+        rawAccess = true;
+      } else if (ownConversions.contains(sf.name())) {
         // A conversion of the pair's own takes each side as it is, so neither is read as the
         // other's type: each is held as the generated class reaches it.
         sourceRead = lifted.contains(sf.name()) ? withVariablesErased(sf.type()) : heldAs(sf.type());

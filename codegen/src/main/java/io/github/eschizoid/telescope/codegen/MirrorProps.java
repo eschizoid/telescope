@@ -189,6 +189,24 @@ final class MirrorProps implements PropertySystem<TypeMirror> {
   }
 
   @Override
+  public boolean mapsEach(final TypeMirror t, final TypeMirror into) {
+    final var owner = elementOf(types.erasure(t));
+    final var made = elementOf(types.erasure(into));
+    if (owner == null || made == null) return false;
+    for (final var method : ElementFilter.methodsIn(elements.getAllMembers(owner))) {
+      if (
+        method.getSimpleName().contentEquals("map") &&
+        method.getModifiers().contains(Modifier.PUBLIC) &&
+        !method.getModifiers().contains(Modifier.STATIC) &&
+        method.getParameters().size() == 1 &&
+        types.erasure(method.getParameters().getFirst().asType()).toString().equals("java.util.function.Function") &&
+        types.isAssignable(types.erasure(method.getReturnType()), types.erasure(made.asType()))
+      ) return true;
+    }
+    return false;
+  }
+
+  @Override
   public boolean isSealedInterfaceType(final TypeMirror t) {
     final var element = elementOf(types.erasure(t));
     return element != null && element.getKind().isInterface() && element.getModifiers().contains(Modifier.SEALED);

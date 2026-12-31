@@ -343,6 +343,24 @@ A mapper that makes a whole container or a generic class of your own, as a `Mapp
 `List`, which says nothing of what the list holds, so it is refused; call it in a lambda,
 `from(c -> LINES.map(c.item()))`, and Java checks what it gives against the property.
 
+A page of your own holds orders on one side and receipts on the other. It maps as a list does: each order by its names
+with no word, or through the mapper named after its step, and the rest of the page by name.
+
+<!-- prettier-ignore -->
+```java
+record Page<T>(List<T> items, int number, long total) {}
+
+record OrderSearch(String query, Page<Order> results) {}
+
+record ReceiptSearch(String query, Page<Receipt> results) {}
+
+Mapper<OrderSearch, ReceiptSearch> SEARCH = map(OrderSearch.class).to(ReceiptSearch.class)
+    .set(ReceiptSearch::results).from(OrderSearch::results, OrderMappers.RECEIPT);
+```
+
+A page on its own is plain Java: give `Page` a `map(Function)` and write `page.map(OrderMappers.RECEIPT)`, since a
+mapper is a `Function`.
+
 No form takes two steps before a mapper, as `from(Order::getCustomer, Customer::getAddress, ADDRESS)`: write a lambda,
 `from(o -> ADDRESS.map(o.getCustomer().getAddress()))`, or a method that the word names.
 

@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
@@ -106,6 +107,21 @@ public final class ReflectionProps implements PropertySystem<Type> {
       }
     }
     return null;
+  }
+
+  @Override
+  public boolean mapsEach(final Type t, final Type into) {
+    if (!(rawType(t) instanceof Class<?> c) || !(rawType(into) instanceof Class<?> made)) return false;
+    for (final var method : c.getMethods()) {
+      if (
+        method.getName().equals("map") &&
+        !Modifier.isStatic(method.getModifiers()) &&
+        method.getParameterCount() == 1 &&
+        method.getParameterTypes()[0] == Function.class &&
+        made.isAssignableFrom(method.getReturnType())
+      ) return true;
+    }
+    return false;
   }
 
   @Override

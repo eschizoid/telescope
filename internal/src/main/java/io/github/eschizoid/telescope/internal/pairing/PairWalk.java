@@ -579,7 +579,10 @@ public final class PairWalk<T> {
       return new Key(props.typeName(source), props.typeName(target));
     }
 
-    /** Walks a pair of records or beans, by class. */
+    /**
+     * Walks a pair of records or beans, by class, or, for two generic classes given type arguments
+     * that differ, by the two types, whose properties are read with the arguments put in.
+     */
     void pair(final T source, final T target) {
       final var key = key(source, target);
       if (visited.containsKey(key)) return;
@@ -590,23 +593,25 @@ public final class PairWalk<T> {
       vias.add(reaching);
       reaching = null;
       try {
-        final var sourceProperties = props.properties(source);
-        final var targetProperties = props.properties(target);
-        final var rows = rowsAt(key, source, target);
+        final var sourceClass = props.rawType(source);
+        final var targetClass = props.rawType(target);
+        final var sourceProperties = props.properties(sourceClass);
+        final var targetProperties = props.properties(targetClass);
+        final var rows = rowsAt(key, sourceClass, targetClass);
         Set<String> claimed = Set.of();
         Set<String> read = Set.of();
         if (rows != null) {
           claimed = new HashSet<>();
           read = new HashSet<>();
           for (final var row : rows) {
-            if (row.kind() == RowKind.DROP) read.add(propertyName(row.sourceAccessor(), source));
-            if (row.kind() == RowKind.KEEP) claimed.add(propertyName(row.targetAccessor(), target));
+            if (row.kind() == RowKind.DROP) read.add(propertyName(row.sourceAccessor(), sourceClass));
+            if (row.kind() == RowKind.KEEP) claimed.add(propertyName(row.targetAccessor(), targetClass));
             if (row.kind() != RowKind.PASS_THROUGH && row.kind() != RowKind.CONVERTING) continue;
-            final var sourceName = propertyName(row.sourceAccessor(), source);
-            final var targetName = propertyName(row.targetAccessor(), target);
+            final var sourceName = propertyName(row.sourceAccessor(), sourceClass);
+            final var targetName = propertyName(row.targetAccessor(), targetClass);
             claimed.add(targetName);
             read.add(sourceName);
-            decisions.fills(source, target, sourceName, targetName);
+            decisions.fills(sourceClass, targetClass, sourceName, targetName);
             if (row.kind() == RowKind.PASS_THROUGH) {
               property(source, named(sourceProperties, sourceName), target, named(targetProperties, targetName));
             }
@@ -614,15 +619,15 @@ public final class PairWalk<T> {
         }
         final var byName = new HashSet<>(
           PairingRules.matchFields(names(sourceProperties), names(targetProperties), read, claimed, name ->
-            decisions.leftAlone(source, target, name)
+            decisions.leftAlone(sourceClass, targetClass, name)
           ).matched()
         );
         for (final var targetProperty : targetProperties) {
           final var name = targetProperty.name();
           if (!byName.contains(name)) continue;
-          decisions.fills(source, target, name, name);
+          decisions.fills(sourceClass, targetClass, name, name);
           final var sourceProperty = named(sourceProperties, name);
-          if (decisions.refers(source, target, sourceProperty, targetProperty, vias.getLast())) continue;
+          if (decisions.refers(sourceClass, targetClass, sourceProperty, targetProperty, vias.getLast())) continue;
           property(source, sourceProperty, target, targetProperty);
         }
       } finally {
@@ -659,7 +664,7 @@ public final class PairWalk<T> {
       final Property<T> targetProperty
     ) {
       if (sourceProperty == null || targetProperty == null) return;
-      final var paired = rules.pairedTypes(
+      final var asMembers = rules.pairedTypes(
         sourceProperty.member(),
         targetProperty.member(),
         sourceProperty.declared(),
@@ -667,6 +672,12 @@ public final class PairWalk<T> {
         source,
         target
       );
+      // A pair of generic classes given type arguments that differ reads each property with the
+      // arguments put in.
+      final var paired =
+        props.typeArguments(source).isEmpty() && props.typeArguments(target).isEmpty()
+          ? asMembers
+          : rules.withArguments(asMembers, source, target);
       final var before = reaching;
       final var beforeSite = site;
       final var beforeEntry = entry;
@@ -685,6 +696,10 @@ public final class PairWalk<T> {
     /** Follows the shared decision for one pair of types to the pairs it leads to. */
     private void types(final T source, final T target, final String componentName) {
       switch (rules.decidePair(source, target, componentName)) {
+        // Two generic classes given type arguments that differ are walked with them, apart from
+        // every other pair of the two classes, and no mapper of the two classes, which names no
+        // arguments, converts them.
+        case PairDecision.RecursePair<T> recurse when recurse.withArguments() -> pair(source, target);
         case PairDecision.RecursePair<T> __ -> {
           final var sourceClass = props.rawType(source);
           final var targetClass = props.rawType(target);

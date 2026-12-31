@@ -373,6 +373,45 @@ class ChainMistakesTest {
   }
 
   @Test
+  @DisplayName("a page that does not say what it holds and a property nothing fills are two errors")
+  void unknownPageAndUnfilled() {
+    final var said = said(
+      "Mapper<A, B> X = map(A.class).to(B.class);",
+      """
+      record Order(String sku) {}
+      record OrderView(String sku) {}
+      record Page<T>(java.util.List<T> items, int number) {}
+      record A(Page<?> results) {}
+      record B(Page<OrderView> results, String gift) {}
+      """
+    );
+    reports(
+      said,
+      "X = map",
+      """
+      M.X cannot fill results: A.results is a Page<?> that does not say what it holds
+
+        FIELD    TYPE             COMES FROM
+        results  Page<OrderView>  A.results, a Page<?>
+
+        WRITE  Page<…> results
+               in A, with the class its items are""",
+      "X = map",
+      """
+      M.X cannot fill gift: A has no gift
+
+        FIELD  TYPE    COMES FROM
+        gift   String  nothing: A has no gift
+
+        WRITE  .set(B::gift).from(…)
+               the property of A that holds it
+        OR     .set(B::gift).to(null)
+               left empty on purpose"""
+    );
+    assertEquals(said.errors().getFirst().message(), thrown(said, "X"));
+  }
+
+  @Test
   @DisplayName("what lies below a pair whose types nothing converts is not called unfilled")
   void belowUnconverted() {
     final var said = said(

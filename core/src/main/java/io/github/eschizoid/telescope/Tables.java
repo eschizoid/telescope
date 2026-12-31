@@ -141,6 +141,7 @@ final class Tables {
       comes.mapper() +
       orElse(comes) +
       note(comes);
+      case INSIDE -> place(comes) + ", " + comes.note() + " by " + comes.mapper() + orElse(comes);
       case EACH -> place(comes) +
       ", each one by " +
       comes.mapper() +
@@ -338,7 +339,7 @@ final class Tables {
             ? place + ", then by a lambda"
             : place + ", " + comes.note() + " " + String.join(", then ", comes.steps());
       case MAPPED -> (place == null ? "the whole " + comes.source() : place) + ", by " + comes.mapper();
-      case EACH -> (place == null ? "" : place + ", ") + "by " + comes.mapper();
+      case EACH, INSIDE -> (place == null ? "" : place + ", ") + "by " + comes.mapper();
       case CONSTANT -> "";
       default -> place != null ? place : "";
     };

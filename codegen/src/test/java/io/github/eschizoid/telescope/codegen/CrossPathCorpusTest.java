@@ -2600,11 +2600,16 @@ class CrossPathCorpusTest {
     )
   );
 
+  /** What a cell converting a page of two orders into a page of their views owes. */
+  private static final String PAGE_OF_VIEWS =
+    "#0(b=#1(items=[#2(sku=\"a\", quantity=2), #3(sku=\"b\", quantity=3)], number=1, total=9))";
+
   /**
    * Generic records and beans given type arguments, in a field, in containers and below another
-   * record, in the shape of {@link SealedCell}. Each pair converts as its raw classes, with the
-   * target's type variables read as the source's in the same position, where both sides give the
-   * same arguments.
+   * record, in the shape of {@link SealedCell}. A pair whose sides give the same arguments converts
+   * as its raw classes, with the target's type variables read as the source's in the same position;
+   * one whose arguments differ converts property by property, each read with its side's arguments
+   * put in.
    */
   static final List<SealedCell> GENERIC_RECORD_CELLS = List.of(
     new SealedCell("a generic record field passing its variable across", "#0(b=#1(v=3))"),
@@ -2632,7 +2637,50 @@ class CrossPathCorpusTest {
       "#0(b=#1(s=\"x\"))"
     ),
     new SealedCell("generic bean fields passing their variable to a superclass's property", "#0(b=#1(item=3))"),
-    new SealedCell("a generic bean field passing its variable across", "#0(b=#1(v=3))")
+    new SealedCell("a generic bean field passing its variable across", "#0(b=#1(v=3))"),
+    new SealedCell("a generic record field given a generic record pair as its argument", "#0(b=#1(v=#2(v=3)))"),
+    new SealedCell("a generic record passing its variable into a record declaring none", "#0(b=#1(v=3))"),
+    new SealedCell(
+      "a record declaring no variables against a generic record passing its variable across",
+      "#0(b=#1(v=3))"
+    ),
+    new SealedCell(
+      "generic beans passing their variable to a superclass's property, given different type arguments",
+      "#0(b=#1(item=\"3\"))"
+    ),
+    new SealedCell(
+      "generic record fields passing their variable across, given different type arguments",
+      "#0(b=#1(v=\"3\"))"
+    ),
+    new SealedCell(
+      "a generic record field given other type arguments, its list holding records the other side's leaves a" +
+        " property out of",
+      PAGE_OF_VIEWS
+    ),
+    new SealedCell("a generic record field given other type arguments against another generic record", PAGE_OF_VIEWS),
+    new SealedCell(
+      "generic records given other type arguments in a List, an Optional and a Map value",
+      "#0(bs=[#1(items=[#2(sku=\"a\", quantity=2), #3(sku=\"b\", quantity=3)], number=1, total=9)], o=of #4(items=[#5(sku=\"a\", quantity=2), #6(sku=\"b\", quantity=3)], number=1, total=9)," +
+        " m={k=#7(items=[#8(sku=\"a\", quantity=2), #9(sku=\"b\", quantity=3)], number=1, total=9)})"
+    ),
+    new SealedCell(
+      "a generic record given another generic record given other type arguments, its variable two records deep",
+      "#0(e=#1(content=#2(items=[#3(sku=\"a\", quantity=2), #4(sku=\"b\", quantity=3)], number=1, total=9), tag=\"x\"))"
+    ),
+    new SealedCell(
+      "a generic record field given a wildcard bounded above against one given other type arguments",
+      PAGE_OF_VIEWS
+    ),
+    new SealedCell(
+      "a generic record field given other type arguments, its values converted through a mapper a from names",
+      "#0(b=#1(items=[#2(sku=\"A\", quantity=2), #3(sku=\"B\", quantity=3)], number=1, total=9))"
+    ),
+    new SealedCell(
+      "a generic record field given other type arguments, a mapper a from names converting only the values the" +
+        " arguments type",
+      "#0(b=#1(items=[#2(sku=\"A\", quantity=2)], best=#3(sku=\"b\", quantity=3), box=#4(in=#5(sku=\"c\"," +
+        " quantity=4))))"
+    )
   );
 
   /**
@@ -2645,15 +2693,13 @@ class CrossPathCorpusTest {
     new SealedRefusal("a case whose type argument is not the field's"),
     new SealedRefusal("sealed fields given different type arguments"),
     new SealedRefusal("paired cases giving the interfaces their type arguments in another order"),
-    new SealedRefusal("a generic record field given a generic record pair as its argument"),
-    new SealedRefusal("generic record fields passing their variable across, given different type arguments"),
+    new SealedRefusal("a generic record field used raw against one given other type arguments"),
+    new SealedRefusal("a generic record field given a wildcard against one given other type arguments"),
     new SealedRefusal(
-      "generic beans passing their variable to a superclass's property, given different type arguments"
+      "a generic record field given other type arguments, through a mapper a from names of a class it does not hold"
     ),
     new SealedRefusal("a generic record whose component the other fills with its variable"),
     new SealedRefusal("generic beans whose property two different generic superclasses declare"),
-    new SealedRefusal("a generic record passing its variable into a record declaring none"),
-    new SealedRefusal("a record declaring no variables against a generic record passing its variable across"),
     new SealedRefusal("a generic record whose variables the other declares in the other order"),
     new SealedRefusal("a generic record whose components hold the other's variables swapped"),
     new SealedRefusal("generic records bounding their variable differently"),

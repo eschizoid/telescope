@@ -583,6 +583,11 @@ public final class ChainRules<T> {
           final var other = declaredBy.apply(s, t);
           if (other == null || other.isEmpty()) return false;
           if (!refusedPairs.add(key(s, t))) return true;
+          final var inside = insideOtherMapper(field, around, s, t, other, claimedBy(rows, target));
+          if (inside != null) {
+            otherRefusals.add(inside);
+            return true;
+          }
           otherRefusals.add(
             otherMapperRefusal(
               field,
@@ -1171,6 +1176,70 @@ public final class ChainRules<T> {
   }
 
   /**
+   * The refusal of the pair of {@code s} and {@code t} met inside two generic objects given type
+   * arguments that differ, which {@code other} maps too, or null where the walk reached it through
+   * no such objects: the property of the chain's own pair holding them, of those no word in {@code
+   * claimed} fills, names the mapper after its step, and a pair held deeper than that property, or
+   * in a container, has no line to write.
+   */
+  private String insideOtherMapper(
+    final String field,
+    final List<PairWalk.Pair<T>> around,
+    final T s,
+    final T t,
+    final List<Declared> other,
+    final Set<String> claimed
+  ) {
+    PairWalk.Pair<T> outer = null;
+    for (final var pair : around) {
+      if (!props.typeArguments(pair.source()).isEmpty() || !props.typeArguments(pair.target()).isEmpty()) outer = pair;
+    }
+    if (outer == null) return null;
+    final var root = around.getLast();
+    final var rootSource = props.rawType(root.source());
+    final var rootTarget = props.rawType(root.target());
+    String property = null;
+    if (around.indexOf(outer) == around.size() - 2) {
+      for (final var read : props.properties(rootSource)) {
+        final var written = propertyOf(rootTarget, read.name());
+        if (
+          written != null &&
+          !claimed.contains(written.name()) &&
+          props.sameType(read.member(), outer.source()) &&
+          props.sameType(written.member(), outer.target())
+        ) {
+          property = read.name();
+          break;
+        }
+      }
+    }
+    final var sourceOwner = props.simpleName(rootSource);
+    final var targetOwner = props.simpleName(rootTarget);
+    final var sourceAccessor =
+      property == null ? null : ChainWording.accessor(property, props.isRecordType(rootSource), false);
+    final var targetAccessor =
+      property == null ? null : ChainWording.accessor(property, props.isRecordType(rootTarget), false);
+    final Function<String, String> word =
+      property == null
+        ? null
+        : mapper -> naming(sourceOwner, targetOwner, sourceAccessor, targetAccessor, null, mapper);
+    return otherMappers(
+      field,
+      sourceOwner,
+      targetOwner,
+      property == null ? "?" : property,
+      props.simpleName(s),
+      props.simpleName(t),
+      property == null ? List.of() : pairSides(rootSource, rootTarget, property),
+      other,
+      word,
+      false,
+      false,
+      null
+    );
+  }
+
+  /**
    * The refusal of a property of one class on both sides, one value or the elements of two
    * containers, paired by name and so copied as it is, though another mapper of the chain's own
    * class maps that class to itself, or null: a mapper declared for a pair the chain converts is
@@ -1218,6 +1287,10 @@ public final class ChainRules<T> {
           writtenType = other.elementType();
         }
         if (!props.sameType(props.rawType(readType), props.rawType(writtenType))) continue;
+        // A generic class given other type arguments on each side, or given them on one side only,
+        // is not the same class held on both: no mapper of the class, which names no arguments, is
+        // meant for it.
+        if (differentArguments(readType, writtenType)) continue;
         final var held = props.rawType(readType);
         // Only a mapper the chain's own class declares, other than the chain, is one its writer
         // meant for the class; a mapper elsewhere leaves a copy what one expects.
@@ -1268,6 +1341,15 @@ public final class ChainRules<T> {
       }
     }
     return null;
+  }
+
+  /**
+   * Whether {@code read} and {@code written}, of one generic class that is no sealed interface, are
+   * given type arguments on at least one side and are not the same type.
+   */
+  private boolean differentArguments(final T read, final T written) {
+    if (props.isSealedType(props.rawType(read)) || props.sameType(read, written)) return false;
+    return !props.typeArguments(read).isEmpty() || !props.typeArguments(written).isEmpty();
   }
 
   /** Whether {@code from} and {@code to} are two different enums. */
@@ -2516,6 +2598,16 @@ public final class ChainRules<T> {
   }
 
   /**
+   * Whether a mapper of two generic classes, which names no type arguments, makes what {@code
+   * decision} converts: two classes converted as themselves, whatever arguments they are given. A
+   * pair given arguments that differ converts with them put in, which no such mapper says.
+   */
+  private static boolean vouchedBetween(final PairDecision<?> decision) {
+    if (decision instanceof PairDecision.RecursePair<?> recurse) return !recurse.withArguments();
+    return !(decision instanceof PairDecision.Incompatible<?>);
+  }
+
+  /**
    * The refusal of a mapper of {@code mapperSource} into {@code mapperTarget} converting a value of
    * {@code gives} into {@code place}, of {@code holds}, where the classes it names cannot vouch for
    * the type arguments {@code holds} gives, or null. A mapper names classes, so a generic class it
@@ -2559,7 +2651,7 @@ public final class ChainRules<T> {
       namesArguments(gives) &&
       rules.containerViewOf(gives) == null &&
       rules.containerViewOf(holds) == null &&
-      !(rules.decidePair(gives, holds, place) instanceof PairDecision.Incompatible<T>)
+      vouchedBetween(rules.decidePair(gives, holds, place))
     ) {
       return null;
     }
@@ -2726,6 +2818,67 @@ public final class ChainRules<T> {
       );
     }
     return null;
+  }
+
+  /**
+   * Whether a {@code from(step, MAPPER)} filling property {@code written} of {@code target} from
+   * {@code read} of {@code source} converts the values inside them, each value of what the mapper
+   * takes that has to become what it makes, at a place the type arguments type, through the mapper:
+   * the two properties are generic classes given type arguments that differ, and the mapper does
+   * not take the source property whole.
+   */
+  public boolean convertsInside(
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final T mapperSource
+  ) {
+    final var sent = propertyOf(source, read);
+    final var filled = propertyOf(target, written);
+    if (sent == null || filled == null || mapperSource == null) return false;
+    if (fits(props.boxed(sent.member()), props.boxed(mapperSource))) return false;
+    return rules.convertsWithArguments(sent.member(), filled.member());
+  }
+
+  /**
+   * The refusal of {@code word}, a {@code from(step, MAPPER)} that {@link #convertsInside}, where
+   * no place inside the two properties has a value of what the mapper takes becoming what it makes,
+   * in the words a container's each is refused in; null where one has.
+   */
+  public String insideRefusal(
+    final String field,
+    final String word,
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final T mapperSource,
+    final T mapperTarget
+  ) {
+    final var sent = propertyOf(source, read);
+    final var filled = propertyOf(target, written);
+    if (rules.holdsInside(sent.member(), filled.member(), mapperSource, mapperTarget, false)) return null;
+    if (!rules.holdsInside(sent.member(), filled.member(), mapperSource, mapperTarget, true)) {
+      return ChainWording.eachMisfit(
+        field,
+        word,
+        props.simpleName(source),
+        read,
+        shown(sent.member()),
+        "takes",
+        props.simpleName(mapperSource)
+      );
+    }
+    return ChainWording.eachMisfit(
+      field,
+      word,
+      props.simpleName(target),
+      written,
+      shown(filled.member()),
+      "makes",
+      props.simpleName(mapperTarget)
+    );
   }
 
   /**
