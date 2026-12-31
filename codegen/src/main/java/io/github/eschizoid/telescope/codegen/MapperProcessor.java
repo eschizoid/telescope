@@ -24,6 +24,7 @@ import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedProperties;
 import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
 import io.github.eschizoid.telescope.internal.pairing.KeptNames;
+import io.github.eschizoid.telescope.internal.pairing.KindRules;
 import io.github.eschizoid.telescope.internal.pairing.Ordering;
 import io.github.eschizoid.telescope.internal.pairing.PairDecision;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
@@ -8380,10 +8381,39 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var seen = new HashSet<String>();
     for (final var whole : mapAll.wholeFrom()) {
       reads = reads.and(chainReads(label, whole.field(), whole.narrowed(), parsed.source(), rows, props, seen));
+      reads = takers(reads, label, whole, props);
     }
     return new ReadsAll<>(props)
       .check(label, parsed.source().asType(), parsed.target().asType(), reads, mapAll.excepted(), true)
       .into(label, parsed.source().getQualifiedName().toString(), parsed.target().getQualifiedName().toString());
+  }
+
+  /**
+   * {@code reads}, with the mapper {@code whole} names taking each case of the case of the source
+   * it is handed, as a word of the chain {@code label} names it, so a refusal of a property of such
+   * a case nothing reads offers a word in that mapper.
+   */
+  private ReadsAll.Reads<TypeMirror> takers(
+    final ReadsAll.Reads<TypeMirror> reads,
+    final String label,
+    final ChainReader.Handed whole,
+    final MirrorProps props
+  ) {
+    if (
+      whole.narrowed() == null ||
+      !(whole.field().asType() instanceof DeclaredType mapperType) ||
+      mapperType.getTypeArguments().size() != 2
+    ) return reads;
+    final var owner = whole.field().getEnclosingElement();
+    final var name = label.startsWith(owner.getSimpleName() + ".")
+      ? whole.field().getSimpleName().toString()
+      : owner.getSimpleName() + "." + whole.field().getSimpleName();
+    final var made = props.simpleName(props.rawType(mapperType.getTypeArguments().get(1)));
+    var taking = reads;
+    for (final var each : new KindRules<>(props).cases(whole.narrowed())) {
+      taking = taking.taking(new ReadsAll.Taker(props.typeName(each), name, made));
+    }
+    return taking;
   }
 
   /**
@@ -8433,9 +8463,7 @@ public final class MapperProcessor extends AbstractTelescopeProcessor {
     final var reads = chainReads(label, field, source, rows, props, seen);
     if (narrowed == null) return reads;
     final var types = processingEnv.getTypeUtils();
-    return reads.under(
-      new ReadsAll.Hop<>(types.erasure(narrowed), "[" + types.asElement(narrowed).getSimpleName() + "]")
-    );
+    return reads.under(new ReadsAll<>(props).caseOf(types.erasure(narrowed)));
   }
 
   /**

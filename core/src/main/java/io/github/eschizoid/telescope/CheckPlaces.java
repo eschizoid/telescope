@@ -428,6 +428,16 @@ final class CheckPlaces {
       final var checks = Checks.current();
       final var mark = checks.count();
       final var function = placed.function();
+      // The mapper of the source's case checks it, its places recorded below the property.
+      if (function instanceof ChainWord.Kinds kinds) {
+        try {
+          final var made = value == null ? null : through(kinds.takerOf(value)).apply(value);
+          if (made == REFUSED) return REFUSED;
+          return made != null || kinds.orElse() == null ? made : kinds.orElse().get();
+        } catch (final RuntimeException failure) {
+          return recorded(checks, failure, mark, property);
+        }
+      }
       if (function instanceof ChainWord.Whole whole) {
         try {
           final var made = value == null ? null : through(whole.mapper()).apply(value);

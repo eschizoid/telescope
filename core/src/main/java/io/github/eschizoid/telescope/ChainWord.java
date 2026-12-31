@@ -10,6 +10,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.lang.reflect.Type;
 import java.time.DateTimeException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -69,6 +70,12 @@ sealed interface ChainWord {
     Mapper<?, ?> mapper,
     Default orElse
   ) implements ChainWord {}
+
+  /**
+   * {@code set(target).from(first, second, more...)}, with its {@code orElse} or null: the source,
+   * a sealed type, goes to the one of {@code mappers} that takes its case.
+   */
+  record ByKind(Accessor<?, ?> target, List<Mapper<?, ?>> mappers, Default orElse) implements ChainWord {}
 
   /**
    * {@code set(target).from(step, updater)} of an {@code apply} chain, with its {@code orElse} or
@@ -162,6 +169,72 @@ sealed interface ChainWord {
     @Override
     public Object apply(final Object source) {
       final var made = source == null ? null : mapper.map(source);
+      return made != null || orElse == null ? made : orElse.get();
+    }
+  }
+
+  /**
+   * The function a {@code from(first, second, more...)} stands for: what the one of {@code mappers}
+   * taking the class of the source makes of it, or what {@code orElse} gives where that is null.
+   * Which one takes a class is worked out once per class. A class none takes, a case the source
+   * gained after the mapper was checked, is refused in {@code unknown}'s words. It is never
+   * serialized: a function of a chain is {@code Serializable} for what a method reference says of
+   * itself, and this is no method reference.
+   */
+  @SuppressWarnings("serial")
+  static final class Kinds implements MapChain.FromSource<Object, Object> {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    private final List<Mapper<Object, Object>> mappers;
+    private final Supplier<?> orElse;
+    private final transient Function<Class<?>, String> unknown;
+    private final transient ClassValue<Mapper<Object, Object>> taker = new ClassValue<>() {
+      @Override
+      protected Mapper<Object, Object> computeValue(final Class<?> type) {
+        for (final var mapper : mappers) if (mapper.sourceClass().isAssignableFrom(type)) return mapper;
+        return null;
+      }
+    };
+
+    Kinds(
+      final List<Mapper<Object, Object>> mappers,
+      final Supplier<?> orElse,
+      final Function<Class<?>, String> unknown
+    ) {
+      this.mappers = List.copyOf(mappers);
+      this.orElse = orElse;
+      this.unknown = unknown;
+    }
+
+    /** The mappers, in the order the word names them. */
+    List<Mapper<Object, Object>> mappers() {
+      return mappers;
+    }
+
+    /** What fills the property where the mapper gives null, or null. */
+    Supplier<?> orElse() {
+      return orElse;
+    }
+
+    /** These kinds, each mapper replaced by what {@code each} makes of it. */
+    Kinds with(final Function<Mapper<Object, Object>, Mapper<Object, Object>> each) {
+      final var replaced = new ArrayList<Mapper<Object, Object>>(mappers.size());
+      for (final var mapper : mappers) replaced.add(each.apply(mapper));
+      return new Kinds(replaced, orElse, unknown);
+    }
+
+    /** The mapper taking {@code value}'s class; refused where none takes it. */
+    Mapper<Object, Object> takerOf(final Object value) {
+      final var found = taker.get(value.getClass());
+      if (found == null) throw new IllegalStateException(unknown.apply(value.getClass()));
+      return found;
+    }
+
+    @Override
+    public Object apply(final Object source) {
+      final var made = source == null ? null : takerOf(source).map(source);
       return made != null || orElse == null ? made : orElse.get();
     }
   }

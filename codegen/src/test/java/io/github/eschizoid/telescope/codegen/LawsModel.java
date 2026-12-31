@@ -78,7 +78,7 @@ final class LawsModel {
   }
 
   /** A word of a {@code map} chain at the root pair. */
-  sealed interface Word permits Rename, Step, Path, Fixed, Using, Lambda, Named, Each {
+  sealed interface Word permits Rename, Step, Path, Fixed, Using, Lambda, Named, Each, Kinds {
     /** The target property the word fills. */
     String target();
   }
@@ -112,6 +112,18 @@ final class LawsModel {
    * the source property has another name: the same each, its source renamed.
    */
   record Each(String target, String source, String mapper) implements Word {}
+
+  /**
+   * {@code set(T::target).from(S::source, KIND)}, where {@code KIND} maps the sealed {@code Ki},
+   * whose cases are {@code KiA} and {@code KiB}, into {@code KiH}, whose {@code v} it fills by
+   * {@code from(KI_A, KI_B)}: each case into its own case of the sealed {@code KiV} by name.
+   */
+  record Kinds(String target, String source) implements Word {}
+
+  /** The case of {@code KiV} the case {@code from} of {@code Ki} goes to. */
+  static String kindOf(final String from) {
+    return from + "V";
+  }
 
   /**
    * A mapper of {@code map(...).to(...)} held by a field of {@code M}, with no word: its pair maps
@@ -335,6 +347,10 @@ final class LawsModel {
       )
     );
     final var body = new StringBuilder("public interface " + mappers(m.pkg()) + " {\n");
+    if (m.words().stream().anyMatch(Kinds.class::isInstance)) {
+      kindSources(m.pkg(), files, m);
+      body.append(kindMappers(m));
+    }
     for (final var inner : m.inners()) {
       body
         .append("  Mapper<")
@@ -386,7 +402,46 @@ final class LawsModel {
       case Each e -> e.source().equals(e.target())
         ? ".each(" + ref(t, e.target()) + ", " + e.mapper() + ")"
         : set + ".from(" + ref(s, e.source()) + ", " + e.mapper() + ")";
+      case Kinds k -> set + ".from(" + ref(s, k.source()) + ", KIND)";
     };
+  }
+
+  /**
+   * The mappers of a {@link Kinds} word: one for each case of {@code Ki}, and {@code KIND} handing
+   * each case to its own.
+   */
+  private static String kindMappers(final MapModel m) {
+    final var holder = m.cls("KiH");
+    return (
+      "  Mapper<KiA, KiAV> KI_A = map(KiA.class).to(KiAV.class);\n" +
+      "  Mapper<KiB, KiBV> KI_B = map(KiB.class).to(KiBV.class);\n" +
+      "  Mapper<Ki, KiH> KIND = map(Ki.class).to(KiH.class).set(" +
+      ref(holder, "v") +
+      ").from(KI_A, KI_B);\n"
+    );
+  }
+
+  /**
+   * {@code files} with the sealed interfaces of a {@link Kinds} word, and each of its cases
+   * declared as one of them.
+   */
+  private static void kindSources(final String pkg, final List<JavaFileObject> files, final MapModel m) {
+    files.add(file(pkg, "Ki", "public sealed interface Ki permits KiA, KiB {}\n"));
+    files.add(file(pkg, "KiV", "public sealed interface KiV permits KiAV, KiBV {}\n"));
+    for (final var each : List.of("KiA", "KiB", "KiAV", "KiBV")) {
+      final var cls = m.cls(each);
+      files.removeIf(f -> f.getName().endsWith("/" + each + ".java"));
+      final var text = classSource(cls);
+      final var head = text.indexOf(" {\n");
+      final var iface = each.endsWith("V") ? "KiV" : "Ki";
+      final var declared = cls.record()
+        ? text.substring(0, head) + " implements " + iface + text.substring(head)
+        : text.replaceFirst(
+            "public class " + each + " \\{",
+            "public final class " + each + " implements " + iface + " {"
+          );
+      files.add(file(pkg, each, declared));
+    }
   }
 
   private static String orElse(final String literal) {

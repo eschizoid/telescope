@@ -2759,8 +2759,22 @@ public final class ChainWording {
     final List<String> unread,
     final List<String> accessors
   ) {
+    return unreadByAll(field, source, unread, accessors, List.of());
+  }
+
+  /**
+   * As {@link #unreadByAll(String, String, List, List)}, offering after the {@code ignoring} each
+   * of {@code inMappers}, a word to write in the mapper a case goes to, with where it goes.
+   */
+  public static String unreadByAll(
+    final String field,
+    final String source,
+    final List<String> unread,
+    final List<String> accessors,
+    final List<List<String>> inMappers
+  ) {
     final var names = new ArrayList<String>(unread.size());
-    for (final var place : unread) names.add(place.substring(place.lastIndexOf('.') + 1));
+    for (final var place : unread) names.add(unreadName(place));
     // Two places of one name are each named by their path.
     if (new HashSet<>(names).size() < names.size()) {
       names.clear();
@@ -2769,8 +2783,36 @@ public final class ChainWording {
     final var layout = RefusalLayout.of(
       field + " does not use " + listed(names) + ": mapStrict(...) uses everything of " + source
     );
-    for (var i = 0; i < unread.size(); i++) layout.side(i == 0 ? "NOT USED" : "", unread.get(i));
-    return layout.write("." + excepts(accessors), "not used, on purpose").text();
+    for (var i = 0; i < unread.size(); i++) layout.side(i == 0 ? "NOT USED" : "", shownPlace(unread.get(i)));
+    layout.write("." + excepts(accessors), "not used, on purpose");
+    for (final var line : inMappers) layout.write(line.get(0), line.get(1));
+    return layout.text();
+  }
+
+  /**
+   * The unread {@code place} as a developer names it: a property right below a case of the source
+   * by that case, as {@code PaymentFailed.gateway} for {@code OrderEvent[PaymentFailed].gateway};
+   * any other as it is.
+   */
+  private static String shownPlace(final String place) {
+    final var open = place.indexOf('[');
+    final var dot = place.lastIndexOf('.');
+    if (open < 0 || dot < 1 || place.charAt(dot - 1) != ']' || place.substring(0, open).contains(".")) return place;
+    // Only cases lie between the source and the property, each in brackets, its outer classes in
+    // them where two cases read alike.
+    if (place.substring(open, dot).replaceAll("\\[[^\\]]*\\]", "").contains(".")) return place;
+    return place.substring(place.lastIndexOf('[', dot) + 1, dot - 1) + place.substring(dot);
+  }
+
+  /**
+   * How a refusal's first line names the unread {@code place}: by its property, as {@code gateway},
+   * and the case it belongs to where it sits right below one, as {@code gateway of PaymentFailed}.
+   */
+  private static String unreadName(final String place) {
+    final var dot = place.lastIndexOf('.');
+    final var property = place.substring(dot + 1);
+    if (dot < 1 || place.charAt(dot - 1) != ']') return property;
+    return property + " of " + place.substring(place.lastIndexOf('[', dot) + 1, dot - 1);
   }
 
   /** {@code accessors} as {@code ignoring} calls, six to a call, the most one call takes. */

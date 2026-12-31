@@ -34,6 +34,34 @@ public final class ReadsAll<T> {
   public record Hop<T>(T owner, String property) {}
 
   /**
+   * The hop into the case {@code type} of a sealed type, whose place names the case by its full
+   * name, so two cases of one simple name in different classes are two places.
+   */
+  public Hop<T> caseOf(final T type) {
+    final var raw = props.rawType(type);
+    return new Hop<>(raw, "[" + props.typeName(raw) + "]");
+  }
+
+  /**
+   * How a place names the case {@code type} among {@code permitted}: by its simple name, or with
+   * its outer classes where another of them has the same simple name, as {@code H1.Cr}.
+   */
+  private String shownCase(final T type, final List<T> permitted) {
+    final var raw = props.rawType(type);
+    final var simple = props.simpleName(raw);
+    var alike = 0;
+    for (final var each : permitted) if (props.simpleName(props.rawType(each)).equals(simple)) alike++;
+    return alike < 2 ? simple : outerName(raw);
+  }
+
+  /** {@code raw}'s name with its outer classes and without its package, as {@code H1.Cr}. */
+  private String outerName(final T raw) {
+    final var pkg = props.packageName(raw);
+    final var full = props.sourceName(raw);
+    return pkg.isEmpty() || !full.startsWith(pkg + ".") ? full : full.substring(pkg.length() + 1);
+  }
+
+  /**
    * What the word {@code word}, as written, reads, as the properties it reads one through another
    * from the source: every hop but the last read through, the last read whole. A last hop whose
    * property is {@link #EVERY} reads every property of its owner at the place the hops before it
@@ -77,8 +105,20 @@ public final class ReadsAll<T> {
     Map<String, Set<String>> byName,
     Set<String> converted,
     List<String> notes,
-    List<String> blind
+    List<String> blind,
+    List<Taker> takers
   ) {
+    /** These reads, taking no case of a sealed source to a mapper. */
+    public Reads(
+      final List<Path<T>> paths,
+      final Map<String, Set<String>> byName,
+      final Set<String> converted,
+      final List<String> notes,
+      final List<String> blind
+    ) {
+      this(paths, byName, converted, notes, blind, List.of());
+    }
+
     /** These reads, handing the whole source to no method. */
     public Reads(
       final List<Path<T>> paths,
@@ -114,13 +154,23 @@ public final class ReadsAll<T> {
       notes.addAll(other.notes);
       final var blind = new LinkedHashSet<>(this.blind);
       blind.addAll(other.blind);
+      final var takers = new LinkedHashSet<>(this.takers);
+      takers.addAll(other.takers);
       return new Reads<>(
         List.copyOf(paths),
         Map.copyOf(byName),
         Set.copyOf(converted),
         List.copyOf(notes),
-        List.copyOf(blind)
+        List.copyOf(blind),
+        List.copyOf(takers)
       );
+    }
+
+    /** These reads, and {@code taker} taking a case of the source. */
+    public Reads<T> taking(final Taker taker) {
+      final var takers = new ArrayList<>(this.takers);
+      if (!takers.contains(taker)) takers.add(taker);
+      return new Reads<>(paths, byName, converted, notes, blind, List.copyOf(takers));
     }
 
     /**
@@ -135,7 +185,7 @@ public final class ReadsAll<T> {
         hops.addAll(path.hops());
         placed.add(new Path<>(List.copyOf(hops), path.word()));
       }
-      return new Reads<>(List.copyOf(placed), byName, converted, notes, blind);
+      return new Reads<>(List.copyOf(placed), byName, converted, notes, blind, takers);
     }
 
     /**
@@ -144,9 +194,17 @@ public final class ReadsAll<T> {
     public Reads<T> placedIn(final String suffix) {
       final var placed = new ArrayList<Path<T>>();
       for (final var path : paths) placed.add(new Path<>(path.hops(), path.word() + suffix));
-      return new Reads<>(List.copyOf(placed), byName, converted, notes, blind);
+      return new Reads<>(List.copyOf(placed), byName, converted, notes, blind, takers);
     }
   }
+
+  /**
+   * A mapper of a {@code from(FIRST, SECOND, ...)} taking the case {@code caseName} of a sealed
+   * source, by the full name a place keeps it by: the mapper {@code mapper}, as the word names it,
+   * which makes a {@code made}. A property of the case nothing reads may be read by a word in that
+   * mapper.
+   */
+  public record Taker(String caseName, String mapper, String made) {}
 
   /**
    * What a {@code mapStrict} check found: the refusal, or null, and the notes to print beside it.
@@ -187,7 +245,7 @@ public final class ReadsAll<T> {
     final boolean unread
   ) {
     final var walk = new Walk(reads, excepted);
-    walk.visit(source, "", null, props.simpleName(props.rawType(source)), true, new HashSet<>());
+    walk.visit(source, "", List.of(), props.simpleName(props.rawType(source)), true, new HashSet<>());
     final var notes = new ArrayList<>(reads.notes());
     for (final var note : walk.notes) notes.add(field + ": " + note);
     final var refusedExcept = new IgnoringRules<>(props).refusal(
@@ -201,6 +259,7 @@ public final class ReadsAll<T> {
     // A bean's getters come in no fixed order from reflection; both paths name what is unread
     // alike.
     walk.unread.sort((a, b) -> a[0].compareToIgnoreCase(b[0]));
+    walk.qualifyAlike();
     final var names = new ArrayList<String>();
     final var accessors = new LinkedHashSet<String>();
     for (final var each : walk.unread) {
@@ -208,7 +267,13 @@ public final class ReadsAll<T> {
       accessors.add(each[1]);
     }
     final var sourceName = props.simpleName(props.rawType(source));
-    final var refusal = ChainWording.unreadByAll(field, sourceName, names, List.copyOf(accessors));
+    final var refusal = ChainWording.unreadByAll(
+      field,
+      sourceName,
+      names,
+      List.copyOf(accessors),
+      inTakers(walk.unread, reads.takers())
+    );
     return new Verdict(
       reads.blind().isEmpty()
         ? refusal
@@ -220,6 +285,34 @@ public final class ReadsAll<T> {
   }
 
   /**
+   * The words that read each of {@code unread}, a place as shown, its reader and its place as kept,
+   * that sits right below a case a mapper of {@code takers} takes, in that mapper: each a line and
+   * where it goes.
+   */
+  private static List<List<String>> inTakers(final List<String[]> unread, final List<Taker> takers) {
+    final var lines = new ArrayList<List<String>>();
+    for (final var each : unread) {
+      final var place = each[0];
+      final var dot = place.lastIndexOf('.');
+      final var keyDot = each[2].lastIndexOf('.');
+      if (dot < 1 || place.charAt(dot - 1) != ']' || keyDot < 1 || each[2].charAt(keyDot - 1) != ']') continue;
+      final var caseName = place.substring(place.lastIndexOf('[', dot) + 1, dot - 1);
+      final var caseKey = each[2].substring(each[2].lastIndexOf('[', keyDot) + 1, keyDot - 1);
+      for (final var taker : takers) {
+        if (!taker.caseName().equals(caseKey)) continue;
+        final var reader = each[1].substring(each[1].indexOf("::") + 2);
+        lines.add(
+          List.of(
+            ".set(" + taker.made() + "::" + ChainWording.UNKNOWN + ").from(" + caseName + "::" + reader + ")",
+            "in " + taker.mapper() + ": the property that holds it"
+          )
+        );
+      }
+    }
+    return lines;
+  }
+
+  /**
    * The places of {@code source} its words and pairs, reading {@code reads}, leave unread, each as
    * {@code check} names it, as {@code Order.internalNote}, in the order it names them: with {@code
    * excepted} empty, every place read by no word, below a place read through; otherwise only those
@@ -228,7 +321,7 @@ public final class ReadsAll<T> {
   public List<String> unread(final T source, final Reads<T> reads, final List<IgnoringRules.Named<T>> excepted) {
     final var walk = new Walk(reads, excepted);
     walk.listExcepted = !excepted.isEmpty();
-    walk.visit(source, "", null, props.simpleName(props.rawType(source)), true, new HashSet<>());
+    walk.visit(source, "", List.of(), props.simpleName(props.rawType(source)), true, new HashSet<>());
     walk.unread.sort((a, b) -> a[0].compareToIgnoreCase(b[0]));
     final var names = new ArrayList<String>(walk.unread.size());
     for (final var each : walk.unread) names.add(each[0]);
@@ -247,6 +340,24 @@ public final class ReadsAll<T> {
     private final Reads<T> reads;
     private final List<IgnoringRules.Named<T>> excepted;
     private final List<String[]> unread = new ArrayList<>();
+    // The classes whose properties the walk asked about, by full name.
+    private final Map<String, T> walked = new LinkedHashMap<>();
+
+    /**
+     * Each unread place's reader written with its class's outer classes where another class the
+     * walk asked about has the same simple name, as {@code H2.Cr::x}, so the {@code ignoring} a
+     * refusal offers names the one class.
+     */
+    void qualifyAlike() {
+      final var bySimple = new HashMap<String, Integer>();
+      for (final var raw : walked.values()) bySimple.merge(props.simpleName(raw), 1, Integer::sum);
+      for (final var each : unread) {
+        final var raw = walked.get(each[3]);
+        if (raw == null || bySimple.getOrDefault(props.simpleName(raw), 0) < 2) continue;
+        each[1] = outerName(raw) + each[1].substring(each[1].indexOf("::"));
+      }
+    }
+
     private final Set<String> notes = new LinkedHashSet<>();
     // By owner#property: the class, how many places reach it, how many read it, and a word that
     // does.
@@ -305,15 +416,15 @@ public final class ReadsAll<T> {
 
     /**
      * Asks about each property of {@code type} at the place {@code key}, shown as {@code shown};
-     * {@code alias} is the same place where a read names no case of a sealed type above it, which
-     * counts for every case, or null; {@code byName} where a pair of one name converts the value at
-     * this place. {@code path} holds the classes walked by name above it, which a pair of one name
-     * is not followed into again.
+     * {@code aliases} are the same place as a read names it where it names none, or only some, of
+     * the cases of sealed types above it, which counts for every case it does not name; {@code
+     * byName} where a pair of one name converts the value at this place. {@code path} holds the
+     * classes walked by name above it, which a pair of one name is not followed into again.
      */
     void visit(
       final T type,
       final String key,
-      final String alias,
+      final List<String> aliases,
       final String shown,
       final boolean byName,
       final Set<String> path
@@ -326,13 +437,36 @@ public final class ReadsAll<T> {
         // walked once on a path, so a case holding the interface again is not followed into it.
         final var below = new HashSet<>(path);
         below.add(props.typeName(raw));
-        for (final var each : props.permittedSubclasses(raw)) {
-          final var name = "[" + props.simpleName(props.rawType(each)) + "]";
-          visit(each, join(key, name), alias == null ? key : join(alias, name), shown + name, byName, below);
+        final var permitted = props.permittedSubclasses(raw);
+        // A mapper reading every property of the sealed type reads every property of each case.
+        final var everyHere =
+          every.contains(props.typeName(raw) + "@" + key) ||
+          aliases.stream().anyMatch(alias -> every.contains(props.typeName(raw) + "@" + alias));
+        for (final var each : permitted) {
+          final var name = caseOf(each).property();
+          if (everyHere) every.add(props.typeName(props.rawType(each)) + "@" + join(key, name));
+          // The case's place is also the place above it with or without the case named, under each
+          // name that place goes by.
+          final var named = new LinkedHashSet<String>();
+          named.add(key);
+          for (final var alias : aliases) {
+            named.add(alias);
+            named.add(join(alias, name));
+          }
+          named.remove(join(key, name));
+          visit(
+            each,
+            join(key, name),
+            List.copyOf(named),
+            shown + "[" + shownCase(each, permitted) + "]",
+            byName,
+            below
+          );
         }
         return;
       }
       final var ownerName = props.typeName(raw);
+      walked.putIfAbsent(ownerName, raw);
       // An abstract class or an open interface may be any subclass, whose properties nothing here
       // names; the place says so once.
       if (props.isAbstractType(raw) && !props.isSealedInterfaceType(raw) && props.permittedSubclasses(raw).isEmpty()) {
@@ -344,7 +478,8 @@ public final class ReadsAll<T> {
       for (final var property : propertiesOf(raw)) {
         final var name = property.name();
         final var at = join(key, name);
-        final var also = alias == null ? null : join(alias, name);
+        final var also = new ArrayList<String>(aliases.size());
+        for (final var alias : aliases) also.add(join(alias, name));
         final var place = shown + "." + name;
         final var id = ownerName + "#" + name;
         owners.putIfAbsent(id, raw);
@@ -352,7 +487,8 @@ public final class ReadsAll<T> {
         count[0]++;
         final var member = resolved(property.member(), type, raw);
         final var held = held(member, place);
-        var kind = stronger(marks.get(at), also == null ? null : marks.get(also));
+        var kind = marks.get(at);
+        for (final var each : also) kind = stronger(kind, marks.get(each));
         var nextByName = false;
         if (named.contains(name)) {
           nextByName = held.stream().anyMatch(each -> reads.converted().contains(props.typeName(props.rawType(each))));
@@ -360,20 +496,19 @@ public final class ReadsAll<T> {
           readBy.putIfAbsent(id, PAIR_OF_ONE_NAME);
         }
         final var everyHere =
-          every.contains(ownerName + "@" + key) || (alias != null && every.contains(ownerName + "@" + alias));
+          every.contains(ownerName + "@" + key) ||
+          aliases.stream().anyMatch(alias -> every.contains(ownerName + "@" + alias));
         if (kind == null && (all || everyHere)) kind = Kind.WHOLE;
-        final var comparedHere = compared.contains(at) || (also != null && compared.contains(also));
+        final var comparedHere = compared.contains(at) || also.stream().anyMatch(compared::contains);
         // A map whose keys are read and whose values are only compared reads through its keys'
         // place alone.
-        final var onlyKeysBelow = kind == Kind.THROUGH && !valuesBelow(at) && (also == null || !valuesBelow(also));
+        final var onlyKeysBelow =
+          kind == Kind.THROUGH && !valuesBelow(at) && also.stream().noneMatch(this::valuesBelow);
         if (comparedHere && (kind == null || onlyKeysBelow)) {
           // Only compared: the property is read, and what its value holds is noted once, unless
           // ignoring names every property of it.
           count[1]++;
-          readBy.putIfAbsent(
-            id,
-            words.getOrDefault(at, also == null ? "a comparison" : words.getOrDefault(also, "a comparison"))
-          );
+          readBy.putIfAbsent(id, wordAt(at, also, "a comparison"));
           if (excepts(raw, name)) continue;
           for (final var each : held) {
             final var heldRaw = props.rawType(each);
@@ -388,18 +523,15 @@ public final class ReadsAll<T> {
         }
         if (kind != null) {
           count[1]++;
-          readBy.putIfAbsent(
-            id,
-            words.getOrDefault(at, also == null ? PAIR_OF_ONE_NAME : words.getOrDefault(also, PAIR_OF_ONE_NAME))
-          );
+          readBy.putIfAbsent(id, wordAt(at, also, PAIR_OF_ONE_NAME));
         }
         final var exceptedHere = excepts(raw, name);
         if (kind == null) {
           // A container read only for its size is named whole: what it holds is not read.
           final var listedAs =
-            sized.contains(at) || (also != null && sized.contains(also)) ? place + " beyond its size" : place;
+            sized.contains(at) || also.stream().anyMatch(sized::contains) ? place + " beyond its size" : place;
           if (exceptedHere == listExcepted) unread.add(
-            new String[] { listedAs, props.simpleName(raw) + "::" + property.reader() }
+            new String[] { listedAs, props.simpleName(raw) + "::" + property.reader(), at, ownerName }
           );
           // A place whose read is not seen, as a lambda's on the runtime path, still holds the
           // places an ignoring names below it, which are known without seeing any read.
@@ -419,12 +551,20 @@ public final class ReadsAll<T> {
           final var heldName = props.typeName(props.rawType(each));
           // A pair of one name met again below itself converts the same way; only a word reaching
           // further down asks about the places below.
-          if (path.contains(heldName) && !markedBelow(at) && (also == null || !markedBelow(also))) continue;
+          if (path.contains(heldName) && !markedBelow(at) && also.stream().noneMatch(this::markedBelow)) continue;
           final var below = new HashSet<>(path);
           below.add(ownerName);
           visit(each, at, also, place, nextByName, below);
         }
       }
+    }
+
+    /** The word reading the place {@code at}, or one of {@code also}, or {@code otherwise}. */
+    private String wordAt(final String at, final List<String> also, final String otherwise) {
+      final var word = words.get(at);
+      if (word != null) return word;
+      for (final var each : also) if (words.containsKey(each)) return words.get(each);
+      return otherwise;
     }
 
     /**

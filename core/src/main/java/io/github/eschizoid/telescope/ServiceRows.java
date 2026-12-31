@@ -52,9 +52,23 @@ final class ServiceRows {
       if (row instanceof ComputeFromSource<?, ?, ?> c && c.function() instanceof ChainWord.Whole whole) {
         nested.add(whole.mapper());
       }
+      final var kinds = kindsOf(row);
+      if (kinds != null) nested.addAll(kinds.mappers());
     }
     own.addAll(references);
     return ServiceNeeds.joined(own, nested);
+  }
+
+  /**
+   * The function of a {@code from(first, second, more...)} {@code row} fills its property with, as
+   * it is or as a place a failure names; null for any other row.
+   */
+  private static ChainWord.Kinds kindsOf(final Mapping<?, ?> row) {
+    if (!(row instanceof ComputeFromSource<?, ?, ?> c)) return null;
+    if (c.function() instanceof ChainWord.Kinds kinds) return kinds;
+    return c.function() instanceof ChainWord.Placed placed && placed.function() instanceof ChainWord.Kinds kinds
+      ? kinds
+      : null;
   }
 
   /**
@@ -97,6 +111,10 @@ final class ServiceRows {
       if (
         row instanceof Each<?, ?> each && !ServiceNeeds.joined(List.of(), List.of(each.mapper())).isEmpty()
       ) return true;
+      final var kinds = kindsOf(row);
+      if (
+        kinds != null && !ServiceNeeds.joined(List.of(), new ArrayList<Object>(kinds.mappers())).isEmpty()
+      ) return true;
     }
     return false;
   }
@@ -121,6 +139,15 @@ final class ServiceRows {
           whole.orElse()
         )
       );
+      case ComputeFromSource c when kindsOf(c) != null -> {
+        final var kinds = kindsOf(c).with(mapper ->
+          (Mapper<Object, Object>) ServiceNeeds.bindFrom(mapper, ServiceNeeds.of(mapper), services)
+        );
+        yield new ComputeFromSource(
+          c.targetTelescope(),
+          c.function() instanceof ChainWord.Placed placed ? new ChainWord.Placed(kinds, placed.place()) : kinds
+        );
+      }
       case ComputeFromSource c when c.function() instanceof Served s -> new ComputeFromSource(
         c.targetTelescope(),
         (MapChain.FromSource) bound(s, services)

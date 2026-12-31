@@ -4,6 +4,7 @@ import io.github.eschizoid.telescope.conversion.KeptFailures;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.internal.pairing.CheckWording;
+import io.github.eschizoid.telescope.internal.pairing.KindWording;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import java.lang.reflect.GenericArrayType;
@@ -29,6 +30,29 @@ public final class ChainValues {
   private ChainValues() {}
 
   private static final Map<List<Object>, Function<Object, Object>> CONVERTERS = new ConcurrentHashMap<>();
+
+  /**
+   * The refusal of {@code value}, a case of the sealed source of the chain {@code field} that none
+   * of the mappers of its {@code from(FIRST, SECOND, ...)} filling {@code property} takes, as for a
+   * case the source gained after the chain was compiled: in the words the runtime path refuses it
+   * in. The generated {@code switch} throws it from its {@code default}.
+   *
+   * @param field the chain field, as {@code Messages.MESSAGE}
+   * @param property the property the word fills
+   * @param value the value no mapper takes
+   * @param mappers the mappers the word names, as it names them
+   * @return the refusal, to be thrown
+   */
+  public static IllegalStateException noMapperTakes(
+    final String field,
+    final String property,
+    final Object value,
+    final String... mappers
+  ) {
+    return new IllegalStateException(
+      KindWording.unknownCase(field, property, value.getClass().getSimpleName(), List.of(mappers))
+    );
+  }
 
   /**
    * The conversion of a value of {@code gives}, a full type, into target property {@code property},

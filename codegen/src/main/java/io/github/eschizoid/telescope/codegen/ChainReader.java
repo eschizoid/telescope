@@ -23,6 +23,8 @@ import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.IgnoringRules;
+import io.github.eschizoid.telescope.internal.pairing.KindRules;
+import io.github.eschizoid.telescope.internal.pairing.KindWording;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.Property;
@@ -32,6 +34,7 @@ import io.github.eschizoid.telescope.internal.pairing.RefusalLayout;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -2033,6 +2036,20 @@ final class ChainReader {
           if (elementAt(unit, args.getFirst()) instanceof VariableElement named) wholeFrom.add(new Handed(named, null));
           continue;
         }
+        // The mapper of each case reads under the case it takes.
+        if (boundToKinds(filler)) {
+          for (final var arg : args) {
+            if (
+              elementAt(unit, arg) instanceof VariableElement named &&
+              named.asType() instanceof DeclaredType mapperType &&
+              mapperType.getTypeArguments().size() == 2
+            ) {
+              final var whole = new Handed(named, env.getTypeUtils().erasure(mapperType.getTypeArguments().getFirst()));
+              if (!wholeFrom.contains(whole)) wholeFrom.add(whole);
+            }
+          }
+          continue;
+        }
         final var hops = new ArrayList<ReadsAll.Hop<TypeMirror>>();
         TypeMirror receiver = env.getTypeUtils().erasure(source.asType());
         ExpressionTree stopped = null;
@@ -2520,6 +2537,7 @@ final class ChainReader {
       if (mistake != null) return mistake;
       final var tgtMethod = methodName(tgtArg);
       final var lambdaLast = args.getLast() instanceof LambdaExpressionTree;
+      if (boundToKinds(word)) return chainKinds(word, tgtArg, args, orElse);
       if (args.size() == 2 && !(args.get(1) instanceof MemberReferenceTree) && !lambdaLast) {
         if (args.get(0) instanceof LambdaExpressionTree lambda) {
           final var written = accessorName(tgtArg);
@@ -3352,6 +3370,185 @@ final class ChainReader {
       rowAccessors.add(">" + t.method() + mark);
       chain.add(new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.KEEP, null, t.method()));
       return null;
+    }
+
+    /**
+     * Whether javac bound the {@code from} call {@code word} to the overload taking two or more
+     * mappers, one for each case of a sealed source.
+     */
+    private boolean boundToKinds(final MethodInvocationTree word) {
+      return (
+        elementAt(unit, word.getMethodSelect()) instanceof ExecutableElement chosen &&
+        chosen.isVarArgs() &&
+        chosen.getParameters().size() == 3 &&
+        env.getTypeUtils().erasure(chosen.getParameters().getFirst().asType()).toString().equals(MAPPER_CLASS)
+      );
+    }
+
+    /**
+     * A chain's {@code from(FIRST, SECOND, ...)}: the target property is what the generated mapper
+     * of the field taking the source's case makes of it, in a {@code switch} over the cases each
+     * field takes, each called directly, its services handed on. The shared rule refuses mappers
+     * that do not take each case exactly once.
+     */
+    private Refused chainKinds(
+      final MethodInvocationTree word,
+      final ExpressionTree tgtArg,
+      final List<? extends ExpressionTree> args,
+      final MethodInvocationTree orElse
+    ) {
+      final var helper = orElse == null ? null : orElseHelper(orElse, tgtArg);
+      if (helper instanceof Refused refused) return refused;
+      final var tgt = accessor(tgtArg, target);
+      if (tgt instanceof Refused refused) return refused;
+      final var t = (Accessor) tgt;
+      final var types = env.getTypeUtils();
+      final var fields = new ArrayList<VariableElement>(args.size());
+      final var sources = new ArrayList<DeclaredType>(args.size());
+      final var targets = new ArrayList<DeclaredType>(args.size());
+      final var written = "set(" + simple(target) + "::" + t.method() + ").from(...)";
+      for (final var mapperArg : args) {
+        final var mapper = elementAt(unit, mapperArg);
+        if (
+          !(mapperArg instanceof IdentifierTree || mapperArg instanceof MemberSelectTree) ||
+          !(mapper instanceof VariableElement mapperField) ||
+          mapperField.getKind() != ElementKind.FIELD ||
+          !mapperField.getModifiers().contains(Modifier.STATIC) ||
+          !(mapperField.asType() instanceof DeclaredType mapperType) ||
+          mapperType.getTypeArguments().size() != 2 ||
+          !(mapperType.getTypeArguments().get(0) instanceof DeclaredType mapperSource) ||
+          !(mapperType.getTypeArguments().get(1) instanceof DeclaredType mapperTarget)
+        ) {
+          return new Refused(
+            mapperArg,
+            ChainWording.mapperNotAField(fieldName, written, simple(source), heldName(t.type()))
+          );
+        }
+        final var later = declaredLater(word, mapperField, written);
+        if (later != null) return later;
+        fields.add(mapperField);
+        sources.add(mapperSource);
+        targets.add(mapperTarget);
+      }
+      final var props = new MirrorProps(types, env.getElementUtils());
+      final var takers = new ArrayList<KindRules.Taker<TypeMirror>>(fields.size());
+      final var names = new ArrayList<String>(fields.size());
+      for (var i = 0; i < fields.size(); i++) {
+        final var name = takerName(fields.get(i));
+        names.add(name);
+        takers.add(
+          new KindRules.Taker<>(
+            name,
+            fields.get(i),
+            types.erasure(sources.get(i)),
+            types.erasure(targets.get(i)),
+            sources.get(i)
+          )
+        );
+      }
+      final var refusal = new KindRules<>(props).refusal(
+        new KindRules.Word<>(
+          fieldName,
+          types.erasure(source.asType()),
+          types.erasure(target.asType()),
+          t.property(),
+          t.type(),
+          "." + ChainWording.setWord(simple(target), t.method()) + ".from(" + String.join(", ", names) + ")"
+        ),
+        takers
+      );
+      if (refusal != null) return new Refused(word, refusal);
+      final var mark = orElse == null ? "" : "?";
+      var apart = false;
+      for (var i = 0; i < fields.size(); i++) {
+        apart |= namesNestedChain(fields.get(i), sources.get(i), targets.get(i));
+        apart |= namesApart(fields.get(i), sources.get(i), targets.get(i));
+      }
+      // The generated switch names each case the mappers take, which its package must reach.
+      for (var i = 0; !apart && i < fields.size(); i++) {
+        if (accessible(sources.get(i))) continue;
+        final var unnamed = (TypeElement) sources.get(i).asElement();
+        return new Refused(
+          word,
+          KindWording.caseUnreachable(
+            fieldName,
+            t.property(),
+            simple(unnamed),
+            env.getElementUtils().getPackageOf(unnamed).getQualifiedName().toString(),
+            pkg
+          )
+        );
+      }
+      if (!writes(word, t.property())) {
+        return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
+      }
+      rowKinds.add("Kinds");
+      rowAccessors.add(">" + t.method() + mark);
+      chain.add(new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.KEEP, null, t.method()));
+      // A mapper with no generated class leaves the chain on the runtime path.
+      if (apart) return null;
+      // One case each: a plain switch over the classes the mappers take, each into its mapper's
+      // generated class.
+      final var cases = new StringBuilder("switch (" + SOURCE + ") {");
+      for (var i = 0; i < fields.size(); i++) {
+        final var via = generatedOf(fields.get(i), sources.get(i), targets.get(i));
+        if (env.getElementUtils().getTypeElement(via) == null) awaits.add(via);
+        final var variable = "__case" + i;
+        cases
+          .append(" case ")
+          .append(caseType((TypeElement) sources.get(i).asElement()))
+          .append(' ')
+          .append(variable)
+          .append(" -> ")
+          .append(via)
+          .append(".forward(")
+          .append(variable)
+          .append(");");
+      }
+      // A case the source gained after this class was compiled is refused as the runtime path
+      // refuses it.
+      cases
+        .append(" default -> throw io.github.eschizoid.telescope.ChainValues.noMapperTakes(\"")
+        .append(fieldName)
+        .append("\", \"")
+        .append(t.property())
+        .append("\", ")
+        .append(SOURCE)
+        .append(
+          names
+            .stream()
+            .map(each -> ", \"" + each + "\"")
+            .reduce("", String::concat)
+        )
+        .append("); }");
+      final var filled = defaultedOr("(" + cases + ")", (String) helper);
+      final var into = writtenPrimitive(t);
+      computedFrom.put(t.property(), into != null ? intoPrimitive(filled, t, t.property(), into) : filled);
+      return null;
+    }
+
+    /**
+     * How a word of this chain names {@code mapperField}: by the field alone where the chain's
+     * class declares it, as {@code PLACED}, else by its class and the field, as {@code
+     * Payloads.PLACED}.
+     */
+    private String takerName(final VariableElement mapperField) {
+      final var owner = mapperField.getEnclosingElement();
+      return chainField != null && owner.equals(chainField.getEnclosingElement())
+        ? mapperField.getSimpleName().toString()
+        : owner.getSimpleName() + "." + mapperField.getSimpleName();
+    }
+
+    /**
+     * {@code type} as a {@code case} names it, in full, its type parameters each {@code ?}: a
+     * pattern of a generic class matches every value of it.
+     */
+    private static String caseType(final TypeElement type) {
+      final var parameters = type.getTypeParameters().size();
+      return (
+        type.getQualifiedName() +
+        (parameters == 0 ? "" : "<" + String.join(", ", Collections.nCopies(parameters, "?")) + ">")
+      );
     }
 
     /**

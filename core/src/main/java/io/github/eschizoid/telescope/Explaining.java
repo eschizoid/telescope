@@ -137,6 +137,12 @@ final class Explaining {
   /** What parts the names a block goes by, where it goes by more than one. */
   private static final String ALIAS = "|";
 
+  /**
+   * How the mapper of a {@code from(first, second, more...)} is named before the mappers it names,
+   * as {@code by its kind: PLACED, SHIPPED or FAILED}.
+   */
+  static final String BY_KIND = "its kind: ";
+
   /** A step of a {@code from} that is a lambda, which a table names and never quotes. */
   static final String LAMBDA = "a lambda";
 
@@ -1232,6 +1238,12 @@ final class Explaining {
         through.step() == null ? null : back(owner, through.target())
       );
       case ChainWord.Updating updating -> namedLines(updating.updater(), context, null);
+      // A trace opens the one of them that ran.
+      case ChainWord.ByKind kinds -> {
+        final var blocks = new ArrayList<Block>();
+        for (final var mapper : kinds.mappers()) blocks.addAll(namedLines(mapper, context, null));
+        yield blocks;
+      }
       case ChainWord.EachOf each -> namedLines(each.named(), context, back(owner, each.target()));
       case ChainWord.EachEdit each -> namedLines(each.mapper(), context, back(owner, each.target()));
       default -> List.of();
@@ -1308,6 +1320,11 @@ final class Explaining {
       }
       case ChainWord.EachEdit each -> called(each.mapper());
       case ChainWord.Through through -> through.mapper() == null ? List.<Class<?>>of() : through.mapper().services();
+      case ChainWord.ByKind kinds -> {
+        final var all = new LinkedHashSet<Class<?>>();
+        for (final var mapper : kinds.mappers()) if (mapper != null) all.addAll(mapper.services());
+        yield List.copyOf(all);
+      }
       case ChainWord.Updating updating -> updating.updater().services();
       default -> List.<Class<?>>of();
     };
@@ -1416,6 +1433,15 @@ final class Explaining {
         caller,
         given
       );
+      case ChainWord.ByKind kinds -> {
+        final var names = new ArrayList<String>(kinds.mappers().size());
+        for (final var mapper : kinds.mappers()) names.add(named(mapper, caller));
+        final var listed =
+          names.size() == 1
+            ? names.getFirst()
+            : String.join(", ", names.subList(0, names.size() - 1)) + " or " + names.getLast();
+        yield mapped(null, BY_KIND + listed, kinds.orElse(), caller, given);
+      }
       case ChainWord.Updating updating -> mapped(
         updating.step(),
         named(updating.updater(), caller),
@@ -1693,6 +1719,21 @@ final class Explaining {
       for (final var below : line.below()) {
         if (!below.lines().isEmpty() || (below.pair() != null && above.containsKey(below.pair()))) nested.add(below);
       }
+      // Of the mappers of the source's cases, the one that ran took the source's case; below the
+      // top, where the source of the line is not at hand, the one that made the value's class.
+      if (
+        comes != null && comes.kind() == Kind.MAPPED && comes.mapper() != null && comes.mapper().startsWith(BY_KIND)
+      ) {
+        final var taken = from == null ? classNames(recording.source()) : null;
+        final var seen = recording.at(path);
+        final var made = seen == null || seen.value() == null ? null : ">" + seen.value().getClass().getName();
+        nested.removeIf(block -> {
+          if (block.pair() == null) return true;
+          final var key = block.pair().substring(block.pair().lastIndexOf(ALIAS) + 1);
+          if (taken != null) return !taken.contains(key.substring(0, key.indexOf('>')));
+          return made == null || !block.pair().endsWith(made);
+        });
+      }
       final var elements = elements(path);
       final var left = elements.size() - POSITIONS;
       for (var i = 0; i < Math.min(elements.size(), POSITIONS); i++) {
@@ -1929,6 +1970,24 @@ final class Explaining {
   /** {@code Source → Target}, by simple names. */
   private static String pair(final Type source, final Type target) {
     return PROPS.simpleName(source) + " → " + PROPS.simpleName(target);
+  }
+
+  /**
+   * The names of the class of {@code value} and of every class and interface it extends, as a
+   * pair's key writes them; empty for null.
+   */
+  private static Set<String> classNames(final Object value) {
+    final var names = new HashSet<String>();
+    if (value == null) return names;
+    final var queue = new ArrayList<Class<?>>();
+    queue.add(value.getClass());
+    while (!queue.isEmpty()) {
+      final var type = queue.removeLast();
+      if (type == null || !names.add(PROPS.typeName(type))) continue;
+      queue.add(type.getSuperclass());
+      queue.addAll(List.of(type.getInterfaces()));
+    }
+    return names;
   }
 
   /** The key of a pair of classes, for a walk telling the pairs it is in. */

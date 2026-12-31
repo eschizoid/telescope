@@ -98,7 +98,7 @@ class MapStrictGainsTest {
     return Stream.of(
       Arguments.of("P1", "NOT USED  S.p[Cash].reference"),
       Arguments.of("P2", "NOT USED  S.ps[Cash].reference"),
-      Arguments.of("X7", "NOT USED  Pay[Cash].note"),
+      Arguments.of("X7", "NOT USED  Cash.note"),
       Arguments.of("K1", "NOT USED  S.m.id"),
       Arguments.of("H1", "S.work.hidden")
     );

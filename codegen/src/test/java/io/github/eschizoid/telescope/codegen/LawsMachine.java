@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.codegen;
 import io.github.eschizoid.telescope.codegen.LawsInterpreter.Refused;
 import io.github.eschizoid.telescope.codegen.LawsModel.ApplyModel;
 import io.github.eschizoid.telescope.codegen.LawsModel.Cls;
+import io.github.eschizoid.telescope.codegen.LawsModel.Kinds;
 import io.github.eschizoid.telescope.codegen.LawsModel.ListOf;
 import io.github.eschizoid.telescope.codegen.LawsModel.MapModel;
 import io.github.eschizoid.telescope.codegen.LawsModel.MapOf;
@@ -539,6 +540,7 @@ final class LawsMachine {
         case Rename rename -> read.put(rename.target(), rename.source());
         case Step step -> read.put(step.target(), step.source());
         case Named named -> read.put(named.target(), named.source());
+        case Kinds kinds -> read.put(kinds.target(), kinds.source());
         default -> {
         }
       }
@@ -1069,7 +1071,7 @@ final class LawsMachine {
           case EnumV e -> s.java + "." + e.name();
           default -> v.toString();
         };
-        case Obj o -> object((ObjV) v, classes.get(o.cls()));
+        case Obj o -> object((ObjV) v, classes.getOrDefault(o.cls(), classes.get(((ObjV) v).cls)));
         case ListOf l -> "new ArrayList<>(Arrays.asList(" + all((List<?>) v, l.element()) + "))";
         case SetOf s -> "new LinkedHashSet<>(Arrays.asList(" + all(((SetV) v).elements(), s.element()) + "))";
         case MapOf mp -> {
