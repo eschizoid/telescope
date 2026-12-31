@@ -185,7 +185,7 @@ class ChainProposalsCompileTest {
   private static final Pattern REFUSED = Pattern.compile("^(\\w+)\\.(\\w+)(?:: | (?:cannot|fills|does not) )");
   private static final Pattern MOVE = Pattern.compile("\\n\\s*Move (\\w+) above (\\w+)");
   private static final Pattern DECLARE = Pattern.compile("\\n\\s*WRITE +(Mapper<[^\\n]+?)\\n\\s+above (\\w+)");
-  private static final Pattern THEN = Pattern.compile("\\n\\s*and +\\.([^\\n]+?) {2,}in (\\w+)");
+  private static final Pattern THEN = Pattern.compile("\\n\\s*AND +\\.([^\\n]+?)\\n\\s+in (\\w+)");
   private static final Pattern WRITE = Pattern.compile("\\n\\s*WRITE +\\.([^\\n]+?)(?=\\n|$)");
   private static final Pattern WAY_BACK = Pattern.compile(
     "\\n\\s*WRITE +\\.([^\\n]+?)\\n(?:\\s+[^A-Z\\s][^\\n]*\\n)?\\s*WITH +\\.([^\\n]+?)\\n\\s+in (?:\\w+\\.)?(\\w+), so it leads back"

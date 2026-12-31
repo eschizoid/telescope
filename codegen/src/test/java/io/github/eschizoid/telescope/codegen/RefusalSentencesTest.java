@@ -160,8 +160,12 @@ class RefusalSentencesTest {
           " | [lines[1].sku was refused, no product with SKU BAG-99]",
         "Mappers.ORDER could not make an Order: lines[1].quantity is not a number",
         "Mappers.ORDER could not make an Order: 3 values are wrong",
-        "Refused[problems=[[0].lines[1].quantity is not a number, [0].lines[3].quantity is not a number," +
-          " [0].deliverOn is not a date]]",
+        "3 values are wrong",
+        "",
+        "  FIELD                  REASON",
+        "  [0].lines[1].quantity  not a number",
+        "  [0].lines[3].quantity  not a number",
+        "  [0].deliverOn          not a date",
         "Mappers.BASKET could not change the Basket: lines[0].id is unknown" +
           " | lines[0].id is unknown | [lines[0].id is unknown]",
         "Mappers.BASKET could not change the Basket: lines[2].id is sent twice, also as lines[0].id" +
@@ -169,8 +173,8 @@ class RefusalSentencesTest {
         "Mappers.BASKET could not change the Basket: lines[0].quantity is missing" +
           " | lines[0].quantity is missing | [lines[0].quantity is missing]",
         "Mappers.BASKET could not change the Basket: lines[1] is missing | lines[1] is missing | [lines[1] is missing]",
-        "Mappers.BASKET could not change the Basket: 2 values are wrong//    lines[0].id        unknown" +
-          "/    lines[1].quantity  missing | 2 values are wrong: lines[0].id, lines[1].quantity" +
+        "Mappers.BASKET could not change the Basket: 2 values are wrong//  FIELD              REASON/  lines[0].id        unknown" +
+          "/  lines[1].quantity  missing | 2 values are wrong: lines[0].id, lines[1].quantity" +
           " | [lines[0].id is unknown, lines[1].quantity is missing]"
       ),
       bothPaths()

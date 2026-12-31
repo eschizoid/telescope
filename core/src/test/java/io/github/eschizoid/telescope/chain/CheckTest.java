@@ -99,11 +99,7 @@ class CheckTest {
     assertTrue(
       refused
         .getMessage()
-        .endsWith(
-          "Mappers.MAP could not make a T: x is not a number\n" +
-            "\n" +
-            "  check(value), in place of map(value), gives every problem at once, each with its place"
-        )
+        .endsWith("\n\n  check(value), in place of map(value), gives every problem at once, each with its place")
     );
     assertEquals("count", problems(ROW.check(BAD)).getFirst().field());
     for (final var problem : problems(ROW.check(BAD))) {

@@ -499,7 +499,12 @@ class EntityGuideTest {
         .loadClass("io.github.eschizoid.telescope.consumer.PlaceOrder")
         .getConstructors()[0].newInstance("SO-1", null, null, List.of());
       final var refused = assertThrows(RuntimeException.class, () -> place.map(request));
-      assertTrue(String.valueOf(refused.getMessage()).contains("Order.trackingNumber"), () -> String.valueOf(refused));
+      assertTrue(
+        String.valueOf(refused.getMessage()).contains(
+          "trackingNumber  String  nothing: PlaceOrder has no trackingNumber"
+        ),
+        () -> String.valueOf(refused)
+      );
     }
 
     final var word = fenceAfter(guide, "If they may not, leave it empty on purpose").strip();

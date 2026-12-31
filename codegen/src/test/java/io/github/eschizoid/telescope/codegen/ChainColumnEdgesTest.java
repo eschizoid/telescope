@@ -348,7 +348,7 @@ class ChainColumnEdgesTest {
   }
 
   private static final Pattern NEVER_BACK = Pattern.compile(
-    "\\n\\s*or +\\.([^\\n]+?) {2,}where the data never leads back"
+    "\\n\\s*OR +\\.([^\\n]+?)\\n\\s+where the data never leads back"
   );
 
   @Test

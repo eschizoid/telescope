@@ -383,11 +383,13 @@ class ChainWordsTest {
     assertEquals(
       "M.X cannot fill region: OrderEvent has no region\n" +
         "\n" +
-        "    OrderEvent      has no region\n" +
-        "    Message.region  String\n" +
+        "  FIELD   TYPE    COMES FROM\n" +
+        "  region  String  nothing: OrderEvent has no region\n" +
         "\n" +
-        "    Write  .set(Message::region).from(…)   the property of OrderEvent that holds it\n" +
-        "    or     .set(Message::region).to(null)  left empty on purpose",
+        "  WRITE  .set(Message::region).from(…)\n" +
+        "         the property of OrderEvent that holds it\n" +
+        "  OR     .set(Message::region).to(null)\n" +
+        "         left empty on purpose",
       refusal(EVENT_MAPPER, EVENTS + "record Message(String orderId, String text, String region) {}")
     );
   }

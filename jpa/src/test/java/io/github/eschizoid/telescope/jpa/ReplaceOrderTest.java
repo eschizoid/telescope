@@ -300,7 +300,7 @@ class ReplaceOrderTest {
     }
     final var refusal =
       "cannot take out a Bin in Rack.bins: the persistence provider tracks it, and it has no removeBin; nothing was" +
-      " written\n\n    Write  public void removeBin(Bin bin)  in its owner | stored [a, b, c]";
+      " written\n\n  WRITE  public void removeBin(Bin bin)\n         in its owner | stored [a, b, c]";
     assertEquals("generated: " + refusal + "\nruntime: " + refusal + "\n", out.toString());
   }
 

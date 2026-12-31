@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -510,6 +511,23 @@ public final class ChainWording {
     final String ignoringFrom,
     final Set<String> writtenFrom
   ) {
+    return inChainWords(field, message, at, ignoringFrom, writtenFrom, Map.of());
+  }
+
+  /**
+   * As {@link #inChainWords(String, String, TypesAt, String, Set)}, where {@code readByName} holds,
+   * for each target property the chain fills from the source property of its name, as {@code
+   * Order.total}, that source property, as {@code OrderDto::total}: a builder with no method for
+   * such a property offers the {@code ignoring} of it.
+   */
+  public static String inChainWords(
+    final String field,
+    final String message,
+    final TypesAt at,
+    final String ignoringFrom,
+    final Set<String> writtenFrom,
+    final Map<String, String> readByName
+  ) {
     final var unled = ENGINE_LEAD.matcher(message).replaceFirst("");
     final var unwritable = UNWRITABLE.matcher(unled);
     final var byName = READ_BY_NAME.matcher(unled);
@@ -552,7 +570,15 @@ public final class ChainWording {
     if (unbuilt.lookingAt()) {
       final var read = READ_BY_NAME.matcher(unled);
       final var missing = List.of(unbuilt.group(3).split(", "));
-      final var reads = ignoringFrom != null && read.find() ? List.of(read.group(1).split(",")) : null;
+      var reads = ignoringFrom != null && read.find() ? List.of(read.group(1).split(",")) : null;
+      if (ignoringFrom != null && reads == null) {
+        final var named = new ArrayList<String>(missing.size());
+        for (final var property : missing) {
+          final var from = readByName.get(simple(unbuilt.group(1)) + "." + property);
+          if (from != null) named.add(from);
+        }
+        if (named.size() == missing.size()) reads = named;
+      }
       return builderCannotCarry(
         field,
         simple(unbuilt.group(1)),

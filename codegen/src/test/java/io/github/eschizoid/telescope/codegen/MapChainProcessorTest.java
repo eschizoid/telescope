@@ -1384,7 +1384,7 @@ class MapChainProcessorTest {
         "case ARCHIVED -> e.StatusView.CLOSED;",
         "case DELETED -> e.StatusView.CLOSED;",
         "default -> throw new IllegalArgumentException(\"OrderMappers.STATUS cannot map Status.\" + s.name() + \": it" +
-          " came after the mapper was generated\\n\\n    Compile OrderMappers again, so the build says what \" +" +
+          " came after the mapper was generated\\n\\n  Compile OrderMappers again, so the build says what \" +" +
           " s.name() + \" becomes.\");",
         "};",
         "}"

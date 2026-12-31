@@ -56,6 +56,9 @@ public final class ChainRules<T> {
    * @param writtenFrom the source properties, each as {@code OrderDto.total} by the simple name of
    *     its class, that fill a target property the target can write, which no {@code ignoring} may
    *     name
+   * @param readByName each target property filled from the source property of its name, as {@code
+   *     Order.total} by the simple name of its class, and that source property, as {@code
+   *     OrderDto::total}
    * @param <T> the world's type handle
    */
   public record Checked<T>(
@@ -65,16 +68,17 @@ public final class ChainRules<T> {
     List<String> notes,
     List<String> elementNotes,
     ReadsAll.Reads<T> byName,
-    Set<String> writtenFrom
+    Set<String> writtenFrom,
+    Map<String, String> readByName
   ) {
     /** What a check found where no pair below the chain is another mapper's. */
     public Checked(final String refusal, final List<PairWalk.Pair<T>> casePairs) {
-      this(refusal, casePairs, List.of(), List.of(), List.of(), ReadsAll.Reads.none(), Set.of());
+      this(refusal, casePairs, List.of(), List.of(), List.of(), ReadsAll.Reads.none(), Set.of(), Map.of());
     }
 
     /** What a check found where another mapper's pairs are refused, with no notes. */
     public Checked(final String refusal, final List<PairWalk.Pair<T>> casePairs, final List<String> unnamed) {
-      this(refusal, casePairs, unnamed, List.of(), List.of(), ReadsAll.Reads.none(), Set.of());
+      this(refusal, casePairs, unnamed, List.of(), List.of(), ReadsAll.Reads.none(), Set.of(), Map.of());
     }
   }
 
@@ -485,6 +489,16 @@ public final class ChainRules<T> {
   }
 
   /**
+   * The method {@code owner} reads {@code property} through: a record's component, else its getter.
+   */
+  private String readerOf(final T owner, final String property) {
+    for (final var each : props.properties(props.rawType(owner))) {
+      if (each.name().equals(property)) return each.reader();
+    }
+    return property;
+  }
+
+  /**
    * Whether a chain of {@code s} into {@code t} with no word passes these checks, as a mapper of
    * the pair declared by name would.
    */
@@ -518,6 +532,7 @@ public final class ChainRules<T> {
     final var filled = new LinkedHashMap<String, Set<String>>();
     final var byName = new HashMap<String, Set<String>>();
     final var writtenFrom = new HashSet<String>();
+    final var readByName = new HashMap<String, String>();
     final var otherRefusals = new ArrayList<String>();
     final var refusedPairs = new HashSet<String>();
     final var rootSource = props.rawType(source);
@@ -684,6 +699,10 @@ public final class ChainRules<T> {
           if (!new IgnoringRules<>(props).cannotBeWritten(t, targetProperty, unwritable)) {
             writtenFrom.add(props.simpleName(props.rawType(s)) + "." + sourceProperty);
           }
+          if (sourceProperty.equals(targetProperty)) readByName.putIfAbsent(
+            props.simpleName(props.rawType(t)) + "." + targetProperty,
+            props.simpleName(props.rawType(s)) + "::" + readerOf(s, sourceProperty)
+          );
           filled.computeIfAbsent(key(s, t), __ -> new HashSet<>()).add(targetProperty);
           if (sourceProperty.equals(targetProperty)) {
             byName.computeIfAbsent(key(s, t), __ -> new HashSet<>()).add(targetProperty);
@@ -852,7 +871,8 @@ public final class ChainRules<T> {
       List.copyOf(notes),
       List.copyOf(elementNotes),
       readByName(walk, byName),
-      Set.copyOf(writtenFrom)
+      Set.copyOf(writtenFrom),
+      Map.copyOf(readByName)
     );
   }
 

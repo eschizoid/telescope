@@ -284,6 +284,6 @@ class FromRefusalsTest {
     );
     final var said = refused.errorMessages().toString();
     assertTrue(said.contains(".each(Receipt::items, LINE_BY_NAME)"), said);
-    assertTrue(said.contains("with   Mapper<Item, Line> LINE_BY_NAME = map(Item.class).to(Line.class)"), said);
+    assertTrue(said.contains("WITH   Mapper<Item, Line> LINE_BY_NAME = map(Item.class).to(Line.class)"), said);
   }
 }
