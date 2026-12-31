@@ -161,7 +161,7 @@ final class ContainerLifts {
   /**
    * {@link #liftListIntoTargetRaw(Iso, Type, Type, String)}, whose forward conversion, where {@code
    * located} holds, throws a {@link RefusedValueException} an element's conversion throws on at the
-   * element's index, as the conversion of a pair an edit mapper writes does.
+   * element's index, as the conversion of a pair an updater writes does.
    */
   static Iso<?, ?> liftListIntoTargetRaw(
     final Iso<Object, Object> elementIso,
@@ -199,8 +199,8 @@ final class ContainerLifts {
   }
 
   /**
-   * {@link #liftSetIntoTargetRaw(Iso, Type, Type, String)} of a pair an edit mapper writes where
-   * {@code located} holds; a set gives an element no position to name.
+   * {@link #liftSetIntoTargetRaw(Iso, Type, Type, String)} of a pair an updater writes where {@code
+   * located} holds; a set gives an element no position to name.
    */
   static Iso<?, ?> liftSetIntoTargetRaw(
     final Iso<Object, Object> elementIso,
@@ -696,7 +696,7 @@ final class ContainerLifts {
   /**
    * {@link #liftMapIntoTargetRaw(Iso, Type, Type, String)}, whose forward conversion, where {@code
    * located} holds, throws a {@link RefusedValueException} a value's conversion throws on at the
-   * value's key, as the conversion of a pair an edit mapper writes does.
+   * value's key, as the conversion of a pair an updater writes does.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   static Iso<?, ?> liftMapIntoTargetRaw(

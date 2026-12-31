@@ -100,7 +100,7 @@ tasks.named("check") {
 }
 
 tasks.jacocoTestReport {
-    // The cross-path tests compile generated classes and run them through core: the edit mapper a
+    // The cross-path tests compile generated classes and run them through core: the updater a
     // generated class's field holds, the runtime mapper each one is compared against, and the
     // runtime check of a mapStrict chain, whose decisions live in the shared pairing spec. A report
     // covers only the classes it lists, so those core and internal classes are listed here too,
@@ -115,10 +115,7 @@ tasks.jacocoTestReport {
                     "io/github/eschizoid/telescope/DeepMap*.class",
                     "io/github/eschizoid/telescope/EditTargets*.class",
                     "io/github/eschizoid/telescope/EditReferences*.class",
-                    "io/github/eschizoid/telescope/EditRegistry*.class",
                     "io/github/eschizoid/telescope/PathWrites*.class",
-                    "io/github/eschizoid/telescope/conversion/TwoWayMapper*.class",
-                    "io/github/eschizoid/telescope/conversion/EditMapper*.class",
                     "io/github/eschizoid/telescope/MapChain*.class",
                     "io/github/eschizoid/telescope/RuntimePaths*.class",
                     "io/github/eschizoid/telescope/TelescopeFixups*.class",

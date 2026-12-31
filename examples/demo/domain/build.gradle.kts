@@ -33,7 +33,7 @@ dependencies {
     // A PATCH body requires the version its client read; the Spring app validates it.
     api("jakarta.validation:jakarta.validation-api:3.1.1")
     // The domain is compiled without a starter, which would bring telescope-jpa, so it names the
-    // module itself: the edit mappers count a generated identifier as accounted for, as it answers.
+    // module itself: the updaters count a generated identifier as accounted for, as it answers.
     implementation(project(":jpa"))
     // Each app brings its own Jackson; the domain needs only the annotations that name the payment
     // cases on the wire.

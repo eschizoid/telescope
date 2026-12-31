@@ -1,11 +1,11 @@
 name: Native Image Verification
 
 # Proves telescope's runtime + codegen substrate survives a GraalVM native-image build under the
-# closed-world assumption, on the order-service demo users read: the generated @Bridge fields the
-# service maps through (found by StackWalker and ServiceLoader), the generated @FromMap and
-# class-level @Bridge code, the SerializedLambda field-name decode behind .field(Type::accessor)
-# and the generated navigators, and the runtime record→record, record→bean and record→builder
-# mappers that reach accessors through method handles.
+# closed-world assumption, on the order-service demo users read: the generated code of the
+# mapper fields the service maps through (found by StackWalker and ServiceLoader), the generated
+# @FromMap and @FromJson binders, the SerializedLambda field-name decode behind
+# .field(Type::accessor) and the generated navigators, and the runtime record→record, record→bean
+# and record→builder mappers that reach accessors through method handles.
 #
 # The :examples:demo:native module's OrderRun main runs a day at the shop and checks every answer,
 # exiting non-zero on any mismatch, so `nativeRun` building AND running the binary IS the test — a
@@ -79,7 +79,7 @@ jobs:
           retention-days: 14
 
   # The Quarkus order service built as a native executable, with every OrderApiTest call made on it.
-  # Each resource maps through the bean of a @Bridge field, built from the field's generated provider,
+  # Each resource maps through the bean of a mapper field, built from the field's generated provider,
   # which the image finds through ServiceLoader only when the telescope extension registered it.
   quarkus-native-verify:
     runs-on: ubuntu-latest

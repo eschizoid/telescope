@@ -28,7 +28,7 @@ dependencies {
     implementation("io.quarkus:quarkus-arc")
     implementation("io.quarkus:quarkus-rest-jackson")
     implementation("io.quarkus:quarkus-hibernate-validator")
-    // An edit mapper field that makes a reference to an entity binds the EntityManager the Hibernate
+    // An updater field that makes a reference to an entity binds the EntityManager the Hibernate
     // ORM extension provides.
     implementation("io.quarkus:quarkus-hibernate-orm")
     implementation("io.quarkus:quarkus-jdbc-h2")

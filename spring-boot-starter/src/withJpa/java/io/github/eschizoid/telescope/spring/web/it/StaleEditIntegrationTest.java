@@ -20,9 +20,9 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 
 /**
- * A real server with full auto-configuration: a PATCH an edit mapper refuses as stale answers 409
- * with a problem detail naming the kind of entity and both versions, a current one is written, and
- * an optimistic-locking failure the application raises itself is answered as Spring answers any
+ * A real server with full auto-configuration: a PATCH an updater refuses as stale answers 409 with
+ * a problem detail naming the kind of entity and both versions, a current one is written, and an
+ * optimistic-locking failure the application raises itself is answered as Spring answers any
  * exception no handler takes, 500.
  */
 @SpringBootTest(classes = StaleEditIntegrationTest.App.class, webEnvironment = WebEnvironment.RANDOM_PORT)

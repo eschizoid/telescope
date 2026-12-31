@@ -258,9 +258,9 @@ signing {
     sign(publishing.publications["maven"])
 }
 
-// A consumer that depends on the starter alone: the entity guide's entities and edit mappers, compiled with the processor
+// A consumer that depends on the starter alone: the entity guide's entities and updaters, compiled with the processor
 // against the class path the starter's published dependencies give a consumer. Compiling them is the check that the
-// generated identifiers and the back-reference need no row there, which takes telescope-jpa at compile time.
+// generated identifiers and the back-reference need no line there, which takes telescope-jpa at compile time.
 val consumer by sourceSets.creating {
     // The same sources as the Spring starter's consumer, so both starters are held to one hero; the
     // entity guide's controller, service and repository are Spring ones, which only the Spring starter's

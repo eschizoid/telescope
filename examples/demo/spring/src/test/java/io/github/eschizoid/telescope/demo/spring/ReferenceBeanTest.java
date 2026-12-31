@@ -16,9 +16,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The Spring starter registers the bean of an edit mapper that makes a reference bound to the
+ * The Spring starter registers the bean of an updater that makes a reference bound to the
  * application's {@code EntityManager}, the shared one Spring Data JPA registers, as it binds any
- * service: the injected mapper writes the customer a client names by identifier as a reference,
+ * service: the injected updater writes the customer a client names by identifier as a reference,
  * checked by one query, in the persistence context of the transaction the call runs in.
  */
 @SpringBootTest

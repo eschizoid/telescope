@@ -221,9 +221,9 @@ tasks.jacocoTestReport {
     executionData(testWithHibernate.get())
 }
 
-// A consumer that depends on the starter alone: the entity guide's entities, edit mappers and PATCH controller, compiled
+// A consumer that depends on the starter alone: the entity guide's entities, updaters and PATCH controller, compiled
 // with the processor against the class path the starter's published dependencies give a consumer. Compiling them is the
-// check that the generated identifiers, the version and the back-reference need no row there, which takes telescope-jpa
+// check that the generated identifiers, the version and the back-reference need no line there, which takes telescope-jpa
 // at compile time, and that the controller compiles as the entity guide writes it, with Lombok's constructor.
 val consumer by sourceSets.creating
 

@@ -233,9 +233,7 @@ class TelescopeFromMapTest {
     @Test
     @DisplayName("sourceClass is Map.class; targetClass is the supplied record/POJO")
     void classesPropagateToForwardMapper() {
-      // The TelescopeMapperRegistry (Quarkus / Spring) keys mappers by (sourceClass, targetClass).
-      // Pin that fromMap-built mappers register under Map.class so the registry can find them by
-      // an adopter looking up the (Map, T) pair.
+      // A mapper names both of its classes, and one built by fromMap takes a Map.
       final var mapper = Telescope.fromMap(
         CaseListRequest.class,
         extract("bookingType", CaseListRequest::bookingType, Object::toString)
