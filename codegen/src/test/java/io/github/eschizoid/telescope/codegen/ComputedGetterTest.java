@@ -59,7 +59,7 @@ class ComputedGetterTest {
       "\n" +
       "  WRITE  mapStrict(OrderDto.class) … .ignoring(OrderDto::total)\n" +
       "         leaves Order.total alone\n" +
-      "  OR     public void setTotal(… total)\n" +
+      "  OR     public void setTotal(BigDecimal total)\n" +
       "         in Order";
     assertEquals(
       List.of(refusal, refusal),
@@ -79,7 +79,7 @@ class ComputedGetterTest {
       "\n" +
       "  WRITE  .ignoring(OrderDto::total)\n" +
       "         leaves Order.total alone\n" +
-      "  OR     public void setTotal(… total)\n" +
+      "  OR     public void setTotal(BigDecimal total)\n" +
       "         in Order";
     assertEquals(
       List.of(refusal, refusal),
@@ -148,7 +148,7 @@ class ComputedGetterTest {
     final var refusal =
       "M.R cannot write total: Order has no setTotal\n" +
       "\n" +
-      "  WRITE  public void setTotal(… total)\n" +
+      "  WRITE  public void setTotal(BigDecimal total)\n" +
       "         in Order";
     assertEquals(
       List.of(refusal, refusal),
@@ -365,7 +365,7 @@ class ComputedGetterTest {
     };
     final var run = "return \"\" + R.map(new S(new P(\"1\", \"V\"), new P(\"2\", \"W\")));";
     final var setter =
-      "M.R cannot write x: Co has no setX\n" + "\n" + "  WRITE  public void setX(… x)\n" + "         in Co";
+      "M.R cannot write x: Co has no setX\n" + "\n" + "  WRITE  public void setX(String x)\n" + "         in Co";
     assertEquals(List.of(setter, setter), both(models, "Mapper<S, T> R = map(S.class).to(T.class);", run));
     final var refused =
       "M.R cannot ignore P.x: a property of its name is filled from it\n" +

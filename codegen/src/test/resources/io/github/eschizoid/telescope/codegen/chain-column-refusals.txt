@@ -38,26 +38,26 @@ AUTO_DROPS: an unhinted target built through its setters, with no setter for a p
     
       WRITE  mapStrict($Src.class) … .ignoring($Src::value)
              leaves $Tgt.value alone
-      OR     public void setValue(… value)
+      OR     public void setValue(String value)
              in $Tgt
 AUTO_DROPS: an unhinted target of a forward-only mapper with no setter for a property paired by name
     $SrcCarrier.MAPPER cannot write value: $Tgt has no setValue
     
       WRITE  mapStrict($Src.class) … .ignoring($Src::value)
              leaves $Tgt.value alone
-      OR     public void setValue(… value)
+      OR     public void setValue(String value)
              in $Tgt
 AUTO_DROPS: an unhinted target of a nested pair with no setter for a property paired by name
     $SrcCarrier.MAPPER cannot write value: $Out has no setValue
     
       WRITE  mapStrict($Src.class) … .ignoring($In::value)
              leaves $Out.value alone
-      OR     public void setValue(… value)
+      OR     public void setValue(String value)
              in $Out
 AUTO_DROPS: an unhinted target with no setter for a property a constant row fills
     $SrcCarrier.MAPPER cannot write value: $Tgt has no setValue
     
-      WRITE  public void setValue(… value)
+      WRITE  public void setValue(String value)
              in $Tgt
 BUILT_IN_CELLS: a String into a date or time, both ways
     $SrcChain.CHAIN cannot fill at: a String needs a format to become an Instant
