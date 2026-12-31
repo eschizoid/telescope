@@ -153,11 +153,15 @@ final class LawsValues {
     }
 
     Class<?> type(final String simple) {
-      try {
-        return Class.forName(pkg + "." + simple, true, loader);
-      } catch (final ClassNotFoundException e) {
-        throw new IllegalStateException(e);
+      // A case of a sealed value may be declared inside its sealed interface.
+      for (final var outer : List.of("", "Ki$", "KiV$")) {
+        try {
+          return Class.forName(pkg + "." + outer + simple, true, loader);
+        } catch (final ClassNotFoundException e) {
+          if (outer.equals("KiV$")) throw new IllegalStateException(e);
+        }
       }
+      throw new IllegalStateException(simple);
     }
 
     /** The object {@code value} describes, as {@code ty}; one object for each value object. */

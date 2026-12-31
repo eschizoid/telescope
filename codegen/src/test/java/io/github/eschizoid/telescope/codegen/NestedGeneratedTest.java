@@ -91,7 +91,8 @@ class NestedGeneratedTest {
       "all.Job_VIEW",
       "all.Job_VIEW_Shop_Order_LineToView_Line",
       "all.Job_VIEW_Shop_Refund_LineToRefundView_Line"
-    )) assertTrue(generated.containsKey(name), () -> name + " in " + generated.keySet());
+    ))
+      assertTrue(generated.containsKey(name), () -> name + " in " + generated.keySet());
     ranAlike(
       ByKindTest.said(
         SHOP,
@@ -114,7 +115,9 @@ class NestedGeneratedTest {
     """;
 
   @Test
-  @DisplayName("a private nested class leaves its chain to the runtime path, with a note saying to make it package-private")
+  @DisplayName(
+    "a private nested class leaves its chain to the runtime path, with a note saying to make it package-private"
+  )
   void aPrivateClassStaysAtRunTime() {
     // The chain is held by the class of the private record, which alone can name it.
     final var vault = "";
@@ -128,12 +131,13 @@ class NestedGeneratedTest {
     assertTrue(
       notes
         .stream()
-        .anyMatch(note ->
-          note.startsWith(
-            "Vault.KEY: no code is generated for this mapper, since all.Vault.Key is private, which generated code" +
-              " cannot name, so it works out each conversion as it runs, which is slower"
-          ) &&
-          note.contains("Make Key package-private")
+        .anyMatch(
+          note ->
+            note.startsWith(
+              "Vault.KEY: no code is generated for this mapper, since all.Vault.Key is private, which generated code" +
+                " cannot name, so it works out each conversion as it runs, which is slower"
+            ) &&
+            note.contains("Make Key package-private")
         ),
       notes::toString
     );
@@ -195,11 +199,19 @@ class NestedGeneratedTest {
           .set(HolderView::env).from(Holder::env, ENVELOPE);
       """;
     final var generated = generated(model, mappers);
-    for (final var name : List.of("all.Job_PLACED", "all.Job_SHIPPED", "all.Job_MESSAGE", "all.Job_ENVELOPE", "all.Job_HOLDER")) {
+    for (final var name : List.of(
+      "all.Job_PLACED",
+      "all.Job_SHIPPED",
+      "all.Job_MESSAGE",
+      "all.Job_ENVELOPE",
+      "all.Job_HOLDER"
+    )) {
       assertTrue(generated.containsKey(name), () -> name + " in " + generated.keySet());
     }
     assertTrue(
-      generated.get("all.Job_MESSAGE").contains("case all.OrderEvent.Placed __case0 -> all.Job_PLACED.forward(__case0);"),
+      generated
+        .get("all.Job_MESSAGE")
+        .contains("case all.OrderEvent.Placed __case0 -> all.Job_PLACED.forward(__case0);"),
       () -> generated.get("all.Job_MESSAGE")
     );
     ranAlike(

@@ -205,7 +205,7 @@ final class LawsGenerator {
         final var sourceName = chance(50) ? name + "Kind" : name;
         addSource(sProps, "S", sourceName, new Obj("Ki"), null);
         tProps.add(new Prop(name, new Obj("KiH")));
-        words.add(new Kinds(name, sourceName));
+        words.add(new Kinds(name, sourceName, chance(50)));
       } else {
         addSource(sProps, "S", name + "A", Scalar.STRING, Scalar.STRING);
         addSource(sProps, "S", name + "B", chance(50) ? Scalar.STRING : Scalar.INTEGER, Scalar.STRING);

@@ -37,8 +37,8 @@ public final class GeneratedNames {
 
   /**
    * How the name of a class generated for a pair below a chain names a side of the pair, whose
-   * simple name and those of the classes around it {@code enclosing} lists, outermost first: by
-   * its simple name, or joined by underscores, as {@code Order_Line}, for a nested class, so two
+   * simple name and those of the classes around it {@code enclosing} lists, outermost first: by its
+   * simple name, or joined by underscores, as {@code Order_Line}, for a nested class, so two
    * classes of one simple name nested in different classes name two pairs.
    */
   public static String typePart(final List<String> enclosing) {
