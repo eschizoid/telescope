@@ -236,8 +236,8 @@ final class ChainColumn {
           ? Verdict.HELD
           : Verdict.DIFFERS;
     } else if (cell.owesRefusal()) {
-      // A refusal of the older form is worded in its rows and the chain's in its words, so the
-      // older words are not owed; that the chain refuses for the cell's own reason is.
+      // A cell's owed refusal is not worded as a chain words it, so its words are not owed; that
+      // the chain refuses for the cell's own reason is.
       final var runtimeWhole =
         WHOLE.get() == null
           ? null

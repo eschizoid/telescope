@@ -1,21 +1,22 @@
 package io.github.eschizoid.telescope;
 
 /**
- * The row {@link Mapping#compute(Telescope.Accessor, MapChain.FromSource) Mapping.compute(Accessor,
- * FromSource)} builds: a target property filled, on every forward call, with what {@code function}
- * makes of the source. The flat accessor is held as a single-hop telescope, as {@link Compute}
- * holds it, so the engine writes both rows through one path.
+ * The word {@link Mapping#compute(Telescope.Accessor, MapChain.FromSource)
+ * Mapping.compute(Accessor, FromSource)} builds: a target property filled, on every call, with what
+ * {@code function} makes of the source. The flat accessor is held as a single-hop telescope, as
+ * {@link Compute} holds it, so the engine writes both through one path.
  *
- * <p>The row names no source property: it reads the whole source, so it claims none, and every
- * source property pairs by name as it would without the row.
+ * <p>The word names no source property: it reads the whole source, so it claims none, and every
+ * source property pairs by name as it would without the word.
  *
- * <p>Internal: users build the row with {@code compute(...)} and never name this type.
+ * <p>Internal: users write {@code set(...).from(...)} or {@code set(...).fromService(...)}, which
+ * {@link MapChain} builds this from, and never name this type.
  */
 record ComputeFromSource<A, B, X>(
   Telescope<B, X> targetTelescope,
   MapChain.FromSource<? super A, ? extends X> function
 ) implements Mapping<A, B> {
-  /** Returns {@code null}: the row is keyed to the mapper's own pair, as a {@link Compute} is. */
+  /** Returns {@code null}: the word is keyed to the mapper's own pair, as a {@link Compute} is. */
   @Override
   public Class<A> sourceClass() {
     return null;
@@ -27,7 +28,7 @@ record ComputeFromSource<A, B, X>(
     return null;
   }
 
-  /** Returns {@code null}: the row reads the whole source, not one property of it. */
+  /** Returns {@code null}: the word reads the whole source, not one property of it. */
   @Override
   public String sourceField() {
     return null;

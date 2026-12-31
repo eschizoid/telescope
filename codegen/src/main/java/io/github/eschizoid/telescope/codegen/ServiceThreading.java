@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Threads the services a generated class's rows call through the generated class's source: every
+ * Threads the services a generated class's words call through the generated class's source: every
  * static method of the generated class takes them after its own parameters, every call to one of
  * those methods, and to a method of another generated class or service helper that takes services,
  * hands them on by name, each conversion of one element a container policy takes becomes a method
@@ -32,13 +32,13 @@ final class ServiceThreading {
   record Service(String type, String variable) {}
 
   /**
-   * One need a generated class's {@code serviceNeeds()} lists, as Java source. A need with no row
-   * stands for every need of the generated class {@code serviceType} names, a mapper compiled
-   * apart, read from its {@code CODE} as it runs, each in {@code in} unless it names a mapper of
-   * its own.
+   * One need a generated class's {@code serviceNeeds()} lists, as Java source. A need with no
+   * {@code row} stands for every need of the generated class {@code serviceType} names, a mapper
+   * compiled apart, read from its {@code CODE} as it runs, each in {@code in} unless it names a
+   * mapper of its own.
    */
   record Need(String serviceType, String row, String in, String explain, String referenced) {
-    /** A need of a row that calls a service, which makes no reference. */
+    /** A need of a word that calls a service, which makes no reference. */
     Need(final String serviceType, final String row, final String in, final String explain) {
       this(serviceType, row, in, explain, null);
     }
@@ -158,7 +158,7 @@ final class ServiceThreading {
   /**
    * Each public static method of the generated class as it was before it took services, refusing:
    * code calling the generated class directly, as a class written against a generated class with no
-   * services does, then compiles and fails naming the row that needs a service. Read from the
+   * services does, then compiles and fails naming the word that needs a service. Read from the
    * threaded declarations.
    */
   private static String refusing(final List<String> lines, final List<Service> services, final List<Need> needs) {
@@ -183,7 +183,8 @@ final class ServiceThreading {
   }
 
   /**
-   * The refusal of a call on the generated class made without its services, naming the first row.
+   * The refusal of a call on the generated class made without its services, naming the first word
+   * that needs one.
    */
   private static String unbound(final List<Need> needs) {
     return unbound(needs.getFirst());
@@ -197,7 +198,7 @@ final class ServiceThreading {
     );
   }
 
-  /** The refusal of a call made without {@code service}, naming the first row that calls it. */
+  /** The refusal of a call made without {@code service}, naming the first word that calls it. */
   private static String unbound(final List<Need> needs, final Service service) {
     for (final var need : needs) if (need.serviceType().equals(service.type())) return unbound(need);
     return unbound(needs);
@@ -504,7 +505,7 @@ final class ServiceThreading {
     final var nulls = new StringBuilder();
     for (var i = 0; i < services.size(); i++) nulls.append(i > 0 ? ", null" : "null");
     // The constant built bound to none refuses each operation that would hand a service on, naming
-    // a row that calls the service missing.
+    // a word that calls the service missing.
     final var body = new StringBuilder();
     for (final var line : text.substring(open, close).split("\n", -1)) {
       var guarded = line;

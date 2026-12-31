@@ -7,17 +7,17 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 
 /**
- * The slot of a property a conversion of the row's own fills, a transform or a mapper, whose result
- * is checked against the class the member the property's type chooses takes, before it is written
- * through that member. Each direction checks against its own class, or checks nothing where the
- * side it writes has none to check.
+ * The slot of a property a conversion of the word's own fills, as the mapper an {@code each} names,
+ * whose result is checked against the class the member the property's type chooses takes, before it
+ * is written through that member. Each direction checks against its own class, or checks nothing
+ * where the side it writes has none to check.
  *
- * <p>The value read for the conversion is checked too, where the row reads a property declared with
- * a type variable as a class narrower than the variable's bound: against that class, before the
- * conversion is handed it. Each direction checks the side it reads, or checks nothing where the row
- * reads the property as a class every value of it is.
+ * <p>The value read for the conversion is checked too, where the word reads a property declared
+ * with a type variable as a class narrower than the variable's bound: against that class, before
+ * the conversion is handed it. Each direction checks the side it reads, or checks nothing where the
+ * word reads the property as a class every value of it is.
  *
- * <p>The row's conversion is typed by its functions, which the runtime cannot read, so a result of
+ * <p>The word's conversion is typed by its functions, which the runtime cannot read, so a result of
  * a class the member does not take would otherwise reach the write and fail there without a name,
  * and a value of a class the conversion does not take would fail inside it without one. An {@link
  * Iso} so the array leaf runs it like any slot, and a type of its own so {@link MhIso} reads it as
@@ -65,7 +65,7 @@ public final class ResultCheck implements Iso<Object, Object> {
   private final Class<?> fromTarget;
 
   /**
-   * @param conversion the row's own conversion
+   * @param conversion the word's own conversion
    * @param intoTarget the class the target's member takes, or null where a forward write checks
    *     nothing
    * @param target the target class
@@ -124,7 +124,7 @@ public final class ResultCheck implements Iso<Object, Object> {
     return intoSource == null ? converted : checkedOr(converted, intoSource, source, sourceProperty, sourceNull);
   }
 
-  /** The row's own conversion, which a composed handle runs before the check. */
+  /** The word's own conversion, which a composed handle runs before the check. */
   Iso<Object, Object> conversion() {
     return conversion;
   }

@@ -6,10 +6,10 @@ import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import java.util.function.Supplier;
 
 /**
- * The row a chain's {@code each(Order::getItems, ITEM)} stands for: the elements of the target
- * collection {@code tgt} are what {@code mapper} makes of the elements of the source collection of
- * the same name, {@code sourceProperty} of {@code source}. The source side is named, not read
- * through a method reference, since the chain names only the target.
+ * A chain's {@code each(Order::getItems, ITEM)} word, as the engine reads it: the elements of the
+ * target collection {@code tgt} are what {@code mapper} makes of the elements of the source
+ * collection of the same name, {@code sourceProperty} of {@code source}. The source side is named,
+ * not read through a method reference, since the chain names only the target.
  *
  * <p>Internal: users write {@code each} on a chain and never name this type.
  *
@@ -29,7 +29,7 @@ record Each<A, B>(
   Mapper<?, ?> mapper,
   Supplier<?> orElse
 ) implements Mapping<A, B> {
-  /** The row with no {@code orElse}. */
+  /** The word with no {@code orElse}. */
   public Each(final Class<A> source, final String sourceProperty, final Accessor<B, ?> tgt, final Mapper<?, ?> mapper) {
     this(source, sourceProperty, tgt, mapper, null);
   }

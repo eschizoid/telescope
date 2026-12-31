@@ -192,8 +192,7 @@ final class ChainColumnCorpusFamilies {
 
   /**
    * {@code aNarrowerThanPublicMemberBuildsTheSameWayOnBothPaths}: a target built through a member
-   * narrower than public. A row naming a write hint stays in the older form, which a chain has no
-   * word for.
+   * narrower than public. A row naming a write hint is left out, since a chain has no word for one.
    */
   static Column constructions() {
     return family("CONSTRUCTIONS", "Ct", CONSTRUCTIONS.stream()
@@ -203,7 +202,8 @@ final class ChainColumnCorpusFamilies {
 
   /**
    * {@code aValueThatDoesNotFitTheFixedClassIsRefusedByNameOnBothPaths}: a value into a property a
-   * generic subclass fixes to a class. A row converting backward stays in the older form.
+   * generic subclass fixes to a class. A row converting backward is left out, since a chain
+   * converts one way.
    */
   static Column fixedScalars() {
     return family("FIXED_SCALARS", "Fcw", FIXED_SCALARS.stream().filter(FixedScalar::forward).toList(), row -> {
@@ -356,9 +356,9 @@ final class ChainColumnCorpusFamilies {
   }
 
   /**
-   * {@code owed}, the log of an older-form row's conversions and its value, in the order a chain
-   * works them out: a word through a mapper with the properties of one name, before the words
-   * through a step, as the laws say. The log entry of the nested pair, {@code c;}, comes first.
+   * {@code owed}, the log of a row's conversions and its value, put in the order a chain works them
+   * out: a word through a mapper with the properties of one name, before the words through a step,
+   * as the laws say. The log entry of the nested pair, {@code c;}, comes first.
    */
   private static String chainOrder(final String owed) {
     final var space = owed.indexOf(' ');

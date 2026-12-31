@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * {@code Telescope.path(A::b, B::c, ...)} builds the path the {@code of(A.class).field(...)} chain
- * builds: the same reads and writes, the same {@code explain()} nodes, the same hops {@code
- * Telescope.all} fuses by, and the same rows wherever a telescope path is accepted.
+ * builds: the same reads and writes, the same {@code explain()} nodes, and the same hops {@code
+ * Telescope.all} fuses by.
  */
 class PathShorthandTest {
 

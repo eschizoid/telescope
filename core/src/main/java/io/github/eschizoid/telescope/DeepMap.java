@@ -80,9 +80,9 @@ import java.util.function.Supplier;
  * <p><b>Records and beans, uniformly.</b> Each side of each type pair picks its {@link Reflective}
  * independently via {@link Reflective#of(Class)}. A single deep-mapping call can mix and match
  * records and POJOs at any depth: top-level bean → record, nested record → bean, whatever shape the
- * user has. The Mapping rows' raw method names (recovered via {@code SerializedLambda}) are
+ * user has. The raw method names of a chain's words (recovered via {@code SerializedLambda}) are
  * normalized per side ({@code User::getName} → {@code "name"} on the bean side; {@code User::name}
- * → {@code "name"} on the record side) so the row factories work for either kind without ceremony.
+ * → {@code "name"} on the record side) so a word works for either kind without ceremony.
  *
  * <p><b>Cycle handling.</b> The cache is reserved with a placeholder before recursion descends into
  * a type pair, so re-entry on the same pair (e.g. {@code User} containing {@code Optional<User>})
@@ -185,7 +185,7 @@ public final class DeepMap {
   private static final Logger LOGGER = System.getLogger(Telescope.class.getName());
 
   /**
-   * Adds to {@code trail} the node of each row of {@code fn}'s own that calls a service, saying
+   * Adds to {@code trail} the node of each word of {@code fn}'s own that calls a service, saying
    * whether {@code fn} is bound, which every generated class but the one the provider holds is.
    */
   private static void serviceNodes(
@@ -198,7 +198,7 @@ public final class DeepMap {
   }
 
   /**
-   * The needs of the mapper over {@code fn}, a generated class whose rows call services, named by
+   * The needs of the mapper over {@code fn}, a generated class whose words call services, named by
    * the field its provider records, with {@code binder} building the copy bound to given ones.
    */
   private static ServiceNeeds generatedNeeds(
@@ -303,7 +303,7 @@ public final class DeepMap {
   }
 
   /**
-   * The forward mapper of a chain's rows: as {@link #resolveForwardMapper(Class, Class, MapStep[],
+   * The forward mapper of a chain's words: as {@link #resolveForwardMapper(Class, Class, MapStep[],
    * OpticNode, Class)}, with every pair below the chain's own converted by its names, and a refusal
    * of a call made with no service bound naming the chain by {@code name}, as {@code
    * OrderMappers.RECEIPT}.
@@ -507,7 +507,7 @@ public final class DeepMap {
     final Class<?> topSource,
     final Class<?> topTarget
   ) {
-    // In the order each pair's first row was given, which is the order a refusal names them in.
+    // In the order each pair's first word was given, which is the order a refusal names them in.
     final var grouped = new LinkedHashMap<TypePair, List<Mapping<?, ?>>>();
     for (final var row : overrides) {
       // Every word of a chain applies at the chain's own pair: it reads the chain's own source, and
@@ -549,11 +549,10 @@ public final class DeepMap {
   }
 
   /**
-   * Refuses a {@code compute} row whose function takes a class {@code topSource} is not an instance
-   * of, read from the class the function's instantiation at the call site types its argument as. A
-   * function that is neither a lambda nor a method reference carries no such record and is kept,
-   * and inside a native image the function is not decoded, since decoding needs it registered for
-   * serialization.
+   * Refuses a word whose function takes a class {@code topSource} is not an instance of, read from
+   * the class the function's instantiation at the call site types its argument as. A function that
+   * is neither a lambda nor a method reference carries no such record and is kept, and inside a
+   * native image the function is not decoded, since decoding needs it registered for serialization.
    */
   private static void refuseFunctionOffSource(
     final ComputeFromSource<?, ?, ?> row,
@@ -644,7 +643,7 @@ public final class DeepMap {
   }
 
   /**
-   * {@code path}, which a row writes on the top-level target, started at that target, checked
+   * {@code path}, which a word writes on the top-level target, started at that target, checked
    * against it, or refused when it cannot write there.
    *
    * <p>The hops before the path's first step off its root value keep the focus on that value: a
@@ -735,7 +734,7 @@ public final class DeepMap {
   /**
    * The introspection node for one resolved field: {@link OpticNode.Mapped} when the source and
    * target types are identical (a same-name or renamed pass-through), {@link OpticNode.Transformed}
-   * otherwise (a type change — boxing, container lift, cross-type row).
+   * otherwise (a type change — boxing, container lift, a word converting the type).
    */
   private static OpticNode fieldNode(
     final String targetField,
@@ -775,9 +774,9 @@ public final class DeepMap {
 
   /**
    * True when {@code (srcType, tgtType)} recurses into a nested record/bean pair AND carries no
-   * explicit override rows — the pure-auto nesting the introspection trail can safely descend into
-   * with dotted paths. A nested pair WITH rows is left as a single node (conservative): its rows
-   * are resolved by {@code populateIso}, not re-walked here.
+   * words of the chain — the pure-auto nesting the introspection trail can safely descend into with
+   * dotted paths. A nested pair WITH words is left as a single node (conservative): its words are
+   * resolved by {@code populateIso}, not re-walked here.
    */
   private static boolean isNestedAutoPair(
     final Type srcType,
@@ -794,8 +793,8 @@ public final class DeepMap {
    * Emit dotted-path introspection nodes for a pure-auto nested pair, recursing to any depth. Uses
    * the same {@link PairingRules#matchFields} name-matching and {@link PairingRules#decidePair}
    * classification the resolver uses, so the nested rows are faithful; only fires for pairs with no
-   * override rows (see {@link #isNestedAutoPair}). {@code prefix} is the dotted path accumulated so
-   * far (e.g. {@code "customer.address."}).
+   * words (see {@link #isNestedAutoPair}). {@code prefix} is the dotted path accumulated so far
+   * (e.g. {@code "customer.address."}).
    */
   private static void collectNested(
     final Class<?> srcCls,
@@ -925,7 +924,7 @@ public final class DeepMap {
             yield false;
           }
           // Reads the whole source rather than one property of it, so it claims no source
-          // property: each still pairs by name, as beside a Compute row.
+          // property: each still pairs by name, as beside a Compute.
           case ComputeFromSource<?, ?, ?> cfRow -> {
             // Built from an accessor alone, so its target path always names its first property.
             telescopeWritesTgt.add(tgtRefl.normalize(cfRow.targetTelescope().firstHopName()));
@@ -1241,7 +1240,7 @@ public final class DeepMap {
   /**
    * The conversion of a value of {@code gives} into a property {@code property} of {@code holds},
    * forward, as a property of the same name of a {@code map(...).to(...)} mapper converts it: the
-   * same per-component resolution, given no row. The pair is one the shared chain rules found to
+   * same per-component resolution, given no word. The pair is one the shared chain rules found to
    * convert, so no part of it is a pair of records, beans or sealed interfaces.
    */
   static Function<Object, Object> valueConverter(final Type gives, final Type holds, final String property) {
@@ -1251,7 +1250,7 @@ public final class DeepMap {
   /**
    * The conversion of a container of {@code gives}, the source property {@code read}, into the
    * target property {@code written}, of {@code holds}, each element through {@code mapper}: the
-   * conversion of an {@code each} row, an element refusing a value named by its position.
+   * conversion of an {@code each}, an element refusing a value named by its position.
    */
   @SuppressWarnings("unchecked")
   static Function<Object, Object> eachConverter(
@@ -1441,9 +1440,10 @@ public final class DeepMap {
   }
 
   /**
-   * Refuses a {@code via} row whose mapper returns {@code mapperClass} on the side it writes {@code
-   * property} of, when the side fixes the property to {@code fixed} and no value of the mapper's
-   * class can be an instance of it: every write would fail.
+   * Refuses a word naming a mapper, an {@code each} or a {@code from}, whose mapper returns {@code
+   * mapperClass} on the side it writes {@code property} of, when the side fixes the property to
+   * {@code fixed} and no value of the mapper's class can be an instance of it: every write would
+   * fail.
    */
   private static void refuseResultUnfit(
     final RowSides sides,
@@ -1641,7 +1641,7 @@ public final class DeepMap {
   /**
    * {@code row}, with the reference its {@code from}'s value names made through the service the
    * persistence mapping names, as a property of the same name makes it, where the chain's rules
-   * decided that value refers to an entity; the row itself otherwise.
+   * decided that value refers to an entity; {@code row} itself otherwise.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static Mapping<?, ?> referring(
@@ -1716,9 +1716,9 @@ public final class DeepMap {
   }
 
   /**
-   * The iso of an {@code each} row: the elements of the target collection are what the row's mapper
-   * makes of the elements of the source collection of the same name. Where {@code located}, an
-   * element refusing a value is named by its position.
+   * The iso of an {@link Each}: the elements of the target collection are what its mapper makes of
+   * the elements of the source collection of the same name. Where {@code located}, an element
+   * refusing a value is named by its position.
    */
   @SuppressWarnings("unchecked")
   private static Iso<?, ?> liftEach(
@@ -1917,13 +1917,16 @@ public final class DeepMap {
     );
   }
 
-  /** The pair a row converts at and the two properties it reads and writes, named for a refusal. */
+  /**
+   * The pair a word converts at and the two properties it reads and writes, named for a refusal.
+   */
   private record RowSides(Class<?> source, Class<?> target, String srcField, String tgtField) {}
 
   /**
-   * Refuses a {@code via} row whose mapper is handed {@code property} as it is when no value of
-   * that property can be an instance of {@code mapperClass}: every call would throw a {@code
-   * ClassCastException}. A primitive on either side counts as its wrapper.
+   * Refuses a word naming a mapper, an {@code each} or a {@code from}, whose mapper is handed
+   * {@code property} as it is when no value of that property can be an instance of {@code
+   * mapperClass}: every call would throw a {@code ClassCastException}. A primitive on either side
+   * counts as its wrapper.
    */
   private static void refuseUnfit(
     final RowSides sides,
@@ -2484,11 +2487,12 @@ public final class DeepMap {
   }
 
   /**
-   * The {@code cases} rows of one mapper, and how each pair of sealed interfaces the mapper meets
-   * pairs its cases.
+   * The case pairs of one mapper, and how each pair of sealed interfaces the mapper meets pairs its
+   * cases.
    *
-   * <p>A case of the source pairs with the case of the target a row names for it; a chain's rules
-   * hand a row for every case of every sealed pair it reaches. A case no row names is refused.
+   * <p>A case of the source pairs with the case of the target a {@link Cases} names for it; a
+   * chain's rules hand one for every case of every sealed pair it reaches. A case none names is
+   * refused.
    */
   private static final class SealedCases {
 
@@ -2540,7 +2544,7 @@ public final class DeepMap {
       return paired.get(roots);
     }
 
-    /** Refuse the rows no sealed pair the mapper dispatched on took. */
+    /** Refuse the case pairs no sealed pair the mapper dispatched on took. */
     void refuseUntaken(final Class<?> topSource, final Class<?> topTarget) {
       final var untaken = new ArrayList<String>();
       for (var i = 0; i < rows.size(); i++) {
@@ -2774,7 +2778,7 @@ public final class DeepMap {
     // Whether the references a call makes may be checked together, so each place a conversion
     // passes is recorded on the way in.
     transient boolean referencesOpen;
-    // The services the rows are bound to, or null where this resolution binds none.
+    // The services the words are bound to, or null where this resolution binds none.
     transient Map<Class<?>, Object> services;
     // The service each reference to another entity the walk met is made through, in the order the
     // walk met them.

@@ -3027,14 +3027,14 @@ class CrossPathCorpusTest {
   }
 
   /**
-   * A {@code compute} row reading the source into the target's {@code c}, with what a chain owes
-   * forward, {@code forward} being the value of {@code c}.
+   * A {@code from} word of one step reading the source into the target's {@code c}, with what a
+   * chain owes, {@code forward} being the value of {@code c}.
    */
   private static VariableTransform computedFromSource(final String name, final String forward) {
     return new VariableTransform(name, "#0(first=\"ada\", last=\"lovelace\", age=36, c=" + forward + ")");
   }
 
-  /** The class a {@code compute} row's type argument names for a property of {@code type}. */
+  /** The boxed class of a property of {@code type}. */
   private static String boxed(final String type) {
     return switch (type) {
       case "int" -> "Integer";
@@ -3558,7 +3558,7 @@ class CrossPathCorpusTest {
   );
 
   /**
-   * A getter-only property no row writes or reads, whose class has no member that writes it: a
+   * A getter-only property no word writes or reads, whose class has no member that writes it: a
    * strict mapper has nothing to pair it with and nothing it could write into it, so both paths
    * leave it out of the pairing and build the mapper, in the shape {@link #nestedPathFailures}
    * reads.
@@ -3991,9 +3991,9 @@ class CrossPathCorpusTest {
       "two transformed properties written backward and through patch into a bean, its method names seen the other way round",
       "3;4; #0(first%1$s=\"3\", second%1$s=\"4\")"
     ),
-    // Patch converts each property the partial supplies, a row's and a walked one's alike, in
-    // the
-    // source's component order.
+    // Patch converts each property the partial supplies, one a word names and a walked one
+    // alike,
+    // in the source's component order.
     new OrderRow(
       "two transformed components either side of a nested pair, through patch",
       "1;c;2; #0(first%1$s=\"1\", c=#1(n=\"a\"), second%1$s=\"2\")"
@@ -4048,9 +4048,10 @@ class CrossPathCorpusTest {
   }
 
   /**
-   * A generic or raw {@code via} result: the mapper's forward as declared, the source's property
-   * type and a sample of it, the target's property type, and what both paths owe, the target's
-   * rendering or {@link #REFUSED} and a fragment of the refusal both paths name the row with.
+   * A generic or raw result of a mapper a word names: the mapper's forward as declared, the
+   * source's property type and a sample of it, the target's property type, and what both paths owe,
+   * the target's rendering or {@link #REFUSED} and a fragment of the refusal both paths name the
+   * word with.
    */
   record GenericResult(String forward, String source, String target, String owed) {}
 
@@ -4058,7 +4059,7 @@ class CrossPathCorpusTest {
   private static final String EXTENDING_LIST =
     "<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }";
 
-  /** A list class of a self-bounded variable, declared inside a row's mapper. */
+  /** A list class of a self-bounded variable, declared inside the mapper a word names. */
   private static final String ENUM_LIST =
     "\n  public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> {" +
     " public EnumList(final java.util.List<E> e) { super(e); } }";

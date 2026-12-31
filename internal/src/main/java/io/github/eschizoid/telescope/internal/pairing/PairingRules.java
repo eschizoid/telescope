@@ -114,8 +114,8 @@ public final class PairingRules<T> {
         );
       }
 
-      // (a.1c) Two different scalars a built-in conversion takes between, or the refusal of a
-      // pair of scalars no conversion is built in for, naming the row that converts it.
+      // (a.1c) Two different scalars a built-in conversion takes between, or the refusal of a pair
+      // of scalars no conversion is built in for, naming the step that converts it.
       final var builtIn = builtIn(srcType, tgtType, componentName);
       if (builtIn != null) return builtIn;
 
@@ -297,7 +297,7 @@ public final class PairingRules<T> {
    * <p>A {@code String} converts to and from a number other than {@code char}, an enum by constant
    * name, and a boolean, in both directions. A number converts to one it widens to ({@link
    * Scalar#widensTo}). Every other pair of numbers would narrow and is refused, as is a {@code
-   * String} against a date or time, whose text needs a format. Each refusal names the row that
+   * String} against a date or time, whose text needs a format. Each refusal names the step that
    * converts the pair. A pair of one scalar is decided before this, as the same type or a primitive
    * against its wrapper, and so is a pair of enums.
    */
@@ -1322,12 +1322,13 @@ public final class PairingRules<T> {
   }
 
   /**
-   * The parameter a {@code via} row's class is refused by when its methods of one name are handed a
-   * property of type {@code property} as it is: the first of {@code parameters}, the types those
-   * methods take, when no value of the property can be an instance of any of them, so every call
-   * would fail. A value is no instance of a parameter whose class it cannot share an instance with
-   * ({@link #mayShareInstance}), nor of one whose type arguments it never has ({@link
-   * #argumentsNeverFit}). Null when one of them can take some value, and when there are none.
+   * The parameter a word naming a mapper is refused by when the methods of one name of the mapper's
+   * generated class are handed a property of type {@code property} as it is: the first of {@code
+   * parameters}, the types those methods take, when no value of the property can be an instance of
+   * any of them, so every call would fail. A value is no instance of a parameter whose class it
+   * cannot share an instance with ({@link #mayShareInstance}), nor of one whose type arguments it
+   * never has ({@link #argumentsNeverFit}). Null when one of them can take some value, and when
+   * there are none.
    */
   public T viaParameterNeverFitting(final T property, final List<T> parameters) {
     if (parameters.isEmpty()) return null;
@@ -1338,8 +1339,8 @@ public final class PairingRules<T> {
   }
 
   /**
-   * The refusal of a {@code via} row whose class's methods of one name are handed the {@code
-   * side}'s {@code property}, of type {@code propertyType}, as it is, when {@link
+   * The refusal of a word naming a mapper whose generated class's methods of one name are handed
+   * the {@code side}'s {@code property}, of type {@code propertyType}, as it is, when {@link
    * #viaParameterNeverFitting} finds none of {@code parameters} can take it, or null. A parameter
    * whose class no value of the property can be an instance of is named by {@code simpleName}, as
    * {@link PairingMessages#viaMapperNeverFits} names it; one whose type arguments the property
@@ -1527,7 +1528,7 @@ public final class PairingRules<T> {
    * Both sides are {@code Collection} subtypes that agree on every kind discriminator: the List
    * axis, the Set / SortedSet axis, and (within the Queue residual) the Deque axis. Disagreement on
    * any axis would silently re-interpret container semantics — or throw at copy time — so the pair
-   * is rejected here and the user declares an explicit conversion row instead.
+   * is rejected here and the user writes a step that converts it instead.
    */
   public boolean sameKindCollection(final T a, final T b) {
     if (!props.isSubtypeOf(a, WellKnown.COLLECTION) || !props.isSubtypeOf(b, WellKnown.COLLECTION)) return false;
@@ -1620,16 +1621,16 @@ public final class PairingRules<T> {
   }
 
   /**
-   * Same-name field matching over the two sides' property names, honoring claims already made by
-   * explicit rows. Pure set logic — the strictness gates (what happens to the unmatched leftovers)
+   * Same-name field matching over the two sides' property names, honoring claims the chain's words
+   * already make. Pure set logic — the strictness gates (what happens to the unmatched leftovers)
    * are the caller's policy; the matches and leftovers themselves are decided here, identically in
    * both worlds. Iteration order follows the target side, matching construction order.
    *
-   * <p>{@code claimedTarget} holds the target properties rows write, and {@code claimedSource} the
-   * source properties rows read. A target property no row writes pairs with the source property of
-   * its own name only when no row reads that source property either: a row reading it, a rename or
-   * a {@code drop}, says where the property goes, so the target property of its name is left
-   * unmatched, as it is on a generated class.
+   * <p>{@code claimedTarget} holds the target properties words write, and {@code claimedSource} the
+   * source properties words claim. A target property no word writes pairs with the source property
+   * of its own name only when no word claims that source property either: a word claiming it says
+   * where the property goes, so the target property of its name is left unmatched, as it is on a
+   * generated class.
    */
   public static MatchResult matchFields(
     final List<String> sourceNames,
@@ -1641,7 +1642,7 @@ public final class PairingRules<T> {
   }
 
   /**
-   * As {@link #matchFields(List, List, Set, Set)}, where a target property no row writes that
+   * As {@link #matchFields(List, List, Set, Set)}, where a target property no word writes that
    * {@code leftAlone} answers true for is the target's own: it pairs with nothing and is no
    * unmatched target either, and the source property of its name stays unread. It is a property the
    * target has no way to write whose source namesake {@code ignoring} names.

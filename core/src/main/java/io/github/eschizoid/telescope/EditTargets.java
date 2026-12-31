@@ -30,7 +30,7 @@ final class EditTargets {
 
   /**
    * The generated properties of {@code target} that the conversion of a pair a chain writes never
-   * writes: every one but those a row writes, as {@code claimed} and {@code rowWritten} hold.
+   * writes: every one but those a word writes, as {@code claimed} and {@code rowWritten} hold.
    */
   static List<String> unwritten(
     final Class<?> target,

@@ -75,9 +75,9 @@ public interface MapperCode<A, B> {
   }
 
   /**
-   * Codegen-support seam: the services the rows this class was generated from call, their own and
+   * Codegen-support seam: the services the words this class was generated from call, their own and
    * those of the generated classes they convert through, in the order the field's mapper lists them
-   * in {@code services()}, one need per row calling one. A generated class whose rows call none
+   * in {@code services()}, one need per word calling one. A generated class whose words call none
    * answers an empty list, which it does by default.
    */
   default List<ServiceNeeds.Need> serviceNeeds() {
@@ -90,7 +90,7 @@ public interface MapperCode<A, B> {
    * generated class returned calls the generated methods with those services; the generated class
    * this is called on calls none and refuses each operation.
    *
-   * @throws UnsupportedOperationException by default, for a generated class whose rows call no
+   * @throws UnsupportedOperationException by default, for a generated class whose words call no
    *     service
    */
   default MapperCode<A, B> bind(final Object[] services) {
@@ -99,7 +99,7 @@ public interface MapperCode<A, B> {
 
   /**
    * Codegen-support seam: how the class writes each collection of its pair, as the nodes {@code
-   * explain()} reports for a mapper over the same rows. Empty by default.
+   * explain()} reports for a mapper over the same words. Empty by default.
    *
    * @return the nodes, one per collection
    */

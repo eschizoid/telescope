@@ -54,9 +54,9 @@ public interface MapperProvider {
   }
 
   /**
-   * For a mapper field, the simple names of the classes of the rows its mapper call builds, in
-   * order; a factory handed other rows refuses the generated class, since it was generated from a
-   * different declaration. Empty for a generated class a class declared.
+   * For a mapper field, the kinds of its chain's words, in order; a chain of other words passes the
+   * generated class over, since it was generated from a different declaration. Empty for a
+   * generated class a class declared.
    */
   default List<String> rowKinds() {
     return List.of();
@@ -99,10 +99,10 @@ public interface MapperProvider {
   }
 
   /**
-   * For a mapper field, the classes of service its rows call, their own and those of the mappers
+   * For a mapper field, the classes of service its words call, their own and those of the mappers
    * they convert through, each once, in the order the field's mapper lists them in {@code
    * services()}. Read without initialising the declaring class, so a container integration can
-   * decide at build time which fields it binds. Empty where the rows call none.
+   * decide at build time which fields it binds. Empty where the words call none.
    */
   default List<Class<?>> services() {
     return List.of();
@@ -111,16 +111,16 @@ public interface MapperProvider {
   /**
    * For a mapper field, the mapper the field holds, read from the field directly, which initialises
    * the declaring class; null where {@link #fieldName()} is. A container integration registers it
-   * as a bean, bound to the container's beans where its rows call a service.
+   * as a bean, bound to the container's beans where its words call a service.
    */
   default Object field() {
     return null;
   }
 
   /**
-   * For a mapper field, the accessor methods each row of its mapper call names, as {@code
-   * source>target} with an empty side where a row names none, in order. Empty for a generated class
-   * a class declared.
+   * For a mapper field, the accessor methods each word of its chain names, as {@code source>target}
+   * with an empty side where a word names none, in order. Empty for a generated class a class
+   * declared.
    */
   default List<String> rowAccessors() {
     return List.of();

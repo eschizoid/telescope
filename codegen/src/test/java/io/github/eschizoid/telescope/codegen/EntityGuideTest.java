@@ -33,10 +33,10 @@ import org.junit.jupiter.api.Test;
  * The guide's order resource is the code both starters' consumer source sets compile, and the same
  * resource written by hand the code the consumer tests compile: a block that shows whole classes
  * line for line in both directions, and a block that shows part of a class line for line in order.
- * On both paths its PATCH keeps what the keep row names, refuses a stale version before writing
- * anything and hands back the order it wrote into, and a line a POST or a PATCH adds is persisted
- * pointing at its order with no adder on the entity. A column added to the order fails the build
- * with the errors the guide shows, until the keep row it shows names it.
+ * On both paths its PATCH keeps what it does not name, leaves the version it carries to the service
+ * and hands back the order it wrote into, and a line a POST or a PATCH adds is persisted pointing
+ * at its order with no adder on the entity. A column added to the order fails the build with the
+ * errors the guide shows, until the word it shows fills it.
  */
 class EntityGuideTest {
 
@@ -205,7 +205,7 @@ class EntityGuideTest {
     List.of("compares the version in one line", SPRING + "OrderService.java"),
     List.of("is built from the request", SPRING + "OrderMappers.java"),
     List.of("The handler maps the entity the service answers", SPRING + "OrderController.java"),
-    List.of("Its one row reads", SPRING + "OrderMappers.java")
+    List.of("Its one word reads", SPRING + "OrderMappers.java")
   );
 
   @Test
@@ -614,8 +614,8 @@ class EntityGuideTest {
     """;
 
   /**
-   * The guide's mapper fields, row for row. Its response mapper names no row for the total, which
-   * pairs by name with the order's derived {@code getTotal()}.
+   * The guide's mapper fields, word for word. Its response mapper names no word for the total,
+   * which pairs by name with the order's derived {@code getTotal()}.
    */
   private static final String HERO_MAPPERS = """
     package hero;

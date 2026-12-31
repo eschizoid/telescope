@@ -466,9 +466,9 @@ public final class ChainWording {
   public record WayBack(String leaveEmpty, Function<String, String> lambda) {}
 
   /**
-   * {@code message}, a refusal of the rows a chain stands for, led by the field holding it and in
-   * the chain's words: a sentence naming a row or an annotation a chain does not write is left out,
-   * and the chain's own words are offered instead.
+   * {@code message}, a refusal of the conversion a chain stands for, led by the field holding it
+   * and in the chain's words: a sentence naming a form or an annotation a chain does not write is
+   * left out, and the chain's own words are offered instead.
    */
   public static String inChainWords(final String field, final String message) {
     return inChainWords(field, message, null);

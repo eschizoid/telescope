@@ -34,7 +34,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  */
 class HeroResourceTest {
 
-  /** The {@code Catalog} bean the line rows call. */
+  /** The {@code Catalog} bean the {@code fromService} words call. */
   @Singleton
   public static class Catalogs {
 

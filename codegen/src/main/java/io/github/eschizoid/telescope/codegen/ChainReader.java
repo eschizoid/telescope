@@ -94,13 +94,13 @@ final class ChainReader {
   sealed interface Result permits Parsed, Refused {}
 
   /**
-   * The configuration a field's rows declare. {@code classes} are the converter and supplier
-   * classes the rows need written; {@code awaits} the classes, written by this compilation, that
-   * must exist before the generated class is planned. {@code computedFrom} holds, by target
-   * property, the expression a {@code compute} row reading the source fills it with: a direct call
-   * on {@link #SOURCE}, the source a generated {@code forward} is handed. {@code rowKinds} are the
-   * classes of the rows the runtime builds from the same call, in order, and {@code rowAccessors}
-   * the accessor methods each names, as {@code source>target}; the generated provider records both.
+   * The configuration a field's chain declares. {@code classes} are the classes to write beside the
+   * generated class, none for a chain; {@code awaits} the classes, written by this compilation,
+   * that must exist before the generated class is planned. {@code computedFrom} holds, by target
+   * property, the expression the word filling it writes, which reads the source as {@link #SOURCE},
+   * the source a generated {@code forward} is handed. {@code rowKinds} are the kinds of the chain's
+   * words, in order, and {@code rowAccessors} the accessor methods each names, as {@code
+   * source>target}; the generated provider records both.
    */
   record Parsed(
     TypeElement source,
@@ -170,9 +170,9 @@ final class ChainReader {
   }
 
   /**
-   * A row reading the source through a path into the target property {@code target}: the properties
-   * the path steps through from the source, in order, and the method each is read by. {@code order}
-   * is the row's place among the field's rows.
+   * A word reading the source through a path into the target property {@code target}: the
+   * properties the path steps through from the source, in order, and the method each is read by.
+   * {@code order} is the word's place among the chain's words.
    */
   record SourcePath(String target, List<String> properties, List<String> methods, int order) {
     /** The properties the path steps through, joined with dots, as the shared spec names it. */
@@ -182,12 +182,12 @@ final class ChainReader {
   }
 
   /**
-   * A row calling a service: the service's class and the row as it is written, as {@code
-   * compute(OrderLine::getUnitPrice, service(Catalog::price))}, in the words the runtime path names
+   * A word calling a service: the service's class and the word as it is written, as {@code
+   * set(OrderLine::getUnitPrice).fromService(Catalog::price)}, in the words the runtime path names
    * it by.
    */
   record ServiceUse(TypeElement service, String row, String explain, TypeElement referenced) {
-    /** A row's call on {@code service}, which makes no reference. */
+    /** A word's call on {@code service}, which makes no reference. */
     ServiceUse(final TypeElement service, final String row, final String explain) {
       this(service, row, explain, null);
     }
@@ -210,7 +210,7 @@ final class ChainReader {
   }
 
   /**
-   * A row, or the field, the reader refuses, with the tree to report it on (null for the field). A
+   * A word, or the field, the reader refuses, with the tree to report it on (null for the field). A
    * null message is a call javac cannot resolve, which javac reports itself.
    */
   record Refused(Tree at, String message) implements Result {
@@ -234,7 +234,7 @@ final class ChainReader {
    */
   private BiFunction<TypeElement, String, TypeMirror> writers;
 
-  /** These rows, reading what writes a property of a chain's target through {@code writers}. */
+  /** This reader, reading what writes a property of a chain's target through {@code writers}. */
   ChainReader writtenBy(final BiFunction<TypeElement, String, TypeMirror> writers) {
     this.writers = writers;
     return this;
@@ -405,7 +405,7 @@ final class ChainReader {
   /**
    * What keeps a {@code map} chain or an {@code apply} chain declared in {@code outermost}, a
    * top-level class, or in a class nested in it, from being read ({@link #unread}), one a later
-   * round may supply first, or null where nothing does. Reading one field's rows can type the
+   * round may supply first, or null where nothing does. Reading one field's words can type the
    * initializers of the others in its class, and javac keeps an error it reports then, so the
    * fields of such a class are read together, once nothing they reach is missing.
    */
@@ -430,7 +430,7 @@ final class ChainReader {
    * What keeps {@code initializer}, the call initialising {@code field}, from being read, or null
    * where nothing does. A type a source of this compilation names but the compilation does not have
    * yet, as one a later round writes, keeps it wherever the call reaches it: as a supertype, at any
-   * depth, of a class enclosing the field, whose inherited member types the rows may name; of a
+   * depth, of a class enclosing the field, whose inherited member types the words may name; of a
    * class the call names as a literal or as a method reference's qualifier, whose inherited
    * properties the mapper pairs and whose inherited methods a converter may call; of a class a
    * referenced method returns, or a type argument of it, whose inherited accessors a path's next
@@ -441,7 +441,7 @@ final class ChainReader {
    * method of it taking nothing, as a builder, whose members decide how the class is written; and
    * as the type of a property the mapper pairs or of a method a reference names. Such a class lacks
    * every member it inherits through the missing supertype, and javac reports an error it meets
-   * while typing a row against it even after the supertype is written.
+   * while typing a word against it even after the supertype is written.
    *
    * <p>A type a class file names stays missing, so it keeps the call only where the mapper reads
    * what depends on it: a supertype of a class whose properties the mapper pairs, or of a method
@@ -532,13 +532,13 @@ final class ChainReader {
    * supertype a later round may write ({@link #typeUnread}); so does a case of a sealed type it
    * meets ({@link #cases}), whose every case is walked against every case of the other side, and
    * what decides how a class of a pair is written ({@link #buildUnread}). The walk is the shared
-   * {@link PairWalk} with no rows, which follows same-named properties, containers and optionals; a
-   * property a row pairs under another name is reached by the referenced method's return instead.
-   * Each property's type is checked before the walk decides where the property leads, and the walk
-   * stops at the first that keeps it: deciding a pair makes type checks on the class's erasure,
-   * which javac keeps from one round into the next, so a subtype check made on it once the
-   * supertype exists would still fail. The walk visits each pair once, so it ends on a recursive
-   * type.
+   * {@link PairWalk} with no {@code rows}, which follows same-named properties, containers and
+   * optionals; a property a word pairs under another name is reached by the referenced method's
+   * return instead. Each property's type is checked before the walk decides where the property
+   * leads, and the walk stops at the first that keeps it: deciding a pair makes type checks on the
+   * class's erasure, which javac keeps from one round into the next, so a subtype check made on it
+   * once the supertype exists would still fail. The walk visits each pair once, so it ends on a
+   * recursive type.
    */
   private Unread walkReachesUnread(
     final CompilationUnitTree unit,
@@ -770,8 +770,10 @@ final class ChainReader {
   }
 
   /**
-   * The one row of {@code field}'s mapper call whose first argument reads {@code property} of the
-   * call's source class, or null where none does or several do.
+   * The one argument of {@code field}'s initialising call, after the first two, that is a call
+   * whose first argument reads {@code property} of the class the call's first argument names as a
+   * literal, or null where none does or several do. The last call of a chain names no such class,
+   * so it finds none.
    */
   MethodInvocationTree rowReading(final VariableElement field, final String property) {
     final var call = initializerCall(field);
@@ -1900,7 +1902,7 @@ final class ChainReader {
     return null;
   }
 
-  /** The rows of one call, accumulated into the pair's configuration. */
+  /** The words of one chain, accumulated into the pair's configuration. */
   private final class Rows {
 
     private final CompilationUnitTree unit;
@@ -1914,7 +1916,7 @@ final class ChainReader {
     private final Map<String, String> computedFrom = new LinkedHashMap<>();
     private final Set<String> targetsWritten = new LinkedHashSet<>();
 
-    /** The row that first wrote each target property, for a refusal to be reported at. */
+    /** The word that first wrote each target property, for a refusal to be reported at. */
     private final Map<String, Tree> writtenAt = new LinkedHashMap<>();
 
     /** Records that {@code row} writes target property {@code property}; false where one did. */
@@ -1930,10 +1932,10 @@ final class ChainReader {
     private final List<SourcePath> sourcePaths = new ArrayList<>();
     private final List<ServiceUse> services = new ArrayList<>();
 
-    /** How many rows have been read, which is the place of the row being read. */
+    /** How many words have been read, which is the place of the word being read. */
     private int order;
 
-    /** The field the rows are read from, as {@code Carrier.FIELD}, which a refusal names. */
+    /** The field the words are read from, as {@code Carrier.FIELD}, which a refusal names. */
     private final String fieldName;
 
     Rows(
@@ -1952,7 +1954,7 @@ final class ChainReader {
       this.fieldName = fieldName;
     }
 
-    /** A chain's words as the shared pair walk reads them, or null for rows of a factory call. */
+    /** A chain's words as the shared pair walk reads them. */
     private List<PairWalk.KeyedRow<TypeMirror>> chain;
 
     /** The static methods the generated mapper of a chain declares for its words. */
@@ -2460,7 +2462,7 @@ final class ChainReader {
 
     /**
      * The generated class a word naming {@code mapperField}, a chain, converts through, by its
-     * qualified name. The rows of a field compiled apart are not in sight, so it is the class the
+     * qualified name. The words of a field compiled apart are not in sight, so it is the class the
      * marker its compilation left names for that very field, which {@link #namesApart} has found on
      * the class path.
      */
@@ -4234,7 +4236,7 @@ final class ChainReader {
       return List.copyOf(all);
     }
 
-    /** The field holding the chain whose words are read, or null for rows of a factory call. */
+    /** The field holding the chain whose words are read. */
     private VariableElement chainField;
 
     /**
@@ -4821,9 +4823,10 @@ final class ChainReader {
     }
 
     /**
-     * Records the word just read as the generated provider names a chain's words, in place of the
-     * row it was read as: the runtime finds the generated class by the words' kinds and accessors,
-     * which it reads without deciding what each word stands for.
+     * Records the word just read under the kind and accessors the generated provider names a
+     * chain's words by, in place of those it was first recorded with: the runtime finds the
+     * generated class by the words' kinds and accessors, which it reads without deciding what each
+     * word stands for.
      */
     private void recordChainWord(final String kind, final String accessors) {
       rowKinds.set(rowKinds.size() - 1, kind);
@@ -4837,8 +4840,7 @@ final class ChainReader {
 
     /**
      * {@code filled}, a word's value of a wrapper class, as it is written into the primitive {@code
-     * t}: in a chain, refused where it is null, named by {@code field}, as the runtime path refuses
-     * it; for other rows, the primitive's default where it is null.
+     * t}: refused where it is null, named by {@code field}, as the runtime path refuses it.
      */
     private String intoPrimitive(final String filled, final Accessor t, final String field, final TypeMirror into) {
       if (chainField == null) {
@@ -4859,9 +4861,9 @@ final class ChainReader {
 
     /**
      * The primitive the target property {@code t} is written as, or null where it is written as a
-     * reference: for rows of the older forms, the property's own type; in a chain, the parameter of
-     * the setter, constructor or builder member the target is built through, whatever its getter
-     * gives, as the runtime path decides it.
+     * reference: the parameter of the setter, constructor or builder member the target is built
+     * through, whatever its getter gives, as the runtime path decides it; the property's own type
+     * for a record or where no such member is known.
      */
     private TypeMirror writtenPrimitive(final Accessor t) {
       if (chainField == null || writers == null || target.getKind() == ElementKind.RECORD) {
@@ -5142,7 +5144,8 @@ final class ChainReader {
     /**
      * The target property {@code tgtArg} names, filled with what the service call {@code s} makes
      * of the source, or gives where {@code supplier}, which {@code fnArg} wrote and a refusal of it
-     * is reported on; {@code rowText} is how the generated class's {@code explain()} names the row.
+     * is reported on; {@code rowText} is how a refusal of a call made without the service names the
+     * word.
      */
     private Refused servedFill(
       final Tree row,
@@ -5244,7 +5247,7 @@ final class ChainReader {
       return null;
     }
 
-    /** The source path {@code hops} step through into {@code target}, at this row's place. */
+    /** The source path {@code hops} step through into {@code target}, at this word's place. */
     private SourcePath sourcePathOf(final String target, final List<?> hops) {
       final var properties = new ArrayList<String>();
       final var methods = new ArrayList<String>();
@@ -5302,12 +5305,12 @@ final class ChainReader {
     }
 
     /**
-     * A {@code compute} row filling a target property with what a function makes of the source,
-     * written into the generated class as a direct call on {@link #SOURCE}: {@code Names.full(s)}
-     * for a static method, {@code s.initials()} for a method of the source or of a type it extends,
-     * a constructor call, a call on a {@code static final} field, or {@code apply} on a {@code
-     * static final} field holding the function. The row names no source property, so it records no
-     * write of one, and the target property it fills counts as written.
+     * A {@code from} word of one step filling a target property with what a method makes of the
+     * source, written into the generated class as a direct call on {@link #SOURCE}: {@code
+     * Names.full(s)} for a static method, {@code s.initials()} for a method of the source or of a
+     * type it extends, a constructor call, a call on a {@code static final} field, or {@code apply}
+     * on a {@code static final} field holding the function. The word names no source property, so
+     * it records no write of one, and the target property it fills counts as written.
      */
     private Refused computedFrom(final Tree row, final List<? extends ExpressionTree> args) {
       final var tgt = accessor(args.get(0), target);
@@ -5377,7 +5380,7 @@ final class ChainReader {
     }
 
     /**
-     * The expression a {@code compute} row reads its value with when its function is a {@code
+     * The expression a {@code from} word of one step reads its value with when its step is a {@code
      * static final} field: a call of that field's {@code apply} on {@link #SOURCE}, with what it
      * gives. The refusal where the field is not static and final, the generated class cannot reach
      * it, its function does not take the source, or it gives a value the target's property does not
@@ -5493,14 +5496,14 @@ final class ChainReader {
     private final Map<String, String> written = new LinkedHashMap<>();
     private final Map<String, Object> conversions = new LinkedHashMap<>();
 
-    /** The accessor a row argument names on {@code side}, or the refusal. */
+    /** The accessor a word's argument names on {@code side}, or the refusal. */
     private Object accessor(final ExpressionTree arg, final TypeElement side) {
       return accessor(arg, side, (DeclaredType) side.asType());
     }
 
     /**
-     * The accessor a row argument names on {@code side}, read as a member of {@code as}, the type
-     * {@code side} is given where the row reads it; or the refusal.
+     * The accessor a word's argument names on {@code side}, read as a member of {@code as}, the
+     * type {@code side} is given where the word reads it; or the refusal.
      */
     private Object accessor(final ExpressionTree arg, final TypeElement side, final DeclaredType as) {
       if (!(arg instanceof MemberReferenceTree)) {
@@ -5555,7 +5558,7 @@ final class ChainReader {
         );
       }
       // Read as a member of a class the compilation does not have yet, as one a later round writes,
-      // the accessor has no method type; the row is read again once the class exists.
+      // the accessor has no method type; the word is read again once the class exists.
       if (!(types.asMemberOf(as, accessor) instanceof ExecutableType declared)) return Refused.javacReports(arg);
       final var read = declared.getReturnType();
       final var type = read.getKind().isPrimitive() ? types.boxedClass((PrimitiveType) read).asType() : read;
@@ -5686,8 +5689,9 @@ final class ChainReader {
   }
 
   /**
-   * A property a row's method reference reads: its name, its type, boxed where the accessor returns
-   * a primitive, which {@code primitive} says, the accessor's name, and the reference itself.
+   * A property a word's method reference reads: its name, its type, boxed where the accessor
+   * returns a primitive, which {@code primitive} says, the accessor's name, and the reference
+   * itself.
    */
   private record Accessor(String property, TypeMirror type, boolean primitive, String method, Tree at) {}
 

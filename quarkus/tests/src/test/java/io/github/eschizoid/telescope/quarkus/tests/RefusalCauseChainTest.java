@@ -148,7 +148,7 @@ class RefusalCauseChainTest {
 
   static final Updater<Basket, Holding> HOLDING = apply(Basket.class).to(Holding.class).each(Holding::getLines, HELD);
 
-  /** The {@code Catalog} bean the entity guide resource's line rows call. */
+  /** The {@code Catalog} bean the entity guide resource's {@code fromService} words call. */
   @Singleton
   public static class Catalogs {
 

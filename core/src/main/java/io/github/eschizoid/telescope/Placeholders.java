@@ -127,9 +127,9 @@ final class Placeholders {
     }
     // Bean intermediate: a public no-arg constructor, or a static builder() (Lombok @Builder,
     // Immutables). JDK scalars and containers are excluded so the records path is unchanged. A
-    // telescope-row write goes through the bean's setters at each hop, so an intermediate only has
-    // to be non-null and fresh — the allocator is cached per class and hands back a new instance
-    // per call, which two conversions writing through the same type both need. A type with neither
+    // word's write goes through the bean's setters at each hop, so an intermediate only has to be
+    // non-null and fresh — the allocator is cached per class and hands back a new instance per
+    // call, which two conversions writing through the same type both need. A type with neither
     // strategy yields null, the same filler the unannotated path produces.
     if (BEAN_ALLOCATABLE.get(type)) return Beans.intermediateAllocator(type)::get;
     return () -> null;

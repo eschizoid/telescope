@@ -131,7 +131,7 @@ public class TelescopeProcessor {
    *
    * <p>Each bean is {@code @Named} as {@link #beanNames} names it. The container builds each
    * through {@link TelescopeFieldCreator}, handed the field's class, the field's name and the
-   * bean's. Where the field's rows call a service, the bean is the field's mapper bound to the
+   * bean's. Where the field's words call a service, the bean is the field's mapper bound to the
    * container's bean of each service, which are kept from removal, and it is built when the
    * application starts, so a missing service fails startup. Any other field's bean is the field's
    * own value, built when something first uses it, so a field nothing injects costs no more than
@@ -620,8 +620,8 @@ public class TelescopeProcessor {
     );
   }
 
-  // A value telescope refuses, by a row's function or as a reference naming no entity, answers 422,
-  // and a write Hibernate refuses for breaking a unique constraint telescope-jpa places on one
+  // A value telescope refuses, by a word's function or as a reference naming no entity, answers
+  // 422, and a write Hibernate refuses for breaking a unique constraint telescope-jpa places on one
   // property answers 409, at every endpoint of an application with Quarkus REST. One mapper answers
   // both, finding the refusal among the causes of what reaches the resource, and throwing on
   // anything it cannot place. Quarkus REST takes the mapper of the closest type whatever its

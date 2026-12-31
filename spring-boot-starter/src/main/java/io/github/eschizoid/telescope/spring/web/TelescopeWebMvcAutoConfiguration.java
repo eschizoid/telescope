@@ -12,8 +12,8 @@ import org.springframework.web.accept.ContentNegotiationManager;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 
 /**
- * Answers, with a problem detail, the refusals telescope raises for what a request sent: a value a
- * row refuses with 422, a write breaking a unique constraint on one property with 409 and, with the
+ * Answers, with a problem detail, the refusals telescope raises for what a request sent: a value
+ * refused with 422, a write breaking a unique constraint on one property with 409 and, with the
  * persistence API on the classpath, a stale edit with 409. Active in a servlet web application with
  * Spring MVC on the classpath.
  */

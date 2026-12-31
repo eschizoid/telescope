@@ -185,8 +185,8 @@ instead, with the parameter type it declares.
 The failure mode if you do not is worth knowing, because it is deliberately not softened. Under exact reachability
 metadata the image raises a missing-registration error naming the class it was built without, and telescope lets that
 through rather than converting it into its own refusal that the class has no constructor a rebuild can call. That
-refusal's advice — declare a constructor, or supply an explicit conversion row — is wrong here: the type is fine and the
-program works on the JVM. Only the image is missing something, and only the registration error says so.
+refusal's advice — declare a constructor, or build the value in a step of a `from` — is wrong here: the type is fine and
+the program works on the JVM. Only the image is missing something, and only the registration error says so.
 
 ## A chain a field holds
 

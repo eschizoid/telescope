@@ -19,7 +19,7 @@ public class TelescopeAutoConfiguration {
   public TelescopeAutoConfiguration() {}
 
   /**
-   * Registers a bean of each mapper field, of the field's own type and, where its rows call a
+   * Registers a bean of each mapper field, of the field's own type and, where its words call a
    * service, bound to the context's beans, as {@link TelescopeMapperFields} describes. Static, so
    * it runs before the other beans' definitions are read.
    *

@@ -339,8 +339,8 @@ final class CheckPlaces {
 
   /**
    * The words of a chain among {@code steps}, each as a place: a {@code from} or a {@code
-   * fromService} filling a property of {@code target}, read from {@code source}. Every other row is
-   * as it is.
+   * fromService} filling a property of {@code target}, read from {@code source}. Every other step
+   * is as it is.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   static MapStep[] words(final MapStep[] steps, final Class<?> source, final Class<?> target) {
@@ -380,7 +380,7 @@ final class CheckPlaces {
   }
 
   /**
-   * A {@code fromService}, or any other function of the source a chain's row holds, filling target
+   * A {@code fromService}, or any other function of the source a chain's word holds, filling target
    * property {@code property}, as a place: a value telescope refuses with no place of its own is
    * named by the property, and a {@link RefusedValueException} naming no field by none, since the
    * client sent no property of that name.

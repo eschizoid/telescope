@@ -10,7 +10,7 @@ import java.util.Set;
  * what a null becomes, which the side's own type decides.
  *
  * <p>{@link PairingRules#scalarOf} names the scalar of a type, and {@link PairingRules#decidePair}
- * decides which pairs of scalars convert without a row.
+ * decides which pairs of scalars convert with no step that converts them.
  */
 public enum Scalar {
   BYTE("byte", "java.lang.Byte"),

@@ -1475,7 +1475,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /**
-   * The rows this chain's words stand for, in the order the target declares the properties they
+   * The steps this chain's words stand for, in the order the target declares the properties they
    * fill, each refused here where a word cannot be used; where {@code checks}, for the conversion
    * {@code check} runs, whose conversions of a value a {@code from} gives record what they refuse.
    * Where {@code generated}, the processor has compiled the chain and decided which other mappers
@@ -1520,7 +1520,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
         }
         case ChainWord.Through through when through.step() == null -> {
-          // The whole source is the mapper's: a row computing the property of all of it.
+          // The whole source is the mapper's: one function of all of it fills the property.
           rows.add(
             Mapping.compute(
               (Accessor) through.target(),
@@ -1912,7 +1912,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   /**
    * The constant words of a chain mapping one enum into another, refusing a word that names a
    * property of an enum target and a constant word where either side is no enum; or null where the
-   * target is an enum the source is not, with no word, which the rows of the chain then map.
+   * target is an enum the source is not, with no word, which the chain's other words then map.
    */
   private List<ChainRules.ConstantWord> constants(final String name) {
     final var constants = new ArrayList<ChainRules.ConstantWord>();
@@ -1998,10 +1998,10 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /**
-   * The row a {@code from} stands for. One step with no {@code orElse} is a function of the source,
-   * whether it reads a property or calls another method, so the source property it reads still
-   * fills the target property of its own name; several steps, or an {@code orElse}, are one
-   * function of the source calling each step on what the one before gave. Java has checked that
+   * The {@link Mapping} a {@code from} stands for. One step with no {@code orElse} is a function of
+   * the source, whether it reads a property or calls another method, so the source property it
+   * reads still fills the target property of its own name; several steps, or an {@code orElse}, are
+   * one function of the source calling each step on what the one before gave. Java has checked that
    * what the last gives fits the target property.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
@@ -2177,8 +2177,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /**
-   * The row a {@code fromService} stands for: the method of the bean, and {@code fallback}, what
-   * fills the property where the method gives null, where there is one.
+   * The {@link Mapping} a {@code fromService} stands for: the method of the bean, and {@code
+   * fallback}, what fills the property where the method gives null, where there is one.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static Mapping<?, ?> using(final ChainWord.Using using, final String place, final Supplier<?> fallback) {

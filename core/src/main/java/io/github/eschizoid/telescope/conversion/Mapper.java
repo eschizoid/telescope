@@ -50,7 +50,7 @@ public class Mapper<A, B> implements Function<A, B> {
   // specialise.
   private final boolean generated;
 
-  // The services the mapper's rows call, or null where they call none.
+  // The services the mapper's words call, or null where they call none.
   private final ServiceNeeds services;
   // For a mapper declared as a chain, the mapper of its words, built the first time it is needed;
   // null for every other mapper.
@@ -210,21 +210,21 @@ public class Mapper<A, B> implements Function<A, B> {
 
   /**
    * <b>Module-internal seam — NOT public API.</b> {@code mapper}, holding {@code services}, the
-   * services its rows call.
+   * services its words call.
    */
   public static <A, B> Mapper<A, B> withServiceNeeds(final Mapper<A, B> mapper, final ServiceNeeds services) {
     return new Mapper<>(mapper, services);
   }
 
-  /** The services this mapper's rows call, or null where they call none. */
+  /** The services this mapper's words call, or null where they call none. */
   final ServiceNeeds serviceNeeds() {
     if (chain != null) return chain.get().serviceNeeds();
     return services;
   }
 
   /**
-   * The classes of the objects this mapper calls, each named by a {@code fromService} word or a
-   * {@code service(...)} row, which {@link #with} hands it; empty where it calls none.
+   * The classes of the objects this mapper calls, each named by a {@code fromService} word, which
+   * {@link #with} hands it; empty where it calls none.
    */
   public final List<Class<?>> services() {
     if (chain != null) return chain.get().services();
@@ -267,9 +267,9 @@ public class Mapper<A, B> implements Function<A, B> {
   }
 
   /**
-   * Refuses a call while the mapper's rows call a service and it is bound to none.
+   * Refuses a call while the mapper's words call a service and it is bound to none.
    *
-   * @throws IllegalStateException naming the first row that calls one
+   * @throws IllegalStateException naming the first word that calls one
    */
   private void requireBound() {
     if (services != null) services.requireBound(this);
@@ -523,7 +523,7 @@ public class Mapper<A, B> implements Function<A, B> {
     final var mine = own == null || own.isBound() ? null : own;
     final var theirs = others == null || others.isBound() ? null : others;
     if (mine == null && theirs == null) return plain;
-    // A side bound already satisfies its own rows; the composition needs what an unbound side
+    // A side bound already satisfies its own words; the composition needs what an unbound side
     // calls.
     final var type = "Mapper<" + sourceClass.getSimpleName() + ", " + next.targetClass.getSimpleName() + ">";
     return new Mapper<>(

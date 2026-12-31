@@ -18,9 +18,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * What a {@code compute} row's reference is read as on the runtime path: the form taking the source
- * a reference given no argument did not reach, and the class a function of the source takes, with
- * the name a refusal gives the function.
+ * What the method reference of a {@code from} or {@code fromService} word is read as on the runtime
+ * path: the form taking the source a reference given no argument did not reach, and the class a
+ * function of the source takes, with the name a refusal gives the function.
  */
 class ComputeReferenceDecodeTest {
 

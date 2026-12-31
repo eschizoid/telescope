@@ -330,7 +330,7 @@ public record OrderDto(String number, Long version, String customerName, Deliver
 public record LineDto(Long id, String sku, int quantity, BigDecimal unitPrice) {}
 ```
 
-`DTO` says how an `Order` becomes an `OrderDto`. Its one row reads `customerName` from the customer:
+`DTO` says how an `Order` becomes an `OrderDto`. Its one word reads `customerName` from the customer:
 
 <!-- prettier-ignore -->
 ```java

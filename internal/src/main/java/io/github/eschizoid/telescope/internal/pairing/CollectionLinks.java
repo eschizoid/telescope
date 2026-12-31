@@ -23,9 +23,8 @@ import java.util.function.Predicate;
  * equally specific ones the one named for the collection. Where the name settles nothing either,
  * none of them is used: the collection is written as one with no adder or remover, with a warning
  * naming them, and a write that has no other way in, a collection with no setter, is refused with
- * them named. A back-reference is never read off a property's type: it is the property a {@code
- * backReference} row names, or else the one {@code @OneToMany(mappedBy)} names, and otherwise there
- * is none for a mapper to set.
+ * them named. A back-reference is never read off a property's type: it is the one
+ * {@code @OneToMany(mappedBy)} names, and otherwise there is none for a mapper to set.
  *
  * <p>The facts are the world's to answer: the methods a class has, what each takes and returns, and
  * which class can be passed as which. The decision made from them is this class's alone.
@@ -319,7 +318,7 @@ public final class CollectionLinks {
 
   /** Where a back-reference was decided from. */
   public enum Source {
-    /** A {@code backReference} row of the mapper names it. */
+    /** A property named for the element class; no word of a chain names one. */
     ROW,
     /** {@code @OneToMany(mappedBy = ...)} on the owner's collection names it. */
     MAPPED_BY,
@@ -392,12 +391,13 @@ public final class CollectionLinks {
   }
 
   /**
-   * The back-reference of a collection's elements: the property a {@code backReference} row names,
-   * else the one {@code @OneToMany(mappedBy)} names where the element has a setter for it that
-   * takes the owner, else none. A property the conversion of each element already writes, by name
-   * or by a row, keeps its own value and is not one.
+   * The back-reference of a collection's elements: the property {@code row} names, else the one
+   * {@code @OneToMany(mappedBy)} names where the element has a setter for it that takes the owner,
+   * else none. A property the conversion of each element already writes, by name or by a word,
+   * keeps its own value and is not one.
    *
-   * @param row the property a {@code backReference} row names for the element class, or null
+   * @param row the property named as the element class's back-reference, or null; no word of a
+   *     chain names one
    * @param mappedBy the property {@code @OneToMany(mappedBy)} names on the owner's collection, or
    *     null
    * @param mappedByWritable whether the element has a setter for {@code mappedBy} that takes the

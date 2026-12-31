@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.demo.nativeimage;
 
-/** Assigns each SKU its bin: the service the restock rows call, a bean in an application. */
+/** Assigns each SKU its bin: the service the restock words call, a bean in an application. */
 public class Bins {
 
   private final String aisle;

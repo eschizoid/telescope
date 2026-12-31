@@ -385,7 +385,8 @@ public final class LambdaIntrospection {
   }
 
   /**
-   * What a function a row calls on a service takes, as {@link #serviceOf} reads it.
+   * What the method a {@code fromService} word calls on a service takes, as {@link #serviceOf}
+   * reads it.
    *
    * @param service the class the function takes first, the service
    * @param takes the class it takes after the service, or null where it takes the service alone or

@@ -385,12 +385,12 @@ public final class ChainRules<T> {
 
   /**
    * Checks the chain {@code field} names, mapping {@code source} into {@code target}. {@code rows}
-   * are its words as the walk reads them, keyed to the chain's own pair: a {@code set} reading one
-   * property of the source as a {@link PairWalk.RowKind#PASS_THROUGH} row, an {@code each} as a
-   * {@link PairWalk.RowKind#CONVERTING} row naming the property of one name on both sides, and
-   * every other {@code set} as a {@link PairWalk.RowKind#KEEP} row naming its target property.
-   * {@code unwritable} answers, for a class and a property of it, whether the class has no member
-   * to write it.
+   * are its words as the walk reads them, each a {@link PairWalk.KeyedRow} keyed to the chain's own
+   * pair: an {@code each} is a {@link PairWalk.RowKind#CONVERTING} one naming the property of one
+   * name on both sides, a {@code from} naming a mapper after a step is one naming the step and the
+   * target property, and every other {@code set} is a {@link PairWalk.RowKind#KEEP} one naming its
+   * target property. {@code unwritable} answers, for a class and a property of it, whether the
+   * class has no member to write it.
    */
   public Checked<T> check(
     final String field,

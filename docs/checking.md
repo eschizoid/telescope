@@ -1,6 +1,6 @@
 # Every problem at once
 
-`map` stops at the first value it cannot take. `check` runs every row and gives the object, or every value it refused,
+`map` stops at the first value it cannot take. `check` runs every word and gives the object, or every value it refused,
 each with the place it was sent and a reason a person can read. [← back to README](../README.md)
 
 ## A file of rows
@@ -97,8 +97,8 @@ List<Customer> customers = CUSTOMER.checkEach(rows).orElseThrow();
   the only thing collected from such an object. A mapper a lambda calls refuses only its first value.
 - Anything else is thrown, as from `map`: the exception the step or the bean threw, with a note of where. In a loop over
   rows it ends the loop, as `map` would. If a value was refused before it, the refusal is thrown and the failure is
-  attached to it, and logged once at `WARNING`, its class and stack without its message. `check` calls every row, so an
-  object `fromService` asks is asked even when an earlier row failed.
+  attached to it, and logged once at `WARNING`, its class and stack without its message. `check` runs every word, so an
+  object `fromService` asks is asked even when an earlier word failed.
 - A null row is accepted, as null. Two bad elements of a set are two problems, both named by the set, which has no
   position to give. A map's element is named by its key, so a map keyed by a card number puts that number into the
   answer.

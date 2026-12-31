@@ -14,8 +14,8 @@ import java.util.Objects;
  * mapper is built.
  *
  * <p><b>Validation.</b> Each class must be a permitted subclass of a sealed interface, checked
- * here. When the mapper is built, a row whose two classes are not cases of one sealed pair the
- * mapper converts, and two rows pairing the same case, are refused.
+ * here. When the mapper is built, a pair whose two classes are not cases of one sealed pair the
+ * mapper converts, and two pairing the same case, are refused.
  */
 sealed interface Cases extends MapStep permits Cases.CasePair {
   /**
@@ -29,7 +29,7 @@ sealed interface Cases extends MapStep permits Cases.CasePair {
     return new CasePair(sourceCase, targetCase);
   }
 
-  /** The case of the sealed source this row pairs. */
+  /** The case of the sealed source this pairs. */
   Class<?> sourceCase();
 
   /** The case of the sealed target {@link #sourceCase()} converts to. */
@@ -45,7 +45,7 @@ sealed interface Cases extends MapStep permits Cases.CasePair {
 
   /**
    * The record behind {@link #cases}; users construct it through the factory. It holds the
-   * factory's checks itself, so no row naming a class that is no case can be built.
+   * factory's checks itself, so no pair naming a class that is no case can be built.
    */
   record CasePair(Class<?> sourceCase, Class<?> targetCase) implements Cases {
     public CasePair {
